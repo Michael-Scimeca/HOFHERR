@@ -25,7 +25,7 @@ import ServiceWorkerRegistrar from "@/components/ServiceWorkerRegistrar";
 // ── Lazy-loaded heavy & interactive-only components (code-split from initial JS/CSS bundle) ──
 const EmbersBackground = dynamic(() => import("@/components/EmbersBackground"));
 const Preloader = dynamic(() => import("@/components/Preloader"));
-const DevNav = process.env.NODE_ENV === "development" ? dynamic(() => import("@/components/DevNav")) : null;
+const DevNav = dynamic(() => import("@/components/DevNav"));
 const AddToOrderAnimStudio =
   process.env.NODE_ENV === "development" ? dynamic(() => import("@/components/AddToOrderAnimStudio")) : null;
 
@@ -237,7 +237,7 @@ export default async function RootLayout({
                 <Footer />
               </PageTransition>
               <Preloader />
-              {DevNav && <DevNav />}
+              <DevNav />
               {AddToOrderAnimStudio && <AddToOrderAnimStudio />}
               <ParallaxImages />
               <ServiceWorkerRegistrar />
