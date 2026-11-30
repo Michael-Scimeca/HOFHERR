@@ -1136,16 +1136,16 @@ export default function ProductIdentityClient() {
                                     </Link>
                                 </li>
                                 <li>
-                                    <a href="#site-greens" className={styles.heroNavLink}>
+                                    <Link href="#site-greens" className={styles.heroNavLink}>
                                         <span className={styles.heroNavIndex}>15</span>
                                         <span className={styles.heroNavLabel}>Site Greens &amp; Ready Tester</span>
-                                    </a>
+                                    </Link>
                                 </li>
                                 <li>
-                                    <a href="#primary-stamps" className={styles.heroNavLink}>
+                                    <Link href="#primary-stamps" className={styles.heroNavLink}>
                                         <span className={styles.heroNavIndex}>16</span>
                                         <span className={styles.heroNavLabel}>Emblems, Seals &amp; Crests</span>
-                                    </a>
+                                    </Link>
                                 </li>
                             </ul>
                         </div>
