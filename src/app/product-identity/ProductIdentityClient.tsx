@@ -1112,10 +1112,10 @@ export default function ProductIdentityClient() {
                             <span className={styles.heroNavGroupTitle}>Brand Foundations</span>
                             <ul className={styles.heroNavList}>
                                 <li>
-                                    <a href="#color-tokens" className={styles.heroNavLink}>
+                                    <Link href="#color-tokens" className={styles.heroNavLink}>
                                         <span className={styles.heroNavIndex}>00</span>
                                         <span className={styles.heroNavLabel}>Brand &amp; Site Color Tokens</span>
-                                    </a>
+                                    </Link>
                                 </li>
                                 <li>
                                     <Link href="#chicago-lockups" className={styles.heroNavLink}>
