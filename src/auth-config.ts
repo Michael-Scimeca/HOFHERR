@@ -23,11 +23,17 @@ declare module "next-auth" {
   }
 }
 
+const oauthProviders = [
+  ...(process.env.AUTH_GOOGLE_ID && process.env.AUTH_GOOGLE_SECRET ? [Google] : []),
+  ...(process.env.AUTH_APPLE_ID && process.env.AUTH_APPLE_SECRET ? [Apple] : []),
+  ...(process.env.AUTH_FACEBOOK_ID && process.env.AUTH_FACEBOOK_SECRET ? [Facebook] : []),
+];
+
 export const { handlers, signIn, signOut, auth } = NextAuth({
+  trustHost: true,
+  secret: process.env.AUTH_SECRET || process.env.NEXTAUTH_SECRET,
   providers: [
-    Google,
-    Apple,
-    Facebook,
+    ...oauthProviders,
     Credentials({
       credentials: {
         email: { label: "Email", type: "email" },

@@ -1749,13 +1749,6 @@ export default function AdminDashboard({
                 <div className={styles.headerActions}>
                     <button
                         type="button"
-                        onClick={handleResetDemoQueue}
-                        className={styles.headerBtn}
-                    >
-                        ↺ Reset Demo Queue
-                    </button>
-                    <button
-                        type="button"
                         onClick={() => navigateTo('/admin/inventory')}
                         className={`${styles.headerBtn} ${styles.headerBtnGold}`}
                     >

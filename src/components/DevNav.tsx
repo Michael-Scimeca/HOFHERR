@@ -74,7 +74,7 @@ const SECTIONS: DevSection[] = [
         label: 'Modals & Popovers · Admin & Cuts',
         category: 'modals',
         links: [
-            { href: '/dashboard?devModal=popover', icon: '🔪', label: 'Cut Quick-Order Popover', action: 'cut-popover' },
+            { href: '/dashboard/michaelscimeca?devModal=popover', icon: '🔪', label: 'Cut Quick-Order Popover', action: 'cut-popover' },
             { href: '/admin-dashboard/admin?devModal=customer', icon: '👤', label: 'Admin Customer Modal', action: 'admin-customer-modal' },
             { href: '/admin/inventory?devModal=add', icon: '📦', label: 'Admin Add Product Modal', action: 'admin-add-product-modal' },
         ],
@@ -107,7 +107,7 @@ const SECTIONS: DevSection[] = [
             { href: '/online-orders', icon: '🛒', label: '1· Shop' },
             { href: '/checkout', icon: '💳', label: '2· Checkout Page' },
             { href: '/order/success', icon: '✅', label: '3· Order Success' },
-            { href: '/dashboard', icon: '👤', label: 'Customer Dashboard' },
+            { href: '/dashboard/michaelscimeca', icon: '👤', label: 'Customer Dashboard' },
             { href: '/login', icon: '🔑', label: 'Login Page' },
             { href: '/register', icon: '📝', label: 'Register Page' },
             { href: '/reset-password', icon: '🔐', label: 'Reset Password' },
@@ -268,7 +268,7 @@ const DevNav = () => {
                 openAuthModal('forgot', true);
                 return;
             case 'cut-popover':
-                if (pathname === '/dashboard') {
+                if (pathname?.startsWith('/dashboard')) {
                     window.dispatchEvent(new CustomEvent('hofherr-dev-cut-popover'));
                 } else {
                     navigateTo(link.href);
