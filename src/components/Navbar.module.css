@@ -132,8 +132,13 @@
     height: 2px;
     border-radius: 2px;
     background: var(--gold);
-    transition: left 0.3s cubic-bezier(0.4, 0, 0.2, 1), width 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+    opacity: var(--magic-opacity, 1);
+    transition: left 0.3s cubic-bezier(0.4, 0, 0.2, 1), width 0.3s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.2s ease;
     pointer-events: none;
+}
+
+.magicLineTracking {
+    transition: none;
 }
 
 .chevron {

@@ -244,12 +244,11 @@ export function TransitionProvider({ children }: { children: React.ReactNode }) 
                 }, 40);
             } else {
                 if (safetyRef.current) clearTimeout(safetyRef.current);
-                // Last-resort safety only: the pathname effect normally reveals once the real page
-                // (not the blank loading.tsx shell) and its assets are ready.
+                // Hard anti-lockup safety: guarantee page always reveals & unlocks even on slow/interrupted iPad navigations
                 safetyRef.current = setTimeout(() => {
                     pendingHref.current = null;
                     runRevealSequence();
-                }, 6000);
+                }, 2200);
             }
         };
 
@@ -257,8 +256,33 @@ export function TransitionProvider({ children }: { children: React.ReactNode }) 
         window.addEventListener('page-transition-exit-done', proceedAfterExit, { once: true });
         timeoutRef.current = setTimeout(proceedAfterExit, exitMsRef.current + 280);
 
+        window.dispatchEvent(new CustomEvent('page-transition-nav-start', { detail: { dest: targetUrl.pathname } }));
         window.dispatchEvent(new CustomEvent('page-transition-exit'));
     }, [router, forceScrollTop, runRevealSequence]);
+
+    // Unlock transitioning lock immediately when enter finishes, and recover cleanly from Safari BFCache / back-swipe
+    useEffect(() => {
+        const unlock = () => {
+            isTransitioningRef.current = false;
+            setIsTransitioning(false);
+        };
+        const onPageShow = (e: PageTransitionEvent) => {
+            if (e.persisted) {
+                clearRevealSequence();
+                if (timeoutRef.current) clearTimeout(timeoutRef.current);
+                if (safetyRef.current) clearTimeout(safetyRef.current);
+                pendingHref.current = null;
+                unlock();
+                window.dispatchEvent(new CustomEvent('page-transition-force-clear'));
+            }
+        };
+        window.addEventListener('page-transition-enter-done', unlock);
+        window.addEventListener('pageshow', onPageShow);
+        return () => {
+            window.removeEventListener('page-transition-enter-done', unlock);
+            window.removeEventListener('pageshow', onPageShow);
+        };
+    }, [clearRevealSequence]);
 
     // Warm the busiest destination so "Order Online" doesn't wait on the server.
     useEffect(() => {
@@ -446,6 +470,7 @@ export default function PageTransition({ children }: { children: React.ReactNode
     const [preloaderPaused, setPreloaderPaused] = useState<boolean>(false);
 
     const animRafRef = useRef<number | null>(null);
+    const loopWatchdogRef = useRef<ReturnType<typeof setTimeout> | null>(null);
     const previewTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
     const paramsRef = useRef<MeltConfig>(DEFAULT_MELT_CONFIG);
     const smokeTurbRef = useRef<SVGFETurbulenceElement | null>(null);
@@ -741,6 +766,23 @@ export default function PageTransition({ children }: { children: React.ReactNode
         }, 550);
     }, [scrubPct, applyScrubVisual, paintMeltStyle]);
 
+    const clearWatchdog = useCallback(() => {
+        if (loopWatchdogRef.current !== null) {
+            clearTimeout(loopWatchdogRef.current);
+            loopWatchdogRef.current = null;
+        }
+    }, []);
+
+    const scheduleWatchdog = useCallback((fn: () => void, ms: number) => {
+        if (loopWatchdogRef.current !== null) {
+            clearTimeout(loopWatchdogRef.current);
+        }
+        loopWatchdogRef.current = setTimeout(() => {
+            loopWatchdogRef.current = null;
+            fn();
+        }, ms);
+    }, []);
+
     const clearInlineScrub = useCallback(() => {
         paintMeltStyle('clear', 1, true);
     }, [paintMeltStyle]);
@@ -754,15 +796,43 @@ export default function PageTransition({ children }: { children: React.ReactNode
                 cancelAnimationFrame(animRafRef.current);
                 animRafRef.current = null;
             }
+            clearWatchdog();
         };
 
         const prefersReducedMotion = () =>
             typeof window !== 'undefined' &&
             Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
 
+        // Safari / iOS / iPadOS WebKit freezes or drops to <5fps when animating SVG url(#...) filters
+        // on full-page DOM trees. Use pure GPU-composited layers (transform/opacity/mask + WebGL) there.
+        const isWebKitOrTouch = () => {
+            if (typeof navigator === 'undefined') return false;
+            const ua = navigator.userAgent || '';
+            return (
+                /iPad|iPhone|iPod/i.test(ua) ||
+                (navigator.maxTouchPoints > 1 && /Macintosh/i.test(ua)) ||
+                /^((?!chrome|android).)*safari/i.test(ua) ||
+                Boolean(window.matchMedia?.('(pointer: coarse)').matches)
+            );
+        };
+
+        let cachedElRect: { left: number; top: number; vw: number; vh: number } | null = null;
+        let lastSvgFreqKey = '';
+        let lastMaskKey = '';
+        const captureElRect = () => {
+            const rect = el.getBoundingClientRect();
+            cachedElRect = {
+                left: rect.left,
+                top: rect.top,
+                vw: window.innerWidth,
+                vh: window.innerHeight,
+            };
+        };
+
         const applyPageBurnMask = (burnP: number | null) => {
             const portals = document.querySelectorAll<HTMLElement>('[data-pt-portal]');
             if (burnP === null || burnP <= 0.002) {
+                lastMaskKey = '';
                 el.style.maskImage = '';
                 el.style.webkitMaskImage = '';
                 el.style.maskSize = '';
@@ -842,7 +912,9 @@ export default function PageTransition({ children }: { children: React.ReactNode
             const parts: string[] = [];
 
             // 1. Content Burn / Up in Smoke filter layer
-            if (cfg.enableSmokeDissolve) {
+            // Skip heavy SVG url(#pt-smoke-dissolve) on iOS/iPadOS/Safari WebKit to prevent main-thread lockups
+            const allowSvgFilter = !isWebKitOrTouch();
+            if (cfg.enableSmokeDissolve && allowSvgFilter) {
                 const easeSmoke = Math.pow(k, 1.3);
                 const burnStyle = cfg.contentBurnStyle ?? 'ember-smoke';
                 const freqMult = Math.max(0.25, (cfg.smokeFreq ?? 3.5) / 3.5);
@@ -863,21 +935,26 @@ export default function PageTransition({ children }: { children: React.ReactNode
                     }
                 }
                 if (smokeTurbRef.current) {
-                    let baseX = 0.011 + easeSmoke * 0.018;
-                    let baseY = 0.018 + easeSmoke * 0.028;
+                    // Keep baseFrequency static per style/grain so Chrome caches the Perlin noise texture instead of rebuilding it 60x/sec
+                    let baseX = 0.018;
+                    let baseY = 0.028;
                     if (burnStyle === 'ash-dissolve') {
-                        baseX = 0.042 + easeSmoke * 0.055;
-                        baseY = 0.042 + easeSmoke * 0.055;
+                        baseX = 0.062;
+                        baseY = 0.062;
                     } else if (burnStyle === 'heat-melt') {
-                        baseX = 0.008 + easeSmoke * 0.012;
-                        baseY = 0.032 + easeSmoke * 0.045;
+                        baseX = 0.012;
+                        baseY = 0.048;
                     } else if (burnStyle === 'smokehouse-veil') {
-                        baseX = 0.006 + easeSmoke * 0.008;
-                        baseY = 0.009 + easeSmoke * 0.012;
+                        baseX = 0.009;
+                        baseY = 0.014;
                     }
                     const fx = Math.min(0.28, baseX * freqMult).toFixed(4);
                     const fy = Math.min(0.28, baseY * freqMult).toFixed(4);
-                    smokeTurbRef.current.setAttribute('baseFrequency', `${fx} ${fy}`);
+                    const freqKey = `${fx} ${fy}`;
+                    if (freqKey !== lastSvgFreqKey) {
+                        lastSvgFreqKey = freqKey;
+                        smokeTurbRef.current.setAttribute('baseFrequency', freqKey);
+                    }
                 }
                 if (smokeOffsetRef.current) {
                     const driftSign = cfg.exitSlideY > 0 ? 1 : -1;
@@ -1068,19 +1145,18 @@ export default function PageTransition({ children }: { children: React.ReactNode
             const feather = Math.max(0.02, Math.min(0.25, (cfg.maskFeather ?? 10) / 100));
             const offset = (cfg.maskOffset ?? 0) / 100;
 
-            // Lock mask to the visible viewport instead of the full document height!
-            const rect = el.getBoundingClientRect();
-            const vw = window.innerWidth;
-            const vh = window.innerHeight;
-            const maskSize = `${vw}px ${vh}px`;
-            const maskPos = `${Math.round(-rect.left)}px ${Math.round(-rect.top)}px`;
+            const r = cachedElRect ?? {
+                left: el.getBoundingClientRect().left,
+                top: el.getBoundingClientRect().top,
+                vw: window.innerWidth,
+                vh: window.innerHeight,
+            };
 
             if (phase === 'exit') {
                 if (p <= 0.002) {
                     applyPageBurnMask(null);
                     return;
                 }
-                // Sweeps 0% (bottom-left) -> 100% (top-right): content behind the flame is erased (transparent)
                 const front = -0.08 + 1.24 * p - offset;
                 if (front >= 1.0 + feather) {
                     applyPageBurnMask(null);
@@ -1090,50 +1166,67 @@ export default function PageTransition({ children }: { children: React.ReactNode
                     });
                     return;
                 }
-                const clearStop = Math.max(0, (front - feather) * 100).toFixed(2);
-                const solidStop = Math.min(100, (front + feather) * 100).toFixed(2);
-                const mask = `linear-gradient(${dir}, transparent ${clearStop}%, #000 ${solidStop}%)`;
-                el.style.maskImage = mask;
-                el.style.webkitMaskImage = mask;
-                el.style.maskSize = maskSize;
-                el.style.webkitMaskSize = maskSize;
-                el.style.maskPosition = maskPos;
-                el.style.webkitMaskPosition = maskPos;
-                el.style.maskRepeat = 'no-repeat';
-                el.style.webkitMaskRepeat = 'no-repeat';
-                portals.forEach(pt => {
-                    pt.style.opacity = '1';
-                    pt.style.maskImage = mask;
-                    pt.style.webkitMaskImage = mask;
-                });
             } else {
                 if (p >= 0.998) {
                     applyPageBurnMask(null);
                     return;
                 }
-                // Enter reveals continuously along the same direction (bottom-left -> top-right)
                 const front = -0.08 + 1.24 * p + offset;
                 if (front >= 1.0 + feather) {
                     applyPageBurnMask(null);
                     return;
                 }
-                const solidStop = Math.max(0, (front - feather) * 100).toFixed(2);
-                const clearStop = Math.min(100, (front + feather) * 100).toFixed(2);
-                const mask = `linear-gradient(${dir}, #000 ${solidStop}%, transparent ${clearStop}%)`;
+            }
+
+            // Build static 3x viewport gradient ONCE per phase/angle/feather, then slide only maskPosition per frame
+            const fSpan = (feather * 33.3).toFixed(2);
+            const stopA = (50 - Number(fSpan)).toFixed(2);
+            const stopB = (50 + Number(fSpan)).toFixed(2);
+            const maskKey = `${phase}|${dir}|${stopA}|${stopB}|${r.vw}x${r.vh}`;
+            const maskW = r.vw * 3;
+            const maskH = r.vh * 3;
+            const maskSize = `${maskW}px ${maskH}px`;
+
+            if (maskKey !== lastMaskKey) {
+                lastMaskKey = maskKey;
+                const mask =
+                    phase === 'exit'
+                        ? `linear-gradient(${dir}, transparent ${stopA}%, #000 ${stopB}%)`
+                        : `linear-gradient(${dir}, #000 ${stopA}%, transparent ${stopB}%)`;
                 el.style.maskImage = mask;
                 el.style.webkitMaskImage = mask;
                 el.style.maskSize = maskSize;
                 el.style.webkitMaskSize = maskSize;
-                el.style.maskPosition = maskPos;
-                el.style.webkitMaskPosition = maskPos;
                 el.style.maskRepeat = 'no-repeat';
                 el.style.webkitMaskRepeat = 'no-repeat';
                 portals.forEach(pt => {
                     pt.style.opacity = '1';
                     pt.style.maskImage = mask;
                     pt.style.webkitMaskImage = mask;
+                    pt.style.maskSize = maskSize;
+                    pt.style.webkitMaskSize = maskSize;
+                    pt.style.maskRepeat = 'no-repeat';
+                    pt.style.webkitMaskRepeat = 'no-repeat';
                 });
             }
+
+            // Slide the 3x gradient box along the wipe angle vector (0 -> 1 sweeps across the viewport)
+            const front = phase === 'exit' ? -0.08 + 1.24 * p - offset : -0.08 + 1.24 * p + offset;
+            const shift = front - 0.5;
+            const rad = (angle * Math.PI) / 180;
+            const ux = Math.sin(rad);
+            const uy = -Math.cos(rad);
+            const posX = Math.round(-r.left - r.vw + ux * shift * r.vw);
+            const posY = Math.round(-r.top - r.vh + uy * shift * r.vh);
+            const maskPos = `${posX}px ${posY}px`;
+            el.style.maskPosition = maskPos;
+            el.style.webkitMaskPosition = maskPos;
+
+            const portalPos = `${Math.round(-r.vw + ux * shift * r.vw)}px ${Math.round(-r.vh + uy * shift * r.vh)}px`;
+            portals.forEach(pt => {
+                pt.style.maskPosition = portalPos;
+                pt.style.webkitMaskPosition = portalPos;
+            });
         };
 
         const renderTransitionFrame = (phase: 'exit' | 'enter', p: number, cfg: PageTransitionRuntimeConfig) => {
@@ -1190,6 +1283,7 @@ export default function PageTransition({ children }: { children: React.ReactNode
             el.classList.remove('pt-enter', 'pt-waiting');
             el.classList.add('pt-exit');
             paintMeltStyle('clear', 1, false);
+            captureElRect();
             renderTransitionFrame('exit', 0, ptCfg);
 
             setMeltStep(1);
@@ -1197,33 +1291,43 @@ export default function PageTransition({ children }: { children: React.ReactNode
             setScrubPct(0);
             syncScrubberDom(0);
 
-            let elapsed = 0;
-            let lastNow = 0;
+            const startNow = performance.now();
+            let exitCompleted = false;
+            const finishExit = () => {
+                if (exitCompleted) return;
+                exitCompleted = true;
+                cancelLoop();
+                cachedElRect = null;
+                const liveCfg = getPageTransitionConfig();
+                applyCardGlideStyle('exit', 1, liveCfg);
+                if (liveCfg.enableBurnMask) {
+                    applyDiagonalBurnMask('exit', 1, liveCfg);
+                }
+                burnRef.current?.clear();
+                setScrubPct(split);
+                window.dispatchEvent(new CustomEvent('page-transition-exit-done'));
+            };
 
             const tick = (now: number) => {
-                const dt = lastNow === 0 ? 0 : Math.min(now - lastNow, 28);
-                lastNow = now;
-                elapsed += dt;
+                if (exitCompleted) return;
+                const elapsed = Math.max(0, now - startNow);
                 const p = Math.min(1, elapsed / Math.max(1, dur));
                 const liveCfg = getPageTransitionConfig();
 
                 renderTransitionFrame('exit', p, liveCfg);
                 syncScrubberDom(Math.round(p * split));
+                window.dispatchEvent(
+                    new CustomEvent('page-transition-nav-progress', { detail: { progress: p * 0.55, phase: 'exit' } })
+                );
 
                 if (p < 1) {
                     animRafRef.current = requestAnimationFrame(tick);
                 } else {
-                    animRafRef.current = null;
-                    applyCardGlideStyle('exit', 1, liveCfg);
-                    if (liveCfg.enableBurnMask) {
-                        applyDiagonalBurnMask('exit', 1, liveCfg);
-                    }
-                    burnRef.current?.clear();
-                    setScrubPct(split);
-                    window.dispatchEvent(new CustomEvent('page-transition-exit-done'));
+                    finishExit();
                 }
             };
 
+            scheduleWatchdog(finishExit, dur + 200);
             animRafRef.current = requestAnimationFrame(tick);
         };
 
@@ -1248,6 +1352,9 @@ export default function PageTransition({ children }: { children: React.ReactNode
             setPhaseLabel('DECODING ASSETS');
             setScrubPct(split);
             syncScrubberDom(split);
+            window.dispatchEvent(
+                new CustomEvent('page-transition-nav-progress', { detail: { progress: 0.55, phase: 'waiting' } })
+            );
         };
 
         const handleEnter = (e: Event) => {
@@ -1286,6 +1393,7 @@ export default function PageTransition({ children }: { children: React.ReactNode
             if (useBurn) {
                 paintMeltStyle('clear', 1, false);
                 el.classList.remove('pt-exit', 'pt-waiting', 'pt-enter');
+                captureElRect();
                 renderTransitionFrame('enter', 0, ptCfg);
 
                 setMeltStep(3);
@@ -1293,35 +1401,50 @@ export default function PageTransition({ children }: { children: React.ReactNode
                 setScrubPct(split);
                 syncScrubberDom(split);
 
-                let elapsed = 0;
-                let lastNow = 0;
+                const startNow = performance.now();
+                let enterCompleted = false;
+                const finishEnter = () => {
+                    if (enterCompleted) return;
+                    enterCompleted = true;
+                    cancelLoop();
+                    cachedElRect = null;
+                    burnActiveRef.current = false;
+                    applyPageBurnMask(null);
+                    applyCardGlideStyle('clear', 1);
+                    burnRef.current?.clear();
+                    el.classList.remove('pt-exit', 'pt-waiting', 'pt-enter');
+                    setMeltStep(4);
+                    setPhaseLabel('READY');
+                    setScrubPct(100);
+                    syncScrubberDom(100);
+                    window.dispatchEvent(
+                        new CustomEvent('page-transition-nav-progress', { detail: { progress: 1, phase: 'done' } })
+                    );
+                    window.dispatchEvent(new CustomEvent('page-transition-enter-done'));
+                };
 
                 const tick = (now: number) => {
-                    const dt = lastNow === 0 ? 0 : Math.min(now - lastNow, 28);
-                    lastNow = now;
-                    elapsed += dt;
+                    if (enterCompleted) return;
+                    const elapsed = Math.max(0, now - startNow);
                     const p = Math.min(1, elapsed / Math.max(1, dur));
                     const liveCfg = getPageTransitionConfig();
 
                     renderTransitionFrame('enter', p, liveCfg);
                     syncScrubberDom(Math.round(split + p * (100 - split)));
+                    window.dispatchEvent(
+                        new CustomEvent('page-transition-nav-progress', {
+                            detail: { progress: 0.8 + p * 0.2, phase: 'enter' },
+                        })
+                    );
 
                     if (p < 1) {
                         animRafRef.current = requestAnimationFrame(tick);
                     } else {
-                        animRafRef.current = null;
-                        burnActiveRef.current = false;
-                        applyPageBurnMask(null);
-                        applyCardGlideStyle('clear', 1);
-                        burnRef.current?.clear();
-                        setMeltStep(4);
-                        setPhaseLabel('READY');
-                        setScrubPct(100);
-                        syncScrubberDom(100);
-                        window.dispatchEvent(new CustomEvent('page-transition-enter-done'));
+                        finishEnter();
                     }
                 };
 
+                scheduleWatchdog(finishEnter, dur + 250);
                 animRafRef.current = requestAnimationFrame(tick);
                 return;
             }
@@ -1454,12 +1577,33 @@ export default function PageTransition({ children }: { children: React.ReactNode
             syncLiveScrub(getPageTransitionConfig());
         });
 
+        const handleForceClear = () => {
+            cancelLoop();
+            stopScrubLoop();
+            cachedElRect = null;
+            burnActiveRef.current = false;
+            applyPageBurnMask(null);
+            applyCardGlideStyle('clear', 1);
+            burnRef.current?.clear();
+            paintMeltStyle('clear', 1, true);
+            el.classList.remove('pt-exit', 'pt-waiting', 'pt-enter');
+            setMeltStep(4);
+            setPhaseLabel('READY');
+            setScrubPct(100);
+            syncScrubberDom(100);
+            window.dispatchEvent(
+                new CustomEvent('page-transition-nav-progress', { detail: { progress: 1, phase: 'done' } })
+            );
+        };
+
         window.addEventListener('page-transition-exit', handleExit);
         window.addEventListener('page-transition-waiting', handleWaiting);
         window.addEventListener('page-transition-enter', handleEnter);
         window.addEventListener('page-transition-preloader-progress', handlePreloaderProgress);
+        window.addEventListener('page-transition-force-clear', handleForceClear);
 
         return () => {
+            clearWatchdog();
             cancelLoop();
             stopScrubLoop();
             unsubPtCfg();
@@ -1467,8 +1611,9 @@ export default function PageTransition({ children }: { children: React.ReactNode
             window.removeEventListener('page-transition-waiting', handleWaiting);
             window.removeEventListener('page-transition-enter', handleEnter);
             window.removeEventListener('page-transition-preloader-progress', handlePreloaderProgress);
+            window.removeEventListener('page-transition-force-clear', handleForceClear);
         };
-    }, [paintMeltStyle, syncScrubberDom]);
+    }, [paintMeltStyle, syncScrubberDom, clearWatchdog, scheduleWatchdog]);
 
     // Initial mount (registered AFTER event listeners above): hold .pt-wrap in .pt-waiting when
     // Preloader is active so it melts in at Step 5; on routes that skip Preloader (such as
@@ -1621,8 +1766,8 @@ export default function PageTransition({ children }: { children: React.ReactNode
                         <feTurbulence
                             ref={smokeTurbRef}
                             type="fractalNoise"
-                            baseFrequency="0.014 0.022"
-                            numOctaves={3}
+                            baseFrequency="0.018 0.028"
+                            numOctaves={2}
                             seed={7}
                             result="noise"
                         />

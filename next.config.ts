@@ -5,8 +5,8 @@ const nextConfig: NextConfig = {
     // Auto-convert uploads to WebP/AVIF and serve at the right size per device
     formats: ['image/avif', 'image/webp'],
 
-    // Quality 80 is the sweet spot — visually lossless, ~40% smaller than JPEG
-    qualities: [80],
+    // Quality 80 default, plus 75/90/95 for hero & catering illustrations
+    qualities: [75, 80, 90, 95],
 
     // Breakpoints to generate responsive srcsets for
     deviceSizes: [640, 750, 828, 1080, 1200, 1920],

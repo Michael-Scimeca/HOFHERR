@@ -20,7 +20,7 @@ export default function ClientProviders({
     session: Session | null;
 }) {
     return (
-        <SessionProvider session={session}>
+        <SessionProvider session={session} refetchOnWindowFocus={false}>
             {children}
         </SessionProvider>
     );

@@ -143,8 +143,23 @@ export default function Navbar() {
     const [avatarOverride, setAvatarOverride] = useState<string | null>(null);
 
     const navRef = useRef<HTMLElement>(null);
+    const magicLineRef = useRef<HTMLSpanElement>(null);
     const linkRefs = useRef<Map<string, HTMLAnchorElement>>(new Map());
+    const navProgressRef = useRef<{
+        active: boolean;
+        from: { left: number; width: number };
+        to: { left: number; width: number } | null;
+        lastProgress: number;
+        waitRafId: number | null;
+    }>({
+        active: false,
+        from: { left: 0, width: 0 },
+        to: null,
+        lastProgress: 0,
+        waitRafId: null,
+    });
     const [indicator, setIndicator] = useState<{ left: number; width: number } | null>(null);
+    const [isTrackingIndicator, setIsTrackingIndicator] = useState(false);
     const [showOwnerPortal, setShowOwnerPortal] = useState(false);
 
     // Listen for Shift + H to toggle Owner Portal, or DevNav mobile menu trigger
@@ -222,26 +237,145 @@ export default function Navbar() {
         return () => wide.removeEventListener('change', onChange);
     }, []);
 
-    // Active nav indicator
+    const measureNavHref = useCallback((href: string): { left: number; width: number } | null => {
+        const item = NAV_ITEMS.find((i) => href === i.href);
+        if (!item || !navRef.current) return null;
+        const el = linkRefs.current.get(item.label);
+        if (!el) return null;
+        const navRect = navRef.current.getBoundingClientRect();
+        const elRect = el.getBoundingClientRect();
+        const cs = window.getComputedStyle(el);
+        const padLeft = parseFloat(cs.paddingLeft) || 0;
+        const padRight = parseFloat(cs.paddingRight) || 0;
+        return {
+            left: elRect.left - navRect.left + padLeft,
+            width: Math.max(0, elRect.width - padLeft - padRight),
+        };
+    }, []);
+
+    // Active nav indicator (rests under current pathname when not mid-transition)
     useEffect(() => {
-        const activeItem = NAV_ITEMS.find((item) => pathname === item.href);
-        if (activeItem) {
-            const el = linkRefs.current.get(activeItem.label);
-            if (el && navRef.current) {
-                const navRect = navRef.current.getBoundingClientRect();
-                const elRect = el.getBoundingClientRect();
-                const cs = window.getComputedStyle(el);
-                const padLeft = parseFloat(cs.paddingLeft) || 0;
-                const padRight = parseFloat(cs.paddingRight) || 0;
-                setIndicator({
-                    left: elRect.left - navRect.left + padLeft,
-                    width: Math.max(0, elRect.width - padLeft - padRight),
-                });
+        if (navProgressRef.current.active) return;
+        setIndicator(measureNavHref(pathname));
+    }, [pathname, measureNavHref]);
+
+    // Drive the magicLine continuously as a live progress bar across exit -> waiting (route load) -> enter
+    useEffect(() => {
+        const stopWaitCreep = () => {
+            if (navProgressRef.current.waitRafId !== null) {
+                cancelAnimationFrame(navProgressRef.current.waitRafId);
+                navProgressRef.current.waitRafId = null;
             }
-        } else {
-            setIndicator(null);
-        }
-    }, [pathname]);
+        };
+
+        const paintAt = (pRaw: number) => {
+            const st = navProgressRef.current;
+            const p = Math.max(0, Math.min(1, pRaw));
+            st.lastProgress = p;
+            const line = magicLineRef.current;
+            if (!line) return;
+
+            // Phase 1 (0 -> 0.55 Exit): shrink & disappear under the old active link
+            if (p < 0.55) {
+                const outK = Math.min(1, p / 0.55);
+                const easeOut = 1 - Math.pow(1 - outK, 2);
+                const width = st.from.width * (1 - easeOut);
+                const left = st.from.left + (st.from.width - width) * 0.5;
+                const opacity = Math.max(0, 1 - easeOut);
+                line.style.setProperty('--magic-left', `${left.toFixed(2)}px`);
+                line.style.setProperty('--magic-width', `${Math.max(0, width).toFixed(2)}px`);
+                line.style.setProperty('--magic-opacity', opacity.toFixed(3));
+                return;
+            }
+
+            // Phase 2 (0.55 -> 1.0 Waiting + Enter): reappear & grow to 100% under the clicked destination link
+            if (st.to) {
+                const inK = Math.max(0, Math.min(1, (p - 0.55) / 0.45));
+                const easeIn = 1 - Math.pow(1 - inK, 2.2);
+                const width = st.to.width * easeIn;
+                const left = st.to.left + (st.to.width - width) * 0.5;
+                const opacity = Math.min(1, Math.pow(inK, 0.5));
+                line.style.setProperty('--magic-left', `${left.toFixed(2)}px`);
+                line.style.setProperty('--magic-width', `${Math.max(0, width).toFixed(2)}px`);
+                line.style.setProperty('--magic-opacity', opacity.toFixed(3));
+            } else {
+                line.style.setProperty('--magic-width', '0px');
+                line.style.setProperty('--magic-opacity', '0');
+            }
+        };
+
+        const onNavStart = (e: Event) => {
+            stopWaitCreep();
+            const dest = (e as CustomEvent<{ dest?: string }>).detail?.dest ?? '';
+            const fromRect = measureNavHref(window.location.pathname);
+            const toRect = measureNavHref(dest);
+            if (!fromRect && !toRect) {
+                navProgressRef.current.active = false;
+                return;
+            }
+            const startRect = fromRect ?? { left: (toRect?.left ?? 0) + (toRect?.width ?? 0) * 0.5, width: 0 };
+            navProgressRef.current.active = true;
+            navProgressRef.current.from = startRect;
+            navProgressRef.current.to = toRect;
+            navProgressRef.current.lastProgress = 0;
+            setIndicator(startRect);
+            setIsTrackingIndicator(true);
+            requestAnimationFrame(() => paintAt(0));
+        };
+
+        const onNavProgress = (e: Event) => {
+            const st = navProgressRef.current;
+            if (!st.active) return;
+            const detail = (e as CustomEvent<{ progress?: number; phase?: string }>).detail;
+            const phase = detail?.phase;
+            const progress = detail?.progress ?? 0;
+
+            if (phase === 'waiting') {
+                stopWaitCreep();
+                const waitStart = performance.now();
+                const startP = Math.max(st.lastProgress, 0.55);
+                const creep = (now: number) => {
+                    if (!navProgressRef.current.active) return;
+                    const dt = (now - waitStart) / 1000;
+                    // Smooth asymptotic creep from 0.55 -> 0.80 while waiting for new route to finish loading
+                    const crept = startP + (0.80 - startP) * (1 - Math.exp(-dt * 1.8));
+                    paintAt(crept);
+                    navProgressRef.current.waitRafId = requestAnimationFrame(creep);
+                };
+                navProgressRef.current.waitRafId = requestAnimationFrame(creep);
+                return;
+            }
+
+            stopWaitCreep();
+
+            if (phase === 'done' || progress >= 1) {
+                paintAt(1);
+                st.active = false;
+                setIsTrackingIndicator(false);
+                setIndicator(st.to);
+                return;
+            }
+
+            if (phase === 'enter') {
+                // Continue seamlessly from wherever waiting creep reached -> 1.0
+                const enterLocal = Math.max(0, Math.min(1, (progress - 0.8) / 0.2));
+                const base = Math.max(st.lastProgress, 0.55);
+                const mapped = base + (1 - base) * enterLocal;
+                paintAt(mapped);
+                return;
+            }
+
+            paintAt(progress);
+        };
+
+        window.addEventListener('page-transition-nav-start', onNavStart);
+        window.addEventListener('page-transition-nav-progress', onNavProgress);
+        return () => {
+            stopWaitCreep();
+            window.removeEventListener('page-transition-nav-start', onNavStart);
+            window.removeEventListener('page-transition-nav-progress', onNavProgress);
+        };
+    }, [measureNavHref]);
 
     const isActive = (path: string) =>
         path === '/admin' ? Boolean(pathname?.startsWith('/admin')) : pathname === path;
@@ -340,7 +474,8 @@ export default function Navbar() {
                 <nav className={styles.nav} ref={navRef}>
                     {indicator && (
                         <span
-                            className={`${styles.magicLine} ${styles.magicLineDynamic}`}
+                            ref={magicLineRef}
+                            className={`${styles.magicLine} ${styles.magicLineDynamic} ${isTrackingIndicator ? styles.magicLineTracking : ''}`}
                             style={
                                 {
                                     '--magic-left': `${indicator.left}px`,

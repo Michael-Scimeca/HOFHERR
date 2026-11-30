@@ -55,9 +55,15 @@ export const BurnTransitionOverlay = forwardRef<BurnOverlayHandle>(
                     setActive(true);
                 }
 
-                const dpr = Math.min(window.devicePixelRatio || 1, 2);
-                const glW = Math.max(320, Math.round(window.innerWidth * dpr));
-                const glH = Math.max(200, Math.round(window.innerHeight * dpr));
+                const isTouchOrSafari =
+                    navigator.maxTouchPoints > 1 ||
+                    /iPad|iPhone|iPod/i.test(navigator.userAgent) ||
+                    /^((?!chrome|android).)*safari/i.test(navigator.userAgent);
+                // Render organic smoke/fire at 960px max (640px touch/Safari) and let GPU bilinear-upscale (~75% less fragment load)
+                const maxW = isTouchOrSafari ? 640 : 960;
+                const scale = Math.min(1, maxW / Math.max(1, window.innerWidth));
+                const glW = Math.max(320, Math.round(window.innerWidth * scale));
+                const glH = Math.max(200, Math.round(window.innerHeight * scale));
 
                 if (canvas.width !== glW || canvas.height !== glH) {
                     canvas.width = glW;
