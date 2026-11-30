@@ -121,6 +121,7 @@ const SECTIONS: DevSection[] = [
         category: 'pages',
         links: [
             { href: '/launch-checklist', icon: '🚀', label: 'All Features & What’s Left' },
+            { href: '/costs', icon: '💵', label: 'Hosting & Operating Costs' },
             {
                 href: '/admin-dashboard/admin',
                 icon: '📊',

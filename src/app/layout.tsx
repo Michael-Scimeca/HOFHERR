@@ -101,6 +101,8 @@ export async function generateMetadata(): Promise<Metadata> {
       ? cmsSeo.seoKeywords
       : defaultKeywords;
 
+  const allowIndexing = process.env.NEXT_PUBLIC_ALLOW_INDEXING === "true";
+
   return {
     title,
     description,
@@ -110,17 +112,28 @@ export async function generateMetadata(): Promise<Metadata> {
     authors: [{ name: siteName, url: "https://hofherrmeatco.com" }],
     creator: siteName,
     publisher: siteName,
-    robots: {
-      index: true,
-      follow: true,
-      googleBot: {
-        index: true,
-        follow: true,
-        "max-video-preview": -1,
-        "max-image-preview": "large",
-        "max-snippet": -1,
-      },
-    },
+    robots: allowIndexing
+      ? {
+          index: true,
+          follow: true,
+          googleBot: {
+            index: true,
+            follow: true,
+            "max-video-preview": -1,
+            "max-image-preview": "large",
+            "max-snippet": -1,
+          },
+        }
+      : {
+          index: false,
+          follow: false,
+          nocache: true,
+          googleBot: {
+            index: false,
+            follow: false,
+            noimageindex: true,
+          },
+        },
     openGraph: {
       siteName,
       type: "website",

@@ -1,6 +1,20 @@
 import type { MetadataRoute } from 'next';
 
 export default function robots(): MetadataRoute.Robots {
+    // Keep search engines out while testing; set NEXT_PUBLIC_ALLOW_INDEXING=true at launch
+    const allowIndexing = process.env.NEXT_PUBLIC_ALLOW_INDEXING === 'true';
+
+    if (!allowIndexing) {
+        return {
+            rules: [
+                {
+                    userAgent: '*',
+                    disallow: '/',
+                },
+            ],
+        };
+    }
+
     return {
         rules: [
             {
@@ -23,6 +37,7 @@ export default function robots(): MetadataRoute.Robots {
                     '/fire-test',
                     '/order-tracker-test',
                     '/launch-checklist',
+                    '/costs',
                     '/google-preview',
                     '/pitch-deck',
                     '/sales-psychology',

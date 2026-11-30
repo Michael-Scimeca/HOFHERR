@@ -88,10 +88,13 @@ const nextConfig: NextConfig = {
 
   // Security & bfcache headers
   async headers() {
+    const allowIndexing = process.env.NEXT_PUBLIC_ALLOW_INDEXING === 'true';
+
     return [
       {
         source: '/(.*)',
         headers: [
+          ...(!allowIndexing ? [{ key: 'X-Robots-Tag', value: 'noindex, nofollow, noarchive' }] : []),
           { key: 'X-Content-Type-Options', value: 'nosniff' },
           { key: 'X-Frame-Options', value: 'SAMEORIGIN' },
           { key: 'Content-Security-Policy', value: "frame-ancestors 'self'" },

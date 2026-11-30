@@ -394,7 +394,7 @@ export default function CheckoutClient() {
     const [postalCodeInput, setPostalCodeInput] = useState('');
     const [selectedSlotValue, setSelectedSlotValue] = useState('');
     const [contactPref, setContactPref] = useState<'phone' | 'email'>('phone');
-    const [paymentMethod, setPaymentMethod] = useState<'stripe' | 'instore'>('stripe');
+    const [paymentMethod, setPaymentMethod] = useState<'stripe' | 'instore'>('instore');
     const [orderNote, setOrderNote] = useState('');
     const [pickupHandoff, setPickupHandoff] = useState<'counter' | 'curbside'>('counter');
     const [vehicleInfo, setVehicleInfo] = useState('');
@@ -1225,13 +1225,13 @@ export default function CheckoutClient() {
                             {/* Payment method */}
                             <div className={styles.section}>
                                 <div className={styles.payRow}>
+                                    <label className={`${styles.payBtn} ${paymentMethod === 'instore' ? styles.payBtnActive : ''}`}>
+                                        <input type="radio" name="paymentMethod" value="instore" checked={paymentMethod === 'instore'} onChange={() => setPaymentMethod('instore')} className={styles.hiddenRadio} />
+                                        🏪 Pay at Store (No Online Card Fee)
+                                    </label>
                                     <label className={`${styles.payBtn} ${paymentMethod === 'stripe' ? styles.payBtnActive : ''}`}>
                                         <input type="radio" name="paymentMethod" value="stripe" checked={paymentMethod === 'stripe'} onChange={() => setPaymentMethod('stripe')} className={styles.hiddenRadio} />
                                         💳 Pay Online (Card / Apple Pay / Google Pay)
-                                    </label>
-                                    <label className={`${styles.payBtn} ${paymentMethod === 'instore' ? styles.payBtnActive : ''}`}>
-                                        <input type="radio" name="paymentMethod" value="instore" checked={paymentMethod === 'instore'} onChange={() => setPaymentMethod('instore')} className={styles.hiddenRadio} />
-                                        🏪 Pay In-Store
                                     </label>
                                 </div>
                             </div>
@@ -1243,10 +1243,14 @@ export default function CheckoutClient() {
                                     <button type="button" className={styles.backBtn} onClick={() => setGuestProceeded(false)}>← Back</button>
                                 )}
                                 <button type="submit" className={styles.submitBtn} disabled={isPending || !pickupString}>
-                                    {isPending ? 'Processing…' : (paymentMethod === 'stripe' ? 'Continue to Express Payment' : 'Place Order')}
+                                    {isPending ? 'Processing…' : (paymentMethod === 'instore' ? 'Place Order — Pay at Store' : 'Continue to Online Payment')}
                                 </button>
                             </div>
-                            <p className={styles.secureNote}>🔒 Powered by Stripe · Apple Pay, Google Pay &amp; Link enabled · 256-bit SSL</p>
+                            <p className={styles.secureNote}>
+                                {paymentMethod === 'instore'
+                                    ? '🏪 Reserve now, pay at the counter when you pick up — $0 online card fees · weighed cuts priced accurately at the block'
+                                    : '🔒 Encrypted online checkout · Apple Pay, Google Pay & major cards accepted · 256-bit SSL'}
+                            </p>
                         </form>
                     )}
                 </div>
