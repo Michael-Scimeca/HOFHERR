@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { Suspense } from 'react';
 import type { Metadata } from 'next';
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
@@ -78,5 +78,9 @@ export default async function AdminDashboardUserPage({ params }: Props) {
         users: Array.isArray(users) ? users : [],
     };
 
-    return <AdminDashboardClient username={username} initialData={initialData} />;
+    return (
+        <Suspense fallback={<div className="route-loading" aria-busy="true" />}>
+            <AdminDashboardClient username={username} initialData={initialData} />
+        </Suspense>
+    );
 }

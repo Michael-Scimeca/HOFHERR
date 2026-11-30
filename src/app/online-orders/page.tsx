@@ -1,3 +1,4 @@
+import type { Metadata } from 'next';
 import { Suspense } from 'react';
 import { draftMode } from 'next/headers';
 import { getClient } from '@/sanity/client';
@@ -8,6 +9,12 @@ import { BUTCHER_SHOP_CATEGORIES } from './butcherCatalogData';
 import { toProductSlug } from './storefrontData';
 
 export const dynamic = 'force-dynamic';
+
+export const metadata: Metadata = {
+    title: 'Order Online | Hofherr Meat Co. — Butcher Shop & Winnetka Depot',
+    description:
+        'Order dry-aged prime steaks, custom butcher cuts, house sausages, and Winnetka Depot prepared foods online for pickup — pay at the counter with zero online card fees.',
+};
 
 const DESIGN_SYSTEM_ICONS: Record<string, string> = {
     specials: '/icons/onsale.svg',
