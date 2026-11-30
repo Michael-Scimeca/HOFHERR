@@ -364,8 +364,8 @@
 
 .filterPillsRow {
     display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 6px;
+    grid-template-columns: 1fr;
+    gap: 8px;
     width: 100%;
 }
 
@@ -376,8 +376,12 @@
     justify-content: center;
     width: 100%;
     min-width: 0;
-    padding: 7px 8px;
+    min-height: 44px;
+    padding: 10px 12px;
+    font-size: 0.75rem;
     text-align: center;
+    white-space: normal;
+    line-height: 1.2;
 }
 
 .searchRow {
@@ -397,15 +401,16 @@
 }
 
 .hideOosBtn {
-    padding: 6px 14px;
+    min-height: 44px;
+    padding: 10px 20px;
     border-radius: 999px;
     border: none;
     background: var(--red);
     color: #fff;
-    font-size: 9px;
+    font-size: 0.8125rem;
     font-weight: 800;
     font-family: inherit;
-    letter-spacing: 0.3px;
+    letter-spacing: 0.06em;
     cursor: pointer;
     white-space: nowrap;
     transition: background 0.15s, opacity 0.15s;
@@ -723,7 +728,7 @@
     max-width: calc(var(--max-w, 1400px) + var(--container-px) * 2);
     margin: 0 auto;
     padding: var(--space-6) var(--container-px) 96px;
-    gap: clamp(var(--space-4), 2.5vw, var(--space-10));
+    gap: 20px;
     align-items: start;
     position: relative;
     z-index: 105;
@@ -1344,7 +1349,7 @@
 .sidebar {
     position: sticky;
     top: 100px;
-    padding-top: 20px;
+    padding-top: 0;
     align-self: flex-start;
     display: flex;
     flex-direction: column;
@@ -4498,16 +4503,17 @@
 .favFilterBtn {
     display: inline-flex;
     align-items: center;
-    gap: 5px;
-    padding: 6px 14px;
+    gap: 6px;
+    min-height: 44px;
+    padding: 10px 20px;
     border-radius: 999px;
     border: none;
     background: #333;
     color: #fff;
-    font-size: 9px;
+    font-size: 0.8125rem;
     font-weight: 800;
     font-family: inherit;
-    letter-spacing: 0.3px;
+    letter-spacing: 0.06em;
     cursor: pointer;
     white-space: nowrap;
     transition: background 0.15s, opacity 0.15s;

@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { buildOrderConfirmationEmail, OrderConfirmationEmailPayload } from '@/lib/email-templates';
-import { buildOrderConfirmedSms, sendOrderSms } from '@/lib/sms';
+import { buildOrderConfirmedSmsLive, sendOrderSms } from '@/lib/sms';
 
 /**
  * Order Confirmation Email + SMS API
@@ -55,7 +55,7 @@ export async function POST(req: Request) {
         // 2. Send confirmation SMS (if phone provided)
         let smsSent = false;
         if (payload.contact?.phone) {
-            const smsBody = buildOrderConfirmedSms({
+            const smsBody = await buildOrderConfirmedSmsLive({
                 orderNumber: payload.orderNumber,
                 customerName: payload.contact.name,
                 storeId: payload.storeId,

@@ -58,12 +58,6 @@ export default {
             type: 'string',
         },
         {
-            name: 'couponCode',
-            title: 'Coupon Code Used',
-            type: 'string',
-            description: 'The promo code applied during checkout (if any)'
-        },
-        {
             name: 'createdAt',
             title: 'Created At',
             type: 'datetime',

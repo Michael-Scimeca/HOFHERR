@@ -6,6 +6,7 @@ import {
     buildVerifyEmail,
     buildPasswordResetEmail,
     buildOrderConfirmationEmail,
+    buildOrderReadyEmail,
     buildRestockFilledEmail,
     buildNewsletterWelcomeEmail,
 } from '@/lib/email-templates';
@@ -35,7 +36,6 @@ export default function TransactionalEmailsSection() {
             },
             storeId: 'butcher',
             tipAmount: 5,
-            coupon: { code: 'SPRING10', type: 'percent', value: 10 },
             baseUrl: 'https://hofherrmeatco.com',
         });
 
@@ -70,8 +70,26 @@ export default function TransactionalEmailsSection() {
                 html: orderEmail.html,
             },
             {
+                id: 'ready',
+                label: '05 · Order Ready for Pickup',
+                badge: 'PICKUP ALERT',
+                description: 'Sent automatically (alongside the Bird SMS) the moment staff mark an order Ready for Pickup.',
+                ...buildOrderReadyEmail({
+                    customerName: 'Sean Hofherr',
+                    orderNumber: 'A7F3BC21',
+                    storeId: 'butcher',
+                    isPaid: false,
+                    items: [
+                        { name: 'Bone-In Ribeye (16 oz)', qty: 2 },
+                        { name: 'Baby Back Ribs (Full Rack)', qty: 1 },
+                        { name: 'Hofherr Signature Burger Blend', qty: 3 },
+                    ],
+                    baseUrl: 'https://hofherrmeatco.com',
+                }),
+            },
+            {
                 id: 'restock',
-                label: '05 · Restock Alert Filled',
+                label: '06 · Restock Alert Filled',
                 badge: 'BACK IN STOCK',
                 description: 'Sent when an admin marks a customer’s requested cut back in stock.',
                 ...buildRestockFilledEmail({
@@ -84,7 +102,7 @@ export default function TransactionalEmailsSection() {
             },
             {
                 id: 'newsletter',
-                label: '06 · Newsletter Welcome',
+                label: '07 · Newsletter Welcome',
                 badge: 'BUTCHER DISPATCH',
                 description: 'Sent immediately when a visitor joins the weekly Butcher Dispatch.',
                 ...buildNewsletterWelcomeEmail(sampleEmail, 'Sean'),

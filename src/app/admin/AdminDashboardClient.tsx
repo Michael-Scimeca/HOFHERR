@@ -15,6 +15,7 @@ const loadPrintStudio = () => import('@/components/admin/print-studio/PrintStudi
 const loadProductIdentity = () => import('@/app/product-identity/ProductIdentityClient');
 const loadGoogleSeo = () => import('@/components/admin/GoogleSeoEditorPanel');
 const loadTransactionalEmails = () => import('@/components/admin/TransactionalEmailsSection');
+const loadSmsTemplates = () => import('@/components/admin/SmsTemplatesSection');
 
 const PrintStudioInline = dynamic(loadPrintStudio, {
     ssr: false,
@@ -36,6 +37,11 @@ const TransactionalEmailsInline = dynamic(loadTransactionalEmails, {
     loading: () => <div className={styles.tabPanelInner}>Loading Automated Transactional Emails…</div>,
 });
 
+const SmsTemplatesInline = dynamic(loadSmsTemplates, {
+    ssr: false,
+    loading: () => <div className={styles.tabPanelInner}>Loading Order Text Messages…</div>,
+});
+
 interface OrderItem {
     name: string;
     qty?: number;
@@ -54,7 +60,6 @@ interface Order {
     pickedUpAt?: string;
     items: OrderItem[];
     pickupTime?: string;
-    couponCode?: string;
     minutesBehind?: number;
     behindReason?: string;
     metadata?: {
@@ -320,7 +325,6 @@ const SEED_ADMIN_ORDERS: Order[] = [
         createdAt: '2026-11-06T18:30:00.000Z',
         pickedUpAt: new Date(Date.now() - 5 * 24 * 60 * 60 * 1000).toISOString(), // Picked up 5 days ago (Expired > 24h -> Archived to Inventory History)
         pickupTime: '4:00 PM',
-        couponCode: 'BUTCHER10',
         metadata: {
             store_id: 'butcher',
             customer_name: 'Hofherr Master Admin',
@@ -591,7 +595,7 @@ export default function AdminDashboard({
         }));
     };
     const searchParams = useSearchParams();
-    const [activeTab, setActiveTab] = useState<'orders' | 'users' | 'restocks' | 'subscribers' | 'emails' | 'print' | 'identity' | 'google'>('orders');
+    const [activeTab, setActiveTab] = useState<'orders' | 'users' | 'restocks' | 'subscribers' | 'emails' | 'sms' | 'print' | 'identity' | 'google'>('orders');
 
     useEffect(() => {
         const tabParam = searchParams.get('tab');
@@ -601,6 +605,7 @@ export default function AdminDashboard({
             tabParam === 'restocks' ||
             tabParam === 'subscribers' ||
             tabParam === 'emails' ||
+            tabParam === 'sms' ||
             tabParam === 'print' ||
             tabParam === 'identity' ||
             tabParam === 'google'
@@ -1768,7 +1773,16 @@ export default function AdminDashboard({
                         onFocus={() => { void loadTransactionalEmails(); }}
                         className={`${styles.headerBtn} ${activeTab === 'emails' ? styles.headerBtnGold : ''}`}
                     >
-                        ✉️ Emails (6)
+                        ✉️ Emails (7)
+                    </button>
+                    <button
+                        type="button"
+                        onClick={() => setActiveTab('sms')}
+                        onMouseEnter={() => { void loadSmsTemplates(); }}
+                        onFocus={() => { void loadSmsTemplates(); }}
+                        className={`${styles.headerBtn} ${activeTab === 'sms' ? styles.headerBtnGold : ''}`}
+                    >
+                        💬 SMS (2)
                     </button>
                     <button
                         type="button"
@@ -2172,6 +2186,10 @@ export default function AdminDashboard({
             ) : activeTab === 'emails' ? (
                 <div className={styles.tabPanelInner}>
                     <TransactionalEmailsInline />
+                </div>
+            ) : activeTab === 'sms' ? (
+                <div className={styles.tabPanelInner}>
+                    <SmsTemplatesInline />
                 </div>
             ) : activeTab === 'print' ? (
                 <PrintStudioInline embedded />

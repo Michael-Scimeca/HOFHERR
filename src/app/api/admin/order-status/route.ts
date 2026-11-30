@@ -3,7 +3,7 @@ import { adminClient } from '@/sanity/adminClient';
 import { auth } from '@/auth';
 import { sendEmail } from '@/lib/email';
 import { buildOrderReadyEmail } from '@/lib/email-templates';
-import { buildOrderReadySms, sendOrderSms } from '@/lib/sms';
+import { buildOrderReadySmsLive, sendOrderSms } from '@/lib/sms';
 
 interface OrderNotificationDoc {
     _id: string;
@@ -89,7 +89,7 @@ export async function POST(req: Request) {
             }
 
             if (customerPhone) {
-                const smsBody = buildOrderReadySms({
+                const smsBody = await buildOrderReadySmsLive({
                     orderNumber: existing.orderNumber,
                     customerName,
                     storeId,

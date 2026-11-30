@@ -42,7 +42,6 @@ export default async function AdminDashboardUserPage({ params }: Props) {
                     status,
                     createdAt,
                     pickupTime,
-                    couponCode,
                     metadata
                 }`
             )

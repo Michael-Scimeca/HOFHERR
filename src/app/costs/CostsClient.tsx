@@ -63,7 +63,6 @@ export default function CostsClient() {
     // Optional paid add-ons
     const [enableSms, setEnableSms] = useState(false);
     const [monthlyTexts, setMonthlyTexts] = useState(500);
-    const [enableAiChat, setEnableAiChat] = useState(false);
 
     // Core fixed monthly
     const domainMonthly = 1.5; // ~$18/yr domain renewal
@@ -74,9 +73,8 @@ export default function CostsClient() {
     // Optional add-on costs
     // Bird US SMS: $0.50 local number + $1.50/mo Low-Volume 10DLC + ~$0.0075/SMS (incl. US carrier fees)
     const smsCost = enableSms ? 0.5 + 1.5 + monthlyTexts * 0.0075 : 0;
-    const aiChatCost = enableAiChat ? 10 : 0; // ~$5–$15/mo typical API usage
 
-    const fixedMonthly = hostingCost + emailCost + cmsCost + domainMonthly + smsCost + aiChatCost;
+    const fixedMonthly = hostingCost + emailCost + cmsCost + domainMonthly + smsCost;
     const fixedAnnual = fixedMonthly * 12;
 
     // Online payment processing fees based on selected strategy
@@ -474,66 +472,34 @@ export default function CostsClient() {
                 </div>
             </section>
 
-            {/* Section 3: Optional Add-Ons (SMS, AI, Email, Maps) */}
-            <section id="optional-addons" aria-labelledby="optional-addons-heading" className="section">
+            {/* Section 3: Included Free Services */}
+            <section id="included-services" aria-labelledby="included-services-heading" className="section">
                 <div className="container">
                     <div className={styles.sectionInner}>
                         <div className={styles.sectionHeader}>
-                            <h2 id="optional-addons-heading" className={styles.sectionTitle}>
-                                3. Optional Features That Add Cost
+                            <h2 id="included-services-heading" className={styles.sectionTitle}>
+                                3. Included at $0/mo
                             </h2>
                             <p className={styles.sectionSub}>
-                                None of these are required to launch. Toggle any add-on below to include it in your monthly
-                                estimate above.
+                                Already built into the site and covered under generous free tiers for a two-location North Shore shop.
                             </p>
                         </div>
 
-                        <div className={styles.cardGridTwo}>
-                            {/* AI Assistant */}
-                            <article className={`${styles.card} ${enableAiChat ? styles.cardActive : ''}`}>
-                                <div className={styles.addonHeader}>
-                                    <div className={styles.cardTitleGroup}>
-                                        <h3 className={styles.cardTitle}>AI Butcher Concierge</h3>
-                                        <span className={styles.cardProvider}>Gemini / OpenAI API (~$10/mo)</span>
-                                    </div>
-                                    <Toggle
-                                        size="md"
-                                        checked={enableAiChat}
-                                        onChange={setEnableAiChat}
-                                        label="Include AI chat assistant"
-                                        hideLabel
-                                    />
+                        <article className={styles.card}>
+                            <div className={styles.cardTop}>
+                                <div className={styles.cardTitleGroup}>
+                                    <h3 className={styles.cardTitle}>Maps, Analytics, Auth &amp; Security</h3>
+                                    <span className={styles.cardProvider}>No monthly subscription required</span>
                                 </div>
-                                <p className={styles.cardDesc}>
-                                    Answers customer questions 24/7 about cooking temps, cut recommendations, catering headcounts,
-                                    and shop hours.
-                                </p>
-                                <ul className={styles.bulletList}>
-                                    <li className={styles.bulletItem}>Pay-as-you-go API tokens: <strong>~$5–$15/mo</strong> for local shop volume</li>
-                                    <li className={styles.bulletItem}>Zero monthly fee if you use static FAQ / rule-based replies</li>
-                                </ul>
-                            </article>
-
-                            {/* Free / Included Services */}
-                            <article className={styles.card}>
-                                <div className={styles.cardTop}>
-                                    <div className={styles.cardTitleGroup}>
-                                        <h3 className={styles.cardTitle}>Included at $0/mo</h3>
-                                        <span className={styles.cardProvider}>Maps, Analytics, Auth &amp; Security</span>
-                                    </div>
-                                    <span className={styles.cardPrice}>$0/mo</span>
-                                </div>
-                                <p className={styles.cardDesc}>
-                                    Already built in and covered under generous free tiers for a two-location North Shore shop:
-                                </p>
-                                <ul className={styles.bulletList}>
-                                    <li className={styles.bulletItem}><strong>Google Maps</strong>: $200/mo free credit (~28,000 map loads/mo) — swap to Hofherr&apos;s own Google Cloud API key before launch</li>
-                                    <li className={styles.bulletItem}><strong>Customer Accounts &amp; Admin Login</strong>: Built-in NextAuth ($0)</li>
-                                    <li className={styles.bulletItem}><strong>Google Analytics &amp; SEO</strong>: Free ($0)</li>
-                                    <li className={styles.bulletItem}><strong>SSL Certificates &amp; DDoS Protection</strong>: Included with Netlify ($0)</li>
-                                </ul>
-                            </article>
-                        </div>
+                                <span className={styles.cardPrice}>$0/mo</span>
+                            </div>
+                            <ul className={styles.bulletList}>
+                                <li className={styles.bulletItem}><strong>Google Maps</strong>: $200/mo free credit (~28,000 map loads/mo) — swap to Hofherr&apos;s own Google Cloud API key before launch</li>
+                                <li className={styles.bulletItem}><strong>Customer Accounts &amp; Admin Login</strong>: Built-in NextAuth ($0)</li>
+                                <li className={styles.bulletItem}><strong>Google Analytics &amp; SEO</strong>: Free ($0)</li>
+                                <li className={styles.bulletItem}><strong>SSL Certificates &amp; DDoS Protection</strong>: Included with Netlify ($0)</li>
+                            </ul>
+                        </article>
                     </div>
                 </div>
             </section>
@@ -598,14 +564,6 @@ export default function CostsClient() {
                                             <td>Bird ({monthlyTexts.toLocaleString()} SMS/mo)</td>
                                             <td>Local number ($0.50) + Low-Volume 10DLC ($1.50) + per-SMS usage</td>
                                             <td className={styles.mono}>{fmtMoney(smsCost)}</td>
-                                        </tr>
-                                    )}
-                                    {enableAiChat && (
-                                        <tr>
-                                            <td><strong>AI Butcher Concierge</strong></td>
-                                            <td>Gemini / OpenAI API</td>
-                                            <td>24/7 customer Q&amp;A, cooking &amp; catering help</td>
-                                            <td className={styles.mono}>{fmtMoney(aiChatCost)}</td>
                                         </tr>
                                     )}
                                     <tr className={styles.tableTotalRow}>

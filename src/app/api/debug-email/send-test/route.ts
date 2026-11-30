@@ -5,6 +5,7 @@ import {
     buildVerifyEmail,
     buildPasswordResetEmail,
     buildOrderConfirmationEmail,
+    buildOrderReadyEmail,
     buildRestockFilledEmail,
     buildNewsletterWelcomeEmail,
 } from '@/lib/email-templates';
@@ -28,7 +29,6 @@ function buildAllSampleTemplates(recipientEmail: string) {
         },
         storeId: 'butcher',
         tipAmount: 5,
-        coupon: { code: 'SPRING10', type: 'percent', value: 10 },
         baseUrl: 'https://hofherrmeatco.com',
     });
 
@@ -44,6 +44,18 @@ function buildAllSampleTemplates(recipientEmail: string) {
             `https://hofherrmeatco.com/reset-password?token=reset987xyz&email=${encodeURIComponent(recipientEmail)}`,
         ),
         order: { subject: orderEmail.subject, html: orderEmail.html, text: orderEmail.text },
+        ready: buildOrderReadyEmail({
+            customerName: 'Sean Hofherr',
+            orderNumber: 'A7F3BC21',
+            storeId: 'butcher',
+            isPaid: false,
+            items: [
+                { name: 'Bone-In Ribeye (16 oz)', qty: 2 },
+                { name: 'Baby Back Ribs (Full Rack)', qty: 1 },
+                { name: 'Hofherr Signature Burger Blend', qty: 3 },
+            ],
+            baseUrl: 'https://hofherrmeatco.com',
+        }),
         restock: buildRestockFilledEmail({
             customerName: 'Sean Hofherr',
             item: '45-Day Dry-Aged Bone-In Ribeye',

@@ -1,11 +1,10 @@
 import Stripe from 'stripe';
 import { NextResponse } from 'next/server';
 import { adminClient } from '@/sanity/adminClient';
-import { COUPON_BY_CODE_QUERY } from '@/sanity/queries';
 import { decrementStock } from '@/lib/decrementStock';
 import { sendEmail } from '@/lib/email';
 import { buildOrderConfirmationEmail } from '@/lib/email-templates';
-import { buildOrderConfirmedSms, sendOrderSms } from '@/lib/sms';
+import { buildOrderConfirmedSmsLive, sendOrderSms } from '@/lib/sms';
 
 // ── Server-side canonical product catalog ─────────────────────────────────────
 // Prices here are authoritative — client-submitted prices are IGNORED
@@ -71,7 +70,6 @@ export async function POST(req: Request) {
         const contact = body?.contact;
         const orderNote = sanitize(body?.orderNote, 500);
         const customerId = body?.customerId;
-        const coupon = body?.coupon;
         const giftCardCodeInput = sanitize(body?.giftCardCode, 40).toUpperCase();
         const storeId = sanitize(body?.storeId) || 'butcher'; // 'butcher' or 'depot'
         const paymentMethod = body?.paymentMethod || 'stripe';
@@ -143,40 +141,7 @@ export async function POST(req: Request) {
 
         // ── Totals & Tax Logic ───────────────────────────────────────────────
         const subtotalCents = items.reduce((s, i) => s + (parsePriceCents(i.price) || 0) * i.qty, 0);
-        let discountCents = 0;
-        let validatedCouponCode = '';
-
-        // Server-side coupon re-validation — never trust client-submitted discount values
-        if (coupon?.code) {
-            const validatedCoupon = await adminClient.fetch(COUPON_BY_CODE_QUERY, {
-                code: String(coupon.code).toUpperCase().trim(),
-            });
-
-            if (validatedCoupon && (!validatedCoupon.expiryDate || new Date(validatedCoupon.expiryDate) >= new Date())) {
-                validatedCouponCode = validatedCoupon.code;
-                if (validatedCoupon.discountType === 'percent') {
-                    discountCents = Math.floor(subtotalCents * (validatedCoupon.discountValue / 100));
-                } else if (validatedCoupon.discountType === 'fixed') {
-                    discountCents = Math.round(validatedCoupon.discountValue * 100);
-                }
-            }
-            // If coupon is invalid/expired, silently ignore — don't apply discount
-        }
-
-        if (discountCents > 0) {
-            lineItems.push({
-                price_data: {
-                    currency: 'usd',
-                    product_data: {
-                        name: `Discount (${validatedCouponCode})`,
-                    },
-                    unit_amount: -discountCents,
-                },
-                quantity: 1,
-            });
-        }
-        
-        const discountedSubtotal = Math.max(0, subtotalCents - discountCents);
+        const discountedSubtotal = subtotalCents;
         const TAX_RATE = 0.0225;
         const taxCents = Math.round(discountedSubtotal * TAX_RATE);
 
@@ -296,15 +261,16 @@ export async function POST(req: Request) {
                 }
             };
 
-            if (validatedCouponCode) {
-                orderDoc.couponCode = validatedCouponCode;
-            }
-
-            if (customerId) {
-                orderDoc.customer = {
-                    _type: 'reference',
-                    _ref: customerId,
-                };
+            if (customerId && typeof customerId === 'string') {
+                const existingCustomerId = await adminClient
+                    .fetch<string | null>(`*[_type == "customer" && _id == $id][0]._id`, { id: customerId })
+                    .catch(() => null);
+                if (existingCustomerId) {
+                    orderDoc.customer = {
+                        _type: 'reference',
+                        _ref: existingCustomerId,
+                    };
+                }
             }
 
             try {
@@ -339,7 +305,7 @@ export async function POST(req: Request) {
                 );
             }
             if (phone) {
-                const smsBody = buildOrderConfirmedSms({
+                const smsBody = await buildOrderConfirmedSmsLive({
                     orderNumber,
                     customerName: name,
                     storeId,
@@ -375,7 +341,6 @@ export async function POST(req: Request) {
         const session = await stripe.checkout.sessions.create({
             mode: 'payment',
             line_items: lineItems,
-            allow_promotion_codes: true,
             customer_email: email || undefined,
             // Stripe auto-emails a receipt to the customer after payment
             payment_intent_data: {
@@ -397,7 +362,6 @@ export async function POST(req: Request) {
                 pickup_time: pickup,
                 customer_id: customerId || '',
                 store_id: storeId,
-                coupon_code: validatedCouponCode || '',
                 tax_amount: (taxCents / 100).toFixed(2),
                 tip_amount: (tipAmount / 100).toFixed(2),
                 total_amount: (totalCents / 100).toFixed(2),

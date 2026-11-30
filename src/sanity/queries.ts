@@ -254,17 +254,6 @@ export const ORDER_HISTORY_QUERY = defineQuery(`
   }
 `);
 
-/** Fetch a coupon by code */
-export const COUPON_BY_CODE_QUERY = defineQuery(`
-  *[_type == "coupon" && code == $code && active == true][0] {
-    _id,
-    code,
-    discountType,
-    discountValue,
-    expiryDate
-  }
-`);
-
 /** Fetch upcoming catering events (confirmed + tentative, from today onward) */
 export const CATERING_EVENTS_QUERY = defineQuery(`
   *[_type == "cateringEvent" && status != "cancelled" && date >= $today] | order(date asc) {

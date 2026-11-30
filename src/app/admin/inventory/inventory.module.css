@@ -910,7 +910,7 @@
     backdrop-filter: blur(12px);
     -webkit-backdrop-filter: blur(12px);
     border: 1px solid rgba(var(--gold-rgb), 0.32);
-    border-radius: var(--radius);
+    border-radius: 0;
     box-shadow: var(--shadow-md);
 }
 
@@ -1126,19 +1126,20 @@
 }
 
 .categoryGroup {
-    border: 1px solid var(--border);
-    border-radius: var(--radius);
-    background: var(--bg-3);
+    border: none;
+    border-radius: 0;
+    background: transparent;
+    padding: 0;
     overflow: hidden;
-    box-shadow: var(--shadow-sm);
+    box-shadow: none;
 }
 
 .categoryGroupButcher {
-    border-color: rgba(var(--red-rgb), 0.32);
+    border-color: transparent;
 }
 
 .categoryGroupDepot {
-    border-color: rgba(37, 99, 235, 0.38);
+    border-color: transparent;
 }
 
 .categoryHeader {
@@ -1147,22 +1148,19 @@
     justify-content: space-between;
     gap: var(--space-4);
     flex-wrap: wrap;
-    padding: var(--space-4) var(--space-6);
-    border-bottom: 1px solid var(--border);
+    padding: 0;
+    border-bottom: none;
+    background: transparent;
 }
 
 .categoryHeaderButcher {
-    background:
-        radial-gradient(ellipse at 0% 50%, rgba(var(--red-rgb), 0.18) 0%, transparent 65%),
-        var(--bg-4);
-    border-bottom-color: rgba(var(--red-rgb), 0.38);
+    background: transparent;
+    border-bottom-color: transparent;
 }
 
 .categoryHeaderDepot {
-    background:
-        radial-gradient(ellipse at 0% 50%, rgba(37, 99, 235, 0.22) 0%, transparent 65%),
-        var(--bg-4);
-    border-bottom-color: rgba(59, 130, 246, 0.42);
+    background: transparent;
+    border-bottom-color: transparent;
 }
 
 .categoryTitleGroup {
@@ -1310,7 +1308,7 @@
     overflow: auto;
     max-inline-size: 100%;
     container-type: inline-size;
-    background: rgba(0, 0, 0, 0.55);
+    background: transparent;
 }
 
 .tableRegion:focus-visible {

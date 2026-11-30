@@ -1166,12 +1166,6 @@ export default function CustomOrdersPage({
     const [forgotEmail, setForgotEmail] = useState('');
     const [forgotSuccess, setForgotSuccess] = useState(false);
 
-    // ── Coupon States ────────────────────────────────────────────────────────
-    const [couponCode, setCouponCode] = useState('');
-    const [appliedCoupon, setAppliedCoupon] = useState<{ code: string, type: 'percent' | 'fixed', value: number } | null>(null);
-    const [couponError, setCouponError] = useState('');
-    const [couponLoading, setCouponLoading] = useState(false);
-
     const getAvailablePickupDates = useCallback(() => {
         const dates = [];
         const now = new Date();
@@ -1488,37 +1482,6 @@ export default function CustomOrdersPage({
     const handleLogout = async () => {
         await signOut({ redirect: false });
         setForm({ name: '', phone: '', email: '', pickup: '' });
-    };
-
-    const handleApplyCoupon = async () => {
-        if (!couponCode.trim()) return;
-        setCouponError('');
-        setCouponLoading(true);
-        try {
-            const res = await fetch('/api/coupons/validate', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ code: couponCode }),
-            });
-            const data = await res.json();
-            if (!res.ok) throw new Error(data.error || 'Invalid coupon');
-
-            setAppliedCoupon({
-                code: couponCode.toUpperCase(),
-                type: data.discountType,
-                value: data.discountValue
-            });
-            setCouponCode('');
-        } catch (err: any) {
-            setCouponError(err.message);
-        } finally {
-            setCouponLoading(false);
-        }
-    };
-
-    const removeCoupon = () => {
-        setAppliedCoupon(null);
-        setCouponError('');
     };
 
     // ── Custom scrollbar state ──────────────────────────────────────────────
@@ -1885,7 +1848,6 @@ export default function CustomOrdersPage({
                         contact: form,
                         orderNote,
                         customerId: user?.id,
-                        coupon: appliedCoupon,
                         storeId: activeStore,
                         paymentMethod,
                         tipAmount: tipAmount,
@@ -1926,7 +1888,6 @@ export default function CustomOrdersPage({
                             orderNote,
                             storeId: activeStore,
                             tipAmount,
-                            coupon: appliedCoupon,
                         }),
                     });
                 } catch { /* non-blocking */ }
@@ -2277,9 +2238,6 @@ export default function CustomOrdersPage({
                                         <span className={styles.searchGhostHidden}>{searchQuery}</span>{suggestions[0].slice(searchQuery.length)}
                                     </span>
                                 )}
-                                {!searchQuery && !searchFocused && (
-                                    <span className={styles.searchKbd}>⌘K</span>
-                                )}
                                 {searchQuery && (
                                     <>
                                         <span className={styles.searchCount}>{totalResults}</span>
@@ -2352,13 +2310,14 @@ export default function CustomOrdersPage({
                                 <button
                                     className={`${styles.hideOosBtn} ${hideOutOfStock ? styles.hideOosBtnActive : ''}`}
                                     onClick={() => setHideOutOfStock(h => !h)}
+                                    aria-pressed={hideOutOfStock}
                                     type="button"
                                 >
                                     <span className={styles.favDesktopText}>
-                                        {hideOutOfStock ? `SHOW ALL (${hiddenCount})` : '✓ IN STOCK ONLY'}
+                                        {hideOutOfStock ? `✓ IN STOCK ONLY · SHOW ALL (${hiddenCount})` : 'ONLY SHOW IN STOCK'}
                                     </span>
                                     <span className={styles.favMobileText}>
-                                        {hideOutOfStock ? `ALL (${hiddenCount})` : 'IN STOCK'}
+                                        {hideOutOfStock ? `✓ SHOW ALL (${hiddenCount})` : 'ONLY IN STOCK'}
                                     </span>
                                 </button>
                             </div>

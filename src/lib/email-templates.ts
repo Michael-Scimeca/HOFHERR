@@ -350,7 +350,6 @@ export interface OrderConfirmationEmailPayload {
     orderNote?: string;
     storeId: string;
     tipAmount?: number;
-    coupon?: { code: string; type: 'percent' | 'fixed'; value: number } | null;
     baseUrl?: string;
 }
 
@@ -360,7 +359,7 @@ export function buildOrderConfirmationEmail(payload: OrderConfirmationEmailPaylo
     text: string;
     cutPieces: OrderCutPiece[];
 } {
-    const { items, contact, orderNote, storeId, tipAmount, coupon } = payload;
+    const { items, contact, orderNote, storeId, tipAmount } = payload;
     const baseUrl = payload.baseUrl !== undefined ? payload.baseUrl : '';
     const storeName = storeId === 'depot' ? 'The Depot (Winnetka)' : 'The Butcher Shop (Northfield)';
     const storeAddr = storeId === 'depot' ? '754 Elm St, Winnetka, IL' : '300 Happ Rd, Northfield, IL';
@@ -371,14 +370,9 @@ export function buildOrderConfirmationEmail(payload: OrderConfirmationEmailPaylo
             .toUpperCase();
 
     const subtotal = items.reduce((s, i) => s + parsePriceValue(i.price) * i.qty, 0);
-    let discountAmt = 0;
-    if (coupon) {
-        discountAmt = coupon.type === 'percent' ? subtotal * (coupon.value / 100) : coupon.value;
-    }
-    const afterDiscount = Math.max(0, subtotal - discountAmt);
-    const tax = afterDiscount * 0.0225;
+    const tax = subtotal * 0.0225;
     const tip = tipAmount || 0;
-    const total = afterDiscount + tax + tip;
+    const total = subtotal + tax + tip;
 
     const cutPieces = resolveOrderCutPieces(items);
 
@@ -466,7 +460,6 @@ export function buildOrderConfirmationEmail(payload: OrderConfirmationEmailPaylo
                                 <td style="padding:4px 0;font-size:13px;color:#999289;">Subtotal</td>
                                 <td style="padding:4px 0;font-size:13px;color:#ffffff;text-align:right;">$${subtotal.toFixed(2)}</td>
                             </tr>
-                            ${discountAmt > 0 && coupon ? `<tr><td style="padding:4px 0;font-size:13px;color:#16a34a;">Discount (${safeEsc(coupon.code)})</td><td style="padding:4px 0;font-size:13px;color:#16a34a;text-align:right;">-$${discountAmt.toFixed(2)}</td></tr>` : ''}
                             <tr>
                                 <td style="padding:4px 0;font-size:13px;color:#999289;">Estimated Tax (2.25%)</td>
                                 <td style="padding:4px 0;font-size:13px;color:#ffffff;text-align:right;">$${tax.toFixed(2)}</td>
@@ -502,7 +495,6 @@ export function buildOrderConfirmationEmail(payload: OrderConfirmationEmailPaylo
         ...items.map((i) => `• ${i.name} ×${i.qty} — ${i.price}${i.note ? ` (${i.note})` : ''}`),
         ``,
         `Subtotal: $${subtotal.toFixed(2)}`,
-        ...(discountAmt > 0 && coupon ? [`Discount (${coupon.code}): -$${discountAmt.toFixed(2)}`] : []),
         `Tax (2.25%): $${tax.toFixed(2)}`,
         ...(tip > 0 ? [`Tip: $${tip.toFixed(2)}`] : []),
         `Estimated Total: $${total.toFixed(2)}`,

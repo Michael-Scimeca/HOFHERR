@@ -664,7 +664,6 @@ export default function CheckoutClient() {
                         contact: contactPayload,
                         orderNote,
                         customerId: sessionUser?.id,
-                        coupon: null,
                         giftCardCode: appliedGiftCard?.code ?? null,
                         storeId: activeStore,
                         paymentMethod,

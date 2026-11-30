@@ -1,10 +1,13 @@
 import { Suspense } from 'react';
 import { draftMode } from 'next/headers';
 import { getClient } from '@/sanity/client';
+import { adminClient } from '@/sanity/adminClient';
 import { CATEGORIES_QUERY } from '@/sanity/queries';
 import CustomOrdersPage from './OnlineOrdersClient';
 import { BUTCHER_SHOP_CATEGORIES } from './butcherCatalogData';
 import { toProductSlug } from './storefrontData';
+
+export const dynamic = 'force-dynamic';
 
 const DESIGN_SYSTEM_ICONS: Record<string, string> = {
     specials: '/icons/onsale.svg',
@@ -45,38 +48,27 @@ function applyDesignSystemIcons<T extends { id?: string; icon?: string }>(catego
 
 export default async function OnlineOrdersPage() {
     const { isEnabled: preview } = await draftMode();
-    const sanityClient = getClient(preview);
+    const sanityClient = preview ? getClient(true) : adminClient;
 
     let sanityButcher = [];
     let sanityDepot = [];
 
     try {
         [sanityButcher, sanityDepot] = await Promise.all([
-            sanityClient.fetch(CATEGORIES_QUERY, { store: 'butcher' }, preview ? { cache: 'no-store' } : { next: { revalidate: 60, tags: ['categories'] } }),
-            sanityClient.fetch(CATEGORIES_QUERY, { store: 'depot' }, preview ? { cache: 'no-store' } : { next: { revalidate: 60, tags: ['categories'] } }),
+            sanityClient.fetch(CATEGORIES_QUERY, { store: 'butcher' }, { cache: 'no-store' }),
+            sanityClient.fetch(CATEGORIES_QUERY, { store: 'depot' }, { cache: 'no-store' }),
         ]);
     } catch (e) {
         console.warn('Sanity fetch failed, using fallback data:', e);
     }
 
-    // Preserve any product images already uploaded in Sanity while keeping the
-    // freshly synced live catalog from hofherrmeatco.com/order/hofherr-meat-co authoritative.
-    const sanityImageByName = new Map<string, string>();
-    for (const cat of Array.isArray(sanityButcher) ? sanityButcher : []) {
-        for (const item of cat?.items ?? []) {
-            if (item?.name && item?.image) {
-                sanityImageByName.set(String(item.name).trim().toLowerCase(), String(item.image));
-            }
-        }
-    }
-
-    const syncedButcher = BUTCHER_SHOP_CATEGORIES.map((cat) => ({
-        ...cat,
-        items: cat.items.map((item) => {
-            const matchedImage = sanityImageByName.get(item.name.trim().toLowerCase());
-            return matchedImage ? { ...item, image: matchedImage } : item;
-        }),
-    }));
+    // Use live Sanity categories & products for Northfield Butcher so /admin/inventory
+    // (stock, prices, salePrice, Visible/Featured/New flags) stays 100% in sync with /online-orders.
+    // Fall back to static BUTCHER_SHOP_CATEGORIES only if Sanity is unreachable/empty.
+    const syncedButcher =
+        Array.isArray(sanityButcher) && sanityButcher.length > 0
+            ? sanityButcher
+            : BUTCHER_SHOP_CATEGORIES;
 
     const allCategories = [...syncedButcher, ...(Array.isArray(sanityDepot) ? sanityDepot : [])];
     const productSchemaItems = allCategories.flatMap((cat: { items?: { name?: string; price?: string; desc?: string; image?: string; stockStatus?: string }[] }) =>
@@ -94,7 +86,7 @@ export default async function OnlineOrdersPage() {
                     priceCurrency: 'USD',
                     ...(priceMatch ? { price: priceMatch[1] } : {}),
                     availability:
-                        item.stockStatus === 'out_of_stock'
+                        item.stockStatus === 'out-of-stock' || item.stockStatus === 'out_of_stock'
                             ? 'https://schema.org/OutOfStock'
                             : 'https://schema.org/InStock',
                 },

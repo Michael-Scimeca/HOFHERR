@@ -15,7 +15,6 @@ import { signatureProductType } from './signatureProduct';
 import { legalPageType } from './legalPage';
 import customer from './customer';
 import order from './order';
-import coupon from './coupon';
 import { cateringEventType } from './cateringEvent';
 import { cateringCalendarPricingType } from './cateringCalendarPricing';
 import { cateringLeadType } from './cateringLead';
@@ -51,7 +50,6 @@ export const schemaTypes = [
     // Authentication & E-commerce
     customer,
     order,
-    coupon,
     // Catering Calendar
     cateringEventType,
     cateringCalendarPricingType,

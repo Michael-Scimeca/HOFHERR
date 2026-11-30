@@ -30,7 +30,6 @@ export async function GET() {
                 status,
                 createdAt,
                 pickupTime,
-                couponCode,
                 metadata
             }`),
             adminClient.fetch(`*[_type == "category"]`),

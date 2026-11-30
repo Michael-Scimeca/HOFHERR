@@ -1,9 +1,25 @@
+import { adminClient } from '@/sanity/adminClient';
+
 export interface SmsSendResult {
     success: boolean;
     provider: 'bird' | 'dry-run';
     messageId?: string;
     error?: string;
 }
+
+export interface SmsTemplates {
+    orderConfirmed: string;
+    orderReady: string;
+}
+
+export const DEFAULT_SMS_TEMPLATES: SmsTemplates = {
+    orderConfirmed:
+        "Hofherr Meat Co.: Thanks, {name}! Order {orderNumber} is confirmed for {storeName} ({storeAddress}). Pickup: {pickupTime}. Est. total: {total} ({paymentNote}). We'll text you the moment it's wrapped & ready! Questions? (847) 441-6328",
+    orderReady:
+        'Hofherr Meat Co.: Hey {name}, your order {orderNumber} is wrapped & READY for pickup at {storeName} ({storeAddress})! {paymentNote} Questions? (847) 441-6328',
+};
+
+export const SMS_TEMPLATE_DOC_ID = 'smsTemplates';
 
 /** Normalize a US phone number to E.164 (+1XXXXXXXXXX). Returns null if invalid. */
 export function normalizeUsPhone(raw: string | undefined | null): string | null {
@@ -13,6 +29,30 @@ export function normalizeUsPhone(raw: string | undefined | null): string | null 
     if (digits.length === 11 && digits.startsWith('1')) return `+${digits}`;
     if (raw.trim().startsWith('+') && digits.length >= 10) return `+${digits}`;
     return null;
+}
+
+/** Load custom SMS templates from Sanity (falls back to defaults if not set). */
+export async function getSavedSmsTemplates(): Promise<SmsTemplates> {
+    try {
+        const doc = await adminClient.fetch<{ orderConfirmed?: string; orderReady?: string } | null>(
+            `*[_id == $id][0]{ orderConfirmed, orderReady }`,
+            { id: SMS_TEMPLATE_DOC_ID }
+        );
+        return {
+            orderConfirmed: doc?.orderConfirmed?.trim() || DEFAULT_SMS_TEMPLATES.orderConfirmed,
+            orderReady: doc?.orderReady?.trim() || DEFAULT_SMS_TEMPLATES.orderReady,
+        };
+    } catch {
+        return { ...DEFAULT_SMS_TEMPLATES };
+    }
+}
+
+/** Replace {placeholder} tokens in an SMS template cleanly. */
+export function renderSmsTemplate(template: string, vars: Record<string, string>): string {
+    return template
+        .replace(/\{(\w+)\}/g, (_, key: string) => vars[key] ?? '')
+        .replace(/\s{2,}/g, ' ')
+        .trim();
 }
 
 /**
@@ -85,42 +125,70 @@ function getStoreLabel(storeId?: string): { name: string; address: string } {
     return { name: 'The Butcher Shop', address: '300 Happ Rd, Northfield' };
 }
 
-export function buildOrderConfirmedSms(params: {
+export function buildOrderConfirmedSms(
+    params: {
+        orderNumber?: string;
+        customerName?: string;
+        storeId?: string;
+        pickupTime?: string;
+        totalFormatted?: string;
+        payAtStore?: boolean;
+    },
+    template: string = DEFAULT_SMS_TEMPLATES.orderConfirmed
+): string {
+    const first = params.customerName?.trim().split(/\s+/)[0] || 'Neighbor';
+    const store = getStoreLabel(params.storeId);
+    return renderSmsTemplate(template, {
+        name: first,
+        orderNumber: params.orderNumber ? `#${params.orderNumber}` : '',
+        storeName: store.name,
+        storeAddress: store.address,
+        pickupTime: params.pickupTime || 'your selected pickup window',
+        total: params.totalFormatted || 'confirmed at counter',
+        paymentNote: params.payAtStore ? 'Pay at pickup' : 'Paid online',
+    });
+}
+
+export function buildOrderReadySms(
+    params: {
+        orderNumber?: string;
+        customerName?: string;
+        storeId?: string;
+        isPaid?: boolean;
+    },
+    template: string = DEFAULT_SMS_TEMPLATES.orderReady
+): string {
+    const first = params.customerName?.trim().split(/\s+/)[0] || 'Neighbor';
+    const store = getStoreLabel(params.storeId);
+    return renderSmsTemplate(template, {
+        name: first,
+        orderNumber: params.orderNumber ? `#${params.orderNumber}` : '',
+        storeName: store.name,
+        storeAddress: store.address,
+        paymentNote: params.isPaid
+            ? 'Already paid — head straight to the pickup counter.'
+            : 'Pay at the counter when you pick up.',
+    });
+}
+
+export async function buildOrderConfirmedSmsLive(params: {
     orderNumber?: string;
     customerName?: string;
     storeId?: string;
     pickupTime?: string;
     totalFormatted?: string;
     payAtStore?: boolean;
-}): string {
-    const first = params.customerName?.trim().split(/\s+/)[0];
-    const store = getStoreLabel(params.storeId);
-    const num = params.orderNumber ? ` #${params.orderNumber}` : '';
-    const pickup = params.pickupTime ? ` Pickup: ${params.pickupTime}.` : '';
-    const total = params.totalFormatted ? ` Est. total: ${params.totalFormatted}` : '';
-    const payNote = params.payAtStore ? ' (Pay at pickup).' : '.';
-
-    return [
-        `Hofherr Meat Co.: Thanks${first ? `, ${first}` : ''}! Order${num} is confirmed for ${store.name} (${store.address}).`,
-        `${pickup}${total}${total ? payNote : ''}`.trim(),
-        `We'll text you the moment it's wrapped & ready! Questions? (847) 441-6328`,
-    ]
-        .filter(Boolean)
-        .join(' ');
+}): Promise<string> {
+    const templates = await getSavedSmsTemplates();
+    return buildOrderConfirmedSms(params, templates.orderConfirmed);
 }
 
-export function buildOrderReadySms(params: {
+export async function buildOrderReadySmsLive(params: {
     orderNumber?: string;
     customerName?: string;
     storeId?: string;
     isPaid?: boolean;
-}): string {
-    const first = params.customerName?.trim().split(/\s+/)[0];
-    const store = getStoreLabel(params.storeId);
-    const num = params.orderNumber ? ` #${params.orderNumber}` : '';
-    const payLine = params.isPaid
-        ? 'Already paid — head straight to the pickup counter.'
-        : 'Pay at the counter when you pick up.';
-
-    return `Hofherr Meat Co.: Hey${first ? ` ${first}` : ''}, your order${num} is wrapped & READY for pickup at ${store.name} (${store.address})! ${payLine} Questions? (847) 441-6328`;
+}): Promise<string> {
+    const templates = await getSavedSmsTemplates();
+    return buildOrderReadySms(params, templates.orderReady);
 }

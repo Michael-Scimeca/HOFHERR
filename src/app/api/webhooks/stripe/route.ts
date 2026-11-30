@@ -186,7 +186,6 @@ async function saveOrderToSanity(session: Stripe.Checkout.Session) {
         items: items,
         stripeSessionId: session.id,
         createdAt: new Date().toISOString(),
-        couponCode: metadata.coupon_code || null,
     };
 
     if (customerId) {

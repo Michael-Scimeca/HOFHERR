@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { revalidatePath } from 'next/cache';
 import { adminClient } from '@/sanity/adminClient';
 import { auth } from '@/auth';
 import { sendCustomerRestockFilledEmail } from '@/app/api/restock-request/route';
@@ -309,6 +310,8 @@ export async function PATCH(req: Request) {
             }
         }
 
+        revalidatePath('/online-orders');
+
         return NextResponse.json({
             ok: true,
             productId,
@@ -360,6 +363,7 @@ export async function POST(req: Request) {
             transaction.patch(product._id, (p: any) => p.set(patch));
         }
         await transaction.commit();
+        revalidatePath('/online-orders');
 
         return NextResponse.json({
             ok: true,
@@ -419,6 +423,7 @@ export async function PUT(req: Request) {
         }
 
         const created = await adminClient.create(doc);
+        revalidatePath('/online-orders');
 
         return NextResponse.json({
             ok: true,
@@ -459,6 +464,7 @@ export async function DELETE(req: Request) {
         }
 
         await adminClient.delete(productId);
+        revalidatePath('/online-orders');
 
         return NextResponse.json({ ok: true, deleted: productId });
     } catch (error) {
