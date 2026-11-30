@@ -81,19 +81,30 @@ export default function CostsClient() {
 
     // Online payment processing fees based on selected strategy
     const grossMonthlySales = monthlyOrders * avgOrderValue;
-    const paymentFeesMonthly = (() => {
-        if (monthlyOrders <= 0) return 0;
+    const paymentFeePerOrder = (() => {
         switch (paymentMode) {
             case 'pay-at-pickup':
             case 'helcim-fee-saver':
                 return 0;
             case 'helcim':
             default:
-                return grossMonthlySales * 0.0227 + monthlyOrders * 0.25;
+                return avgOrderValue * 0.0227 + 0.25;
         }
     })();
+    const paymentFeesMonthly = monthlyOrders > 0 ? monthlyOrders * paymentFeePerOrder : 0;
     const effectiveFeePct = grossMonthlySales > 0 ? (paymentFeesMonthly / grossMonthlySales) * 100 : 0;
     const netMonthlyRevenue = grossMonthlySales - paymentFeesMonthly;
+
+    // Exact variable cost per single order: 2 emails (Confirmed + Ready) + 2 texts (Confirmed + Ready) + 1 online payment
+    const emailPerOrder = emailTier === 'free' ? 0 : emailTier === 'pro' ? (20 / 50000) * 2 : (90 / 100000) * 2;
+    const smsPerOrder = enableSms ? 2 * 0.0075 : 0; // 2 Bird SMS = $0.015/order
+    const totalPerOrder = emailPerOrder + smsPerOrder + paymentFeePerOrder;
+    const fmtPerOrder = (n: number) =>
+        n === 0
+            ? '$0'
+            : n < 0.1
+              ? `$${n.toFixed(3)}`
+              : n.toLocaleString('en-US', { style: 'currency', currency: 'USD', minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
     return (
         <main className={styles.page}>
@@ -113,28 +124,30 @@ export default function CostsClient() {
 
                     <div className={styles.summaryStrip} aria-label="Estimated operating cost summary">
                         <div className={`${styles.summaryStat} ${styles.summaryStatHighlight}`}>
-                            <span className={styles.statLabel}>Fixed Monthly Software</span>
+                            <span className={styles.statLabel}>Fixed Cost · Monthly</span>
                             <span className={`${styles.statValue} ${styles.statValueGold}`}>{fmtMoney(fixedMonthly)}/mo</span>
-                            <span className={styles.statSub}>Hosting, email, CMS &amp; selected add-ons</span>
+                            <span className={styles.statSub}>Flat monthly bill · Hosting, email, CMS &amp; add-ons</span>
                         </div>
                         <div className={styles.summaryStat}>
-                            <span className={styles.statLabel}>Fixed Annual Total</span>
+                            <span className={styles.statLabel}>Fixed Cost · Yearly</span>
                             <span className={styles.statValue}>{fmtMoney(fixedAnnual)}/yr</span>
-                            <span className={styles.statSub}>Predictable flat infrastructure cost</span>
+                            <span className={styles.statSub}>Predictable annual software cost (before order fees)</span>
                         </div>
                         <div className={styles.summaryStat}>
                             <span className={styles.statLabel}>
-                                Online Payment Fees ({fmtMoney(grossMonthlySales)}/mo)
+                                Based on Orders ({fmtMoney(grossMonthlySales)}/mo)
                             </span>
                             <span className={styles.statValue}>{fmtMoney(paymentFeesMonthly)}/mo</span>
                             <span className={styles.statSub}>
-                                {PAYMENT_MODES[paymentMode].shortRate}
+                                Only charged on real online sales · {PAYMENT_MODES[paymentMode].shortRate}
                             </span>
                         </div>
                         <div className={styles.summaryStat}>
-                            <span className={styles.statLabel}>Lean Launch Minimum</span>
-                            <span className={styles.statValue}>$1.50/mo</span>
-                            <span className={styles.statSub}>Free tiers on Netlify, Resend &amp; Sanity</span>
+                            <span className={styles.statLabel}>Cost Per Order ({fmtMoney(avgOrderValue)} avg)</span>
+                            <span className={styles.statValue}>{fmtPerOrder(totalPerOrder)}</span>
+                            <span className={styles.statSub}>
+                                2 emails ({fmtPerOrder(emailPerOrder)}) + 2 texts ({fmtPerOrder(smsPerOrder)}) + 1 online payment ({fmtPerOrder(paymentFeePerOrder)})
+                            </span>
                         </div>
                     </div>
                 </div>
@@ -412,6 +425,14 @@ export default function CostsClient() {
                                     <span className={styles.resultLabel}>Net Deposited to Hofherr</span>
                                     <span className={`${styles.resultVal} ${styles.resultValGold}`}>
                                         {fmtMoney(netMonthlyRevenue)}/mo
+                                    </span>
+                                </div>
+                                <div className={styles.resultRow}>
+                                    <span className={styles.resultLabel}>
+                                        Variable Cost / Order (2 emails + 2 texts + payment)
+                                    </span>
+                                    <span className={styles.resultVal}>
+                                        {fmtPerOrder(totalPerOrder)}/order
                                     </span>
                                 </div>
                                 <p className={styles.resultNote}>
