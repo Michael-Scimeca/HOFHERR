@@ -11,8 +11,8 @@ import {
 import styles from './BurnTransitionOverlay.module.css';
 
 export const DEFAULT_SITE_BURN_MODE = 'smoke-32-chimney-updraft' as const;
-export const DEFAULT_SITE_BURN_EXIT_MS = 350;
-export const DEFAULT_SITE_BURN_ENTER_MS = 300;
+export const DEFAULT_SITE_BURN_EXIT_MS = 550;
+export const DEFAULT_SITE_BURN_ENTER_MS = 275;
 export const DEFAULT_SITE_BURN_DURATION_MS = DEFAULT_SITE_BURN_EXIT_MS;
 export const DEFAULT_SITE_BURN_PARAMS: BurnShaderParams = {
     heatBoost: 0.36,

@@ -102,8 +102,8 @@ export interface PageTransitionRuntimeConfig {
 }
 
 export const DEFAULT_PAGE_TRANSITION_CONFIG: PageTransitionRuntimeConfig = {
-    exitMs: 350,
-    enterMs: 300,
+    exitMs: 550,
+    enterMs: 275,
     enableFire: true,
     enableBurnMask: true,
     enableSmokeDissolve: true,
@@ -150,9 +150,9 @@ export const DEFAULT_PAGE_TRANSITION_CONFIG: PageTransitionRuntimeConfig = {
     scrubPct: null,
 };
 
-const STORAGE_KEY = 'hofherr_hickory_draft_cfg_v3';
+const STORAGE_KEY = 'hofherr_hickory_draft_cfg_v5';
 const CHANGE_EVENT = 'hofherr-pt-style-change';
-const STORE_VERSION = 6;
+const STORE_VERSION = 8;
 
 type GlobalPtStore = {
     version?: number;
