@@ -5,7 +5,7 @@
 }
 
 .hero {
-    padding: 136px 0 48px;
+    padding: 62px 0 48px;
     border-bottom: 1px solid var(--border);
 }
 
@@ -237,6 +237,59 @@
     color: var(--gold);
 }
 
+.smsPreviewGrid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+    padding-top: 8px;
+    border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.smsPreviewItem {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.smsPreviewMeta {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+.smsPreviewTag {
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--gold);
+}
+
+.smsPreviewTagReady {
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: #34d399;
+}
+
+.smsPreviewTime {
+    font-size: 0.7rem;
+    color: var(--fg-muted);
+}
+
+.smsBubble {
+    margin: 0;
+    padding: 12px 14px;
+    border-radius: 14px 14px 14px 4px;
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    background: rgba(255, 255, 255, 0.05);
+    color: var(--fg);
+    font-size: 0.8rem;
+    line-height: 1.5;
+}
+
 .calcBox {
     display: grid;
     grid-template-columns: 1.2fr 1fr;
@@ -397,12 +450,13 @@
 
 @media (max-width: 680px) {
     .hero {
-        padding: 112px 0 32px;
+        padding: 62px 0 32px;
     }
 
     .summaryStrip,
     .cardGrid,
-    .cardGridTwo {
+    .cardGridTwo,
+    .smsPreviewGrid {
         grid-template-columns: 1fr;
     }
 }

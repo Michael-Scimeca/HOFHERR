@@ -30,7 +30,8 @@ const ALL_FEATURE_CATEGORIES: FeatureCategory[] = [
         features: [
             { name: 'Two-Location Hero Guide', detail: 'Open typographic Northfield Butcher Shop vs. Winnetka Depot routing with direct menu & directions links.', status: 'live' },
             { name: 'Auto-Switching Holiday Hero (All 12)', detail: 'Automatically updates by Chicago calendar date (Thanksgiving, Christmas, Super Bowl, July 4th, etc.) + ?holiday= live preview.', status: 'live' },
-            { name: 'Transparent Video + 26KB Mobile Backdrop', detail: 'Full-bleed screen-blended desktop video with lightweight mobile/tablet image and floating video bubble.', status: 'live' },
+            { name: 'Promo Video (v7) + 26KB Mobile Backdrop', detail: 'Full-bleed desktop promo video (hofherr-promo-v7.mp4) with lightweight mobile/tablet image and floating video bubble.', status: 'live' },
+            { name: 'Diagonal Hickory Draft Page Transitions', detail: 'GPU-optimized WebGL smoke & diagonal burn mask transitions with Safari/iPadOS protection and synced gold navbar underline.', status: 'live' },
             { name: 'Live Scarcity Badges (Italian Beef & Rotisserie)', detail: 'Chicago-time aware availability badges on Home and /specials.', status: 'live' },
             { name: 'Asymmetric Bento & Brand Social Footer', detail: 'Holiday Catering banner + Recipes & Our Story bento, plus Instagram/Facebook/Yelp brand-colored footer pills.', status: 'live' },
         ],
@@ -57,7 +58,9 @@ const ALL_FEATURE_CATEGORIES: FeatureCategory[] = [
             { name: '15-Minute Pickup Windows & Slot Caps', detail: 'Live slot capacity throttled by Admin Max Pickups / 15-Min Slot setting + Pickup Window confirmation card.', status: 'live' },
             { name: 'Curbside Trunk Drop-Off', detail: 'Optional curbside handoff with vehicle make/color fields and Happ Rd arrival instructions.', status: 'live' },
             { name: 'Call Me / Email Me Preference', detail: 'Dynamic required fields, preferred contact highlighting, and order-note tagging (no customer SMS clutter).', status: 'live' },
-            { name: 'Online Credit/Debit Card Checkout (Stripe)', detail: 'Full Stripe PaymentIntent & webhook route wired — waiting on live Stripe API keys.', status: 'needs-key' },
+            { name: 'Order Confirmed & Order Ready Email + SMS', detail: 'Automatically sends both a branded email (Resend) and a text message (Bird) when an order is placed and when staff mark it Ready.', status: 'live' },
+            { name: 'Pay at Store Default ($0 Online Fee)', detail: 'Customers reserve online for free and pay at pickup on your existing POS — zero online card fees on weighted butcher cuts.', status: 'live' },
+            { name: 'Online Credit/Debit Card Checkout (Helcim)', detail: 'Optional Helcim interchange-plus checkout (~2.27% + 25¢ credit / ~0.55% + 25¢ debit, $0/mo, optional Fee Saver) — waiting on live Helcim keys.', status: 'needs-key' },
         ],
     },
     {
@@ -107,6 +110,8 @@ const ALL_FEATURE_CATEGORIES: FeatureCategory[] = [
             { name: 'Standalone Social Profiles Kit (IG · FB · X)', detail: 'Editable avatars, banners, posts, bios, captions, and 1-click full-res PNG downloads.', status: 'live' },
             { name: 'Google Search & Local Pack Preview (/google-preview)', detail: 'Live Google SERP & Business Profile preview with the new identity.', status: 'live' },
             { name: 'Sales Psychology Lab (/sales-psychology)', detail: '14 peer-reviewed conversion studies + interactive Before/After Steak & Decoy Simulators.', status: 'live' },
+            { name: 'Hosting & Operating Costs Calculator (/costs)', detail: 'Interactive $0-launch budget modeler for Netlify, Resend, Sanity, Pay at Store & Helcim online payments, plus Bird SMS & AI add-ons.', status: 'live' },
+            { name: 'Pre-Launch Search Indexing Lockdown (noindex)', detail: 'Test site is blocked from Google/Bing via robots.ts, layout metadata, and X-Robots-Tag until NEXT_PUBLIC_ALLOW_INDEXING=true.', status: 'live' },
         ],
     },
 ];
@@ -117,7 +122,7 @@ const VERIFIED_GROUPS: { title: string; routes: { label: string; href: string; n
         routes: [
             { label: 'Home', href: '/', note: 'Hero two-location guide, full-bleed video, Italian Beef & Rotisserie live badges, Asymmetric Bento' },
             { label: 'Online Orders (Butcher & Depot)', href: '/online-orders', note: '1-tap inline add, Butcher Red / Depot Blue themes, Fixed Mini Cart Rail, Email QR Quick-Order' },
-            { label: 'Checkout & Pickup Windows', href: '/checkout', note: '15-min pickup slots, Curbside Trunk Drop-Off, Call/Email preference, Pickup confirmation card' },
+            { label: 'Checkout & Pickup Windows', href: '/checkout', note: 'Pay at Store ($0 online fee) default, 15-min pickup slots, Curbside Trunk Drop-Off, Call/Email preference' },
             { label: 'Specials', href: '/specials', note: 'Live Chicago-time Italian Beef & Rotisserie Chicken scarcity status' },
             { label: 'Selections & Cut Guide', href: '/selections', note: 'Full butcher case guide & primal cuts' },
             { label: 'Gift Cards', href: '/gift-cards', note: 'Digital & in-store gift cards' },
@@ -143,6 +148,7 @@ const VERIFIED_GROUPS: { title: string; routes: { label: string; href: string; n
             { label: 'Admin Inventory', href: '/admin/inventory', note: 'Live Sanity product stock & pricing controls' },
             { label: 'Customer Dashboard', href: '/dashboard', note: 'Order rewards, 7-Animal Mastery, restock alerts (admin test buttons hidden from customers)' },
             { label: 'Sales Psychology', href: '/sales-psychology', note: '14 conversion studies & interactive steak/decoy simulators' },
+            { label: 'Hosting & Operating Costs', href: '/costs', note: 'Interactive monthly budget calculator ($0 launch tiers, Pay at Store vs. Helcim, optional SMS/AI)' },
             { label: 'Social Profiles & Google SERP', href: '/admin-dashboard/admin?tab=subscribers', note: 'IG/FB/X profile mockups, downloadable PNGs & /google-preview' },
         ],
     },
@@ -150,9 +156,16 @@ const VERIFIED_GROUPS: { title: string; routes: { label: string; href: string; n
 
 const MANUAL_TASKS: ManualTask[] = [
     {
+        id: 'google-maps-client-key',
+        title: 'Swap NEXT_PUBLIC_GOOGLE_MAPS_API_KEY to Hofherr Meat Co.’s own Google Cloud API key',
+        detail: 'Currently using a dev Google Maps key. Create a Maps JavaScript API key under Hofherr’s Google Cloud account (restricted to hofherrmeatco.com) and update NEXT_PUBLIC_GOOGLE_MAPS_API_KEY in Netlify & .env.local.',
+        href: '/costs',
+        hrefLabel: 'View Cost Breakdown →',
+    },
+    {
         id: 'push-netlify',
         title: 'Commit & push latest local changes to origin/main + mirror env vars in Netlify',
-        detail: 'Copy RESEND_API_KEY, EMAIL_FROM, CRON_SECRET (and Stripe keys once added) into Netlify → Site configuration → Environment variables.',
+        detail: 'Confirm AUTH_SECRET, RESEND_API_KEY, EMAIL_FROM, CRON_SECRET, Hofherr’s NEXT_PUBLIC_GOOGLE_MAPS_API_KEY (and optional Helcim keys if enabling online card checkout) in Netlify → Site configuration → Environment variables.',
     },
     {
         id: 'monday-special',
@@ -195,10 +208,15 @@ export default async function LaunchChecklistPage() {
 
     const emailFrom = process.env.EMAIL_FROM || 'Hofherr Meat Co. <onboarding@resend.dev>';
     const domainVerified = !emailFrom.includes('onboarding@resend.dev') && emailFrom.includes('hofherrmeatco.com');
-    const stripeReady = Boolean(
-        process.env.STRIPE_SECRET_KEY &&
-        process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY &&
-        process.env.STRIPE_WEBHOOK_SECRET
+    const indexingEnabled = process.env.NEXT_PUBLIC_ALLOW_INDEXING === 'true';
+    const helcimReady = Boolean(
+        process.env.HELCIM_API_TOKEN &&
+        process.env.NEXT_PUBLIC_HELCIM_JS_TOKEN
+    );
+    const birdSmsReady = Boolean(
+        process.env.BIRD_API_KEY &&
+        process.env.BIRD_WORKSPACE_ID &&
+        process.env.BIRD_CHANNEL_ID
     );
     const metaReady = Boolean(
         process.env.META_PAGE_ID &&
@@ -214,27 +232,25 @@ export default async function LaunchChecklistPage() {
     const resendReady = Boolean(process.env.RESEND_API_KEY || process.env.SENDGRID_API_KEY);
     const cronReady = Boolean(process.env.CRON_SECRET);
     const sanityReady = Boolean(process.env.NEXT_PUBLIC_SANITY_PROJECT_ID && process.env.SANITY_API_WRITE_TOKEN);
-    const mapsReady = Boolean(process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY);
+    const mapsClientKeySwapped = process.env.GOOGLE_MAPS_CLIENT_KEY_READY === 'true';
     const gaReady = Boolean(process.env.NEXT_PUBLIC_GA_ID);
     const mailchimpReady = Boolean(process.env.MAILCHIMP_API_KEY && process.env.MAILCHIMP_AUDIENCE_ID);
 
     const checklist: LaunchItem[] = [
         {
-            id: 'stripe',
-            title: 'Connect Stripe Live Keys (Online Card Payments)',
-            detail: 'Needed to charge credit/debit cards online at /checkout. Until added, checkout works for pay-at-pickup / test flow.',
-            done: stripeReady,
+            id: 'search-indexing',
+            title: 'Turn ON Search Engine Indexing at Launch (Currently Blocked)',
+            detail: 'Search indexing is intentionally OFF (noindex / Disallow: /) across robots.ts, layout metadata, and HTTP headers while testing. Flip this on only when hofherrmeatco.com goes live.',
+            done: indexingEnabled,
             priority: 'required',
             steps: [
-                'Open Stripe Dashboard → Developers → API Keys and copy your Publishable & Secret keys.',
-                'Add a Webhook endpoint pointing to https://hofherrmeatco.com/api/webhooks/stripe and copy the Signing Secret.',
-                'Paste all 3 keys into .env.local and Netlify Environment Variables.',
+                'Point hofherrmeatco.com DNS to Netlify and verify HTTPS SSL is active.',
+                'Add NEXT_PUBLIC_ALLOW_INDEXING=true in Netlify → Site configuration → Environment variables.',
+                'Trigger a fresh deploy so robots.txt and meta tags switch to index, follow.',
             ],
-            envSnippet: `STRIPE_SECRET_KEY=sk_live_...\nNEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY=pk_live_...\nSTRIPE_WEBHOOK_SECRET=whsec_...`,
-            externalHref: 'https://dashboard.stripe.com/apikeys',
-            externalLabel: 'Stripe API Keys ↗',
-            actionHref: '/checkout',
-            actionLabel: 'Test Checkout →',
+            envSnippet: `NEXT_PUBLIC_ALLOW_INDEXING=true`,
+            actionHref: '/robots.txt',
+            actionLabel: 'Check robots.txt →',
         },
         {
             id: 'resend-domain',
@@ -252,6 +268,40 @@ export default async function LaunchChecklistPage() {
             externalLabel: 'Resend Domains ↗',
             actionHref: '/admin-dashboard/admin?tab=subscribers',
             actionLabel: 'Email Builder →',
+        },
+        {
+            id: 'helcim',
+            title: 'Connect Helcim Live Keys (Optional Online Card Payments)',
+            detail: 'Order Online already defaults to Pay at Store ($0 online fee). Add Helcim keys only when you want optional online card checkout (~2.27% + 25¢ credit, ~0.55% + 25¢ debit, $0/mo).',
+            done: helcimReady,
+            priority: 'optional',
+            steps: [
+                'Sign up for a free $0/mo Helcim merchant account and open Integrations → API Access Configurations.',
+                'Create an API Token and a HelcimPay.js configuration (optionally enable Fee Saver for $0 net credit card fees).',
+                'Paste both tokens into .env.local and Netlify Environment Variables.',
+            ],
+            envSnippet: `HELCIM_API_TOKEN=...\nNEXT_PUBLIC_HELCIM_JS_TOKEN=...`,
+            externalHref: 'https://www.helcim.com/',
+            externalLabel: 'Helcim Dashboard ↗',
+            actionHref: '/costs',
+            actionLabel: 'Compare Costs →',
+        },
+        {
+            id: 'bird-sms',
+            title: 'Connect Bird SMS Keys (Order Confirmed & Order Ready Texts)',
+            detail: 'Email + SMS triggers are wired on both order placement and Admin "Mark Ready". Texts safely log in dry-run mode until Bird credentials are added (~$2/mo + ~$0.0075/SMS).',
+            done: birdSmsReady,
+            priority: 'optional',
+            steps: [
+                'Create a Bird account, buy a local (847) number ($0.50/mo), and register a Low-Volume 10DLC campaign ($1.50/mo).',
+                'Copy your Workspace ID, SMS Channel ID, and Access Key (API Key) from Bird Settings.',
+                'Paste all 3 variables into .env.local and Netlify Environment Variables.',
+            ],
+            envSnippet: `BIRD_API_KEY=...\nBIRD_WORKSPACE_ID=...\nBIRD_CHANNEL_ID=...`,
+            externalHref: 'https://app.bird.com/',
+            externalLabel: 'Bird Dashboard ↗',
+            actionHref: '/costs',
+            actionLabel: 'View SMS Cost →',
         },
         {
             id: 'meta-social',
@@ -298,10 +348,27 @@ export default async function LaunchChecklistPage() {
             externalLabel: 'Google Analytics ↗',
         },
         {
+            id: 'google-maps-client-key',
+            title: 'Swap Google Maps to Hofherr’s Own Google Cloud API Key',
+            detail: 'Maps currently use a developer API key for testing. Before launch, create a Maps JavaScript API key under Hofherr Meat Co.’s own Google Cloud account (HTTP referrer restricted to hofherrmeatco.com) so billing and the $200/mo free credit stay under their account.',
+            done: mapsClientKeySwapped,
+            priority: 'required',
+            steps: [
+                'Open Google Cloud Console under Hofherr Meat Co.’s Google account and enable the Maps JavaScript API.',
+                'Create an API key restricted to HTTP referrers: https://hofherrmeatco.com/* and https://www.hofherrmeatco.com/*.',
+                'Replace NEXT_PUBLIC_GOOGLE_MAPS_API_KEY in Netlify Environment Variables (and set GOOGLE_MAPS_CLIENT_KEY_READY=true).',
+            ],
+            envSnippet: `NEXT_PUBLIC_GOOGLE_MAPS_API_KEY=AIza...\nGOOGLE_MAPS_CLIENT_KEY_READY=true`,
+            externalHref: 'https://console.cloud.google.com/apis/credentials',
+            externalLabel: 'Google Cloud Console ↗',
+            actionHref: '/visit',
+            actionLabel: 'Test Map →',
+        },
+        {
             id: 'sanity-core',
-            title: 'Sanity CMS, Google Maps, Resend API & Cron Secret',
+            title: 'Sanity CMS, Resend API & Cron Secret',
             detail: `Configured locally and verified live (${counts.products} products, ${counts.socialIdeas} social ideas, ${counts.customers} customers).`,
-            done: sanityReady && mapsReady && resendReady && cronReady,
+            done: sanityReady && resendReady && cronReady,
             priority: 'required',
             actionHref: '/admin/inventory',
             actionLabel: 'Check Inventory →',

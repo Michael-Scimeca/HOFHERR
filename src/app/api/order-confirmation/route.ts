@@ -1,10 +1,11 @@
 import { NextResponse } from 'next/server';
 import { buildOrderConfirmationEmail, OrderConfirmationEmailPayload } from '@/lib/email-templates';
+import { buildOrderConfirmedSms, sendOrderSms } from '@/lib/sms';
 
 /**
- * Order Confirmation Email API
- * Sends a branded HTML confirmation email to the customer after order placement,
- * including the Butcher's Guide to Cuts pieces unlocked in the order.
+ * Order Confirmation Email + SMS API
+ * Sends a branded HTML confirmation email (Resend) and confirmation text message (Twilio)
+ * to the customer after order placement, including the Butcher's Guide cuts unlocked.
  */
 
 export async function POST(req: Request) {
@@ -16,14 +17,18 @@ export async function POST(req: Request) {
             return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
         }
 
-        const payload: OrderConfirmationEmailPayload = await req.json();
+        const payload: OrderConfirmationEmailPayload & { payAtStore?: boolean; total?: number } = await req.json();
 
-        if (!payload.contact?.email) {
-            return NextResponse.json({ error: 'No email provided' }, { status: 400 });
+        if (!payload.contact?.email && !payload.contact?.phone) {
+            return NextResponse.json({ error: 'No email or phone provided' }, { status: 400 });
         }
 
         // Only allow sending to the authenticated user's own email (or admin can send to anyone)
-        if (!session.user.isAdmin && payload.contact.email.toLowerCase() !== session.user.email?.toLowerCase()) {
+        if (
+            payload.contact?.email &&
+            !session.user.isAdmin &&
+            payload.contact.email.toLowerCase() !== session.user.email?.toLowerCase()
+        ) {
             return NextResponse.json({ error: 'Email mismatch' }, { status: 403 });
         }
 
@@ -33,28 +38,41 @@ export async function POST(req: Request) {
             baseUrl,
         });
 
-        // Log the email for debugging
-        console.log('[Order Confirmation] Email prepared for:', payload.contact.email);
-        console.log('[Order Confirmation] Subject:', subject);
-        console.log('[Order Confirmation] Butcher Guide Cuts Unlocked:', cutPieces.map((p) => p.key));
-
-        // Send via shared email utility (supports Resend, SendGrid, fallback to console)
-        const { sendEmail } = await import('@/lib/email');
-        const result = await sendEmail({
-            to: payload.contact.email,
-            subject,
-            html,
-            text,
-            from: undefined,
-        });
-
-        if (result.success) {
-            console.log(`[Order Confirmation] Email sent via ${result.provider}`);
-        } else {
-            console.log('[Order Confirmation] Email not sent — no provider configured. Set RESEND_API_KEY or SENDGRID_API_KEY in .env.local');
+        // 1. Send confirmation email (if email provided)
+        let emailSent = false;
+        if (payload.contact?.email) {
+            const { sendEmail } = await import('@/lib/email');
+            const result = await sendEmail({
+                to: payload.contact.email,
+                subject,
+                html,
+                text,
+                from: undefined,
+            });
+            emailSent = result.success;
         }
 
-        return NextResponse.json({ success: true, unlockedCuts: cutPieces.length });
+        // 2. Send confirmation SMS (if phone provided)
+        let smsSent = false;
+        if (payload.contact?.phone) {
+            const smsBody = buildOrderConfirmedSms({
+                orderNumber: payload.orderNumber,
+                customerName: payload.contact.name,
+                storeId: payload.storeId,
+                pickupTime: payload.contact.pickup,
+                totalFormatted: typeof payload.total === 'number' ? `$${payload.total.toFixed(2)}` : undefined,
+                payAtStore: payload.payAtStore,
+            });
+            const smsResult = await sendOrderSms(payload.contact.phone, smsBody);
+            smsSent = smsResult.success;
+        }
+
+        return NextResponse.json({
+            success: true,
+            emailSent,
+            smsSent,
+            unlockedCuts: cutPieces.length,
+        });
     } catch (err) {
         console.error('[Order Confirmation] Error:', err);
         return NextResponse.json({ error: 'Failed to send confirmation' }, { status: 500 });

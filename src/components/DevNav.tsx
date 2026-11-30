@@ -141,8 +141,6 @@ const SECTIONS: DevSection[] = [
             { href: '/sales-psychology', icon: '🧠', label: 'Sales Psychology' },
             { href: '/studio', icon: '🎨', label: 'Sanity Studio' },
             { href: '/design-system', icon: '🧩', label: 'Design System' },
-            { href: '/fire-test', icon: '🔥', label: 'Fire Test' },
-            { href: '/order-tracker-test', icon: '🚚', label: 'Order Tracker Test' },
         ],
     },
 ];

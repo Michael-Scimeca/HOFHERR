@@ -576,3 +576,77 @@ export function buildRestockFilledEmail(params: {
 
     return { subject, html, text };
 }
+
+/* ── 6. Order Ready for Pickup Email ──────────────────────────────────── */
+export function buildOrderReadyEmail(params: {
+    customerName?: string;
+    orderNumber?: string;
+    storeId?: string;
+    isPaid?: boolean;
+    items?: { name: string; qty: number; price?: string }[];
+    baseUrl?: string;
+}): { subject: string; html: string; text: string } {
+    const firstName = safeEsc((params.customerName || 'Neighbor').trim().split(/\s+/)[0]);
+    const isDepot = params.storeId === 'depot';
+    const storeName = isDepot ? 'The Depot (Winnetka)' : 'The Butcher Shop (Northfield)';
+    const storeAddr = isDepot ? '754 Elm St, Winnetka, IL' : '300 Happ Rd, Northfield, IL';
+    const orderTag = params.orderNumber ? ` #${params.orderNumber}` : '';
+    const baseUrl = (params.baseUrl || process.env.NEXT_PUBLIC_SITE_URL || 'https://hofherrmeatco.com').replace(/\/$/, '');
+    const dashboardUrl = `${baseUrl}/dashboard`;
+
+    const subject = `Your Hofherr Order${orderTag} is Ready for Pickup!`;
+
+    const itemSummary =
+        params.items && params.items.length > 0
+            ? params.items.map((i) => `${i.qty}× ${safeEsc(i.name)}`).join(' · ')
+            : 'Your custom butcher order';
+
+    const bodyRowsHtml = buildNumberedStepsHtml([
+        {
+            num: '01',
+            title: `Pickup at ${safeEsc(storeName)}`,
+            desc: `${safeEsc(storeAddr)} — give your name (<strong style="color:#ffffff;">${safeEsc(params.customerName || 'Guest')}</strong>)${orderTag ? ` or order <strong style="color:#ffffff;">${safeEsc(orderTag.trim())}</strong>` : ''} at the counter.`,
+        },
+        {
+            num: '02',
+            title: params.isPaid ? 'Paid & Ready to Grab' : 'Pay at the Counter',
+            desc: params.isPaid
+                ? 'Your order is already paid — skip the register line and pick it up right at the counter.'
+                : 'No online card fee was charged — simply pay at the counter when you pick up.',
+        },
+        {
+            num: '03',
+            title: 'What’s in Your Bag',
+            desc: itemSummary,
+        },
+    ]);
+
+    const html = wrapEditorial({
+        title: subject,
+        eyebrow: 'HOFHERR MEAT CO. · ORDER READY',
+        headlineWhite: 'WRAPPED &',
+        headlineRed: 'READY TO PICK UP.',
+        leadHtml: `Hey ${firstName} — your order${orderTag ? ` <strong style="color:#ffffff;">${safeEsc(orderTag.trim())}</strong>` : ''} is cut, wrapped, and waiting for you at <strong style="color:#ffffff;">${safeEsc(storeName)}</strong>.`,
+        bodyRowsHtml,
+        ctaLabel: 'VIEW ORDER STATUS →',
+        ctaUrl: dashboardUrl,
+        secondaryNoteHtml: `Running a few minutes behind? Call the shop at (847) 441-MEAT and we’ll keep it chilled for you.`,
+    });
+
+    const text = [
+        `WRAPPED & READY FOR PICKUP — HOFHERR MEAT CO.`,
+        ``,
+        `Hey ${params.customerName || 'Neighbor'},`,
+        `Your order${orderTag} is ready for pickup at ${storeName} (${storeAddr})!`,
+        params.isPaid
+            ? `Payment: Already paid — head straight to the pickup counter.`
+            : `Payment: Pay at the counter when you pick up.`,
+        ``,
+        `Items: ${params.items?.map((i) => `${i.qty}x ${i.name}`).join(', ') || 'Your butcher order'}`,
+        ``,
+        `View order: ${dashboardUrl}`,
+        `— Hofherr Meat Co. · (847) 441-MEAT`,
+    ].join('\n');
+
+    return { subject, html, text };
+}

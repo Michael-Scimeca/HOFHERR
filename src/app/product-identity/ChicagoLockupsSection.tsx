@@ -88,14 +88,8 @@ const CHICAGO_LOCKUPS: LockupOption[] = [
     },
 ];
 
-type MediumType = 'stamp' | 'bio' | 'decal' | 'tape';
-
 export default function ChicagoLockupsSection() {
     const [copiedId, setCopiedId] = useState<string | null>(null);
-    const [activeMedium, setActiveMedium] = useState<MediumType>('stamp');
-    const [selectedLockupIdx, setSelectedLockupIdx] = useState<number>(0);
-
-    const activeLockup = CHICAGO_LOCKUPS[selectedLockupIdx];
 
     const copyText = async (text: string, id: string) => {
         try {
@@ -150,17 +144,6 @@ export default function ChicagoLockupsSection() {
                         >
                             {copiedId === 'top-pick' ? '✓ Copied to Clipboard' : 'Copy Lockup'}
                         </button>
-                        <button
-                            type="button"
-                            onClick={() => {
-                                setSelectedLockupIdx(0);
-                                const el = document.getElementById('chicago-simulator');
-                                el?.scrollIntoView({ behavior: 'smooth' });
-                            }}
-                            className={styles.testInSimulatorBtn}
-                        >
-                            Preview on Mediums ↓
-                        </button>
                     </div>
                 </article>
 
@@ -214,150 +197,9 @@ export default function ChicagoLockupsSection() {
                                     >
                                         {copiedId === item.id ? '✓ Copied' : 'Copy'}
                                     </button>
-                                    <button
-                                        type="button"
-                                        onClick={() => {
-                                            setSelectedLockupIdx(idx + 2);
-                                            const el = document.getElementById('chicago-simulator');
-                                            el?.scrollIntoView({ behavior: 'smooth' });
-                                        }}
-                                        className={styles.quickSelectBtn}
-                                    >
-                                        Test in Simulator →
-                                    </button>
                                 </div>
                             </article>
                         ))}
-                    </div>
-                </div>
-
-                {/* Interactive Multi-Medium Live Tester */}
-                <div id="chicago-simulator" className={styles.simulatorSection}>
-                    <div className={styles.simulatorHeader}>
-                        <div className={styles.simulatorTitleGroup}>
-                            <h3 className={styles.simulatorTitle}>Live Multi-Medium Simulator</h3>
-                            <p className={styles.simulatorSub}>
-                                Switch between lockups and see how each renders across authentic physical and digital brand touchpoints.
-                            </p>
-                        </div>
-
-                        {/* Medium Tabs */}
-                        <div className={styles.mediumTabs}>
-                            <button
-                                type="button"
-                                onClick={() => setActiveMedium('stamp')}
-                                className={`${styles.mediumTab} ${activeMedium === 'stamp' ? styles.mediumTabActive : ''}`}
-                            >
-                                🖂 Rubber Stamp
-                            </button>
-                            <button
-                                type="button"
-                                onClick={() => setActiveMedium('bio')}
-                                className={`${styles.mediumTab} ${activeMedium === 'bio' ? styles.mediumTabActive : ''}`}
-                            >
-                                📱 Social Bio
-                            </button>
-                            <button
-                                type="button"
-                                onClick={() => setActiveMedium('decal')}
-                                className={`${styles.mediumTab} ${activeMedium === 'decal' ? styles.mediumTabActive : ''}`}
-                            >
-                                🏪 Window Decal
-                            </button>
-                            <button
-                                type="button"
-                                onClick={() => setActiveMedium('tape')}
-                                className={`${styles.mediumTab} ${activeMedium === 'tape' ? styles.mediumTabActive : ''}`}
-                            >
-                                📦 Butcher Tape
-                            </button>
-                        </div>
-                    </div>
-
-                    {/* Lockup Selection Chips */}
-                    <div className={styles.lockupSelectorBar}>
-                        <span className={styles.selectorLabel}>Active Lockup:</span>
-                        <div className={styles.lockupChipRow}>
-                            {CHICAGO_LOCKUPS.map((l, i) => (
-                                <button
-                                    key={l.id}
-                                    type="button"
-                                    onClick={() => setSelectedLockupIdx(i)}
-                                    className={`${styles.lockupChip} ${selectedLockupIdx === i ? styles.lockupChipActive : ''}`}
-                                >
-                                    {l.isTopPick ? '★ ' : ''}&ldquo;{l.text}&rdquo;
-                                </button>
-                            ))}
-                        </div>
-                    </div>
-
-                    {/* Canvas Stage */}
-                    <div className={styles.stageCanvas}>
-                        {activeMedium === 'stamp' && (
-                            <div className={styles.stampStage}>
-                                <div className={styles.stampImpression}>
-                                    <span className={styles.stampTopLine}>{activeLockup.stampTop}</span>
-                                    <span className={styles.stampMidText}>{activeLockup.stampMid}</span>
-                                    <span className={styles.stampBotLine}>{activeLockup.stampBot}</span>
-                                </div>
-                            </div>
-                        )}
-
-                        {activeMedium === 'bio' && (
-                            <div className={styles.igBioStage}>
-                                <div className={styles.igBioCard}>
-                                    <div className={styles.igHeaderRow}>
-                                        <div className={styles.igAvatarMini}>🥩</div>
-                                        <div className={styles.igHandleMeta}>
-                                            <span className={styles.igHandleText}>hofherrmeatco ✓</span>
-                                            <span className={styles.igCategoryText}>Butcher Shop · North Shore, IL</span>
-                                        </div>
-                                    </div>
-                                    <div className={styles.igBioContent}>
-                                        <span className={styles.igHighlightTagline}>&ldquo;{activeLockup.text}&rdquo;</span>
-                                        <br />
-                                        🔥 Neighborhood craft butcher · Dry-aged beef &amp; whole-hog BBQ
-                                        <br />
-                                        📍 300 Happ Rd, Northfield + The Depot, Winnetka
-                                        <br />
-                                        🔗 hofherrmeatco.com/online-orders
-                                    </div>
-                                    <button
-                                        type="button"
-                                        onClick={() => copyText(`Hofherr Meat Co. · Butcher & Smokehouse\n"${activeLockup.text}"\n🔥 Neighborhood craft butcher · Dry-aged beef & whole-hog BBQ\n📍 300 Happ Rd, Northfield + The Depot, Winnetka\n🔗 hofherrmeatco.com/online-orders`, 'ig-bio-full')}
-                                        className={styles.quickCopyBtn}
-                                    >
-                                        {copiedId === 'ig-bio-full' ? '✓ Copied Bio For Instagram' : 'Copy Formatted IG Bio'}
-                                    </button>
-                                </div>
-                            </div>
-                        )}
-
-                        {activeMedium === 'decal' && (
-                            <div className={styles.windowDecalStage}>
-                                <div className={styles.glassDecalFrame}>
-                                    <span className={styles.decalHeaderKicker}>HOFHERR MEAT CO.</span>
-                                    <h4 className={styles.decalGoldText}>{activeLockup.text}</h4>
-                                    <span className={styles.decalSubText}>300 HAPP RD, NORTHFIELD · 754 ELM ST, WINNETKA</span>
-                                </div>
-                            </div>
-                        )}
-
-                        {activeMedium === 'tape' && (
-                            <div className={styles.tapeStage}>
-                                <div className={styles.tapeStrip}>
-                                    <span className={styles.tapeRepeatText}>
-                                        <span className={styles.tapeIcon}>🥩</span> {activeLockup.text}
-                                    </span>
-                                    <span className={styles.tapeRepeatText}>
-                                        <span className={styles.tapeIcon}>🥩</span> {activeLockup.text}
-                                    </span>
-                                    <span className={styles.tapeRepeatText}>
-                                        <span className={styles.tapeIcon}>🥩</span> {activeLockup.text}
-                                    </span>
-                                </div>
-                            </div>
-                        )}
                     </div>
                 </div>
             </div>

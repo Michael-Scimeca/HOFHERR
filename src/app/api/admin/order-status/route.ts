@@ -1,6 +1,27 @@
 import { NextResponse } from 'next/server';
 import { adminClient } from '@/sanity/adminClient';
 import { auth } from '@/auth';
+import { sendEmail } from '@/lib/email';
+import { buildOrderReadyEmail } from '@/lib/email-templates';
+import { buildOrderReadySms, sendOrderSms } from '@/lib/sms';
+
+interface OrderNotificationDoc {
+    _id: string;
+    orderNumber?: string;
+    status?: string;
+    items?: { name: string; qty: number; price?: string }[];
+    metadata?: {
+        customer_name?: string;
+        customer_email?: string;
+        customer_phone?: string;
+        store_id?: string;
+    };
+    customer?: {
+        name?: string;
+        email?: string;
+        phone?: string;
+    };
+}
 
 export async function POST(req: Request) {
     try {
@@ -16,13 +37,82 @@ export async function POST(req: Request) {
             return NextResponse.json({ error: 'Order ID and Status required' }, { status: 400 });
         }
 
+        // Fetch existing order + linked customer contact info before patching
+        const existing = await adminClient.fetch<OrderNotificationDoc | null>(
+            `*[_type == "order" && _id == $orderId][0]{
+                _id,
+                orderNumber,
+                status,
+                items[]{ name, qty, price },
+                metadata,
+                customer->{ name, email, phone }
+            }`,
+            { orderId }
+        );
+
         const updatedOrder = await adminClient
             .patch(orderId)
             .set({ status })
             .commit();
 
-        return NextResponse.json({ success: true, order: updatedOrder });
-    } catch (error: any) {
+        const isNowReady = status === 'ready_paid' || status === 'ready_pending';
+        const wasAlreadyReady = existing?.status === 'ready_paid' || existing?.status === 'ready_pending';
+
+        let emailSent = false;
+        let smsSent = false;
+
+        // Fire BOTH Order Ready email + Order Ready text message when transitioning into Ready
+        if (isNowReady && !wasAlreadyReady && existing) {
+            const customerName = existing.metadata?.customer_name || existing.customer?.name || '';
+            const customerEmail = existing.metadata?.customer_email || existing.customer?.email || '';
+            const customerPhone = existing.metadata?.customer_phone || existing.customer?.phone || '';
+            const storeId = existing.metadata?.store_id || 'butcher';
+            const isPaid = status === 'ready_paid';
+
+            const tasks: Promise<void>[] = [];
+
+            if (customerEmail) {
+                const { subject, html, text } = buildOrderReadyEmail({
+                    customerName,
+                    orderNumber: existing.orderNumber,
+                    storeId,
+                    isPaid,
+                    items: existing.items,
+                });
+                tasks.push(
+                    sendEmail({ to: customerEmail, subject, html, text })
+                        .then((r) => {
+                            emailSent = r.success;
+                        })
+                        .catch((err) => console.error('[Order Ready] Email failed:', err))
+                );
+            }
+
+            if (customerPhone) {
+                const smsBody = buildOrderReadySms({
+                    orderNumber: existing.orderNumber,
+                    customerName,
+                    storeId,
+                    isPaid,
+                });
+                tasks.push(
+                    sendOrderSms(customerPhone, smsBody)
+                        .then((r) => {
+                            smsSent = r.success;
+                        })
+                        .catch((err) => console.error('[Order Ready] SMS failed:', err))
+                );
+            }
+
+            await Promise.all(tasks);
+        }
+
+        return NextResponse.json({
+            success: true,
+            order: updatedOrder,
+            notifications: { emailSent, smsSent },
+        });
+    } catch (error: unknown) {
         console.error('Update status error:', error);
         return NextResponse.json({ error: 'Failed to update order status' }, { status: 500 });
     }

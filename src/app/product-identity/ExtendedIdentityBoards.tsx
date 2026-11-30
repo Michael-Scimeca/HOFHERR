@@ -578,7 +578,7 @@ function ItemCard({ item, folder }: { item: IdentityItem; folder: string }) {
                     >
                         ↓ Vector (.SVG)
                     </a>
-                    <a href={`${jpgPrintSrc}?v=13`} download={`${item.slug}-print.jpg`} className={styles.actionLinkSecondary}>
+                    <a href={`${jpgPrintSrc}?v=15`} download={`${item.slug}-print.jpg`} className={styles.actionLinkSecondary}>
                         ↓ 300 DPI Sheet (.JPG)
                     </a>
                 </div>
@@ -600,7 +600,7 @@ function ItemCard({ item, folder }: { item: IdentityItem; folder: string }) {
                     >
                         {!missing ? (
                             <img
-                                src={`${src}?v=13`}
+                                src={`${src}?v=15`}
                                 alt={`${item.title} — In-Use Mockup`}
                                 className={styles.img}
                                 onError={() => setMissing(true)}
@@ -625,7 +625,7 @@ function ItemCard({ item, folder }: { item: IdentityItem; folder: string }) {
                     >
                         {!missingPrint ? (
                             <img
-                                src={`${printSrc}?v=13`}
+                                src={`${printSrc}?v=15`}
                                 alt={`${item.title} — Flat Print-Ready Artwork & Dieline`}
                                 className={styles.img}
                                 onError={() => setMissingPrint(true)}

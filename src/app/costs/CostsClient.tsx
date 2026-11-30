@@ -7,7 +7,7 @@ import styles from './page.module.css';
 type HostingTier = 'starter' | 'pro';
 type EmailTier = 'free' | 'pro' | 'scale';
 type CmsTier = 'free' | 'growth';
-type PaymentMode = 'pay-at-pickup' | 'helcim' | 'helcim-fee-saver' | 'ach-catering' | 'stripe-standard';
+type PaymentMode = 'pay-at-pickup' | 'helcim' | 'helcim-fee-saver';
 
 const PAYMENT_MODES: Record<
     PaymentMode,
@@ -19,24 +19,14 @@ const PAYMENT_MODES: Record<
         note: 'Default on Order Online: customers reserve online for free and pay at pickup (ideal for weighted butcher cuts, cash = $0, lower in-store tap rates).',
     },
     helcim: {
-        label: 'Helcim ⭐ (~2.27% + 25¢)',
+        label: 'Helcim Online (~2.27% + 25¢)',
         shortRate: '~2.27% + $0.25 credit · ~0.55% + $0.25 debit · $0/mo',
-        note: 'Recommended online card processor: Interchange + 0.50% + $0.25 with $0/mo fee and automatic volume discounts. Much cheaper than Stripe on debit & Visa/MC.',
+        note: 'Optional online card checkout via Helcim: Interchange + 0.50% + $0.25 with $0/mo fee and automatic volume discounts.',
     },
     'helcim-fee-saver': {
         label: 'Helcim Fee Saver ($0 net)',
         shortRate: '$0 net to Hofherr · credit fee passed, debit free',
         note: 'Built into Helcim (legal in Illinois with checkout disclosure): passes credit card fee to customer while keeping debit free.',
-    },
-    'ach-catering': {
-        label: 'ACH Bank Transfer (0.8%, $5 cap)',
-        shortRate: '0.8% capped at $5/order · huge savings on catering',
-        note: 'Best for catering & holiday roast invoices — a $1,500 pig roast costs $5 instead of $43.80.',
-    },
-    'stripe-standard': {
-        label: 'Stripe Cards (2.9% + 30¢)',
-        shortRate: '2.9% + $0.30 · standard flat-rate online cards',
-        note: 'Standard flat-rate online cards (Visa/MC/Amex, Apple Pay, Google Pay). Highest per-order fee among the options here.',
     },
 };
 
@@ -65,17 +55,15 @@ export default function CostsClient() {
     const [emailTier, setEmailTier] = useState<EmailTier>('free');
     const [cmsTier, setCmsTier] = useState<CmsTier>('free');
 
-    // Online payment calculator (default: Pay at Store = $0 online fee)
-    const [paymentMode, setPaymentMode] = useState<PaymentMode>('pay-at-pickup');
-    const [monthlyOrders, setMonthlyOrders] = useState(120);
-    const [avgOrderValue, setAvgOrderValue] = useState(65);
+    // Online payment calculator (default: Helcim online card rate on $5,000/mo online sales; Pay at Store toggle available for $0)
+    const [paymentMode, setPaymentMode] = useState<PaymentMode>('helcim');
+    const [monthlyOrders, setMonthlyOrders] = useState(100);
+    const [avgOrderValue, setAvgOrderValue] = useState(50);
 
     // Optional paid add-ons
     const [enableSms, setEnableSms] = useState(false);
     const [monthlyTexts, setMonthlyTexts] = useState(500);
     const [enableAiChat, setEnableAiChat] = useState(false);
-    const [enableWorkspaceEmail, setEnableWorkspaceEmail] = useState(false);
-    const [workspaceSeats, setWorkspaceSeats] = useState(2);
 
     // Core fixed monthly
     const domainMonthly = 1.5; // ~$18/yr domain renewal
@@ -84,35 +72,28 @@ export default function CostsClient() {
     const cmsCost = CMS_COSTS[cmsTier].monthly;
 
     // Optional add-on costs
-    // Twilio US SMS: $1.15 local number + $15/mo A2P 10DLC campaign + ~$0.0083/SMS
-    const smsCost = enableSms ? 1.15 + 15 + monthlyTexts * 0.0083 : 0;
+    // Bird US SMS: $0.50 local number + $1.50/mo Low-Volume 10DLC + ~$0.0075/SMS (incl. US carrier fees)
+    const smsCost = enableSms ? 0.5 + 1.5 + monthlyTexts * 0.0075 : 0;
     const aiChatCost = enableAiChat ? 10 : 0; // ~$5–$15/mo typical API usage
-    const workspaceCost = enableWorkspaceEmail ? workspaceSeats * 7 : 0; // Google Workspace Business Starter
 
-    const fixedMonthly = hostingCost + emailCost + cmsCost + domainMonthly + smsCost + aiChatCost + workspaceCost;
+    const fixedMonthly = hostingCost + emailCost + cmsCost + domainMonthly + smsCost + aiChatCost;
     const fixedAnnual = fixedMonthly * 12;
 
     // Online payment processing fees based on selected strategy
     const grossMonthlySales = monthlyOrders * avgOrderValue;
-    const baselineStripeFees = monthlyOrders > 0 ? grossMonthlySales * 0.029 + monthlyOrders * 0.3 : 0;
-    const stripeFeesMonthly = (() => {
+    const paymentFeesMonthly = (() => {
         if (monthlyOrders <= 0) return 0;
         switch (paymentMode) {
             case 'pay-at-pickup':
             case 'helcim-fee-saver':
                 return 0;
-            case 'ach-catering':
-                return monthlyOrders * Math.min(5, avgOrderValue * 0.008);
             case 'helcim':
-                return grossMonthlySales * 0.0227 + monthlyOrders * 0.25;
-            case 'stripe-standard':
             default:
-                return baselineStripeFees;
+                return grossMonthlySales * 0.0227 + monthlyOrders * 0.25;
         }
     })();
-    const monthlySavingsVsStripe = Math.max(0, baselineStripeFees - stripeFeesMonthly);
-    const effectiveStripePct = grossMonthlySales > 0 ? (stripeFeesMonthly / grossMonthlySales) * 100 : 0;
-    const netMonthlyRevenue = grossMonthlySales - stripeFeesMonthly;
+    const effectiveFeePct = grossMonthlySales > 0 ? (paymentFeesMonthly / grossMonthlySales) * 100 : 0;
+    const netMonthlyRevenue = grossMonthlySales - paymentFeesMonthly;
 
     return (
         <main className={styles.page}>
@@ -125,8 +106,8 @@ export default function CostsClient() {
                         </h1>
                         <p className={styles.lead}>
                             A transparent breakdown of what it costs to run Hofherr Meat Co. online — covering hosting,
-                            transactional &amp; newsletter email with Resend, Stripe online payments, optional SMS text
-                            alerts, and any future add-ons. Adjust the toggles and sliders below to model your exact monthly budget.
+                            transactional &amp; newsletter email with Resend, Pay at Store &amp; Helcim online payments,
+                            optional SMS text alerts, and any future add-ons. Adjust the toggles and sliders below to model your exact monthly budget.
                         </p>
                     </div>
 
@@ -142,8 +123,10 @@ export default function CostsClient() {
                             <span className={styles.statSub}>Predictable flat infrastructure cost</span>
                         </div>
                         <div className={styles.summaryStat}>
-                            <span className={styles.statLabel}>Online Payment Fees</span>
-                            <span className={styles.statValue}>{fmtMoney(stripeFeesMonthly)}/mo</span>
+                            <span className={styles.statLabel}>
+                                Online Payment Fees ({fmtMoney(grossMonthlySales)}/mo)
+                            </span>
+                            <span className={styles.statValue}>{fmtMoney(paymentFeesMonthly)}/mo</span>
                             <span className={styles.statSub}>
                                 {PAYMENT_MODES[paymentMode].shortRate}
                             </span>
@@ -163,15 +146,16 @@ export default function CostsClient() {
                     <div className={styles.sectionInner}>
                         <div className={styles.sectionHeader}>
                             <h2 id="core-stack-heading" className={styles.sectionTitle}>
-                                1. Core Hosting, Email &amp; CMS
+                                1. Core Hosting, Email, SMS &amp; CMS
                             </h2>
                             <p className={styles.sectionSub}>
-                                These three services power the live website, menu &amp; inventory management, and automated emails.
-                                You can start on $0 free tiers and upgrade only when traffic or email volume grows.
+                                These four services power the live website, automated emails, order confirmed &amp; ready
+                                text messages, and menu/inventory management. Start on $0 free tiers and turn on SMS or
+                                upgrades whenever you&apos;re ready.
                             </p>
                         </div>
 
-                        <div className={styles.cardGrid}>
+                        <div className={styles.cardGridTwo}>
                             {/* Netlify */}
                             <article className={styles.card}>
                                 <div className={styles.cardTop}>
@@ -232,6 +216,80 @@ export default function CostsClient() {
                                 </ul>
                             </article>
 
+                            {/* Bird SMS */}
+                            <article className={`${styles.card} ${enableSms ? styles.cardActive : ''}`}>
+                                <div className={styles.addonHeader}>
+                                    <div className={styles.cardTitleGroup}>
+                                        <h3 className={styles.cardTitle}>Text Messages (SMS)</h3>
+                                        <span className={styles.cardProvider}>Bird (Order Confirmed &amp; Ready Texts)</span>
+                                    </div>
+                                    <div className={styles.cardTop}>
+                                        <span className={styles.cardPrice}>{fmtMoney(smsCost)}/mo</span>
+                                        <Toggle
+                                            size="md"
+                                            checked={enableSms}
+                                            onChange={setEnableSms}
+                                            label="Include SMS text messaging"
+                                            hideLabel
+                                        />
+                                    </div>
+                                </div>
+                                <p className={styles.cardDesc}>
+                                    Automatically sends a text + email when an order is confirmed and the moment staff mark
+                                    it ready for pickup at the counter.
+                                </p>
+                                {enableSms && (
+                                    <div className={styles.sliderBlock}>
+                                        <label htmlFor="cost-sms" className={styles.sliderHeader}>
+                                            <span>Estimated Texts / Month</span>
+                                            <output className={styles.sliderOut}>
+                                                {monthlyTexts.toLocaleString()} SMS ({fmtMoney(smsCost)}/mo)
+                                            </output>
+                                        </label>
+                                        <input
+                                            id="cost-sms"
+                                            type="range"
+                                            className={styles.range}
+                                            min={100}
+                                            max={3000}
+                                            step={100}
+                                            value={monthlyTexts}
+                                            onChange={(e) => setMonthlyTexts(Number(e.target.value))}
+                                        />
+                                    </div>
+                                )}
+                                <ul className={styles.bulletList}>
+                                    <li className={styles.bulletItem}>Dedicated local (847) number: <strong>$0.50/mo</strong></li>
+                                    <li className={styles.bulletItem}>US Low-Volume A2P 10DLC campaign: <strong>$1.50/mo</strong> (covers up to 6,000 texts/day)</li>
+                                    <li className={styles.bulletItem}>Usage: <strong>~$0.0075 per text</strong> incl. US carrier fees (500 texts ≈ $3.75)</li>
+                                </ul>
+                                <div className={styles.smsPreviewGrid} aria-label="Sample automated text messages">
+                                    <div className={styles.smsPreviewItem}>
+                                        <div className={styles.smsPreviewMeta}>
+                                            <span className={styles.smsPreviewTag}>1 · Order Confirmed</span>
+                                            <span className={styles.smsPreviewTime}>Instant on checkout</span>
+                                        </div>
+                                        <p className={styles.smsBubble}>
+                                            Hofherr Meat Co.: Thanks, Michael! Order #4F9A2B is confirmed for The Butcher
+                                            Shop (300 Happ Rd, Northfield). Pickup: Today · 2:30 PM. Est. total:{' '}
+                                            {fmtMoney(avgOrderValue)} (Pay at pickup). We&apos;ll text you the moment
+                                            it&apos;s wrapped &amp; ready! Questions? (847) 441-6328
+                                        </p>
+                                    </div>
+                                    <div className={styles.smsPreviewItem}>
+                                        <div className={styles.smsPreviewMeta}>
+                                            <span className={styles.smsPreviewTagReady}>2 · Order Ready</span>
+                                            <span className={styles.smsPreviewTime}>When staff tap Ready</span>
+                                        </div>
+                                        <p className={styles.smsBubble}>
+                                            Hofherr Meat Co.: Hey Michael, your order #4F9A2B is wrapped &amp; READY for
+                                            pickup at The Butcher Shop (300 Happ Rd, Northfield)! Pay at the counter when
+                                            you pick up. Questions? (847) 441-6328
+                                        </p>
+                                    </div>
+                                </div>
+                            </article>
+
                             {/* Sanity CMS */}
                             <article className={styles.card}>
                                 <div className={styles.cardTop}>
@@ -266,17 +324,19 @@ export default function CostsClient() {
                 </div>
             </section>
 
-            {/* Section 2: Stripe Online Payments */}
-            <section id="stripe-payments" aria-labelledby="stripe-payments-heading" className="section">
+            {/* Section 2: Online Payments (Pay at Store & Helcim) */}
+            <section id="online-payments" aria-labelledby="online-payments-heading" className="section">
                 <div className="container">
                     <div className={styles.sectionInner}>
                         <div className={styles.sectionHeader}>
-                            <h2 id="stripe-payments-heading" className={styles.sectionTitle}>
-                                2. Online Payments &amp; Ways to Lower Fees
+                            <h2 id="online-payments-heading" className={styles.sectionTitle}>
+                                2. Online Payments (Pay at Store &amp; Helcim)
                             </h2>
                             <p className={styles.sectionSub}>
-                                Standard Stripe is <strong>2.9% + $0.30</strong> per online order with <strong>$0 monthly fee</strong>,
-                                but you can dramatically cut — or eliminate — online processing fees using any of the options below.
+                                Order Online defaults to <strong>Pay at Store ($0 online fee)</strong> so customers pay at
+                                pickup on your existing POS. For optional online card checkout, <strong>Helcim</strong> has{' '}
+                                <strong>$0/mo monthly fee</strong> and interchange-plus rates — with an optional built-in
+                                Fee Saver mode for $0 net processing cost.
                             </p>
                         </div>
 
@@ -344,18 +404,10 @@ export default function CostsClient() {
                                 </div>
                                 <div className={styles.resultRow}>
                                     <span className={styles.resultLabel}>
-                                        Processing Fees ({effectiveStripePct.toFixed(2)}% effective)
+                                        Processing Fees ({effectiveFeePct.toFixed(2)}% effective)
                                     </span>
-                                    <span className={styles.resultVal}>{fmtMoney(stripeFeesMonthly)}/mo</span>
+                                    <span className={styles.resultVal}>{fmtMoney(paymentFeesMonthly)}/mo</span>
                                 </div>
-                                {monthlySavingsVsStripe > 0 && (
-                                    <div className={styles.resultRow}>
-                                        <span className={styles.resultLabel}>Savings vs Standard Stripe</span>
-                                        <span className={`${styles.resultVal} ${styles.resultValGold}`}>
-                                            -{fmtMoney(monthlySavingsVsStripe)}/mo ({fmtMoney(monthlySavingsVsStripe * 12)}/yr)
-                                        </span>
-                                    </div>
-                                )}
                                 <div className={styles.resultRow}>
                                     <span className={styles.resultLabel}>Net Deposited to Hofherr</span>
                                     <span className={`${styles.resultVal} ${styles.resultValGold}`}>
@@ -372,7 +424,7 @@ export default function CostsClient() {
                             <table className={styles.table}>
                                 <thead>
                                     <tr>
-                                        <th>Payment Processor</th>
+                                        <th>Payment Option</th>
                                         <th>Monthly Fee</th>
                                         <th>Online Card Rate</th>
                                         <th>Debit Rate</th>
@@ -388,32 +440,11 @@ export default function CostsClient() {
                                         <td>Weighted butcher cuts — zero online card fees</td>
                                     </tr>
                                     <tr>
-                                        <td><strong>Helcim ⭐ (Recommended Online)</strong></td>
+                                        <td><strong>Helcim (Online Cards)</strong></td>
                                         <td className={styles.mono}>$0/mo</td>
                                         <td className={styles.mono}>~2.27% + $0.25</td>
                                         <td className={styles.mono}>~0.55% + $0.25</td>
-                                        <td>Lowest $0/mo online card rate + built-in Fee Saver</td>
-                                    </tr>
-                                    <tr>
-                                        <td><strong>ACH Bank Transfer</strong></td>
-                                        <td className={styles.mono}>$0/mo</td>
-                                        <td className={styles.mono}>0.8% ($5 max)</td>
-                                        <td className={styles.mono}>Bank</td>
-                                        <td>Big catering &amp; holiday roast invoices ($1,500 = $5)</td>
-                                    </tr>
-                                    <tr>
-                                        <td><strong>Stripe / Square Online</strong></td>
-                                        <td className={styles.mono}>$0/mo</td>
-                                        <td className={styles.mono}>2.9% + $0.30</td>
-                                        <td className={styles.mono}>2.9% + $0.30</td>
-                                        <td>Standard flat-rate (higher cost on debit &amp; Visa/MC)</td>
-                                    </tr>
-                                    <tr>
-                                        <td><strong>PayPal / Venmo</strong></td>
-                                        <td className={styles.mono}>$0/mo</td>
-                                        <td className={styles.mono}>2.99%–3.49% + $0.49</td>
-                                        <td className={styles.mono}>Same</td>
-                                        <td>Most expensive — not recommended</td>
+                                        <td>Optional online card checkout + built-in Fee Saver ($0 net)</td>
                                     </tr>
                                 </tbody>
                             </table>
@@ -437,52 +468,6 @@ export default function CostsClient() {
                         </div>
 
                         <div className={styles.cardGridTwo}>
-                            {/* Twilio SMS */}
-                            <article className={`${styles.card} ${enableSms ? styles.cardActive : ''}`}>
-                                <div className={styles.addonHeader}>
-                                    <div className={styles.cardTitleGroup}>
-                                        <h3 className={styles.cardTitle}>SMS / Text Messages</h3>
-                                        <span className={styles.cardProvider}>Twilio (Order Ready &amp; VIP Drops)</span>
-                                    </div>
-                                    <Toggle
-                                        size="md"
-                                        checked={enableSms}
-                                        onChange={setEnableSms}
-                                        label="Include SMS text messaging"
-                                        hideLabel
-                                    />
-                                </div>
-                                <p className={styles.cardDesc}>
-                                    Send &ldquo;Your order is ready at the counter&rdquo; texts, restock alerts, or holiday
-                                    roast reminders directly to customers&apos; phones.
-                                </p>
-                                {enableSms && (
-                                    <div className={styles.sliderBlock}>
-                                        <label htmlFor="cost-sms" className={styles.sliderHeader}>
-                                            <span>Estimated Texts / Month</span>
-                                            <output className={styles.sliderOut}>
-                                                {monthlyTexts.toLocaleString()} SMS ({fmtMoney(smsCost)}/mo)
-                                            </output>
-                                        </label>
-                                        <input
-                                            id="cost-sms"
-                                            type="range"
-                                            className={styles.range}
-                                            min={100}
-                                            max={3000}
-                                            step={100}
-                                            value={monthlyTexts}
-                                            onChange={(e) => setMonthlyTexts(Number(e.target.value))}
-                                        />
-                                    </div>
-                                )}
-                                <ul className={styles.bulletList}>
-                                    <li className={styles.bulletItem}>Dedicated local (847) number: <strong>$1.15/mo</strong></li>
-                                    <li className={styles.bulletItem}>US carrier A2P 10DLC campaign compliance: <strong>$15/mo</strong> (+~$19 one-time setup)</li>
-                                    <li className={styles.bulletItem}>Usage: <strong>~$0.0083 per text</strong> (500 texts ≈ $4.15)</li>
-                                </ul>
-                            </article>
-
                             {/* AI Assistant */}
                             <article className={`${styles.card} ${enableAiChat ? styles.cardActive : ''}`}>
                                 <div className={styles.addonHeader}>
@@ -508,47 +493,6 @@ export default function CostsClient() {
                                 </ul>
                             </article>
 
-                            {/* Business Email Inboxes */}
-                            <article className={`${styles.card} ${enableWorkspaceEmail ? styles.cardActive : ''}`}>
-                                <div className={styles.addonHeader}>
-                                    <div className={styles.cardTitleGroup}>
-                                        <h3 className={styles.cardTitle}>Staff Email Inboxes</h3>
-                                        <span className={styles.cardProvider}>Google Workspace ($7/seat/mo)</span>
-                                    </div>
-                                    <Toggle
-                                        size="md"
-                                        checked={enableWorkspaceEmail}
-                                        onChange={setEnableWorkspaceEmail}
-                                        label="Include Google Workspace seats"
-                                        hideLabel
-                                    />
-                                </div>
-                                <p className={styles.cardDesc}>
-                                    Branded inboxes like <code>orders@hofherrmeatco.com</code> or <code>catering@hofherrmeatco.com</code>.
-                                    Skip if you already pay for Microsoft 365 or Google Workspace.
-                                </p>
-                                {enableWorkspaceEmail && (
-                                    <div className={styles.sliderBlock}>
-                                        <label htmlFor="cost-seats" className={styles.sliderHeader}>
-                                            <span>Staff Inboxes</span>
-                                            <output className={styles.sliderOut}>
-                                                {workspaceSeats} seats ({fmtMoney(workspaceCost)}/mo)
-                                            </output>
-                                        </label>
-                                        <input
-                                            id="cost-seats"
-                                            type="range"
-                                            className={styles.range}
-                                            min={1}
-                                            max={10}
-                                            step={1}
-                                            value={workspaceSeats}
-                                            onChange={(e) => setWorkspaceSeats(Number(e.target.value))}
-                                        />
-                                    </div>
-                                )}
-                            </article>
-
                             {/* Free / Included Services */}
                             <article className={styles.card}>
                                 <div className={styles.cardTop}>
@@ -562,7 +506,7 @@ export default function CostsClient() {
                                     Already built in and covered under generous free tiers for a two-location North Shore shop:
                                 </p>
                                 <ul className={styles.bulletList}>
-                                    <li className={styles.bulletItem}><strong>Google Maps</strong>: $200/mo free credit (~28,000 map loads/mo)</li>
+                                    <li className={styles.bulletItem}><strong>Google Maps</strong>: $200/mo free credit (~28,000 map loads/mo) — swap to Hofherr&apos;s own Google Cloud API key before launch</li>
                                     <li className={styles.bulletItem}><strong>Customer Accounts &amp; Admin Login</strong>: Built-in NextAuth ($0)</li>
                                     <li className={styles.bulletItem}><strong>Google Analytics &amp; SEO</strong>: Free ($0)</li>
                                     <li className={styles.bulletItem}><strong>SSL Certificates &amp; DDoS Protection</strong>: Included with Netlify ($0)</li>
@@ -625,13 +569,13 @@ export default function CostsClient() {
                                         <td><strong>Online Payments</strong></td>
                                         <td>{PAYMENT_MODES[paymentMode].label}</td>
                                         <td>{monthlyOrders} orders @ {fmtMoney(avgOrderValue)} avg</td>
-                                        <td className={styles.mono}>{fmtMoney(stripeFeesMonthly)}*</td>
+                                        <td className={styles.mono}>{fmtMoney(paymentFeesMonthly)}*</td>
                                     </tr>
                                     {enableSms && (
                                         <tr>
                                             <td><strong>SMS / Text Alerts</strong></td>
-                                            <td>Twilio ({monthlyTexts.toLocaleString()} SMS/mo)</td>
-                                            <td>Local number ($1.15) + A2P 10DLC ($15) + per-SMS usage</td>
+                                            <td>Bird ({monthlyTexts.toLocaleString()} SMS/mo)</td>
+                                            <td>Local number ($0.50) + Low-Volume 10DLC ($1.50) + per-SMS usage</td>
                                             <td className={styles.mono}>{fmtMoney(smsCost)}</td>
                                         </tr>
                                     )}
@@ -643,16 +587,8 @@ export default function CostsClient() {
                                             <td className={styles.mono}>{fmtMoney(aiChatCost)}</td>
                                         </tr>
                                     )}
-                                    {enableWorkspaceEmail && (
-                                        <tr>
-                                            <td><strong>Staff Email Inboxes</strong></td>
-                                            <td>Google Workspace ({workspaceSeats} seats)</td>
-                                            <td>Custom <code>@hofherrmeatco.com</code> staff inboxes</td>
-                                            <td className={styles.mono}>{fmtMoney(workspaceCost)}</td>
-                                        </tr>
-                                    )}
                                     <tr className={styles.tableTotalRow}>
-                                        <td colSpan={3}>Total Fixed Monthly Software (excluding per-order Stripe fees*)</td>
+                                        <td colSpan={3}>Total Fixed Monthly Software (excluding per-order payment fees*)</td>
                                         <td className={styles.mono}>{fmtMoney(fixedMonthly)}/mo</td>
                                     </tr>
                                 </tbody>

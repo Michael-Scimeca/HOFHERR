@@ -75,42 +75,90 @@
 }
 
 .heroNav {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 24px 32px;
+    padding-top: 24px;
+    margin-top: 8px;
+    border-top: 1px solid rgba(255, 255, 255, 0.14);
+}
+
+.heroNavGroup {
     display: flex;
-    flex-wrap: wrap;
-    gap: 16px;
-    padding-top: 8px;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.heroNavGroupTitle {
+    font-family: var(--font-heading);
+    font-size: 0.9375rem;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--gold);
+    padding-bottom: 8px;
+    border-bottom: 1px solid rgba(245, 155, 26, 0.32);
+}
+
+.heroNavList {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
 }
 
 .heroNavLink {
-    display: inline-flex;
-    align-items: center;
+    display: grid;
+    grid-template-columns: 36px minmax(0, 1fr);
+    align-items: baseline;
     gap: 8px;
-    padding: 8px 16px;
-    border-radius: 999px;
-    border: 1px solid var(--border);
-    background: var(--bg-3);
-    color: var(--fg);
+    padding: 7px 0;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+    color: var(--fg-2);
     font-size: 0.875rem;
-    font-weight: 600;
+    font-weight: 500;
+    line-height: 1.35;
     text-decoration: none;
-    transition: border-color 0.2s var(--ease-out), background-color 0.2s var(--ease-out), transform 0.2s var(--ease-out);
+    transition: color 0.18s var(--ease-out), border-color 0.18s var(--ease-out), transform 0.18s var(--ease-out);
 }
 
 .heroNavLink:hover {
-    border-color: var(--red);
-    background: var(--bg-4);
-    transform: translateY(-2px);
+    color: var(--fg);
+    border-bottom-color: rgba(204, 14, 29, 0.6);
+    transform: translateX(4px);
 }
 
 .heroNavLinkPrimary {
-    border-color: var(--red);
+    color: var(--fg);
+    font-weight: 600;
+}
+
+.heroNavLinkPrimary .heroNavIndex {
+    color: var(--red);
 }
 
 .heroNavIndex {
     color: var(--gold);
     font-family: var(--font-heading);
-    font-size: 1rem;
+    font-size: 0.9375rem;
     letter-spacing: 0.06em;
+    font-variant-numeric: tabular-nums;
+}
+
+.heroNavLabel {
+    min-width: 0;
+}
+
+@media (max-width: 1024px) {
+    .heroNav {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@media (max-width: 640px) {
+    .heroNav {
+        grid-template-columns: 1fr;
+    }
 }
 
 /* ── Shared Section Layout ── */

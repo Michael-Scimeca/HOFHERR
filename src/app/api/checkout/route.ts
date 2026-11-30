@@ -3,6 +3,9 @@ import { NextResponse } from 'next/server';
 import { adminClient } from '@/sanity/adminClient';
 import { COUPON_BY_CODE_QUERY } from '@/sanity/queries';
 import { decrementStock } from '@/lib/decrementStock';
+import { sendEmail } from '@/lib/email';
+import { buildOrderConfirmationEmail } from '@/lib/email-templates';
+import { buildOrderConfirmedSms, sendOrderSms } from '@/lib/sms';
 
 // ── Server-side canonical product catalog ─────────────────────────────────────
 // Prices here are authoritative — client-submitted prices are IGNORED
@@ -60,17 +63,7 @@ export async function POST(req: Request) {
         return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
     }
 
-    // ── Stripe key check ──────────────────────────────────────────────────────
-    const stripeKey = process.env.STRIPE_SECRET_KEY;
-    if (!stripeKey) {
-        return NextResponse.json(
-            { error: 'Stripe is not configured yet. Add STRIPE_SECRET_KEY to your .env.local file to enable payments.' },
-            { status: 503 }
-        );
-    }
-
     try {
-        const stripe = new Stripe(stripeKey);
         const body = await req.json();
 
         // ── Validate body shape ───────────────────────────────────────────────
@@ -295,6 +288,7 @@ export async function POST(req: Request) {
                 metadata: {
                     customer_name: name,
                     customer_email: email,
+                    customer_phone: phone,
                     pickup_time: pickup,
                     store_id: storeId,
                     order_note: orderNote.slice(0, 500),
@@ -326,9 +320,56 @@ export async function POST(req: Request) {
                 .then(r => console.log(`[Checkout] Stock decremented: ${r.updated} products`))
                 .catch(err => console.error('[Checkout] Stock decrement error:', err));
 
+            // ── Send Order Confirmed Email + Text Message ──
+            const notifyTasks: Promise<unknown>[] = [];
+            if (email) {
+                const { subject, html, text } = buildOrderConfirmationEmail({
+                    orderNumber,
+                    contact: { name, email, phone, pickup },
+                    items,
+                    orderNote,
+                    tipAmount: tipAmount / 100,
+                    storeId,
+                    baseUrl,
+                });
+                notifyTasks.push(
+                    sendEmail({ to: email, subject, html, text }).catch((err) =>
+                        console.error('[Checkout] Confirmation email failed:', err)
+                    )
+                );
+            }
+            if (phone) {
+                const smsBody = buildOrderConfirmedSms({
+                    orderNumber,
+                    customerName: name,
+                    storeId,
+                    pickupTime: pickup,
+                    totalFormatted: `$${(totalCents / 100).toFixed(2)}`,
+                    payAtStore: true,
+                });
+                notifyTasks.push(
+                    sendOrderSms(phone, smsBody).catch((err) =>
+                        console.error('[Checkout] Confirmation SMS failed:', err)
+                    )
+                );
+            }
+            if (notifyTasks.length > 0) {
+                await Promise.all(notifyTasks);
+            }
+
             // Return false URL to direct client to success page immediately
-            return NextResponse.json({ url: false });
+            return NextResponse.json({ url: false, orderNumber });
         }
+
+        // ── Online card checkout requires processor key ───────────────────────
+        const stripeKey = process.env.STRIPE_SECRET_KEY;
+        if (!stripeKey) {
+            return NextResponse.json(
+                { error: 'Online card checkout is not configured yet. Please choose Pay at Store or add live payment keys.' },
+                { status: 503 }
+            );
+        }
+        const stripe = new Stripe(stripeKey);
 
         // ── Create Stripe session (omit payment_method_types so Stripe enables Apple Pay, Google Pay & Link) ──
         const session = await stripe.checkout.sessions.create({

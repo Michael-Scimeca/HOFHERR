@@ -1108,106 +1108,167 @@ export default function ProductIdentityClient() {
                         seals, and hand-pressed crimson rubber ink stamps across Northfield and The Depot in Winnetka.
                     </p>
                     <nav className={styles.heroNav} aria-label="Product identity sections">
-                        <a href="#color-tokens" className={`${styles.heroNavLink} ${styles.heroNavLinkPrimary}`}>
-                            <span className={styles.heroNavIndex}>00</span>
-                            Brand &amp; Site Color Tokens
-                        </a>
-                        <Link href="#press-kit" className={`${styles.heroNavLink} ${styles.heroNavLinkPrimary}`}>
-                            <span className={styles.heroNavIndex}>⬇</span>
-                            Press &amp; Media Download Kit
-                        </Link>
-                        <Link href="/admin-dashboard/admin?tab=print" className={`${styles.heroNavLink} ${styles.heroNavLinkPrimary}`}>
-                            <span className={styles.heroNavIndex}>🖨</span>
-                            1:1 True-Size Print Kit (PDF)
-                        </Link>
-                        <Link href="#cut-charts" className={`${styles.heroNavLink} ${styles.heroNavLinkPrimary}`}>
-                            <span className={styles.heroNavIndex}>✦</span>
-                            Primal Cut Charts &amp; Animal Anatomies
-                        </Link>
-                        <Link href="/admin-dashboard/admin?tab=subscribers" className={`${styles.heroNavLink} ${styles.heroNavLinkPrimary}`}>
-                            <span className={styles.heroNavIndex}>⚙</span>
-                            Admin Auto-Post &amp; Verification
-                        </Link>
-                        <a href="#wrapping-paper" className={styles.heroNavLink}>
-                            <span className={styles.heroNavIndex}>01</span>
-                            Butcher Wrapping Paper
-                        </a>
-                        <a href="#stickers" className={styles.heroNavLink}>
-                            <span className={styles.heroNavIndex}>02</span>
-                            Die-Cut Stickers &amp; Deli Seals
-                        </a>
-                        <a href="#stamps" className={styles.heroNavLink}>
-                            <span className={styles.heroNavIndex}>03</span>
-                            Rubber Ink Stamps
-                        </a>
-                        <a href="#packaging-suite" className={styles.heroNavLink}>
-                            <span className={styles.heroNavIndex}>04</span>
-                            Complete Counter Suite
-                        </a>
-                        <Link href="#cut-charts" className={`${styles.heroNavLink} ${styles.heroNavLinkPrimary}`}>
-                            <span className={styles.heroNavIndex}>04B</span>
-                            Whole-Animal Cut Charts
-                        </Link>
-                        <Link href="#chicago-lockups" className={`${styles.heroNavLink} ${styles.heroNavLinkPrimary}`}>
-                            <span className={styles.heroNavIndex}>04C</span>
-                            Chicago Lockups &amp; Taglines
-                        </Link>
-                        <Link href="#retail-packaging" className={styles.heroNavLink}>
-                            <span className={styles.heroNavIndex}>05</span>
-                            Retail &amp; Cold Case
-                        </Link>
-                        <Link href="#carryout-gifting" className={styles.heroNavLink}>
-                            <span className={styles.heroNavIndex}>06</span>
-                            Carry-Out &amp; Gifting
-                        </Link>
-                        <Link href="#signage" className={styles.heroNavLink}>
-                            <span className={styles.heroNavIndex}>07</span>
-                            In-Store Signage
-                        </Link>
-                        <Link href="#uniforms-stationery" className={styles.heroNavLink}>
-                            <span className={styles.heroNavIndex}>08</span>
-                            Uniforms &amp; Stationery
-                        </Link>
-                        <Link href="#digital" className={styles.heroNavLink}>
-                            <span className={styles.heroNavIndex}>09</span>
-                            Digital &amp; Social
-                        </Link>
-                        <Link href="#app-identity" className={`${styles.heroNavLink} ${styles.heroNavLinkPrimary}`}>
-                            <span className={styles.heroNavIndex}>09B</span>
-                            Instagram (@hofherrmeatco) &amp; Apps
-                        </Link>
-                        <Link href="#website-assets" className={`${styles.heroNavLink} ${styles.heroNavLinkPrimary}`}>
-                            <span className={styles.heroNavIndex}>09C</span>
-                            Website &amp; Digital Production Kit
-                        </Link>
-                        <Link href="#brand-standards" className={styles.heroNavLink}>
-                            <span className={styles.heroNavIndex}>10</span>
-                            Brand Standards
-                        </Link>
-                        <Link href="#cuts" className={styles.heroNavLink}>
-                            <span className={styles.heroNavIndex}>11</span>
-                            Cut Charts, Social &amp; Auto-Post
-                        </Link>
-                        <Link href="#press-kit" className={styles.heroNavLink}>
-                            <span className={styles.heroNavIndex}>12</span>
-                            Press &amp; Media Kit
-                        </Link>
-                        <Link href="#pitch-deck" className={`${styles.heroNavLink} ${styles.heroNavLinkPrimary}`}>
-                            <span className={styles.heroNavIndex}>13</span>
-                            Review Audit &amp; Growth Pitch Deck
-                        </Link>
-                        <Link href="#vector-library" className={`${styles.heroNavLink} ${styles.heroNavLinkPrimary}`}>
-                            <span className={styles.heroNavIndex}>14</span>
-                            Master Vector Library (.SVG)
-                        </Link>
-                        <a href="#site-greens" className={styles.heroNavLink}>
-                            <span className={styles.heroNavIndex}>15</span>
-                            Site Greens &amp; Ready Tester
-                        </a>
-                        <a href="#primary-stamps" className={styles.heroNavLink}>
-                            <span className={styles.heroNavIndex}>16</span>
-                            Emblems, Seals &amp; Crests
-                        </a>
+                        <div className={styles.heroNavGroup}>
+                            <span className={styles.heroNavGroupTitle}>Brand Foundations</span>
+                            <ul className={styles.heroNavList}>
+                                <li>
+                                    <a href="#color-tokens" className={styles.heroNavLink}>
+                                        <span className={styles.heroNavIndex}>00</span>
+                                        <span className={styles.heroNavLabel}>Brand &amp; Site Color Tokens</span>
+                                    </a>
+                                </li>
+                                <li>
+                                    <Link href="#chicago-lockups" className={styles.heroNavLink}>
+                                        <span className={styles.heroNavIndex}>04C</span>
+                                        <span className={styles.heroNavLabel}>Chicago Lockups &amp; Taglines</span>
+                                    </Link>
+                                </li>
+                                <li>
+                                    <Link href="#brand-standards" className={styles.heroNavLink}>
+                                        <span className={styles.heroNavIndex}>10</span>
+                                        <span className={styles.heroNavLabel}>Brand Standards</span>
+                                    </Link>
+                                </li>
+                                <li>
+                                    <Link href="#vector-library" className={styles.heroNavLink}>
+                                        <span className={styles.heroNavIndex}>14</span>
+                                        <span className={styles.heroNavLabel}>Master Vector Library (.SVG)</span>
+                                    </Link>
+                                </li>
+                                <li>
+                                    <a href="#site-greens" className={styles.heroNavLink}>
+                                        <span className={styles.heroNavIndex}>15</span>
+                                        <span className={styles.heroNavLabel}>Site Greens &amp; Ready Tester</span>
+                                    </a>
+                                </li>
+                                <li>
+                                    <a href="#primary-stamps" className={styles.heroNavLink}>
+                                        <span className={styles.heroNavIndex}>16</span>
+                                        <span className={styles.heroNavLabel}>Emblems, Seals &amp; Crests</span>
+                                    </a>
+                                </li>
+                            </ul>
+                        </div>
+
+                        <div className={styles.heroNavGroup}>
+                            <span className={styles.heroNavGroupTitle}>Counter &amp; Packaging</span>
+                            <ul className={styles.heroNavList}>
+                                <li>
+                                    <a href="#wrapping-paper" className={styles.heroNavLink}>
+                                        <span className={styles.heroNavIndex}>01</span>
+                                        <span className={styles.heroNavLabel}>Butcher Wrapping Paper</span>
+                                    </a>
+                                </li>
+                                <li>
+                                    <a href="#stickers" className={styles.heroNavLink}>
+                                        <span className={styles.heroNavIndex}>02</span>
+                                        <span className={styles.heroNavLabel}>Die-Cut Stickers &amp; Deli Seals</span>
+                                    </a>
+                                </li>
+                                <li>
+                                    <a href="#stamps" className={styles.heroNavLink}>
+                                        <span className={styles.heroNavIndex}>03</span>
+                                        <span className={styles.heroNavLabel}>Rubber Ink Stamps</span>
+                                    </a>
+                                </li>
+                                <li>
+                                    <a href="#packaging-suite" className={styles.heroNavLink}>
+                                        <span className={styles.heroNavIndex}>04</span>
+                                        <span className={styles.heroNavLabel}>Complete Counter Suite</span>
+                                    </a>
+                                </li>
+                                <li>
+                                    <Link href="#retail-packaging" className={styles.heroNavLink}>
+                                        <span className={styles.heroNavIndex}>05</span>
+                                        <span className={styles.heroNavLabel}>Retail &amp; Cold Case</span>
+                                    </Link>
+                                </li>
+                                <li>
+                                    <Link href="#carryout-gifting" className={styles.heroNavLink}>
+                                        <span className={styles.heroNavIndex}>06</span>
+                                        <span className={styles.heroNavLabel}>Carry-Out &amp; Gifting</span>
+                                    </Link>
+                                </li>
+                            </ul>
+                        </div>
+
+                        <div className={styles.heroNavGroup}>
+                            <span className={styles.heroNavGroupTitle}>Shop &amp; Collateral</span>
+                            <ul className={styles.heroNavList}>
+                                <li>
+                                    <Link href="#cut-charts" className={styles.heroNavLink}>
+                                        <span className={styles.heroNavIndex}>04B</span>
+                                        <span className={styles.heroNavLabel}>Primal &amp; Whole-Animal Cut Charts</span>
+                                    </Link>
+                                </li>
+                                <li>
+                                    <Link href="#signage" className={styles.heroNavLink}>
+                                        <span className={styles.heroNavIndex}>07</span>
+                                        <span className={styles.heroNavLabel}>In-Store Signage</span>
+                                    </Link>
+                                </li>
+                                <li>
+                                    <Link href="#uniforms-stationery" className={styles.heroNavLink}>
+                                        <span className={styles.heroNavIndex}>08</span>
+                                        <span className={styles.heroNavLabel}>Uniforms &amp; Stationery</span>
+                                    </Link>
+                                </li>
+                                <li>
+                                    <Link href="#press-kit" className={styles.heroNavLink}>
+                                        <span className={styles.heroNavIndex}>12</span>
+                                        <span className={styles.heroNavLabel}>Press &amp; Media Download Kit</span>
+                                    </Link>
+                                </li>
+                                <li>
+                                    <Link href="#pitch-deck" className={styles.heroNavLink}>
+                                        <span className={styles.heroNavIndex}>13</span>
+                                        <span className={styles.heroNavLabel}>Review Audit &amp; Growth Pitch Deck</span>
+                                    </Link>
+                                </li>
+                            </ul>
+                        </div>
+
+                        <div className={styles.heroNavGroup}>
+                            <span className={styles.heroNavGroupTitle}>Digital &amp; Print Tools</span>
+                            <ul className={styles.heroNavList}>
+                                <li>
+                                    <Link href="#digital" className={styles.heroNavLink}>
+                                        <span className={styles.heroNavIndex}>09</span>
+                                        <span className={styles.heroNavLabel}>Digital &amp; Social</span>
+                                    </Link>
+                                </li>
+                                <li>
+                                    <Link href="#app-identity" className={styles.heroNavLink}>
+                                        <span className={styles.heroNavIndex}>09B</span>
+                                        <span className={styles.heroNavLabel}>Instagram (@hofherrmeatco) &amp; Apps</span>
+                                    </Link>
+                                </li>
+                                <li>
+                                    <Link href="#website-assets" className={styles.heroNavLink}>
+                                        <span className={styles.heroNavIndex}>09C</span>
+                                        <span className={styles.heroNavLabel}>Website &amp; Digital Production Kit</span>
+                                    </Link>
+                                </li>
+                                <li>
+                                    <Link href="#cuts" className={styles.heroNavLink}>
+                                        <span className={styles.heroNavIndex}>11</span>
+                                        <span className={styles.heroNavLabel}>Cut Charts, Social &amp; Auto-Post</span>
+                                    </Link>
+                                </li>
+                                <li>
+                                    <Link href="/admin-dashboard/admin?tab=print" className={`${styles.heroNavLink} ${styles.heroNavLinkPrimary}`}>
+                                        <span className={styles.heroNavIndex}>PDF</span>
+                                        <span className={styles.heroNavLabel}>1:1 True-Size Print Kit ↗</span>
+                                    </Link>
+                                </li>
+                                <li>
+                                    <Link href="/admin-dashboard/admin?tab=subscribers" className={`${styles.heroNavLink} ${styles.heroNavLinkPrimary}`}>
+                                        <span className={styles.heroNavIndex}>OPS</span>
+                                        <span className={styles.heroNavLabel}>Admin Auto-Post &amp; Verification ↗</span>
+                                    </Link>
+                                </li>
+                            </ul>
+                        </div>
                     </nav>
                 </div>
             </header>
