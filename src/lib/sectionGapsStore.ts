@@ -1,8 +1,8 @@
 /** Dev-only "section gaps" overlay on/off state, shared across pages via localStorage. */
-const KEY = 'hofherr_dev_section_gaps_v1';
+const KEY = 'hofherr_dev_section_gaps_v2';
 const EVENT = 'hofherr:section-gaps';
-/** On by default while developing locally; never on by default in production. */
-const DEFAULT_ON = process.env.NODE_ENV === 'development';
+/** Off by default (toggle anytime with Alt+G). */
+const DEFAULT_ON = false;
 
 export function subscribeSectionGaps(onChange: () => void): () => void {
     window.addEventListener(EVENT, onChange);
