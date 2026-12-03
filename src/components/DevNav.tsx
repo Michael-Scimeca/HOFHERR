@@ -321,6 +321,16 @@ const DevNav = () => {
                     <span>⚡</span>
                     <span>{godBusy ? 'LOADING…' : isGodMode ? 'GOD MODE: ON' : 'GOD MODE'}</span>
                 </button>
+                <Link
+                    href="/costs"
+                    className={`${styles.costsBtn} ${pathname === '/costs' ? styles.costsBtnActive : ''}`}
+                    onClick={() => setOpen(false)}
+                    title="Hosting & Operating Costs"
+                    aria-current={pathname === '/costs' ? 'page' : undefined}
+                >
+                    <span>💵</span>
+                    <span>COSTS</span>
+                </Link>
             </div>
 
             {open && (

@@ -67,6 +67,40 @@
     border-color: var(--green-success);
 }
 
+.costsBtn {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    background: #18181b;
+    color: var(--fg);
+    border: 1px solid rgba(255, 255, 255, 0.22);
+    border-radius: 999px;
+    padding: 8px 14px;
+    font-size: 11px;
+    font-weight: 800;
+    font-family: monospace;
+    text-decoration: none;
+    cursor: pointer;
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.45);
+    letter-spacing: 0.08em;
+    transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.costsBtn:hover {
+    border-color: var(--gold);
+    color: var(--gold);
+}
+
+.costsBtnActive {
+    background: var(--gold);
+    color: #0a0a0a;
+    border-color: var(--gold);
+}
+
+.costsBtnActive:hover {
+    color: #0a0a0a;
+}
+
 .godBanner {
     column-span: all;
     display: flex;
