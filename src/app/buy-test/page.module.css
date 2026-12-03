@@ -1,0 +1,1257 @@
+/* ─── Deposit checkout prototype (/buy-test) ─── */
+
+.page {
+    padding: 56px 0 96px;
+}
+
+.inner {
+    display: flex;
+    flex-direction: column;
+}
+
+.banner {
+    border: 1px dashed rgba(var(--gold-rgb), 0.6);
+    border-radius: var(--radius);
+    padding: var(--space-3) var(--space-4);
+    color: var(--gold-light);
+    font-size: var(--text-xs);
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+}
+
+.header {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+    padding-top: var(--space-12);
+}
+
+.title {
+    color: #fff;
+    margin: 0;
+}
+
+.title em {
+    font-style: italic;
+    color: var(--red);
+    display: block;
+}
+
+.sub {
+    color: var(--fg-3);
+    font-size: 15px;
+    max-width: 720px;
+    margin: 0;
+}
+
+.settings {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-4);
+}
+
+.setting {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+}
+
+.tierList {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+    font-size: var(--text-xs);
+    color: var(--fg-muted);
+}
+
+.tierList li {
+    display: flex;
+    justify-content: space-between;
+    gap: var(--space-4);
+}
+
+.tierList .tierOn {
+    color: #fff;
+    font-weight: 700;
+}
+
+.tierList .tierOn span:last-child {
+    color: var(--red-text);
+}
+
+.linkBtn {
+    background: none;
+    border: 0;
+    padding: 0;
+    font: inherit;
+    color: var(--red-text);
+    text-decoration: underline;
+    cursor: pointer;
+}
+
+.kicker {
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 1.5px;
+    text-transform: uppercase;
+    color: var(--fg-3);
+}
+
+.seg {
+    display: inline-flex;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    overflow: hidden;
+    width: fit-content;
+}
+
+.segBtn {
+    background: transparent;
+    color: var(--fg-3);
+    border: 0;
+    padding: var(--space-2) var(--space-4);
+    font: inherit;
+    font-size: var(--text-xs);
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.segBtn:disabled {
+    cursor: default;
+}
+
+.segBtnOn {
+    background: var(--red);
+    color: #fff;
+}
+
+/* ── Sections ── */
+.sectionHead {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    padding-bottom: var(--space-6);
+}
+
+.sectionHead h2 {
+    margin: 0;
+    color: #fff;
+}
+
+.locked {
+    opacity: 0.35;
+}
+
+.grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 400px;
+    gap: var(--space-6);
+    align-items: start;
+}
+
+/* ── Storefront shell (sidebar + category), styled by /online-orders ── */
+.hoursWrap {
+    padding-inline: var(--space-6);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+}
+
+.shopLayout {
+    display: grid;
+    grid-template-columns: 200px minmax(0, 1fr) 400px;
+    gap: var(--space-6);
+    align-items: start;
+    padding-top: var(--space-6);
+}
+
+.orderCol {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+    min-width: 0;
+}
+
+.staffPanel {
+    grid-column: 1 / span 2;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-6);
+    min-width: 0;
+}
+
+.staffPanel .grid {
+    grid-template-columns: minmax(0, 1fr) 320px;
+}
+
+.staffTitle {
+    margin: 0;
+    color: #fff;
+    font-size: clamp(1.5rem, 2.2vw, 2rem);
+}
+
+.sectionHeadTight {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+}
+
+.shopSidebar {
+    display: flex;
+    flex-direction: column;
+}
+
+.shopCats {
+    display: flex;
+    max-height: 560px;
+    overflow: hidden;
+}
+
+/* ── Product rows (mirrors /online-orders) ── */
+.itemList {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.item {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px 20px;
+    padding: 18px 24px;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+}
+
+.itemMain {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    flex: 1;
+    min-width: 0;
+}
+
+.itemThumb {
+    width: 48px;
+    height: 48px;
+    border-radius: 8px;
+    object-fit: cover;
+    flex-shrink: 0;
+    border: 1px solid var(--border);
+}
+
+.itemInfo {
+    flex: 1;
+    min-width: 0;
+}
+
+.itemName {
+    font-size: 17px;
+    font-weight: 800;
+    color: var(--fg);
+}
+
+.itemDesc {
+    font-size: 14px;
+    color: rgba(255, 255, 255, 0.75);
+    line-height: 1.6;
+}
+
+.itemAnchor {
+    display: inline-flex;
+    align-items: center;
+    margin-top: 4px;
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: rgba(var(--gold-rgb), 0.12);
+    border: 1px solid rgba(var(--gold-rgb), 0.3);
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--gold-light);
+    letter-spacing: 0.02em;
+    width: fit-content;
+}
+
+.itemDisclosure {
+    flex-basis: 100%;
+    margin: 0;
+    padding-top: var(--space-3);
+    border-top: 1px solid var(--border);
+    color: var(--fg-3);
+    font-size: var(--text-xs);
+}
+
+.itemRight {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex-shrink: 0;
+}
+
+.ctrlSlot {
+    display: flex;
+    justify-content: flex-end;
+    width: 112px;
+    flex-shrink: 0;
+}
+
+.ctrlSlot > * {
+    width: 100%;
+    justify-content: space-between;
+}
+
+.itemPrice {
+    font-size: 15px;
+    font-weight: 800;
+    color: var(--fg);
+    white-space: nowrap;
+    text-align: right;
+}
+
+.addBtn,
+.ghostBtn {
+    font: inherit;
+    font-size: 12px;
+    font-weight: 800;
+    padding: 7px 16px;
+    border-radius: var(--radius-sm);
+    border: 2px solid var(--red);
+    cursor: pointer;
+    white-space: nowrap;
+}
+
+.addBtn {
+    background: var(--red);
+    color: #fff;
+}
+
+.ghostBtn {
+    background: none;
+    color: var(--red-text);
+    width: fit-content;
+}
+
+.addBtn:disabled,
+.qtyBtn:disabled {
+    opacity: 0.4;
+    cursor: default;
+}
+
+.qty {
+    display: inline-flex;
+    align-items: center;
+    border: 2px solid var(--red);
+    border-radius: var(--radius-sm);
+    overflow: hidden;
+}
+
+.qtyBtn {
+    background: transparent;
+    border: 0;
+    width: 30px;
+    height: 30px;
+    font: inherit;
+    font-size: 16px;
+    color: var(--fg);
+    cursor: pointer;
+}
+
+.qtyNum {
+    font-size: 14px;
+    font-weight: 800;
+    color: var(--fg);
+    min-width: 32px;
+    text-align: center;
+}
+
+/* ── Cards ── */
+.card {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+    background: var(--surface-1);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: var(--space-6);
+}
+
+.row {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: var(--space-4);
+    color: var(--fg);
+    font-size: var(--text-sm);
+}
+
+.rowCenter {
+    align-items: center;
+    flex-wrap: wrap;
+}
+
+.rowMuted {
+    color: var(--fg-3);
+}
+
+.rowSmall {
+    font-size: var(--text-xs);
+}
+
+.rowNote {
+    display: block;
+    color: var(--fg-3);
+    font-size: var(--text-xs);
+}
+
+.rule {
+    border: 0;
+    border-top: 1px solid var(--border);
+    margin: 0;
+    width: 100%;
+}
+
+.big {
+    font-size: var(--text-2xl);
+    font-weight: 800;
+    color: #fff;
+}
+
+.due {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    background: rgba(var(--red-rgb), 0.12);
+    border: 1px solid var(--red);
+    border-radius: var(--radius-sm);
+    padding: var(--space-4);
+}
+
+.payCard {
+    display: flex;
+    justify-content: space-between;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    padding: var(--space-3);
+    font-size: 13px;
+    color: var(--fg);
+}
+
+.consent {
+    display: flex;
+    gap: var(--space-3);
+    font-size: var(--text-xs);
+    color: var(--fg-2);
+    cursor: pointer;
+}
+
+.primaryBtn {
+    width: 100%;
+    background: var(--red);
+    color: #fff;
+    border: 0;
+    padding: var(--space-3) var(--space-4);
+    font: inherit;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.primaryBtn:disabled {
+    background: var(--surface-3);
+    color: var(--fg-muted);
+    cursor: not-allowed;
+}
+
+.note {
+    font-size: var(--text-xs);
+    color: var(--fg-3);
+    margin: 0;
+}
+
+.noteOk {
+    color: var(--green-ready);
+}
+
+/* ── Staff table ── */
+.tableWrap {
+    overflow-x: auto;
+}
+
+.table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: var(--text-sm);
+    color: var(--fg);
+}
+
+.table th {
+    text-align: left;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    color: var(--fg-3);
+    padding: var(--space-2) var(--space-2) var(--space-2) 0;
+    border-bottom: 1px solid var(--border);
+    white-space: nowrap;
+}
+
+.table td {
+    padding: var(--space-3) var(--space-2) var(--space-3) 0;
+    border-bottom: 1px solid var(--border);
+    vertical-align: middle;
+}
+
+.weightInput {
+    width: 96px;
+    background: #fff;
+    color: #1a1210;
+    border: 1px solid #010101;
+    border-radius: 999px;
+    padding: var(--space-2) var(--space-4);
+    font: inherit;
+    font-weight: 700;
+}
+
+.staffNote {
+    display: block;
+    color: var(--gold-light);
+    font-size: var(--text-sm);
+    font-weight: 700;
+}
+
+.warn {
+    display: block;
+    padding-top: var(--space-1);
+    color: var(--amber);
+    font-size: var(--text-xs);
+}
+
+.tag {
+    border-radius: 999px;
+    padding: var(--space-1) var(--space-3);
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+}
+
+.tagProgress {
+    background: rgba(245, 155, 26, 0.16);
+    color: var(--amber);
+}
+
+.tagReady {
+    background: rgba(74, 222, 128, 0.14);
+    color: var(--green-ready);
+}
+
+/* ── Staff view: "in process, not final" treatment ── */
+.statusBanner {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+    border-left: 4px solid var(--amber);
+    background: rgba(245, 155, 26, 0.1);
+    padding: var(--space-4) var(--space-6);
+    color: var(--fg-2);
+    font-size: var(--text-sm);
+}
+
+.statusBanner strong {
+    color: var(--amber);
+    font-size: var(--text-lg);
+}
+
+.toneReady,
+.toneDone {
+    border-left-color: var(--green-ready);
+    background: rgba(74, 222, 128, 0.08);
+}
+
+.toneReady strong,
+.toneDone strong {
+    color: var(--green-ready);
+}
+
+.estPrice {
+    color: var(--amber);
+    font-style: italic;
+}
+
+.estTag,
+.finalTag {
+    display: block;
+    width: fit-content;
+    font-size: 10px;
+    font-weight: 800;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+}
+
+.estTag {
+    color: var(--amber);
+}
+
+.finalTag {
+    color: var(--green-ready);
+}
+
+.bigEst {
+    border: 2px dashed var(--amber);
+    border-radius: var(--radius-sm);
+    padding: var(--space-1) var(--space-3);
+    color: var(--amber);
+    font-size: var(--text-xl);
+    font-weight: 800;
+    font-style: italic;
+}
+
+.pendingCell {
+    display: inline-block;
+    border: 1px dashed var(--fg-muted);
+    border-radius: var(--radius-sm);
+    padding: var(--space-05) var(--space-2);
+    color: var(--fg-3);
+    font-size: var(--text-xs);
+    font-style: italic;
+}
+
+/* ── Receipt ── */
+.phone {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+    background: var(--surface-1);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    padding: var(--space-6);
+}
+
+.bubble {
+    background: var(--surface-3);
+    color: var(--fg);
+    border-radius: 16px 16px 16px 4px;
+    padding: var(--space-3) var(--space-4);
+    font-size: var(--text-sm);
+    white-space: pre-line;
+    margin: 0;
+}
+
+.rules {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    margin: 0;
+    padding-left: var(--space-5);
+    color: var(--fg-2);
+    font-size: var(--text-sm);
+}
+
+/* ── Message previews ── */
+.stack {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-6);
+}
+
+.emails {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-6);
+    padding-bottom: 0;
+}
+
+.email {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+    background: var(--surface-1);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: var(--space-6);
+}
+
+.emailHead {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+    padding-bottom: var(--space-3);
+    border-bottom: 1px solid var(--border);
+    color: var(--fg-3);
+    font-size: var(--text-xs);
+}
+
+.emailHead strong {
+    color: #fff;
+    font-size: var(--text-lg);
+}
+
+/* Email body — colours mirror src/lib/email-templates.ts */
+.mailCanvas {
+    background: #070707;
+    border-radius: var(--radius-sm);
+    padding: var(--space-6) var(--space-3);
+}
+
+.mailCard {
+    max-width: 600px;
+    margin-inline: auto;
+    background: #111111;
+    border: 1px solid #242424;
+    border-left: 5px solid #cc0e1d;
+    border-radius: 8px;
+    overflow: hidden;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+}
+
+.mailMast {
+    padding: 32px 34px 24px;
+    border-bottom: 1px solid #222222;
+}
+
+.mailEyebrow {
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: 0.22em;
+    text-transform: uppercase;
+    color: #c9a96e;
+}
+
+.mailHeadline {
+    margin: 12px 0;
+    font-size: 32px;
+    line-height: 1.05;
+    font-weight: 900;
+    text-transform: uppercase;
+    letter-spacing: -0.01em;
+    color: #ffffff;
+}
+
+.mailHeadline span {
+    display: block;
+    color: #cc0e1d;
+}
+
+.mailLead {
+    margin: 0;
+    font-size: 15px;
+    line-height: 1.6;
+    color: #b8b2a8;
+}
+
+.mailSection {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    padding: 22px 34px 28px;
+}
+
+.mailTracker {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 6px;
+}
+
+.mailTracker li {
+    border-top: 5px solid #2a2a2a;
+    padding-top: 8px;
+    font-size: 10px;
+    font-weight: 800;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: #666058;
+}
+
+.mailTracker .mailTrackerDone {
+    border-top-color: #4ade80;
+    color: #b8b2a8;
+}
+
+.mailTracker .mailTrackerActive {
+    border-top-color: #cc0e1d;
+    color: #ffffff;
+}
+
+.mailPickup {
+    background: #171311;
+    border: 1px solid #33251d;
+    border-left: 3px solid #c9a96e;
+    border-radius: 6px;
+    padding: 16px 18px;
+    font-size: 14px;
+    line-height: 1.5;
+    color: #ffffff;
+}
+
+.mailPickupLabel {
+    display: block;
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: #c9a96e;
+}
+
+.mailBox {
+    background: #181818;
+    border: 1px solid #262626;
+    border-radius: 6px;
+    padding: 4px 16px;
+}
+
+.mailBox .mailRow + .mailRow {
+    border-top: 1px solid #262626;
+}
+
+.mailRow {
+    display: flex;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 10px 0;
+    font-size: 14px;
+    color: #e8e3da;
+}
+
+.mailRow strong {
+    color: #ffffff;
+}
+
+.mailRowNote {
+    display: block;
+    font-size: 12px;
+    line-height: 1.5;
+    color: #999289;
+}
+
+.mailTotals {
+    display: flex;
+    flex-direction: column;
+}
+
+.mailTotals .mailRow {
+    padding: 5px 0;
+}
+
+.mailRowStrong {
+    font-weight: 800;
+    color: #ffffff;
+}
+
+.mailRowMuted {
+    color: #999289;
+    font-size: 13px;
+}
+
+.mailPerk {
+    border: 1px dashed #c9a96e;
+    border-radius: 6px;
+    padding: 10px 14px;
+    font-size: 13px;
+    font-weight: 700;
+    color: #c9a96e;
+}
+
+.mailSteps {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+}
+
+.mailSteps li {
+    display: flex;
+    gap: 16px;
+    padding: 12px 0;
+    font-size: 15px;
+    color: #ffffff;
+}
+
+.mailSteps li + li {
+    border-top: 1px solid #222222;
+}
+
+.mailStepNum {
+    flex-shrink: 0;
+    width: 28px;
+    font-size: 18px;
+    font-weight: 900;
+    color: #c9a96e;
+}
+
+.mailCta {
+    display: block;
+    text-decoration: none;
+    cursor: pointer;
+    text-align: center;
+    background: #cc0e1d;
+    color: #ffffff;
+    font-weight: 800;
+    font-size: 15px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    padding: 15px 24px;
+    border-radius: 6px;
+}
+
+.mailNote {
+    margin: 0;
+    text-align: center;
+    font-size: 12px;
+    line-height: 1.5;
+    color: #888178;
+}
+
+.mailFooter {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding: 18px 34px;
+    background: #0c0c0c;
+    border-top: 1px solid #222222;
+    text-align: center;
+    font-size: 11px;
+    color: #666058;
+}
+
+.mailFooter strong {
+    font-weight: 700;
+    color: #8e877e;
+}
+
+.mailLink {
+    color: #c9a96e;
+    font-weight: 700;
+}
+
+.msg {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+}
+
+.msgLabel {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: var(--space-3);
+}
+
+.chip {
+    flex-shrink: 0;
+    border-radius: 999px;
+    padding: var(--space-05) var(--space-2);
+    background: var(--surface-3);
+    color: var(--fg-muted);
+    font-size: 10px;
+    font-weight: 800;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+}
+
+.chipSent {
+    background: rgba(74, 222, 128, 0.14);
+    color: var(--green-ready);
+}
+
+.bubblePending {
+    opacity: 0.6;
+}
+
+/* ── Goes-with suggestions ── */
+.suggest {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+}
+
+.suggestRow {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: var(--space-3);
+    color: var(--fg);
+    font-size: var(--text-sm);
+}
+
+.suggestUnlock {
+    color: var(--green-ready);
+    font-weight: 700;
+}
+
+.suggestBtn {
+    flex-shrink: 0;
+    background: none;
+    border: 2px solid var(--red);
+    border-radius: var(--radius-sm);
+    padding: var(--space-1) var(--space-3);
+    font: inherit;
+    font-size: var(--text-xs);
+    font-weight: 800;
+    color: #fff;
+    cursor: pointer;
+    white-space: nowrap;
+}
+
+/* ── Nudges ── */
+.perk {
+    margin: 0;
+    padding: var(--space-2) var(--space-3);
+    border: 1px dashed rgba(var(--gold-rgb), 0.5);
+    border-radius: var(--radius-sm);
+    color: var(--gold-light);
+    font-size: var(--text-xs);
+    font-weight: 700;
+}
+
+.perkEarned {
+    border-style: solid;
+    border-color: var(--green-ready);
+    color: var(--green-ready);
+}
+
+.assure {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+}
+
+.cheer {
+    position: absolute;
+    left: 60px;
+    bottom: calc(100% - 12px);
+    z-index: 1;
+    background: var(--red);
+    color: #fff;
+    border: 2px solid var(--gold);
+    border-radius: 16px 16px 16px 4px;
+    /* Extra 0.14em on top centres the capitals, which ride high in this font's line box. */
+    padding: calc(5px + 0.14em) 15px 5px;
+    font-family: "Yanone Kaffeesatz", "Yanone Kaffeesatz Fallback", sans-serif;
+    font-size: 25px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    line-height: 1.1;
+    text-transform: uppercase;
+    white-space: nowrap;
+    box-shadow: 0 4px 35px #000;
+    transform-origin: left bottom;
+    animation: cheerPop 0.75s ease-out both;
+}
+
+@keyframes cheerPop {
+    0% {
+        transform: scale(0);
+    }
+
+    35% {
+        transform: scale(1.28, 1.18);
+    }
+
+    55% {
+        transform: scale(0.88, 0.94);
+    }
+
+    72% {
+        transform: scale(1.1, 1.05);
+    }
+
+    86% {
+        transform: scale(0.97);
+    }
+
+    100% {
+        transform: scale(1);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .cheer {
+        animation: none;
+    }
+}
+
+.assureAvatar {
+    position: relative;
+    flex-shrink: 0;
+    width: 72px;
+    height: 72px;
+    border-radius: 999px;
+    overflow: hidden;
+    border: 2px solid var(--gold);
+}
+
+/* Zoomed crop of the full-body photo so only Sean's head and neck show (source is 1080 × 1440). */
+.assureAvatar img {
+    position: absolute;
+    top: -9%;
+    left: -69%;
+    width: 245%;
+    max-width: none;
+    height: auto;
+}
+
+.assureText {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+    margin: 0;
+    color: var(--fg);
+    font-size: var(--text-sm);
+}
+
+.assureText span {
+    color: var(--fg-2);
+    font-size: 13px;
+}
+
+.tracker {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: var(--space-2);
+}
+
+.trackerStep {
+    border-top: 4px solid var(--surface-3);
+    padding-top: var(--space-2);
+    color: var(--fg-muted);
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+}
+
+.trackerDone {
+    border-top-color: var(--green-ready);
+    color: var(--fg-2);
+}
+
+.trackerActive {
+    border-top-color: var(--red);
+    color: #fff;
+}
+
+.examples {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
+}
+
+/* ── Reasoning (open editorial layout, no cards) ── */
+.logicList {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-12);
+}
+
+.logicGroup {
+    display: grid;
+    grid-template-columns: 320px minmax(0, 1fr);
+    gap: var(--space-8);
+    align-items: start;
+}
+
+.logicHead {
+    display: flex;
+    align-items: baseline;
+    gap: var(--space-4);
+}
+
+.logicNum {
+    font-family: "Yanone Kaffeesatz", "Yanone Kaffeesatz Fallback", sans-serif;
+    font-size: 4.5rem;
+    font-weight: 700;
+    line-height: 0.8;
+    color: var(--red);
+}
+
+.logicTitle {
+    margin: 0;
+    font-size: clamp(1.75rem, 2.6vw, 2.5rem);
+    line-height: 1;
+    color: #fff;
+}
+
+.logicPoints {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-6) var(--space-10);
+}
+
+.logicPoint {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+}
+
+.logicPoint strong {
+    color: var(--gold-light);
+    font-size: var(--text-lg);
+    font-weight: 700;
+}
+
+.logicPoint p {
+    margin: 0;
+    color: var(--fg-2);
+    font-size: 15px;
+    line-height: 1.6;
+}
+
+.logicMath {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-3) var(--space-10);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    color: var(--fg-2);
+    font-size: 15px;
+    line-height: 1.6;
+}
+
+@media (max-width: 1280px) {
+    .shopLayout {
+        grid-template-columns: 200px minmax(0, 1fr);
+    }
+
+    .staffPanel .grid {
+        grid-template-columns: 1fr;
+    }
+
+    .shopLayout > .orderCol {
+        grid-column: 1 / -1;
+    }
+}
+
+@media (max-width: 1024px) {
+    .shopLayout {
+        grid-template-columns: 1fr;
+    }
+
+    .logicGroup,
+    .logicPoints,
+    .logicMath {
+        grid-template-columns: 1fr;
+    }
+
+    .grid {
+        grid-template-columns: 1fr;
+    }
+}
+
+@media (max-width: 600px) {
+    .itemRight {
+        width: 100%;
+        justify-content: space-between;
+    }
+}
