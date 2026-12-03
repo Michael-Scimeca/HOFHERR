@@ -309,25 +309,30 @@
     color: #9ca3af;
 }
 
-/* Phones: keep only the two measuring toggles (gaps and border colours), small, bottom-left. */
+/* Phones: keep the floating dev bar and drawer compact and usable */
 @media (max-width: 768px) {
     .floatingNav {
         bottom: 12px;
         left: 12px;
-    }
-
-    .floatingBar > :not(.mobileKeep),
-    .panel {
-        display: none;
+        right: 12px;
     }
 
     .floatingBar {
         gap: 6px;
+        flex-wrap: wrap;
     }
 
-    .mobileKeep {
+    .toggleBtn,
+    .godBtn,
+    .costsBtn {
         padding: 6px 10px;
         font-size: 10px;
+    }
+
+    .panel {
+        width: calc(100vw - 24px);
+        columns: 1;
+        max-height: calc(100vh - 84px);
     }
 }
 
