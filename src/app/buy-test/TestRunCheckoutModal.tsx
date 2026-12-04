@@ -95,9 +95,9 @@ export default function TestRunCheckoutModal({
             className={styles.overlay}
             aria-labelledby="test-run-title"
             data-lenis-prevent
-            onClick={onClose}
+            onCancel={onClose}
         >
-            <div className={styles.modal} onClick={e => e.stopPropagation()}>
+            <div className={styles.modal}>
                 <p className={styles.banner}>
                     Test Run · Demo only. No real card is charged and no live order is sent.
                 </p>
