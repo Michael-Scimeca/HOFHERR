@@ -1,4 +1,5 @@
 import { adminClient } from '@/sanity/adminClient';
+import { getDepositSummary, round2 } from '@/app/online-orders/storefrontData';
 
 export interface SmsSendResult {
     success: boolean;
@@ -14,9 +15,9 @@ export interface SmsTemplates {
 
 export const DEFAULT_SMS_TEMPLATES: SmsTemplates = {
     orderConfirmed:
-        "Hofherr Meat Co.: Thanks, {name}! Order {orderNumber} is confirmed for {storeName} ({storeAddress}). Pickup: {pickupTime}. Est. total: {total} ({paymentNote}). We'll text you the moment it's wrapped & ready! Questions? (847) 441-6328",
+        "Hofherr Meat Co.: Thanks, {name}! Order {orderNumber} is confirmed for {storeName} ({storeAddress}). Pickup: {pickupTime}. Est. {total} · {paymentNote}. Final total set by exact scale weight. We'll text you when it's weighed & ready! (847) 441-6328",
     orderReady:
-        'Hofherr Meat Co.: Hey {name}, your order {orderNumber} is wrapped & READY for pickup at {storeName} ({storeAddress})! {paymentNote} Questions? (847) 441-6328',
+        'Hofherr Meat Co.: Hey {name}, your order {orderNumber} is weighed, wrapped & READY for pickup at {storeName} ({storeAddress})! {paymentNote} Questions? (847) 441-6328',
 };
 
 export const SMS_TEMPLATE_DOC_ID = 'smsTemplates';
@@ -125,6 +126,12 @@ function getStoreLabel(storeId?: string): { name: string; address: string } {
     return { name: 'The Butcher Shop', address: '300 Happ Rd, Northfield' };
 }
 
+function parseDollarAmount(raw?: string): number {
+    if (!raw) return 0;
+    const match = raw.match(/[\d.]+/);
+    return match ? Number.parseFloat(match[0]) || 0 : 0;
+}
+
 export function buildOrderConfirmedSms(
     params: {
         orderNumber?: string;
@@ -133,11 +140,24 @@ export function buildOrderConfirmedSms(
         pickupTime?: string;
         totalFormatted?: string;
         payAtStore?: boolean;
+        depositAmount?: number;
     },
     template: string = DEFAULT_SMS_TEMPLATES.orderConfirmed
 ): string {
     const first = params.customerName?.trim().split(/\s+/)[0] || 'Neighbor';
     const store = getStoreLabel(params.storeId);
+    const estAmount = parseDollarAmount(params.totalFormatted);
+    const deposit =
+        typeof params.depositAmount === 'number'
+            ? round2(params.depositAmount)
+            : estAmount > 0
+              ? getDepositSummary(estAmount).deposit
+              : 0;
+    const paymentNote =
+        deposit > 0
+            ? `$${deposit.toFixed(2)} Butcher Counter Credit loaded on your ticket (refundable until cutting); balance settled after weighing`
+            : 'Card saved under $50 — $0 charged until weighed';
+
     return renderSmsTemplate(template, {
         name: first,
         orderNumber: params.orderNumber ? `#${params.orderNumber}` : '',
@@ -145,7 +165,8 @@ export function buildOrderConfirmedSms(
         storeAddress: store.address,
         pickupTime: params.pickupTime || 'your selected pickup window',
         total: params.totalFormatted || 'confirmed at counter',
-        paymentNote: params.payAtStore ? 'Pay at pickup' : 'Paid online',
+        deposit: `$${deposit.toFixed(2)}`,
+        paymentNote,
     });
 }
 
@@ -155,19 +176,28 @@ export function buildOrderReadySms(
         customerName?: string;
         storeId?: string;
         isPaid?: boolean;
+        depositAmount?: number;
     },
     template: string = DEFAULT_SMS_TEMPLATES.orderReady
 ): string {
     const first = params.customerName?.trim().split(/\s+/)[0] || 'Neighbor';
     const store = getStoreLabel(params.storeId);
+    const deposit = typeof params.depositAmount === 'number' ? round2(params.depositAmount) : 0;
+    const paymentNote = params.isPaid
+        ? deposit > 0
+            ? `Final balance settled ($${deposit.toFixed(2)} Butcher Counter Credit applied) — head straight to the pickup counter.`
+            : 'Final scale-weighted total settled on your card — head straight to the pickup counter.'
+        : deposit > 0
+          ? `$${deposit.toFixed(2)} Butcher Counter Credit is waiting on your ticket — grab extra rubs, sausages, or sides at the counter and we'll add them to your tab.`
+          : 'No upfront charge — settle the exact scale-weighted total at pickup.';
+
     return renderSmsTemplate(template, {
         name: first,
         orderNumber: params.orderNumber ? `#${params.orderNumber}` : '',
         storeName: store.name,
         storeAddress: store.address,
-        paymentNote: params.isPaid
-            ? 'Already paid — head straight to the pickup counter.'
-            : 'Pay at the counter when you pick up.',
+        deposit: `$${deposit.toFixed(2)}`,
+        paymentNote,
     });
 }
 
@@ -178,6 +208,7 @@ export async function buildOrderConfirmedSmsLive(params: {
     pickupTime?: string;
     totalFormatted?: string;
     payAtStore?: boolean;
+    depositAmount?: number;
 }): Promise<string> {
     const templates = await getSavedSmsTemplates();
     return buildOrderConfirmedSms(params, templates.orderConfirmed);
@@ -188,6 +219,7 @@ export async function buildOrderReadySmsLive(params: {
     customerName?: string;
     storeId?: string;
     isPaid?: boolean;
+    depositAmount?: number;
 }): Promise<string> {
     const templates = await getSavedSmsTemplates();
     return buildOrderReadySms(params, templates.orderReady);

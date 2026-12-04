@@ -245,3 +245,89 @@ export const MINI_CART_UPSELLS: MiniCartUpsell[] = [
     { name: 'House Giardiniera', price: '$7.99', tag: 'Chicago Classic' },
 ];
 
+/**
+ * Deposit-now, pay-the-scale-later pricing helpers (brought from /buy-test).
+ * +5% weight buffer on cut-to-order items, capped at +$15 max over estimate per order.
+ */
+export const WEIGHT_TOLERANCE = 0.05;
+export const MAX_OVERAGE_CAP = 15;
+
+export function capOrderMaxTotal(estimate: number, rawMax: number): number {
+    return round2(Math.min(rawMax, estimate + MAX_OVERAGE_CAP));
+}
+
+export interface DepositTier {
+    under: number;
+    deposit: number;
+    label: string;
+}
+
+export const DEPOSIT_TIERS: DepositTier[] = [
+    { under: 50, deposit: 0, label: 'Under $50' },
+    { under: 100, deposit: 20, label: '$50 to $100' },
+    { under: 200, deposit: 40, label: '$100 to $200' },
+    { under: 400, deposit: 75, label: '$200 to $400' },
+    { under: Infinity, deposit: 100, label: 'Over $400' },
+];
+
+export function round2(n: number): number {
+    return Math.round(n * 100) / 100;
+}
+
+export function isWeightedPrice(price: string): boolean {
+    return /\/\s*lb\b/i.test(price);
+}
+
+/**
+ * Estimates standard weight in pounds from product name/description hints
+ * (e.g. "8oz" -> 0.5, "approx. 2 lbs" -> 2, "1.5 lb" -> 1.5), defaulting to 1 lb.
+ */
+export function estimateStandardLb(name: string, desc?: string): number {
+    const haystack = `${name} ${desc ?? ''}`;
+    const lbMatch = haystack.match(/(\d+(?:\.\d+)?)\s*(?:-\s*\d+(?:\.\d+)?)?\s*lbs?\b/i);
+    if (lbMatch) {
+        const val = Number.parseFloat(lbMatch[1]);
+        if (val > 0 && val <= 30) return round2(val);
+    }
+    const ozMatch = haystack.match(/(\d+(?:\.\d+)?)\s*oz\b/i);
+    if (ozMatch) {
+        const val = Number.parseFloat(ozMatch[1]);
+        if (val > 0 && val <= 64) return round2(val / 16);
+    }
+    return 1;
+}
+
+export function formatPounds(lb: number): string {
+    return `${round2(lb)} lb`;
+}
+
+export function getDepositSummary(estimate: number): {
+    deposit: number;
+    tier: DepositTier;
+    hasDeposit: boolean;
+    rule: string;
+    estBalance: number;
+    tierHeadroom: number | null;
+    isTopTier: boolean;
+} {
+    const tier = DEPOSIT_TIERS.find((t) => estimate < t.under) ?? DEPOSIT_TIERS[DEPOSIT_TIERS.length - 1];
+    const deposit = estimate > 0 ? tier.deposit : 0;
+    const hasDeposit = deposit > 0;
+    const isTopTier = hasDeposit && !Number.isFinite(tier.under);
+    const tierHeadroom =
+        hasDeposit && Number.isFinite(tier.under) ? Math.max(0, Math.floor(tier.under - estimate)) : null;
+    const rule = hasDeposit
+        ? `100% applied to your pickup ticket (${tier.label.toLowerCase()})`
+        : 'Card saved only · $0 charged until weighed';
+    return {
+        deposit,
+        tier,
+        hasDeposit,
+        rule,
+        estBalance: round2(Math.max(0, estimate - deposit)),
+        tierHeadroom,
+        isTopTier,
+    };
+}
+
+

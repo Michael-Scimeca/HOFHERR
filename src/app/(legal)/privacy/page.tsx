@@ -41,7 +41,7 @@ export default function PrivacyPolicyPage() {
                 lead='We take your privacy as seriously as we take our dry-aging process. Hofherr Meat Co. ("we," "us," or "the folks behind the counter") operates hofherrmeatco.com. This Privacy Policy explains how we handle your information — no funny business.'
             >
                 <p className={styles.effective}>
-                    Effective: <time dateTime="2026-03-12">March 12, 2026</time>
+                    Effective: <time dateTime="2026-12-04">December 4, 2026</time>
                 </p>
             </PageHero>
 
@@ -117,8 +117,15 @@ export default function PrivacyPolicyPage() {
                                     </p>
                                     <ul className={styles.clauseItems}>
                                         <li className={styles.clauseItem}>
-                                            <strong>Order Information:</strong> Name, email, phone number, and preferred
-                                            pickup time — so we know who&apos;s picking up that beautiful ribeye.
+                                            <strong>Order Information &amp; Consent Records:</strong> Name, email, phone
+                                            number, preferred pickup location/time, custom butcher notes, and checkout
+                                            consent records (timestamp, deposit tier, and maximum cap) — so we know
+                                            who&apos;s picking up that beautiful ribeye and honor your exact terms.
+                                        </li>
+                                        <li className={styles.clauseItem}>
+                                            <strong>Account &amp; Reorder History:</strong> If you create a member
+                                            account, we save your past orders, favorite cuts, and preferred thickness
+                                            notes to power 1-click &ldquo;Buy Again&rdquo; reordering.
                                         </li>
                                         <li className={styles.clauseItem}>
                                             <strong>Restock Requests:</strong> Name and contact info, so we can let you
@@ -157,7 +164,9 @@ export default function PrivacyPolicyPage() {
                                     <ul className={styles.clauseItems}>
                                         <li className={styles.clauseItem}>Process and fulfill your orders</li>
                                         <li className={styles.clauseItem}>
-                                            Communicate order status and pickup details
+                                            Send transactional order emails and SMS text alerts (order confirmations,
+                                            deposit/scale-weight receipts, and &ldquo;Weighed &amp; Ready for
+                                            Pickup&rdquo; texts — reply <strong>STOP</strong> anytime to opt out of SMS)
                                         </li>
                                         <li className={styles.clauseItem}>
                                             Respond to restock requests and catering inquiries
@@ -173,11 +182,15 @@ export default function PrivacyPolicyPage() {
                                 </div>
 
                                 <div id="payment-processing" className={styles.clause}>
-                                    <h3 className={styles.clauseHeading}>3. Payment Processing</h3>
+                                    <h3 className={styles.clauseHeading}>3. Payment Processing &amp; Saved Cards</h3>
                                     <p className={styles.clauseProse}>
-                                        We handle the meat. <strong>Stripe</strong> handles the money. We never see,
-                                        store, or touch your credit card numbers. Stripe is PCI-DSS Level 1 compliant —
-                                        that&apos;s the gold standard. Their privacy practices are governed by their{' '}
+                                        We handle the meat. <strong>Stripe</strong> handles the money. When you place an
+                                        online deposit or under-$50 pay-after-weighing order, Stripe securely tokenizes
+                                        and vaults your payment method so the final scale-weighted balance can be
+                                        settled once your cuts are weighed. We never see, store, or touch your raw
+                                        credit card numbers on our servers or order database. Stripe is PCI-DSS Level 1
+                                        compliant — that&apos;s the gold standard. Their privacy practices are governed
+                                        by their{' '}
                                         <a
                                             href="https://stripe.com/privacy"
                                             target="_blank"
@@ -201,7 +214,8 @@ export default function PrivacyPolicyPage() {
                                             <strong>Stripe:</strong> For payment processing
                                         </li>
                                         <li className={styles.clauseItem}>
-                                            <strong>Email service providers:</strong> To send order confirmations and
+                                            <strong>Email &amp; SMS service providers (Resend / Bird):</strong> To send
+                                            transactional order confirmations, ready-for-pickup texts, and opted-in
                                             newsletters
                                         </li>
                                         <li className={styles.clauseItem}>

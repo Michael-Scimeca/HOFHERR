@@ -11,6 +11,17 @@
  */
 
 import { resolveOrderCutPieces, type OrderCutPiece } from '@/lib/cutCollector';
+import {
+    FREE_GIFT_NAME,
+    FREE_GIFT_THRESHOLD,
+    WEIGHT_TOLERANCE,
+    capOrderMaxTotal,
+    estimateStandardLb,
+    formatPounds,
+    getDepositSummary,
+    isWeightedPrice,
+    round2,
+} from '@/app/online-orders/storefrontData';
 
 function safeEsc(raw: string): string {
     return String(raw)
@@ -369,20 +380,42 @@ export function buildOrderConfirmationEmail(payload: OrderConfirmationEmailPaylo
             .toString(16)
             .toUpperCase();
 
-    const subtotal = items.reduce((s, i) => s + parsePriceValue(i.price) * i.qty, 0);
-    const tax = subtotal * 0.0225;
-    const tip = tipAmount || 0;
-    const total = subtotal + tax + tip;
+    const lineMeta = items.map((i) => {
+        const unit = parsePriceValue(i.price);
+        const weighted = isWeightedPrice(i.price);
+        const stdLb = weighted ? estimateStandardLb(i.name) : 0;
+        const orderedLb = weighted ? round2(i.qty * stdLb) : 0;
+        const maxLb = weighted ? round2(orderedLb * (1 + WEIGHT_TOLERANCE)) : 0;
+        const lineTotal = weighted ? round2(orderedLb * unit) : round2(unit * i.qty);
+        const maxLineTotal = weighted ? round2(maxLb * unit) : lineTotal;
+        return { item: i, weighted, orderedLb, maxLb, lineTotal, maxLineTotal };
+    });
+
+    const subtotal = round2(lineMeta.reduce((s, m) => s + m.lineTotal, 0));
+    const rawMaxSubtotal = round2(lineMeta.reduce((s, m) => s + m.maxLineTotal, 0));
+    const hasWeightedItems = lineMeta.some((m) => m.weighted);
+    const tax = round2(subtotal * 0.0225);
+    const tip = round2(tipAmount || 0);
+    const total = round2(subtotal + tax + tip);
+    const maxSubtotalCapped = capOrderMaxTotal(subtotal, rawMaxSubtotal);
+    const maxTotalCapped = round2(maxSubtotalCapped + round2(maxSubtotalCapped * 0.0225) + tip);
+    const depositInfo = getDepositSummary(subtotal);
+    const estBalanceWithTax = round2(Math.max(0, total - depositInfo.deposit));
+    const freeGiftUnlocked = subtotal >= FREE_GIFT_THRESHOLD;
 
     const cutPieces = resolveOrderCutPieces(items);
 
-    const itemRows = items
-        .map((i) => {
-            const lineTotal = parsePriceValue(i.price) * i.qty;
+    const itemRows = lineMeta
+        .map(({ item: i, weighted, orderedLb, maxLb, lineTotal }) => {
+            const weightMeta = weighted
+                ? `about ${formatPounds(orderedLb)} · up to ${formatPounds(maxLb)}`
+                : 'fixed price';
             return `
         <tr>
             <td style="padding:10px 0;border-bottom:1px solid #222222;color:#ffffff;font-size:14px;font-weight:700;">
-                ${safeEsc(i.name)}${i.note ? `<br/><span style="font-size:11px;color:#999289;font-weight:400;font-style:italic;">Note: ${safeEsc(i.note)}</span>` : ''}
+                ${safeEsc(i.name)}
+                <br/><span style="font-size:11px;color:#888178;font-weight:400;">${safeEsc(weightMeta)}</span>
+                ${i.note ? `<br/><span style="font-size:11px;color:#c9a96e;font-weight:400;font-style:italic;">Note: ${safeEsc(i.note)}</span>` : ''}
             </td>
             <td style="padding:10px 0;border-bottom:1px solid #222222;color:#999289;font-size:13px;text-align:center;">×${i.qty}</td>
             <td style="padding:10px 0;border-bottom:1px solid #222222;color:#b8b2a8;font-size:13px;text-align:right;">${safeEsc(i.price)}</td>
@@ -455,9 +488,11 @@ export function buildOrderConfirmationEmail(payload: OrderConfirmationEmailPaylo
 
                         ${orderNote ? `<div style="margin-top:12px;padding:10px 12px;background-color:#181818;border-radius:6px;font-size:12px;color:#b8b2a8;"><strong style="color:#c9a96e;">Order Note:</strong> ${safeEsc(orderNote)}</div>` : ''}
 
+                        ${freeGiftUnlocked ? `<div style="margin-top:12px;padding:10px 12px;background-color:#102216;border:1px solid #1f5c34;border-radius:6px;font-size:12px;color:#4ade80;font-weight:700;">✓ ${safeEsc(FREE_GIFT_NAME)} included, on us ($${FREE_GIFT_THRESHOLD}+ order perk).</div>` : ''}
+
                         <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin-top:14px;">
                             <tr>
-                                <td style="padding:4px 0;font-size:13px;color:#999289;">Subtotal</td>
+                                <td style="padding:4px 0;font-size:13px;color:#999289;">Estimated Subtotal</td>
                                 <td style="padding:4px 0;font-size:13px;color:#ffffff;text-align:right;">$${subtotal.toFixed(2)}</td>
                             </tr>
                             <tr>
@@ -466,8 +501,39 @@ export function buildOrderConfirmationEmail(payload: OrderConfirmationEmailPaylo
                             </tr>
                             ${tip > 0 ? `<tr><td style="padding:4px 0;font-size:13px;color:#999289;">Butcher Team Tip</td><td style="padding:4px 0;font-size:13px;color:#c9a96e;text-align:right;">$${tip.toFixed(2)}</td></tr>` : ''}
                             <tr>
-                                <td style="padding:12px 0 0;font-size:16px;font-weight:900;color:#ffffff;border-top:1px solid #242424;">Estimated Total</td>
-                                <td style="padding:12px 0 0;font-size:20px;font-weight:900;color:#cc0e1d;text-align:right;border-top:1px solid #242424;">$${total.toFixed(2)}</td>
+                                <td style="padding:12px 0 4px;font-size:16px;font-weight:900;color:#ffffff;border-top:1px solid #242424;">Estimated Total</td>
+                                <td style="padding:12px 0 4px;font-size:20px;font-weight:900;color:#ffffff;text-align:right;border-top:1px solid #242424;">$${total.toFixed(2)}</td>
+                            </tr>
+                            ${hasWeightedItems ? `
+                            <tr>
+                                <td style="padding:2px 0 0;font-size:12px;color:#999289;">Most you could pay (+5% weight cap, max +$15)</td>
+                                <td style="padding:2px 0 0;font-size:12px;font-weight:700;color:#c9a96e;text-align:right;">$${maxTotalCapped.toFixed(2)}</td>
+                            </tr>` : ''}
+                        </table>
+
+                        <!-- Deposit & Pay-the-Scale-Later Breakdown -->
+                        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin-top:16px;background-color:#1c1113;border:1px solid #4a1c22;border-radius:6px;">
+                            <tr>
+                                <td style="padding:14px 16px;">
+                                    <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
+                                        <tr>
+                                            <td style="font-size:13px;font-weight:800;color:#ffffff;">
+                                                ${depositInfo.hasDeposit ? 'Butcher Counter Credit Loaded' : 'No Upfront Credit Needed'}
+                                                <div style="font-size:11px;font-weight:400;color:#b8b2a8;margin-top:2px;">${safeEsc(depositInfo.rule)}</div>
+                                            </td>
+                                            <td style="font-size:18px;font-weight:900;color:#cc0e1d;text-align:right;white-space:nowrap;">$${depositInfo.deposit.toFixed(2)}</td>
+                                        </tr>
+                                        <tr>
+                                            <td style="padding-top:10px;border-top:1px solid #35191d;font-size:12px;color:#b8b2a8;">${depositInfo.hasDeposit ? 'Est. balance after credit &amp; weighing' : 'Est. balance after we weigh your cuts'}</td>
+                                            <td style="padding-top:10px;border-top:1px solid #35191d;font-size:13px;font-weight:800;color:#c9a96e;text-align:right;white-space:nowrap;">$${estBalanceWithTax.toFixed(2)}</td>
+                                        </tr>
+                                    </table>
+                                    <div style="margin-top:10px;font-size:11px;color:#999289;line-height:1.5;">
+                                        ${depositInfo.hasDeposit
+                                            ? `Your $${depositInfo.deposit.toFixed(2)} Butcher Counter Credit is already on your ticket (refundable until our butchers start cutting). Feel free to grab extra rubs, sausages, or sides from the case at pickup — we&rsquo;ll add them right to your tab.`
+                                            : 'Nothing is charged today. Your card is saved on file and charged the exact scale weight once your order is cut and weighed.'}
+                                    </div>
+                                </td>
                             </tr>
                         </table>
                     </td>
@@ -479,28 +545,38 @@ export function buildOrderConfirmationEmail(payload: OrderConfirmationEmailPaylo
         eyebrow: `HOFHERR MEAT CO. · TICKET #${safeEsc(orderNum)}`,
         headlineWhite: 'ORDER CONFIRMED.',
         headlineRed: 'IN THE QUEUE.',
-        leadHtml: `Thank you, <strong style="color:#ffffff;">${safeEsc(contact.name)}</strong>. Our butchers have your ticket and will hand-cut and wrap your order in kraft paper for pickup.`,
+        leadHtml: `Thank you, <strong style="color:#ffffff;">${safeEsc(contact.name)}</strong>. Sean Hofherr and his butchers have your ticket and will hand-cut and wrap your order fresh in kraft paper for pickup.`,
         bodyRowsHtml,
         ctaLabel: 'VIEW ORDER & TRACK PICKUP →',
         ctaUrl: `${baseUrl || 'https://hofherrmeatco.com'}/dashboard`,
-        secondaryNoteHtml: `*Final total is determined by exact scale weight at pickup. Need Curbside Trunk Drop-Off? Call (847) 441-MEAT when you pull up.`,
+        secondaryNoteHtml: `${depositInfo.hasDeposit ? 'Your Butcher Counter Credit is 100% applied to your ticket and refundable until we start cutting. ' : ''}Final balance is based on exact scale weight${hasWeightedItems ? ` (capped at $${maxTotalCapped.toFixed(2)} max)` : ''}. Need Curbside Trunk Drop-Off? Call (847) 441-MEAT when you pull up.`,
     });
 
     const text = [
         `ORDER CONFIRMED — ${storeName} #${orderNum}`,
         ``,
         `Hi ${contact.name},`,
-        `Our butchers have your ticket and are preparing your order for pickup.`,
+        `Sean Hofherr and his butchers have your ticket and are preparing your order for pickup.`,
         ``,
-        ...items.map((i) => `• ${i.name} ×${i.qty} — ${i.price}${i.note ? ` (${i.note})` : ''}`),
+        ...lineMeta.map(
+            ({ item: i, weighted, orderedLb, maxLb }) =>
+                `• ${i.name} ×${i.qty} — ${i.price} (${weighted ? `about ${formatPounds(orderedLb)}, up to ${formatPounds(maxLb)}` : 'fixed price'})${i.note ? ` [Note: ${i.note}]` : ''}`
+        ),
+        ...(freeGiftUnlocked ? [``, `✓ ${FREE_GIFT_NAME} included, on us.`] : []),
         ``,
-        `Subtotal: $${subtotal.toFixed(2)}`,
-        `Tax (2.25%): $${tax.toFixed(2)}`,
+        `Estimated Subtotal: $${subtotal.toFixed(2)}`,
+        `Estimated Tax (2.25%): $${tax.toFixed(2)}`,
         ...(tip > 0 ? [`Tip: $${tip.toFixed(2)}`] : []),
         `Estimated Total: $${total.toFixed(2)}`,
+        ...(hasWeightedItems ? [`Most you could pay: $${maxTotalCapped.toFixed(2)}`] : []),
+        ``,
+        `${depositInfo.hasDeposit ? 'Butcher Counter Credit Loaded' : 'No Upfront Credit Needed'}: $${depositInfo.deposit.toFixed(2)} (${depositInfo.rule})`,
+        `${depositInfo.hasDeposit ? 'Est. Balance After Credit & Weighing' : 'Est. Balance After Weighing'}: $${estBalanceWithTax.toFixed(2)}`,
+        depositInfo.hasDeposit
+            ? `Your $${depositInfo.deposit.toFixed(2)} Butcher Counter Credit is already on your ticket (refundable until we start cutting) — grab any extra rubs, sausages, or sides at pickup and we'll add them to your tab.`
+            : `Nothing is charged until your order is weighed.`,
         ``,
         `Pickup: ${storeName} (${storeAddr}) · ${contact.pickup}`,
-        `*Final total determined by exact scale weight at pickup.`,
         ``,
         `— Hofherr Meat Co. · (847) 441-MEAT`,
     ].join('\n');
@@ -575,6 +651,8 @@ export function buildOrderReadyEmail(params: {
     orderNumber?: string;
     storeId?: string;
     isPaid?: boolean;
+    depositAmount?: number;
+    finalTotal?: number;
     items?: { name: string; qty: number; price?: string }[];
     baseUrl?: string;
 }): { subject: string; html: string; text: string } {
@@ -586,12 +664,52 @@ export function buildOrderReadyEmail(params: {
     const baseUrl = (params.baseUrl || process.env.NEXT_PUBLIC_SITE_URL || 'https://hofherrmeatco.com').replace(/\/$/, '');
     const dashboardUrl = `${baseUrl}/dashboard`;
 
-    const subject = `Your Hofherr Order${orderTag} is Ready for Pickup!`;
+    const inferredSubtotal =
+        params.items && params.items.length > 0
+            ? round2(
+                  params.items.reduce((s, i) => {
+                      const unit = parsePriceValue(i.price);
+                      if (!unit) return s;
+                      const lb = isWeightedPrice(i.price || '') ? estimateStandardLb(i.name) : 1;
+                      return s + unit * lb * i.qty;
+                  }, 0)
+              )
+            : 0;
+    const depositPaid =
+        typeof params.depositAmount === 'number'
+            ? round2(params.depositAmount)
+            : inferredSubtotal > 0
+              ? getDepositSummary(inferredSubtotal).deposit
+              : 0;
+
+    const subject = `Your Hofherr Order${orderTag} is Weighed & Ready for Pickup!`;
 
     const itemSummary =
         params.items && params.items.length > 0
             ? params.items.map((i) => `${i.qty}× ${safeEsc(i.name)}`).join(' · ')
             : 'Your custom butcher order';
+
+    const paymentTitle = params.isPaid
+        ? 'Weighed, Charged & Ready to Grab'
+        : depositPaid > 0
+          ? `Weighed & Ready · $${depositPaid.toFixed(2)} Counter Credit Applied`
+          : 'Weighed & Ready · Settle at Pickup';
+
+    const paymentDesc = params.isPaid
+        ? depositPaid > 0
+            ? `Your final scale-weighted balance has been settled (with your <strong style="color:#ffffff;">$${depositPaid.toFixed(2)}</strong> Butcher Counter Credit applied). Skip the register line and grab your order at the counter.`
+            : 'Your final scale-weighted total has been charged to your card on file — skip the register line and pick it up right at the counter.'
+        : depositPaid > 0
+          ? `Your cuts are weighed and wrapped. Your <strong style="color:#ffffff;">$${depositPaid.toFixed(2)}</strong> Butcher Counter Credit is already waiting on your ticket — grab any extra rubs, sausages, tallow, or steaks from the case and we&rsquo;ll put it right on your tab.`
+          : 'Your cuts are weighed and wrapped. No upfront charge was taken — settle the exact scale-weighted total when you pick up.';
+
+    const paymentText = params.isPaid
+        ? depositPaid > 0
+            ? `Payment: Settled on your card on file ($${depositPaid.toFixed(2)} Butcher Counter Credit applied) — head straight to the pickup counter.`
+            : `Payment: Final scale-weighted total charged to your card — head straight to the pickup counter.`
+        : depositPaid > 0
+          ? `Payment: $${depositPaid.toFixed(2)} Butcher Counter Credit is waiting on your ticket — grab any extra rubs, sausages, or sides at the counter and we'll add them to your tab.`
+          : `Payment: No upfront charge was taken — settle the exact scale-weighted total at the counter.`;
 
     const bodyRowsHtml = buildNumberedStepsHtml([
         {
@@ -601,10 +719,8 @@ export function buildOrderReadyEmail(params: {
         },
         {
             num: '02',
-            title: params.isPaid ? 'Paid & Ready to Grab' : 'Pay at the Counter',
-            desc: params.isPaid
-                ? 'Your order is already paid — skip the register line and pick it up right at the counter.'
-                : 'No online card fee was charged — simply pay at the counter when you pick up.',
+            title: paymentTitle,
+            desc: paymentDesc,
         },
         {
             num: '03',
@@ -616,9 +732,9 @@ export function buildOrderReadyEmail(params: {
     const html = wrapEditorial({
         title: subject,
         eyebrow: 'HOFHERR MEAT CO. · ORDER READY',
-        headlineWhite: 'WRAPPED &',
+        headlineWhite: 'WEIGHED &',
         headlineRed: 'READY TO PICK UP.',
-        leadHtml: `Hey ${firstName} — your order${orderTag ? ` <strong style="color:#ffffff;">${safeEsc(orderTag.trim())}</strong>` : ''} is cut, wrapped, and waiting for you at <strong style="color:#ffffff;">${safeEsc(storeName)}</strong>.`,
+        leadHtml: `Hey ${firstName} — your order${orderTag ? ` <strong style="color:#ffffff;">${safeEsc(orderTag.trim())}</strong>` : ''} is cut, weighed on the scale, wrapped in kraft paper, and waiting for you at <strong style="color:#ffffff;">${safeEsc(storeName)}</strong>.`,
         bodyRowsHtml,
         ctaLabel: 'VIEW ORDER STATUS →',
         ctaUrl: dashboardUrl,
@@ -626,13 +742,11 @@ export function buildOrderReadyEmail(params: {
     });
 
     const text = [
-        `WRAPPED & READY FOR PICKUP — HOFHERR MEAT CO.`,
+        `WEIGHED & READY FOR PICKUP — HOFHERR MEAT CO.`,
         ``,
         `Hey ${params.customerName || 'Neighbor'},`,
-        `Your order${orderTag} is ready for pickup at ${storeName} (${storeAddr})!`,
-        params.isPaid
-            ? `Payment: Already paid — head straight to the pickup counter.`
-            : `Payment: Pay at the counter when you pick up.`,
+        `Your order${orderTag} is cut, weighed, and ready for pickup at ${storeName} (${storeAddr})!`,
+        paymentText,
         ``,
         `Items: ${params.items?.map((i) => `${i.qty}x ${i.name}`).join(', ') || 'Your butcher order'}`,
         ``,

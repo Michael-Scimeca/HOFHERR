@@ -37,6 +37,7 @@ export default function robots(): MetadataRoute.Robots {
                     '/fire-test',
                     '/order-tracker-test',
                     '/launch-checklist',
+                    '/customer-onboarding',
                     '/costs',
                     '/google-preview',
                     '/pitch-deck',

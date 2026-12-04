@@ -111,7 +111,7 @@ export default function PrintStudioClient({ embedded = false }: { embedded?: boo
                             ↑ Top
                         </button>
                     </div>
-                    <ol className={`${legalStyles.tocList} ${s.tocScroll}`}>
+                    <ol className={`${legalStyles.tocList} ${s.tocScroll}`} data-lenis-prevent>
                         {tocItems.map((item) => (
                             <li key={item.id}>
                                 <a href={`#${item.id}`} className={legalStyles.tocLink}>

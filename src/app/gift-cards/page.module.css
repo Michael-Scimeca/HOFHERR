@@ -81,7 +81,7 @@
     background: var(--bg);
     min-width: 320px;
     padding-right: max(var(--container-px), calc((100vw - var(--max-w, 1400px)) / 2));
-    padding-left: 48px;
+    padding-left: 32px;
 }
 
 .glowGold {
@@ -101,7 +101,7 @@
     position: relative;
     z-index: 1;
     max-width: 640px;
-    margin: 0 0 0 auto;
+    margin: 0;
     padding: 62px 0 8vw; /* fixed top gap; was 4vw, which changed with window width */
 }
 

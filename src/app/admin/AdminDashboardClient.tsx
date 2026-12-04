@@ -10,6 +10,7 @@ import { usePageTransition } from '@/components/PageTransition';
 import { resolveOrderCutPieces } from '@/lib/cutCollector';
 import KitchenThrottleBar from '@/components/admin/KitchenThrottleBar';
 import SubscribersPanel from '@/components/admin/SubscribersPanel';
+import WeighAtPickupPanel from './WeighAtPickupPanel';
 
 const loadPrintStudio = () => import('@/components/admin/print-studio/PrintStudioClient');
 const loadProductIdentity = () => import('@/app/product-identity/ProductIdentityClient');
@@ -1650,6 +1651,15 @@ export default function AdminDashboard({
                         )}
                     </div>
                 </div>
+
+                <WeighAtPickupPanel
+                    orderNumber={order.orderNumber || order._id.slice(-6).toUpperCase()}
+                    storeName={storeInfo.name}
+                    status={order.status}
+                    items={order.items || []}
+                    onMarkReady={() => handleStatusChange(order._id, 'ready_paid', true)}
+                    onCompleteOrder={() => handleStatusChange(order._id, 'completed', true)}
+                />
 
                 <div className={styles.urgentActionsRow}>
                     {(order.status === 'pending' || order.status === 'paid') && (

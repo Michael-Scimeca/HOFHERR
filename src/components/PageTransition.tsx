@@ -134,15 +134,26 @@ export function TransitionProvider({ children }: { children: React.ReactNode }) 
         return () => window.removeEventListener('pt-timing-update', onTimingUpdate);
     }, []);
 
-    // Aggressively reset scroll — hits Lenis, native, and raw DOM
+    // Aggressively reset scroll — hits Lenis, native, and raw DOM (respecting #hash anchors)
     const forceScrollTop = useCallback(() => {
         const lenis = (window as unknown as { lenis?: { scrollTo?: (y: number, opts: { immediate: boolean; force: boolean }) => void } }).lenis;
-        if (lenis?.scrollTo) {
-            lenis.scrollTo(0, { immediate: true, force: true });
+        const hash = window.location.hash ? window.location.hash.slice(1) : '';
+        let targetY = 0;
+
+        if (hash) {
+            const targetEl = document.getElementById(decodeURIComponent(hash));
+            if (targetEl) {
+                const headerH = document.querySelector('header')?.getBoundingClientRect().height ?? 96;
+                targetY = Math.max(0, Math.round(targetEl.getBoundingClientRect().top + window.scrollY - headerH - 16));
+            }
         }
-        window.scrollTo({ top: 0, behavior: 'instant' });
-        document.documentElement.scrollTop = 0;
-        document.body.scrollTop = 0;
+
+        if (lenis?.scrollTo) {
+            lenis.scrollTo(targetY, { immediate: true, force: true });
+        }
+        window.scrollTo({ top: targetY, behavior: 'instant' });
+        document.documentElement.scrollTop = targetY;
+        document.body.scrollTop = targetY;
     }, []);
 
     const enterTimersRef = useRef<{

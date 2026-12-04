@@ -58,6 +58,19 @@ export default {
             type: 'string',
         },
         {
+            name: 'consent',
+            title: 'Customer Consent & Cap Record',
+            type: 'object',
+            fields: [
+                { name: 'agreedAt', title: 'Agreed At', type: 'datetime' },
+                { name: 'checkboxText', title: 'Exact Checkbox Text Shown', type: 'text' },
+                { name: 'depositAmount', title: 'Counter Credit / Deposit ($)', type: 'number' },
+                { name: 'maxTotalCapped', title: 'Maximum Capped Total ($)', type: 'number' },
+                { name: 'estimatedTotal', title: 'Estimated Total ($)', type: 'number' },
+                { name: 'paymentMethod', title: 'Payment Method', type: 'string' },
+            ],
+        },
+        {
             name: 'createdAt',
             title: 'Created At',
             type: 'datetime',

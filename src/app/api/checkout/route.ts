@@ -5,6 +5,14 @@ import { decrementStock } from '@/lib/decrementStock';
 import { sendEmail } from '@/lib/email';
 import { buildOrderConfirmationEmail } from '@/lib/email-templates';
 import { buildOrderConfirmedSmsLive, sendOrderSms } from '@/lib/sms';
+import {
+    WEIGHT_TOLERANCE,
+    capOrderMaxTotal,
+    estimateStandardLb,
+    getDepositSummary,
+    isWeightedPrice,
+    round2,
+} from '@/app/online-orders/storefrontData';
 
 // ── Server-side canonical product catalog ─────────────────────────────────────
 // Prices here are authoritative — client-submitted prices are IGNORED
@@ -197,6 +205,41 @@ export async function POST(req: Request) {
 
         const totalCents = Math.max(0, discountedSubtotal + taxCents + tipAmount - giftCardAppliedCents);
 
+        // ── Authoritative Counter Credit / Deposit & Max Cap Proof of Consent ──
+        const subtotalDollars = round2(subtotalCents / 100);
+        const estimatedTotalDollars = round2((discountedSubtotal + taxCents) / 100);
+        const rawMaxSubtotalDollars = round2(
+            items.reduce((s, item) => {
+                const unitCents = parsePriceCents(item.price) || 0;
+                const unit = unitCents / 100;
+                if (!isWeightedPrice(item.price)) return s + unit * item.qty;
+                const lb = estimateStandardLb(item.name);
+                return s + unit * lb * item.qty * (1 + WEIGHT_TOLERANCE);
+            }, 0)
+        );
+        const maxSubtotalCappedDollars = capOrderMaxTotal(subtotalDollars, rawMaxSubtotalDollars);
+        const maxTotalCappedDollars = round2(
+            maxSubtotalCappedDollars + round2(maxSubtotalCappedDollars * TAX_RATE)
+        );
+        const depositSummary = getDepositSummary(subtotalDollars);
+        const rawConsent = body?.consent && typeof body.consent === 'object' ? body.consent : null;
+        const parsedAgreedAt =
+            typeof rawConsent?.agreedAt === 'string' && !Number.isNaN(Date.parse(rawConsent.agreedAt))
+                ? new Date(rawConsent.agreedAt).toISOString()
+                : new Date().toISOString();
+        const fallbackConsentText =
+            paymentMethod === 'instore'
+                ? `Pay at Store · Final total based on exact scale weight at pickup (est. $${estimatedTotalDollars.toFixed(2)}, max $${maxTotalCappedDollars.toFixed(2)}).`
+                : `I agree to ${depositSummary.hasDeposit ? `load $${depositSummary.deposit} in Butcher Counter Credit now (refundable deposit) and ` : ''}have my card charged the balance once my order is weighed, never more than $${maxTotalCappedDollars.toFixed(2)} in total.`;
+        const consentRecord = {
+            agreedAt: parsedAgreedAt,
+            checkboxText: sanitize(rawConsent?.checkboxText, 480) || fallbackConsentText,
+            depositAmount: paymentMethod === 'instore' ? 0 : depositSummary.deposit,
+            maxTotalCapped: maxTotalCappedDollars,
+            estimatedTotal: estimatedTotalDollars,
+            paymentMethod,
+        };
+
         if (giftCardDocId && giftCardAppliedCents > 0) {
             adminClient
                 .patch(giftCardDocId)
@@ -249,6 +292,7 @@ export async function POST(req: Request) {
                 total: totalCents,
                 status: 'pending', // Pending means pay at pickup
                 items: items.map(i => ({ name: i.name, qty: i.qty, price: i.price, note: i.note || '' })),
+                consent: consentRecord,
                 createdAt: new Date().toISOString(),
                 metadata: {
                     customer_name: name,
@@ -367,6 +411,11 @@ export async function POST(req: Request) {
                 total_amount: (totalCents / 100).toFixed(2),
                 order_note: orderNote.slice(0, 500),
                 order_summary: orderSummary.slice(0, 500),
+                consent_agreed_at: consentRecord.agreedAt,
+                consent_text: consentRecord.checkboxText.slice(0, 500),
+                deposit_amount: consentRecord.depositAmount.toFixed(2),
+                max_total_capped: consentRecord.maxTotalCapped.toFixed(2),
+                estimated_total: consentRecord.estimatedTotal.toFixed(2),
             },
             success_url: `${baseUrl}/order/success?session_id={CHECKOUT_SESSION_ID}`,
             cancel_url: `${baseUrl}/online-orders`,

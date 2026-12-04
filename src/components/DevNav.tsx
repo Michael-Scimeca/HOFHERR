@@ -108,6 +108,7 @@ const SECTIONS: DevSection[] = [
             { href: '/checkout', icon: '💳', label: '2· Checkout Page' },
             { href: '/order/success', icon: '✅', label: '3· Order Success' },
             { href: '/dashboard/michaelscimeca', icon: '👤', label: 'Customer Dashboard' },
+            { href: '/dashboard/cut-collector', icon: '🐄', label: 'Cut Collector' },
             { href: '/login', icon: '🔑', label: 'Login Page' },
             { href: '/register', icon: '📝', label: 'Register Page' },
             { href: '/reset-password', icon: '🔐', label: 'Reset Password' },
@@ -121,6 +122,8 @@ const SECTIONS: DevSection[] = [
         category: 'pages',
         links: [
             { href: '/launch-checklist', icon: '🚀', label: 'All Features & What’s Left' },
+            { href: '/checkout-details', icon: '🧾', label: 'Checkout & Deposit Details' },
+            { href: '/customer-onboarding', icon: '📋', label: 'Customer Onboarding (Legal)' },
             { href: '/costs', icon: '💵', label: 'Hosting & Operating Costs' },
             {
                 href: '/admin-dashboard/admin',
@@ -141,6 +144,10 @@ const SECTIONS: DevSection[] = [
             { href: '/sales-psychology', icon: '🧠', label: 'Sales Psychology' },
             { href: '/studio', icon: '🎨', label: 'Sanity Studio' },
             { href: '/design-system', icon: '🧩', label: 'Design System' },
+            { href: '/cart-rail-lab', icon: '🎞️', label: 'Cart Rail Transition Lab' },
+            { href: '/buy-test', icon: '🧪', label: 'Buy Flow Test' },
+            { href: '/order-tracker-test', icon: '📡', label: 'Order Tracker Test' },
+            { href: '/fire-test', icon: '🔥', label: 'Fire Effect Test' },
         ],
     },
 ];
@@ -311,26 +318,6 @@ const DevNav = () => {
                     <span className={styles.toggleIcon}>{open ? '✕' : '🧭'}</span>
                     <span className={styles.toggleLabel}>DEV</span>
                 </button>
-                <button
-                    type="button"
-                    className={`${styles.godBtn} ${isGodMode ? styles.godBtnActive : ''}`}
-                    onClick={handleToggleGodMode}
-                    disabled={godBusy}
-                    title="Toggle God Mode (Bypass Login)"
-                >
-                    <span>⚡</span>
-                    <span>{godBusy ? 'LOADING…' : isGodMode ? 'GOD MODE: ON' : 'GOD MODE'}</span>
-                </button>
-                <Link
-                    href="/costs"
-                    className={`${styles.costsBtn} ${pathname === '/costs' ? styles.costsBtnActive : ''}`}
-                    onClick={() => setOpen(false)}
-                    title="Hosting & Operating Costs"
-                    aria-current={pathname === '/costs' ? 'page' : undefined}
-                >
-                    <span>💵</span>
-                    <span>COSTS</span>
-                </Link>
             </div>
 
             {open && (
@@ -361,14 +348,26 @@ const DevNav = () => {
                                 </button>
                             </div>
                         </div>
-                        <button
-                            type="button"
-                            className={`${styles.godBannerBtn} ${isGodMode ? styles.godBannerBtnActive : ''}`}
-                            onClick={handleToggleGodMode}
-                            disabled={godBusy}
-                        >
-                            {godBusy ? 'Wait…' : isGodMode ? 'Disable God Mode' : '⚡ Enable God Mode'}
-                        </button>
+                        <div className={styles.bannerActions}>
+                            <Link
+                                href="/costs"
+                                className={`${styles.costsBannerBtn} ${pathname === '/costs' ? styles.costsBannerBtnActive : ''}`}
+                                onClick={() => setOpen(false)}
+                                title="Hosting & Operating Costs"
+                                aria-current={pathname === '/costs' ? 'page' : undefined}
+                            >
+                                💵 Costs
+                            </Link>
+                            <button
+                                type="button"
+                                className={`${styles.godBannerBtn} ${isGodMode ? styles.godBannerBtnActive : ''}`}
+                                onClick={handleToggleGodMode}
+                                disabled={godBusy}
+                                title="Toggle God Mode (Bypass Login)"
+                            >
+                                {godBusy ? 'Wait…' : isGodMode ? '⚡ God Mode: ON' : '⚡ Enable God Mode'}
+                            </button>
+                        </div>
                     </div>
                     {visibleSections.map(section => (
                         <div key={section.label} className={styles.section}>

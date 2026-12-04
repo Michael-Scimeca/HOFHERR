@@ -53,7 +53,7 @@ function applyDesignSystemIcons<T extends { id?: string; icon?: string }>(catego
     }));
 }
 
-export default async function OnlineOrdersPage() {
+export async function OnlineOrdersView({ testRunMode = false }: { testRunMode?: boolean }) {
     const { isEnabled: preview } = await draftMode();
     const sanityClient = preview ? getClient(true) : adminClient;
 
@@ -126,8 +126,13 @@ export default async function OnlineOrdersPage() {
                 <CustomOrdersPage
                     sanityButcher={applyDesignSystemIcons(syncedButcher)}
                     sanityDepot={applyDesignSystemIcons(sanityDepot)}
+                    testRunMode={testRunMode}
                 />
             </Suspense>
         </>
     );
+}
+
+export default function OnlineOrdersPage() {
+    return <OnlineOrdersView />;
 }

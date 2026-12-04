@@ -1,8 +1,34 @@
 'use client';
 
 import { useState, useEffect, useRef } from 'react';
+import Image from 'next/image';
 import CateringCalendar from '@/components/CateringCalendar';
 import styles from '../specials/CateringHub.module.css';
+
+interface CateringDepositTier {
+    under: number;
+    label: string;
+    display: string;
+    calc: (estimate: number) => number;
+}
+
+const CATERING_DEPOSIT_TIERS: CateringDepositTier[] = [
+    { under: 300, label: 'Under $300', display: '$50', calc: () => 50 },
+    { under: 750, label: '$300 to $750', display: '$150', calc: () => 150 },
+    { under: 1500, label: '$750 to $1,500', display: '$300', calc: () => 300 },
+    { under: Infinity, label: 'Over $1,500', display: '25%', calc: (est) => Math.max(400, Math.round(est * 0.25)) },
+];
+
+function getCateringDeposit(estimate: number) {
+    const tier = CATERING_DEPOSIT_TIERS.find((t) => estimate < t.under) ?? CATERING_DEPOSIT_TIERS[CATERING_DEPOSIT_TIERS.length - 1];
+    const deposit = estimate > 0 ? tier.calc(estimate) : 0;
+    return {
+        tier,
+        deposit,
+        balance: Math.max(0, estimate - deposit),
+        rule: `Collected once Sean confirms your date · $0 due today`,
+    };
+}
 
 const PIG_PACKAGES = [
     { id: 'pig_0', label: 'Just the Pig', price: 30 },
@@ -63,6 +89,7 @@ export default function CateringHub({ events, calendarPricing }: Props) {
 
     // Inquiry Form
     const [showForm, setShowForm] = useState(false);
+    const [policyAgreed, setPolicyAgreed] = useState(false);
     const [name, setName] = useState('');
     const [email, setEmail] = useState('');
     const [phone, setPhone] = useState('');
@@ -744,56 +771,123 @@ export default function CateringHub({ events, calendarPricing }: Props) {
                                     )}
                                 </div>
 
-                                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '18px', fontWeight: 800, color: '#fff', paddingTop: '20px', borderTop: '1px dashed rgba(255,255,255,0.2)', marginBottom: '16px' }}>
-                                    <span>Estimated Total</span>
-                                    <span style={{ fontSize: '24px', color: '#16a34a' }}>${finalEstimate.toLocaleString()}</span>
+                                <div className={styles.estimateTotalRow}>
+                                    <span className={styles.estimateTotalLabel}>Estimated Total</span>
+                                    <span className={styles.estimateTotalVal}>${finalEstimate.toLocaleString()}</span>
                                 </div>
 
-                                {/* Validation warning if no meats/sides selected */}
-                                {eventType !== 'pig' && (selectedMeats.length === 0 || selectedSides.length === 0) && (
-                                    <div style={{
-                                        background: 'rgba(217, 119, 6, 0.1)',
-                                        border: '1px solid rgba(217, 119, 6, 0.25)',
-                                        borderRadius: '8px',
-                                        padding: '10px 14px',
-                                        marginBottom: '12px',
-                                        fontSize: '12px',
-                                        color: '#f59e0b',
-                                        fontWeight: 500,
-                                    }}>
-                                        ⚠ Please select at least 1 meat and 1 side to continue.
-                                    </div>
-                                )}
+                                {(() => {
+                                    const dep = getCateringDeposit(finalEstimate);
+                                    const noticeDays = eventType === 'pig' ? 14 : 4;
+                                    const refundDays = eventType === 'pig' ? 14 : 7;
+                                    return (
+                                        <>
+                                            <ul className={styles.depositTierList} aria-label="Catering deposit schedule">
+                                                {CATERING_DEPOSIT_TIERS.map((t) => (
+                                                    <li
+                                                        key={t.label}
+                                                        className={t.label === dep.tier.label ? styles.depositTierActive : ''}
+                                                    >
+                                                        <span>{t.label}</span>
+                                                        <span>{t.display}</span>
+                                                    </li>
+                                                ))}
+                                            </ul>
 
-                                {showForm ? (
-                                    <form onSubmit={handleInquiry} style={{ background: 'rgba(255,255,255,0.03)', padding: '16px', borderRadius: '12px', border: '1px solid rgba(255,255,255,0.1)', marginBottom: '16px' }}>
-                                        <div style={{ marginBottom: '12px' }}>
-                                            <label style={{ display: 'block', fontSize: '11px', color: 'rgba(255,255,255,0.5)', marginBottom: '4px' }}>Name</label>
-                                            <input required value={name} onChange={e => setName(e.target.value)} style={{ width: '100%', background: '#000', border: '1px solid rgba(255,255,255,0.15)', color: '#fff', padding: '8px', borderRadius: '6px' }} />
-                                        </div>
-                                        <div style={{ marginBottom: '12px' }}>
-                                            <label style={{ display: 'block', fontSize: '11px', color: 'rgba(255,255,255,0.5)', marginBottom: '4px' }}>Email</label>
-                                            <input required type="email" value={email} onChange={e => setEmail(e.target.value)} style={{ width: '100%', background: '#000', border: '1px solid rgba(255,255,255,0.15)', color: '#fff', padding: '8px', borderRadius: '6px' }} />
-                                        </div>
-                                        <div style={{ marginBottom: '16px' }}>
-                                            <label style={{ display: 'block', fontSize: '11px', color: 'rgba(255,255,255,0.5)', marginBottom: '4px' }}>Phone</label>
-                                            <input value={phone} onChange={e => setPhone(e.target.value)} style={{ width: '100%', background: '#000', border: '1px solid rgba(255,255,255,0.15)', color: '#fff', padding: '8px', borderRadius: '6px' }} />
-                                        </div>
-                                        <button className="btn btn-primary" type="submit" disabled={isSubmitting || (eventType !== 'pig' && (selectedMeats.length === 0 || selectedSides.length === 0))} style={{ width: '100%' }}>
-                                            {isSubmitting ? 'Sending...' : 'Confirm Inquiry'}
-                                        </button>
-                                        <button type="button" onClick={() => setShowForm(false)} style={{ width: '100%', background: 'none', border: 'none', color: 'rgba(255,255,255,0.4)', fontSize: '12px', marginTop: '10px', cursor: 'pointer' }}>Cancel</button>
-                                    </form>
-                                ) : (
-                                    <button
-                                        type="button"
-                                        onClick={() => setShowForm(true)}
-                                        className={`btn btn-primary ${styles.fullWidthBtn}`}
-                                        disabled={eventType !== 'pig' && (selectedMeats.length === 0 || selectedSides.length === 0)}
-                                    >
-                                        Request Catering Quote
-                                    </button>
-                                )}
+                                            <div className={styles.depositBox}>
+                                                <div className={styles.depositMain}>
+                                                    <span>
+                                                        <strong>Deposit to lock your date</strong>
+                                                        <span className={styles.depositRule}>{dep.rule}</span>
+                                                    </span>
+                                                    <span className={styles.depositVal}>
+                                                        ${dep.deposit.toLocaleString()}
+                                                    </span>
+                                                </div>
+                                                <div className={styles.depositSub}>
+                                                    <span>Est. balance due at event</span>
+                                                    <span>${dep.balance.toLocaleString()}</span>
+                                                </div>
+                                            </div>
+
+                                            <label className={styles.consentLabel}>
+                                                <input
+                                                    type="checkbox"
+                                                    checked={policyAgreed}
+                                                    onChange={(e) => setPolicyAgreed(e.target.checked)}
+                                                />
+                                                <span>
+                                                    I understand nothing is charged today — Sean will confirm availability and send a ${dep.deposit.toLocaleString()} deposit link to lock my date (final headcount due {noticeDays} days prior).
+                                                </span>
+                                            </label>
+
+                                            <div className={styles.assureCard}>
+                                                <span className={styles.assureAvatar}>
+                                                    <Image
+                                                        src="/assets/team/sean-hofherr-safety-seal.webp"
+                                                        alt="Sean Hofherr, owner and pitmaster at Hofherr Meat Co."
+                                                        width={80}
+                                                        height={106}
+                                                    />
+                                                </span>
+                                                <p className={styles.assureText}>
+                                                    <strong>Sean Hofherr &amp; his crew prep your event fresh.</strong>
+                                                    <span>Northfield Smokehouse · 300 Happ Rd</span>
+                                                </p>
+                                            </div>
+
+                                            {/* Validation warning if no meats/sides selected */}
+                                            {eventType !== 'pig' && (selectedMeats.length === 0 || selectedSides.length === 0) && (
+                                                <div style={{
+                                                    background: 'rgba(217, 119, 6, 0.1)',
+                                                    border: '1px solid rgba(217, 119, 6, 0.25)',
+                                                    borderRadius: '8px',
+                                                    padding: '10px 14px',
+                                                    marginBottom: '12px',
+                                                    fontSize: '12px',
+                                                    color: '#f59e0b',
+                                                    fontWeight: 500,
+                                                }}>
+                                                    ⚠ Please select at least 1 meat and 1 side to continue.
+                                                </div>
+                                            )}
+
+                                            {showForm ? (
+                                                <form onSubmit={handleInquiry} style={{ background: 'rgba(255,255,255,0.03)', padding: '16px', borderRadius: '12px', border: '1px solid rgba(255,255,255,0.1)', marginBottom: '16px' }}>
+                                                    <div style={{ marginBottom: '12px' }}>
+                                                        <label style={{ display: 'block', fontSize: '11px', color: 'rgba(255,255,255,0.5)', marginBottom: '4px' }}>Name</label>
+                                                        <input required value={name} onChange={e => setName(e.target.value)} style={{ width: '100%', background: '#000', border: '1px solid rgba(255,255,255,0.15)', color: '#fff', padding: '8px', borderRadius: '6px' }} />
+                                                    </div>
+                                                    <div style={{ marginBottom: '12px' }}>
+                                                        <label style={{ display: 'block', fontSize: '11px', color: 'rgba(255,255,255,0.5)', marginBottom: '4px' }}>Email</label>
+                                                        <input required type="email" value={email} onChange={e => setEmail(e.target.value)} style={{ width: '100%', background: '#000', border: '1px solid rgba(255,255,255,0.15)', color: '#fff', padding: '8px', borderRadius: '6px' }} />
+                                                    </div>
+                                                    <div style={{ marginBottom: '16px' }}>
+                                                        <label style={{ display: 'block', fontSize: '11px', color: 'rgba(255,255,255,0.5)', marginBottom: '4px' }}>Phone</label>
+                                                        <input value={phone} onChange={e => setPhone(e.target.value)} style={{ width: '100%', background: '#000', border: '1px solid rgba(255,255,255,0.15)', color: '#fff', padding: '8px', borderRadius: '6px' }} />
+                                                    </div>
+                                                    <button className="btn btn-primary" type="submit" disabled={isSubmitting || !policyAgreed || (eventType !== 'pig' && (selectedMeats.length === 0 || selectedSides.length === 0))} style={{ width: '100%' }}>
+                                                        {isSubmitting ? 'Sending...' : 'Confirm Inquiry'}
+                                                    </button>
+                                                    <button type="button" onClick={() => setShowForm(false)} style={{ width: '100%', background: 'none', border: 'none', color: 'rgba(255,255,255,0.4)', fontSize: '12px', marginTop: '10px', cursor: 'pointer' }}>Cancel</button>
+                                                </form>
+                                            ) : (
+                                                <button
+                                                    type="button"
+                                                    onClick={() => setShowForm(true)}
+                                                    className={`btn btn-primary ${styles.fullWidthBtn}`}
+                                                    disabled={!policyAgreed || (eventType !== 'pig' && (selectedMeats.length === 0 || selectedSides.length === 0))}
+                                                >
+                                                    Request Catering Quote →
+                                                </button>
+                                            )}
+
+                                            <p className={styles.guaranteeNote}>
+                                                Nothing is charged today. Deposit is refundable up to {refundDays} days before your event · excludes sales tax.
+                                            </p>
+                                        </>
+                                    );
+                                })()}
                             </>
                         ) : (
                             <div style={{ textAlign: 'center', padding: '40px 20px' }}>
@@ -809,11 +903,7 @@ export default function CateringHub({ events, calendarPricing }: Props) {
                             </div>
                         )}
 
-                        {!isSuccess && (
-                            <p style={{ fontSize: '11px', color: 'rgba(255, 255, 255, 0.4)', lineHeight: '1.5', margin: '24px 0 0', fontStyle: 'italic' }}>
-                                * Pricing does not include sales tax. Submitting this form does not reserve your date until confirmed by Sean.
-                            </p>
-                        )}
+                        {/* Guarantee note is rendered inside the deposit block above */}
                     </div>
                 </div>
             </div>

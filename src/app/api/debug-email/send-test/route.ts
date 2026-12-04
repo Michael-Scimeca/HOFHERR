@@ -16,10 +16,10 @@ function buildAllSampleTemplates(recipientEmail: string) {
     const orderEmail = buildOrderConfirmationEmail({
         orderNumber: 'A7F3BC21',
         items: [
-            { name: 'Bone-In Ribeye (16 oz)', price: '$24.99', qty: 2, note: 'Cut 1.5" thick, extra marbled' },
-            { name: 'Baby Back Ribs (Full Rack)', price: '$19.99', qty: 1 },
-            { name: 'Hofherr Signature Burger Blend', price: '$8.99', qty: 3 },
-            { name: 'Fresh Italian Sausage (1 lb)', price: '$7.49', qty: 2 },
+            { name: 'Bone-In Ribeye', price: '$38.99/lb', qty: 2, note: 'Cut 1.5" thick, extra marbled' },
+            { name: 'Baby Back Ribs', price: '$12.99/lb', qty: 2 },
+            { name: 'Hofherr Signature Burger Blend', price: '$10.99/lb', qty: 3 },
+            { name: 'Fresh Italian Sausage', price: '$9.99/lb', qty: 2 },
         ],
         contact: {
             name: 'Sean Hofherr',
@@ -49,10 +49,11 @@ function buildAllSampleTemplates(recipientEmail: string) {
             orderNumber: 'A7F3BC21',
             storeId: 'butcher',
             isPaid: false,
+            depositAmount: 40,
             items: [
-                { name: 'Bone-In Ribeye (16 oz)', qty: 2 },
-                { name: 'Baby Back Ribs (Full Rack)', qty: 1 },
-                { name: 'Hofherr Signature Burger Blend', qty: 3 },
+                { name: 'Bone-In Ribeye', qty: 2, price: '$38.99/lb' },
+                { name: 'Baby Back Ribs', qty: 2, price: '$12.99/lb' },
+                { name: 'Hofherr Signature Burger Blend', qty: 3, price: '$10.99/lb' },
             ],
             baseUrl: 'https://hofherrmeatco.com',
         }),

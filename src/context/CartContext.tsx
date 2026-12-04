@@ -40,6 +40,9 @@ type CartCtx = {
     registerCartOpener: (fn: (() => void) | null) => void;
     /** Trigger fly-to-cart animation from a source element or coordinates */
     triggerFlyAnimation: (source: FlyAnimationSource) => void;
+    /** Active storefront theme ('butcher' = red, 'depot' = blue) */
+    activeStore: 'butcher' | 'depot';
+    setActiveStore: (store: 'butcher' | 'depot') => void;
 };
 
 const CartContext = createContext<CartCtx>({
@@ -55,6 +58,8 @@ const CartContext = createContext<CartCtx>({
     closeCart: () => { },
     registerCartOpener: () => { },
     triggerFlyAnimation: () => { },
+    activeStore: 'butcher',
+    setActiveStore: () => { },
 });
 
 const STORAGE_KEY = 'hofherr_cart';
@@ -477,13 +482,15 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
         const current = [...itemsRef.current];
         const existingIdx = current.findIndex(i => i.name === newItem.name);
         if (existingIdx >= 0) {
-            current[existingIdx] = {
+            const updatedItem = {
                 ...current[existingIdx],
                 qty: current[existingIdx].qty + (newItem.qty || 1),
                 note: newItem.note || current[existingIdx].note,
             };
+            current.splice(existingIdx, 1);
+            current.unshift(updatedItem);
         } else {
-            current.push({ ...newItem, qty: newItem.qty || 1 });
+            current.unshift({ ...newItem, qty: newItem.qty || 1 });
         }
         persistCart(current);
     }, [persistCart]);
@@ -508,7 +515,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
         if (openerRef.current) {
             openerRef.current();
         } else {
-            setIsCartOpen(true);
+            setIsCartOpen(prev => !prev);
         }
     }, []);
 
@@ -587,6 +594,8 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
         return () => window.clearTimeout(timer);
     }, [sessionStatus, items]);
 
+    const [activeStore, setActiveStore] = useState<'butcher' | 'depot'>('butcher');
+
     const contextValue = useMemo(() => ({
         count,
         badgeCount,
@@ -600,7 +609,9 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
         closeCart,
         registerCartOpener,
         triggerFlyAnimation,
-    }), [count, badgeCount, items, addItem, removeItem, changeQty, isCartOpen, openCart, closeCart, registerCartOpener, triggerFlyAnimation]);
+        activeStore,
+        setActiveStore,
+    }), [count, badgeCount, items, addItem, removeItem, changeQty, isCartOpen, openCart, closeCart, registerCartOpener, triggerFlyAnimation, activeStore]);
 
     return (
         <CartContext.Provider value={contextValue}>

@@ -428,35 +428,35 @@ export default function VisitClient() {
                                 <div className={styles.galleryGrid}>
                                     {/* Row 1: Large left + 2 stacked right */}
                                     <div className={styles.galleryItemLarge}>
-                                        <img src="/images/visit/shop-interior.webp" alt="Inside Hofherr Meat Co." className={styles.galleryImg} data-parallax="inset" />
+                                        <img src="/images/visit/shop-interior.webp" alt="Inside Hofherr Meat Co." className={styles.galleryImg} />
                                         <div className={styles.galleryCaption}>Inside the Northfield butcher shop</div>
                                     </div>
                                     <div className={styles.galleryItemSmallA}>
-                                        <img src="/images/visit/sauces-shelf.webp" alt="Uncle Dougie's BBQ sauces and rubs on the shelf" className={styles.galleryImg} data-parallax="inset" />
+                                        <img src="/images/visit/sauces-shelf.webp" alt="Uncle Dougie's BBQ sauces and rubs on the shelf" className={styles.galleryImg} />
                                         <div className={styles.galleryCaption}>Uncle Dougie&apos;s sauces &amp; house rubs</div>
                                     </div>
                                     <div className={styles.galleryItemSmallB}>
-                                        <img src="/images/visit/hanging-sausages.webp" alt="House-made sausages hanging to cure" className={styles.galleryImg} data-parallax="inset" />
+                                        <img src="/images/visit/hanging-sausages.webp" alt="House-made sausages hanging to cure" className={styles.galleryImg} />
                                         <div className={styles.galleryCaption}>House-cured links &amp; salumi</div>
                                     </div>
 
                                     {/* Row 2: Wide panorama */}
                                     <div className={styles.galleryItemWide}>
-                                        <img src="/images/visit/shop-event.webp" alt="Community tasting event at Hofherr Meat Co." className={`${styles.galleryImg} ${styles.galleryImgTop}`} data-parallax="inset" />
+                                        <img src="/images/visit/shop-event.webp" alt="Community tasting event at Hofherr Meat Co." className={`${styles.galleryImg} ${styles.galleryImgTop}`} />
                                         <div className={styles.galleryCaption}>Community events &amp; tastings at the shop</div>
                                     </div>
 
                                     {/* Row 3: 3-up grid */}
                                     <div className={styles.galleryItemThird}>
-                                        <img src="/images/visit/sandwich.webp" alt="Fresh-sliced roast beef sandwich on artisan bread" className={styles.galleryImg} data-parallax="inset" />
+                                        <img src="/images/visit/sandwich.webp" alt="Fresh-sliced roast beef sandwich on artisan bread" className={styles.galleryImg} />
                                         <div className={styles.galleryCaption}>Made-to-order deli sandwiches</div>
                                     </div>
                                     <div className={styles.galleryItemThird}>
-                                        <img src="/images/visit/rooster-art.webp" alt="Vintage rooster artwork in the shop" className={styles.galleryImg} data-parallax="inset" />
+                                        <img src="/images/visit/rooster-art.webp" alt="Vintage rooster artwork in the shop" className={styles.galleryImg} />
                                         <div className={styles.galleryCaption}>A shop full of character</div>
                                     </div>
                                     <div className={styles.galleryItemThird}>
-                                        <img src="/images/visit/steins.webp" alt="Collectible steins and decor on display" className={styles.galleryImg} data-parallax="inset" />
+                                        <img src="/images/visit/steins.webp" alt="Collectible steins and decor on display" className={styles.galleryImg} />
                                         <div className={styles.galleryCaption}>Curated decor &amp; collectibles</div>
                                     </div>
                                 </div>

@@ -460,6 +460,7 @@
 /* ── Pricing ── */
 .pricingSection {
     padding: 64px 0;
+    scroll-margin-top: 112px;
 }
 
 .pricingGrid {

@@ -4,6 +4,16 @@ import { useState, useEffect, useCallback, useMemo, useRef, useTransition, useSy
 import { useSession, signIn } from 'next-auth/react';
 import Link from 'next/link';
 import { usePageTransition } from '@/components/PageTransition';
+import {
+    FREE_GIFT_NAME,
+    FREE_GIFT_THRESHOLD,
+    WEIGHT_TOLERANCE,
+    capOrderMaxTotal,
+    estimateStandardLb,
+    getDepositSummary,
+    isWeightedPrice,
+    round2,
+} from '@/app/online-orders/storefrontData';
 import styles from './checkout.module.css';
 
 // ── Constants ──────────────────────────────────────────────────────────────
@@ -47,21 +57,21 @@ const STORE_WEEKLY_GROUPS: Record<StoreId, WeeklyScheduleGroup[]> = {
             daysLabel: 'Tue – Fri',
             dayNums: [2, 3, 4, 5],
             hoursLabel: '10:00 AM – 6:00 PM',
-            cutoffLabel: 'Cutoff 4:00 PM (2h buffer)',
+            cutoffLabel: 'Cutoff 4:00 PM',
             isClosed: false,
         },
         {
             daysLabel: 'Saturday',
             dayNums: [6],
             hoursLabel: '10:00 AM – 5:00 PM',
-            cutoffLabel: 'Cutoff 3:00 PM (2h buffer)',
+            cutoffLabel: 'Cutoff 3:00 PM',
             isClosed: false,
         },
         {
             daysLabel: 'Sunday',
             dayNums: [0],
             hoursLabel: '10:00 AM – 4:00 PM',
-            cutoffLabel: 'Cutoff 2:00 PM (2h buffer)',
+            cutoffLabel: 'Cutoff 2:00 PM',
             isClosed: false,
         },
         {
@@ -77,7 +87,7 @@ const STORE_WEEKLY_GROUPS: Record<StoreId, WeeklyScheduleGroup[]> = {
             daysLabel: 'Mon – Fri',
             dayNums: [1, 2, 3, 4, 5],
             hoursLabel: '10:30 AM – 6:00 PM',
-            cutoffLabel: 'Cutoff 4:00 PM (2h buffer)',
+            cutoffLabel: 'Cutoff 4:00 PM',
             isClosed: false,
         },
         {
@@ -248,6 +258,15 @@ function getAvailableTimeSlots(date: Date | null, activeStore: StoreId, now: Dat
     });
 }
 
+function formatCompactCountdown(totalMins: number): string {
+    const clamped = Math.max(1, Math.ceil(totalMins));
+    const hrs = Math.floor(clamped / 60);
+    const mins = clamped % 60;
+    if (hrs > 0 && mins > 0) return `${hrs}h ${mins}m`;
+    if (hrs > 0) return `${hrs}h`;
+    return `${mins}m`;
+}
+
 function getCutoffStatusInfo(activeStore: StoreId, now: Date, firstAvailableDate: Date | undefined) {
     const todaySched = getStoreHoursForDay(now.getDay(), activeStore);
     const nextDateLabel = firstAvailableDate
@@ -268,8 +287,9 @@ function getCutoffStatusInfo(activeStore: StoreId, now: Date, firstAvailableDate
             state: 'closed' as const,
             badgeText: 'Store Closed Today · Next Business Day Pickup',
             todayTag: 'Today: Closed',
+            countdownLabel: null as string | null,
+            countdownUrgency: 'calm' as 'calm' | 'soon' | 'urgent',
             headline: `We're closed today — your order will be ready next business day (${nextDateLabel} starting at ${nextOpenLabel}).`,
-            subtext: `Same-day pickup requires a ${CUTOFF_BUFFER_HOURS}-hour buffer before store closing. Orders placed while closed are prepared fresh first thing on our next open business day.`,
             isSameDayAvailable: false,
             nextDateLabel,
             nextOpenLabel,
@@ -282,17 +302,30 @@ function getCutoffStatusInfo(activeStore: StoreId, now: Date, firstAvailableDate
         const cutoffCountdown = formatDurationMinutes(minsToCutoff);
         const closeCountdown = formatDurationMinutes(minsToClose);
 
-        const headline =
-            nowMinutes < openMinutes
-                ? `Opens today at ${todaySched.openLabel} — same-day orders close at ${todaySched.cutoffLabel} (${CUTOFF_BUFFER_HOURS} hours before our ${todaySched.closeLabel} close).`
-                : `You have ${cutoffCountdown} left to order for same-day pickup (${closeCountdown} until store closes at ${todaySched.closeLabel}).`;
+        const isBeforeOpen = nowMinutes < openMinutes;
+        const headline = isBeforeOpen
+            ? `Opens today at ${todaySched.openLabel} — same-day orders close at ${todaySched.cutoffLabel} (${CUTOFF_BUFFER_HOURS} hours before our ${todaySched.closeLabel} close).`
+            : `You have ${cutoffCountdown} left to order for same-day pickup (${closeCountdown} until store closes at ${todaySched.closeLabel}).`;
+
+        const countdownLabel = isBeforeOpen
+            ? `Same-day cutoff ${todaySched.cutoffLabel}`
+            : `${formatCompactCountdown(minsToCutoff)} left for today’s pickup`;
+
+        const countdownUrgency: 'calm' | 'soon' | 'urgent' = isBeforeOpen
+            ? 'calm'
+            : minsToCutoff <= 45
+                ? 'urgent'
+                : minsToCutoff <= 180
+                    ? 'soon'
+                    : 'calm';
 
         return {
             state: 'open' as const,
-            badgeText: `Same-Day Pickup Open · ${CUTOFF_BUFFER_HOURS}-Hr Closing Buffer`,
-            todayTag: `Today: ${todaySched.openLabel} – ${todaySched.closeLabel} (Cutoff ${todaySched.cutoffLabel})`,
+            badgeText: 'Same-Day Pickup Open',
+            todayTag: `Today: ${todaySched.openLabel} – ${todaySched.closeLabel}`,
+            countdownLabel,
+            countdownUrgency,
             headline,
-            subtext: `We stop taking same-day orders ${CUTOFF_BUFFER_HOURS} hours before close (${todaySched.cutoffLabel} today) so our butchers have time to custom-cut and pack your order. Orders placed after ${todaySched.cutoffLabel} will come ready on the next business day.`,
             isSameDayAvailable: true,
             nextDateLabel,
             nextOpenLabel,
@@ -305,10 +338,11 @@ function getCutoffStatusInfo(activeStore: StoreId, now: Date, firstAvailableDate
 
         return {
             state: 'buffer' as const,
-            badgeText: `Within ${CUTOFF_BUFFER_HOURS}-Hr Closing Buffer · Ready Next Business Day`,
-            todayTag: `Today: ${todaySched.openLabel} – ${todaySched.closeLabel} (Cutoff ${todaySched.cutoffLabel} Passed)`,
-            headline: `Heads up: There is only ${closeCountdown} left before the store closes at ${todaySched.closeLabel} — same-day ordering ended at ${todaySched.cutoffLabel}.`,
-            subtext: `Because we require a ${CUTOFF_BUFFER_HOURS}-hour buffer before closing to prepare fresh cuts, you can no longer order for pickup today. Your order will come ready on the next business day: ${nextDateLabel} starting at ${nextOpenLabel}.`,
+            badgeText: 'Same-Day Cutoff Passed · Next Business Day',
+            todayTag: `Today: ${todaySched.openLabel} – ${todaySched.closeLabel}`,
+            countdownLabel: null as string | null,
+            countdownUrgency: 'calm' as 'calm' | 'soon' | 'urgent',
+            headline: `Only ${closeCountdown} until close (${todaySched.closeLabel}) — same-day cutoff was ${todaySched.cutoffLabel}. Earliest pickup: ${nextDateLabel} at ${nextOpenLabel}.`,
             isSameDayAvailable: false,
             nextDateLabel,
             nextOpenLabel,
@@ -317,10 +351,11 @@ function getCutoffStatusInfo(activeStore: StoreId, now: Date, firstAvailableDate
 
     return {
         state: 'closed' as const,
-        badgeText: 'Closed for the Evening · Ready Next Business Day',
-        todayTag: `Today's Hours (${todaySched.openLabel} – ${todaySched.closeLabel}) Have Ended`,
-        headline: `The shop closed at ${todaySched.closeLabel} today — your order will come ready on the next business day (${nextDateLabel} starting at ${nextOpenLabel}).`,
-        subtext: `Same-day online orders must be placed at least ${CUTOFF_BUFFER_HOURS} hours before store closing (${todaySched.cutoffLabel}). Orders placed within the 2-hour closing window or after hours are prepared fresh for the next business day.`,
+        badgeText: 'Closed · Next Business Day Pickup',
+        todayTag: `Hours: ${todaySched.openLabel} – ${todaySched.closeLabel}`,
+        countdownLabel: null as string | null,
+        countdownUrgency: 'calm' as 'calm' | 'soon' | 'urgent',
+        headline: `Closed for the evening — earliest pickup is ${nextDateLabel} starting at ${nextOpenLabel}.`,
         isSameDayAvailable: false,
         nextDateLabel,
         nextOpenLabel,
@@ -394,10 +429,8 @@ export default function CheckoutClient() {
     const [postalCodeInput, setPostalCodeInput] = useState('');
     const [selectedSlotValue, setSelectedSlotValue] = useState('');
     const [contactPref, setContactPref] = useState<'phone' | 'email'>('phone');
-    const [paymentMethod, setPaymentMethod] = useState<'stripe' | 'instore'>('instore');
+    const [paymentMethod, setPaymentMethod] = useState<'stripe' | 'instore'>('stripe');
     const [orderNote, setOrderNote] = useState('');
-    const [pickupHandoff, setPickupHandoff] = useState<'counter' | 'curbside'>('counter');
-    const [vehicleInfo, setVehicleInfo] = useState('');
     const [stripeError, setStripeError] = useState('');
     const [giftCardInput, setGiftCardInput] = useState('');
     const [appliedGiftCard, setAppliedGiftCard] = useState<{ code: string; balanceFormatted: string; balanceCents: number } | null>(null);
@@ -491,24 +524,6 @@ export default function CheckoutClient() {
             return () => clearTimeout(t);
         }
     }, [cart.length, status, navigateTo]);
-
-    const handleStoreSwitch = (nextStore: StoreId) => {
-        setActiveStore(nextStore);
-        setSelectedDateIdx(0);
-        setSelectedSlotValue('');
-        try {
-            localStorage.setItem(`hofherr_active_store_${STORAGE_VERSION}`, nextStore);
-            localStorage.setItem('hofherr_active_store', nextStore);
-            const key = nextStore === 'butcher' ? 'hofherr_cart_butcher' : 'hofherr_cart_depot';
-            const saved = localStorage.getItem(key) || localStorage.getItem('hofherr_cart');
-            if (saved) {
-                const parsed: CartItem[] = JSON.parse(saved);
-                if (parsed.length > 0) setCart(parsed);
-            }
-        } catch {
-            // ignore storage errors
-        }
-    };
 
     // Dates & slots
     const availableDates = useMemo(() => getAvailablePickupDates(activeStore, now), [activeStore, now]);
@@ -648,11 +663,19 @@ export default function CheckoutClient() {
             pickup: pickupString,
         };
         const contactPrefPrefix = `[Reach via: ${contactPref === 'phone' ? 'Phone Call' : 'Email'}]`;
-        const curbsidePrefix =
-            activeStore === 'butcher' && pickupHandoff === 'curbside'
-                ? `[CURBSIDE TRUNK DROP-OFF${vehicleInfo.trim() ? ` — Vehicle: ${vehicleInfo.trim()}` : ''}]`
-                : '';
-        const combinedOrderNote = [contactPrefPrefix, curbsidePrefix, orderNote.trim()].filter(Boolean).join(' ');
+        const combinedOrderNote = [contactPrefPrefix, orderNote.trim()].filter(Boolean).join(' ');
+
+        let savedConsent: { agreedAt?: string; checkboxText?: string } | null = null;
+        try {
+            const raw = localStorage.getItem('hofherr_checkout_consent_v1');
+            if (raw) savedConsent = JSON.parse(raw);
+        } catch {
+            /* ignore */
+        }
+        const defaultConsentText =
+            paymentMethod === 'instore'
+                ? `Pay at Store · Final total based on exact scale weight at pickup (est. ${fmtTotal(total)}, max ${fmtTotal(maxTotalCapped)}).`
+                : `I agree to ${depositInfo.hasDeposit ? `load $${depositInfo.deposit} in Butcher Counter Credit now (refundable deposit) and ` : ''}have my card charged the balance once my order is weighed, never more than ${fmtTotal(maxTotalCapped)} in total.`;
 
         startTransition(async () => {
             try {
@@ -667,6 +690,16 @@ export default function CheckoutClient() {
                         giftCardCode: appliedGiftCard?.code ?? null,
                         storeId: activeStore,
                         paymentMethod,
+                        consent: {
+                            agreedAt: savedConsent?.agreedAt || new Date().toISOString(),
+                            checkboxText:
+                                paymentMethod === 'instore'
+                                    ? defaultConsentText
+                                    : savedConsent?.checkboxText || defaultConsentText,
+                            depositAmount: paymentMethod === 'instore' ? 0 : depositInfo.deposit,
+                            maxTotalCapped,
+                            estimatedTotal: total,
+                        },
                     }),
                 });
                 const data = await res.json();
@@ -698,9 +731,24 @@ export default function CheckoutClient() {
     };
 
     // ── Derived ────────────────────────────────────────────────────────────
-    const subtotal = cart.reduce((s, i) => s + parseItemPrice(i.price) * i.qty, 0);
-    const tax = subtotal * TAX_RATE;
-    const total = subtotal + tax;
+    const subtotal = round2(cart.reduce((s, i) => s + parseItemPrice(i.price) * i.qty, 0));
+    const tax = round2(subtotal * TAX_RATE);
+    const total = round2(subtotal + tax);
+    const hasWeightedItems = cart.some((i) => isWeightedPrice(String(i.price ?? '')));
+    const rawMaxSubtotal = round2(
+        cart.reduce((s, i) => {
+            const unit = parseItemPrice(i.price);
+            const weighted = isWeightedPrice(String(i.price ?? ''));
+            if (!weighted) return s + unit * i.qty;
+            const lb = estimateStandardLb(i.name, i.desc);
+            return s + unit * lb * i.qty * (1 + WEIGHT_TOLERANCE);
+        }, 0)
+    );
+    const maxSubtotalCapped = capOrderMaxTotal(subtotal, rawMaxSubtotal);
+    const maxTotalCapped = round2(maxSubtotalCapped + round2(maxSubtotalCapped * TAX_RATE));
+    const depositInfo = getDepositSummary(subtotal);
+    const estBalanceWithTax = round2(Math.max(0, total - depositInfo.deposit));
+    const freeGiftUnlocked = subtotal >= FREE_GIFT_THRESHOLD;
 
     const thumbVars = {
         '--thumb-left': `${dateThumbLeft}px`,
@@ -737,27 +785,11 @@ export default function CheckoutClient() {
                 <div className={styles.formCol}>
                     <h1 className={styles.heading}>Complete Your Order</h1>
 
-                    {/* Store banner + location switcher */}
+                    {/* Store pickup banner (locked to the store the customer shopped from) */}
                     <div className={`${styles.storeBanner} ${activeStore === 'depot' ? styles.storeBannerDepot : ''}`}>
                         <span className={styles.storeBannerLocation}>
                             📍 Pickup at: {activeStore === 'butcher' ? 'The Butcher Shop (300 Happ Rd, Northfield)' : 'The Depot (754 Elm St, Winnetka)'}
                         </span>
-                        <div className={styles.storeSwitchRow}>
-                            <button
-                                type="button"
-                                className={`${styles.storeSwitchBtn} ${styles.storeSwitchBtnButcher} ${activeStore === 'butcher' ? styles.storeSwitchBtnButcherActive : ''}`}
-                                onClick={() => handleStoreSwitch('butcher')}
-                            >
-                                Northfield Butcher Shop
-                            </button>
-                            <button
-                                type="button"
-                                className={`${styles.storeSwitchBtn} ${styles.storeSwitchBtnDepot} ${activeStore === 'depot' ? styles.storeSwitchBtnDepotActive : ''}`}
-                                onClick={() => handleStoreSwitch('depot')}
-                            >
-                                Winnetka Depot
-                            </button>
-                        </div>
                     </div>
 
                     {/* ── Store Hours & 2-Hour Same-Day Cutoff Buffer Card ── */}
@@ -766,11 +798,25 @@ export default function CheckoutClient() {
                             <span id="checkout-hours-heading" className={badgeClass}>
                                 {cutoffInfo.badgeText}
                             </span>
-                            <span className={styles.todayHoursTag}>{cutoffInfo.todayTag}</span>
+                            {cutoffInfo.countdownLabel ? (
+                                <span
+                                    className={`${styles.cutoffClockPill} ${
+                                        cutoffInfo.countdownUrgency === 'urgent'
+                                            ? styles.cutoffClockUrgent
+                                            : cutoffInfo.countdownUrgency === 'soon'
+                                                ? styles.cutoffClockSoon
+                                                : styles.cutoffClockCalm
+                                    }`}
+                                >
+                                    <span aria-hidden="true">⏱</span>
+                                    {cutoffInfo.countdownLabel}
+                                </span>
+                            ) : (
+                                <span className={styles.todayHoursTag}>{cutoffInfo.todayTag}</span>
+                            )}
                         </div>
 
                         <p className={styles.cutoffHeadline}>{cutoffInfo.headline}</p>
-                        <p className={styles.cutoffSubtext}>{cutoffInfo.subtext}</p>
 
                         <div className={styles.hoursScheduleGrid}>
                             {STORE_WEEKLY_GROUPS[activeStore].map(group => {
@@ -879,45 +925,9 @@ export default function CheckoutClient() {
                     {/* ── FORM STEP ── */}
                     {step === 'form' && (
                         <form onSubmit={handleSubmit} className={styles.checkoutForm}>
-                            {/* Contact info */}
+                            {/* Contact info (guests only — signed-in account card sits in Order Summary) */}
+                            {!isAuthenticated && (
                             <div className={styles.section}>
-                                {isAuthenticated ? (
-                                    <div className={styles.signedInCard}>
-                                        <div className={styles.signedInInfo}>
-                                            <span className={styles.signedInTag}>Signed In Account</span>
-                                            <span className={styles.signedInName}>{resolvedName}</span>
-                                            <span className={styles.signedInDetails}>
-                                                {[resolvedEmail, resolvedPhone].filter(Boolean).join(' · ')}
-                                            </span>
-                                        </div>
-                                        <div className={styles.contactRight}>
-                                            <p className={styles.reachLabel}>HOW SHOULD WE REACH YOU?</p>
-                                            <div className={styles.prefRow}>
-                                                <button
-                                                    type="button"
-                                                    aria-pressed={contactPref === 'phone'}
-                                                    className={`${styles.prefBtn} ${contactPref === 'phone' ? styles.prefBtnActive : ''}`}
-                                                    onClick={() => setContactPref('phone')}
-                                                >
-                                                    📞 Call Me
-                                                </button>
-                                                <button
-                                                    type="button"
-                                                    aria-pressed={contactPref === 'email'}
-                                                    className={`${styles.prefBtn} ${contactPref === 'email' ? styles.prefBtnActive : ''}`}
-                                                    onClick={() => setContactPref('email')}
-                                                >
-                                                    ✉️ Email Me
-                                                </button>
-                                            </div>
-                                            <p className={styles.prefHint}>
-                                                {contactPref === 'phone'
-                                                    ? `We'll call ${resolvedPhone || 'your phone'} with order updates.`
-                                                    : `We'll email ${resolvedEmail || 'your inbox'} with order updates.`}
-                                            </p>
-                                        </div>
-                                    </div>
-                                ) : (
                                     <div className={styles.contactGrid}>
                                         <div className={styles.contactLeft}>
                                             <input
@@ -1004,55 +1014,14 @@ export default function CheckoutClient() {
                                             </p>
                                         </div>
                                     </div>
-                                )}
                             </div>
-
-                            {/* Pickup handoff (Northfield Curbside Express to beat the cramped lot) */}
-                            {activeStore === 'butcher' && (
-                                <div className={styles.section}>
-                                    <h2 className={styles.sectionLabel}>PICKUP HANDOFF — 300 HAPP RD</h2>
-                                    <div className={styles.handoffRow}>
-                                        <button
-                                            type="button"
-                                            className={`${styles.handoffBtn} ${pickupHandoff === 'counter' ? styles.handoffBtnActive : ''}`}
-                                            onClick={() => setPickupHandoff('counter')}
-                                        >
-                                            <strong>Walk-In Counter</strong>
-                                            <span>Pick up inside at the butcher counter</span>
-                                        </button>
-                                        <button
-                                            type="button"
-                                            className={`${styles.handoffBtn} ${pickupHandoff === 'curbside' ? styles.handoffBtnActive : ''}`}
-                                            onClick={() => setPickupHandoff('curbside')}
-                                        >
-                                            <strong>🚗 Curbside Trunk Drop-Off</strong>
-                                            <span>Skip the tight lot &amp; rush — call (847) 441-MEAT on arrival</span>
-                                        </button>
-                                    </div>
-                                    {pickupHandoff === 'curbside' && (
-                                        <div className={styles.curbsideVehicleWrap}>
-                                            <label htmlFor="curbside-vehicle" className={styles.curbsideLabel}>
-                                                Vehicle Make &amp; Color (optional)
-                                            </label>
-                                            <input
-                                                id="curbside-vehicle"
-                                                type="text"
-                                                className={styles.input}
-                                                placeholder="e.g. Silver Subaru Outback — we'll bring it straight to your trunk"
-                                                value={vehicleInfo}
-                                                onChange={(e) => setVehicleInfo(e.target.value)}
-                                            />
-                                        </div>
-                                    )}
-                                </div>
                             )}
 
+                            {/* Note: Curbside Trunk Drop-Off is paused because customers pay inside at the counter;
+                                re-enable only once a handheld tablet/phone card reader or card-on-file balance charging is active. */}
                             {/* Date & time picker */}
                             <div className={styles.section}>
                                 <h2 className={styles.sectionLabel}>SELECT PICKUP DAY &amp; TIME</h2>
-                                <p className={styles.prepNote}>
-                                    ⚡ Orders require a {CUTOFF_BUFFER_HOURS}-hour buffer before store closing for same-day pickup.
-                                </p>
 
                                 {!cutoffInfo.isSameDayAvailable && (
                                     <div className={styles.nextBizBanner}>
@@ -1157,35 +1126,6 @@ export default function CheckoutClient() {
                                         <p className={styles.noSlots}>No slots available for this day.</p>
                                     )}
                                 </div>
-
-                                {pickupString && (
-                                    <div className={styles.pickupSummaryBar} role="status" aria-live="polite">
-                                        <div className={styles.pickupSummaryHeader}>
-                                            <span className={styles.pickupSummaryCheck} aria-hidden="true">✓</span>
-                                            <span className={styles.pickupSummaryEyebrow}>Your Pickup Window Is Set</span>
-                                        </div>
-                                        <div className={styles.pickupSummaryGrid}>
-                                            <div className={styles.pickupSummaryCell}>
-                                                <span className={styles.pickupSummaryField}>Date</span>
-                                                <strong className={styles.pickupSummaryValue}>{activeDateLabel}</strong>
-                                            </div>
-                                            <div className={styles.pickupSummaryCell}>
-                                                <span className={styles.pickupSummaryField}>Time</span>
-                                                <strong className={styles.pickupSummaryTimeVal}>{effectiveSlotValue}</strong>
-                                            </div>
-                                            <div className={styles.pickupSummaryCell}>
-                                                <span className={styles.pickupSummaryField}>Where</span>
-                                                <strong className={styles.pickupSummaryValue}>
-                                                    {activeStore === 'butcher'
-                                                        ? pickupHandoff === 'curbside'
-                                                            ? 'Northfield · Curbside'
-                                                            : 'Northfield · Counter'
-                                                        : 'Winnetka · The Depot'}
-                                                </strong>
-                                            </div>
-                                        </div>
-                                    </div>
-                                )}
                             </div>
 
                             {/* Order note */}
@@ -1242,7 +1182,13 @@ export default function CheckoutClient() {
                                     <button type="button" className={styles.backBtn} onClick={() => setGuestProceeded(false)}>← Back</button>
                                 )}
                                 <button type="submit" className={styles.submitBtn} disabled={isPending || !pickupString}>
-                                    {isPending ? 'Processing…' : (paymentMethod === 'instore' ? 'Place Order — Pay at Store' : 'Continue to Online Payment')}
+                                    {isPending
+                                        ? 'Processing…'
+                                        : paymentMethod === 'instore'
+                                          ? 'Place Order — Pay at Store'
+                                          : depositInfo.hasDeposit
+                                            ? `Load $${depositInfo.deposit} Counter Credit · Place Order`
+                                            : 'Save Card · Pay After Weighing'}
                                 </button>
                             </div>
                             <p className={styles.secureNote}>
@@ -1256,7 +1202,7 @@ export default function CheckoutClient() {
 
                 {/* ── Right: Order Summary ── */}
                 <aside className={styles.summaryCol} aria-label="Order Summary">
-                    <div className={styles.summaryCard}>
+                    <div className={styles.summaryCard} data-lenis-prevent>
                         <h2 className={styles.summaryTitle}>Order Summary</h2>
                         <div className={styles.summaryItems}>
                             {cart.map((item) => (
@@ -1273,10 +1219,123 @@ export default function CheckoutClient() {
                             ))}
                         </div>
                         <div className={styles.summaryDivider} />
+                        {freeGiftUnlocked && (
+                            <div className={styles.summaryPerkBanner}>
+                                ✓ <strong>{FREE_GIFT_NAME}</strong> included, on us.
+                            </div>
+                        )}
                         <div className={styles.summaryRow}><span>Subtotal</span><span>{fmtTotal(subtotal)}</span></div>
                         <div className={styles.summaryRow}><span>Tax (2.25%)</span><span>{fmtTotal(tax)}</span></div>
                         <div className={styles.summaryTotal}><span>Est. Total</span><span>{fmtTotal(total)}</span></div>
-                        <p className={styles.summaryNote}>*Final total based on exact weight at pickup.</p>
+                        {hasWeightedItems && (
+                            <div className={styles.summaryCapRow}>
+                                <span>Most you could pay (+5% cap, max +$15)</span>
+                                <span>{fmtTotal(maxTotalCapped)}</span>
+                            </div>
+                        )}
+                        <div className={styles.summaryDepositBox}>
+                            <div className={styles.summaryDepositMain}>
+                                <span>
+                                    <strong>
+                                        {paymentMethod === 'instore'
+                                            ? 'Pay at Store · $0 Due Online'
+                                            : depositInfo.hasDeposit
+                                              ? 'Butcher Counter Credit'
+                                              : 'No upfront credit needed'}
+                                    </strong>
+                                    <span className={styles.summaryDepositRule}>
+                                        {paymentMethod === 'instore'
+                                            ? 'Pay exact scale weight at pickup · no online card fee'
+                                            : depositInfo.rule}
+                                    </span>
+                                </span>
+                                <span className={styles.summaryDepositVal}>
+                                    {paymentMethod === 'instore' ? '$0.00' : fmtTotal(depositInfo.deposit)}
+                                </span>
+                            </div>
+                            <div className={styles.summaryDepositSub}>
+                                <span>
+                                    {paymentMethod === 'instore'
+                                        ? 'Est. total at counter'
+                                        : depositInfo.hasDeposit
+                                          ? 'Est. balance after credit & weighing'
+                                          : 'Est. balance after we weigh it'}
+                                </span>
+                                <span>
+                                    {paymentMethod === 'instore' ? fmtTotal(total) : fmtTotal(estBalanceWithTax)}
+                                </span>
+                            </div>
+                        </div>
+                        <p className={styles.summaryNote}>
+                            {paymentMethod === 'instore'
+                                ? '*Final total based on exact scale weight at pickup.'
+                                : depositInfo.hasDeposit
+                                  ? '*100% applied to your pickup ticket · refundable until we start cutting.'
+                                  : '*Nothing is charged until your order is weighed.'}
+                        </p>
+                        {pickupString && (
+                            <div className={styles.pickupSummaryBar} role="status" aria-live="polite">
+                                <div className={styles.pickupSummaryHeader}>
+                                    <span className={styles.pickupSummaryCheck} aria-hidden="true">✓</span>
+                                    <span className={styles.pickupSummaryEyebrow}>Your Pickup Window Is Set</span>
+                                </div>
+                                <div className={styles.pickupSummaryGrid}>
+                                    <div className={styles.pickupSummaryCell}>
+                                        <span className={styles.pickupSummaryField}>Date</span>
+                                        <strong className={styles.pickupSummaryValue}>{activeDateLabel}</strong>
+                                    </div>
+                                    <div className={styles.pickupSummaryCell}>
+                                        <span className={styles.pickupSummaryField}>Time</span>
+                                        <strong className={styles.pickupSummaryTimeVal}>{effectiveSlotValue}</strong>
+                                    </div>
+                                    <div className={styles.pickupSummaryCell}>
+                                        <span className={styles.pickupSummaryField}>Where</span>
+                                        <strong className={styles.pickupSummaryValue}>
+                                            {activeStore === 'butcher'
+                                                ? 'Northfield · Counter'
+                                                : 'Winnetka · The Depot'}
+                                        </strong>
+                                    </div>
+                                </div>
+                            </div>
+                        )}
+                        {isAuthenticated && (
+                            <div className={`${styles.signedInCard} ${styles.summarySignedInCard}`}>
+                                <div className={styles.signedInInfo}>
+                                    <span className={styles.signedInTag}>Signed In Account</span>
+                                    <span className={styles.signedInName}>{resolvedName}</span>
+                                    <span className={styles.signedInDetails}>
+                                        {[resolvedEmail, resolvedPhone].filter(Boolean).join(' · ')}
+                                    </span>
+                                </div>
+                                <div className={styles.contactRight}>
+                                    <p className={styles.reachLabel}>HOW SHOULD WE REACH YOU?</p>
+                                    <div className={styles.prefRow}>
+                                        <button
+                                            type="button"
+                                            aria-pressed={contactPref === 'phone'}
+                                            className={`${styles.prefBtn} ${contactPref === 'phone' ? styles.prefBtnActive : ''}`}
+                                            onClick={() => setContactPref('phone')}
+                                        >
+                                            📞 Call Me
+                                        </button>
+                                        <button
+                                            type="button"
+                                            aria-pressed={contactPref === 'email'}
+                                            className={`${styles.prefBtn} ${contactPref === 'email' ? styles.prefBtnActive : ''}`}
+                                            onClick={() => setContactPref('email')}
+                                        >
+                                            ✉️ Email Me
+                                        </button>
+                                    </div>
+                                    <p className={styles.prefHint}>
+                                        {contactPref === 'phone'
+                                            ? `We'll call ${resolvedPhone || 'your phone'} with order updates.`
+                                            : `We'll email ${resolvedEmail || 'your inbox'} with order updates.`}
+                                    </p>
+                                </div>
+                            </div>
+                        )}
                     </div>
                 </aside>
             </div>

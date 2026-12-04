@@ -3,7 +3,7 @@
     position: sticky;
     top: 0;
     z-index: 1000;
-    background: transparent;
+    background: #000;
     border-bottom: 1px solid transparent;
     transition: border-color 0.3s, box-shadow 0.3s;
     height: 100px;
@@ -21,7 +21,7 @@
     inset: 0;
     z-index: -1;
     pointer-events: none;
-    background: #000000d9;
+    background: #000;
     backdrop-filter: blur(16px);
     opacity: 0;
     transition: opacity 0.3s ease;
@@ -640,6 +640,12 @@
     line-height: 1;
     border: 1px solid var(--border);
     animation: badgePop 0.2s ease;
+    transition: background-color 0.2s ease, border-color 0.2s ease;
+}
+
+.cartBadgeDepot {
+    background: var(--depot-blue-border, #2563eb);
+    border-color: var(--depot-blue-light, #3b82f6);
 }
 
 @keyframes badgePop {

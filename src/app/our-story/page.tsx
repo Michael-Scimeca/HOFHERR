@@ -1,6 +1,5 @@
 import type { Metadata } from 'next';
 import Image from 'next/image';
-import HoverVideo from '@/components/HoverVideo';
 import ViewportVideo from '@/components/ViewportVideo';
 import Link from 'next/link';
 import ActionButton from '@/components/ActionButton';
@@ -210,12 +209,57 @@ export default async function OurStoryPage() {
                     <section id="heritage" aria-label="Hofherr heritage gallery" className={styles.heritage}>
                         <div className="container">
                             <div className={styles.heritageGrid}>
-                                <HoverVideo src="/video-clips/storykeeper.mp4" caption="The original Hofherr Wholesale Meats storefront" />
-                                <HoverVideo src="/video-clips/Photo_To_Video_Conversion.mp4" poster="/history/Photo_To_Video_Conversion.mp4.jpg" caption="The Hofherr family — brought to life" />
-                                <HoverVideo src="/video-clips/inside.mp4" poster="/history/shop-interior.jpg" caption="Inside the original shop — Chicago&apos;s South Side" />
-                                <HoverVideo src="/video-clips/truck.mp4" caption="Hofherr Meat Co. — on the road" />
+                                <figure className={styles.heritageItem}>
+                                    <Image
+                                        src="/assets/heritage/hofherr-original-storefront.jpg"
+                                        alt="The original Hofherr Wholesale Meats storefront"
+                                        width={768}
+                                        height={512}
+                                        className={styles.heritageImg}
+                                    />
+                                    <figcaption className={styles.heritageCaption}>The original Hofherr Wholesale Meats storefront</figcaption>
+                                </figure>
+                                <figure className={styles.heritageItem}>
+                                    <Image
+                                        src="/assets/heritage/hofherr-family-storefront.jpg"
+                                        alt="The Hofherr family outside the original butcher shop"
+                                        width={1280}
+                                        height={720}
+                                        className={styles.heritageImg}
+                                    />
+                                    <figcaption className={styles.heritageCaption}>The Hofherr family</figcaption>
+                                </figure>
+                                <figure className={styles.heritageItem}>
+                                    <Image
+                                        src="/assets/heritage/hofherr-shop-interior.jpg"
+                                        alt="Inside the original Hofherr shop on Chicago's South Side"
+                                        width={1280}
+                                        height={720}
+                                        className={styles.heritageImg}
+                                    />
+                                    <figcaption className={styles.heritageCaption}>Inside the original shop — Chicago&apos;s South Side</figcaption>
+                                </figure>
+                                <figure className={styles.heritageItem}>
+                                    <Image
+                                        src="/assets/heritage/hofherr-delivery-truck.jpg"
+                                        alt="Hofherr Meat Co. delivery truck on the road"
+                                        width={832}
+                                        height={464}
+                                        className={styles.heritageImg}
+                                    />
+                                    <figcaption className={styles.heritageCaption}>Hofherr Meat Co. — on the road</figcaption>
+                                </figure>
                                 <div className={styles.heritageFullWidth}>
-                                    <HoverVideo src="/video-clips/more.mp4" caption="More from the Hofherr archives" />
+                                    <figure className={styles.heritageItem}>
+                                        <Image
+                                            src="/assets/heritage/hofherr-archives.jpg"
+                                            alt="More from the Hofherr Meat Co. family archives"
+                                            width={912}
+                                            height={416}
+                                            className={styles.heritageImg}
+                                        />
+                                        <figcaption className={styles.heritageCaption}>More from the Hofherr archives</figcaption>
+                                    </figure>
                                 </div>
                             </div>
                         </div>
@@ -258,7 +302,7 @@ export default async function OurStoryPage() {
                                         <h3 className={styles.teamName}>Sean Hofherr</h3>
                                         <div className={styles.teamDivider} />
                                         <p className={styles.teamBio}>
-                                            Sean honed his culinary and food preparation skills in numerous kitchens and cooking competitions over the years, winning a host of accolades for his many signature dishes. He began his career in the food industry at renowned steakhouse Keefer&apos;s Restaurant in Chicago&apos;s River North. He continued to nurture his passion at the cutting board during an apprenticeship at Zier&apos;s Prime Meats in Wilmette. Most recently, Sean served as kitchen director at Stormy&apos;s Tavern in Northfield, where his culinary creations garnered widespread acclaim from locals and the press alike.
+                                            Trained in the craft by the best, Sean honed his culinary and food preparation skills in numerous kitchens and cooking competitions over the years, winning a host of accolades for his many signature dishes. He began his career in the food industry at renowned steakhouse Keefer&apos;s Restaurant in Chicago&apos;s River North. He continued to nurture his passion at the cutting board during an apprenticeship at Zier&apos;s Prime Meats in Wilmette. Most recently, Sean served as kitchen director at Stormy&apos;s Tavern in Northfield, where his culinary creations garnered widespread acclaim from locals and the press alike.
                                         </p>
                                         <p className={`${styles.teamBio} ${styles.teamBioSpaced}`}>
                                             In March 2014, Sean and his wife, co-owner <strong>Arielle Hofherr</strong>, opened Hofherr Meat Co. at 300 Happ Rd, Northfield. The mission is simple: <strong>Quality meats. No compromise.</strong>

@@ -11,6 +11,48 @@ import ContactLink from '@/components/ContactLink';
 export default function Error({ error, reset }: { error: Error & { digest?: string }; reset: () => void }) {
     useEffect(() => {
         console.error('[Hofherr Error Boundary]', error);
+
+        const pathname = typeof window !== 'undefined' ? window.location.pathname : '';
+        const fingerprint = `${pathname}::${(error?.message || '').slice(0, 100)}`;
+        const storageKey = 'hofherr_err_reported_v1';
+
+        try {
+            if (window.sessionStorage.getItem(storageKey) === fingerprint) {
+                return;
+            }
+            window.sessionStorage.setItem(storageKey, fingerprint);
+        } catch {
+            // ignore storage errors
+        }
+
+        const payload = {
+            url: typeof window !== 'undefined' ? window.location.href : '',
+            pathname,
+            referrer: typeof document !== 'undefined' ? document.referrer : '',
+            message: error?.message || 'Unknown runtime error',
+            digest: error?.digest || '',
+            stack: error?.stack || '',
+            userAgent: typeof navigator !== 'undefined' ? navigator.userAgent : '',
+            viewport: typeof window !== 'undefined' ? `${window.innerWidth}x${window.innerHeight}` : '',
+            screen: typeof window !== 'undefined' && window.screen ? `${window.screen.width}x${window.screen.height}` : '',
+            language: typeof navigator !== 'undefined' ? navigator.language : '',
+            timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || '',
+        };
+
+        void fetch('/api/error-report', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload),
+            keepalive: true,
+        })
+            .then((res) => {
+                if (!res.ok) {
+                    console.warn('[Hofherr Error Boundary] Failed to send error alert:', res.status);
+                }
+            })
+            .catch(() => {
+                // never throw inside error boundary
+            });
     }, [error]);
 
     return (

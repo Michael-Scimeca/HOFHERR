@@ -1,8 +1,8 @@
 'use client';
 
+import Image from 'next/image';
 import Link from 'next/link';
 import styles from './TeamBentoGrid.module.css';
-import ParallaxImg from '@/app/bbq/ParallaxImg';
 
 interface TeamMember {
     name: string;
@@ -35,9 +35,11 @@ function TeamCard({
         <div className={`${styles.card} ${className ?? ''} ${size === 'hero' ? styles.heroCard : ''}`}>
             {/* Photo */}
             <div className={styles.photoWrap}>
-                <ParallaxImg
+                <Image
                     src={photo}
                     alt={member.name}
+                    fill
+                    sizes={size === 'hero' ? '(max-width: 768px) 100vw, 66vw' : '(max-width: 768px) 100vw, 33vw'}
                     className={styles.photo}
                 />
             </div>

@@ -65,6 +65,7 @@ export async function POST(req: Request) {
                               customerName: 'Michael',
                               storeId: 'butcher',
                               isPaid: false,
+                              depositAmount: 40,
                           },
                           body.template || DEFAULT_SMS_TEMPLATES.orderReady
                       )
@@ -74,8 +75,8 @@ export async function POST(req: Request) {
                               customerName: 'Michael',
                               storeId: 'butcher',
                               pickupTime: 'Today · 2:30 PM',
-                              totalFormatted: '$50.00',
-                              payAtStore: true,
+                              totalFormatted: '$156.92',
+                              depositAmount: 40,
                           },
                           body.template || DEFAULT_SMS_TEMPLATES.orderConfirmed
                       );

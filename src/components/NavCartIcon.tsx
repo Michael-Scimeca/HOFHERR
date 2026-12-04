@@ -11,7 +11,7 @@ interface RemoveFeedback {
 }
 
 export default function NavCartIcon() {
-    const { count, badgeCount, openCart } = useCartCount();
+    const { count, badgeCount, openCart, activeStore } = useCartCount();
     const prevCountRef = useRef<number>(badgeCount);
     const [removeFx, setRemoveFx] = useState<RemoveFeedback | null>(null);
 
@@ -62,7 +62,9 @@ export default function NavCartIcon() {
                     <path d="M16 10a4 4 0 0 1-8 0" />
                 </svg>
                 {badgeCount > 0 && (
-                    <span className={styles.cartBadge}>{badgeCount}</span>
+                    <span className={`${styles.cartBadge} ${activeStore === 'depot' ? styles.cartBadgeDepot : ''}`}>
+                        {badgeCount}
+                    </span>
                 )}
                 {removeFx && (
                     <span

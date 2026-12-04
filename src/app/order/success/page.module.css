@@ -21,9 +21,9 @@
     display: flex;
     align-items: flex-start;
     justify-content: stretch;
-    padding-top: var(--space-8);
+    padding-top: 0;
     padding-bottom: var(--space-12);
-    padding-left: var(--space-8);
+    padding-left: 0;
     padding-right: max(var(--container-px), calc((100cqi - var(--max-w, 1400px)) / 2));
 }
 
@@ -97,7 +97,7 @@
     min-width: 0;
     background: linear-gradient(165deg, rgba(24, 18, 14, 0.96) 0%, rgba(10, 8, 7, 0.98) 100%);
     border: 1px solid rgba(245, 155, 26, 0.28);
-    border-radius: 20px;
+    border-radius: 0;
     padding: 32px;
     display: flex;
     flex-direction: column;
@@ -125,6 +125,11 @@
     flex-wrap: wrap;
 }
 
+.liveTrackerHeader > div:first-child {
+    flex: 1 1 260px;
+    min-width: 0;
+}
+
 .liveTrackerKicker {
     display: block;
     font-size: 0.6875rem;
@@ -150,6 +155,8 @@
     flex-direction: column;
     align-items: flex-end;
     gap: 8px;
+    margin-left: auto;
+    flex-shrink: 0;
 }
 
 .etaBox {
@@ -224,7 +231,7 @@
     margin: 0;
     padding: 0;
     display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 6px;
 }
 
@@ -362,7 +369,7 @@
 
 .processStepsList {
     display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 8px;
 }
 
@@ -779,6 +786,12 @@
     object-fit: contain;
 }
 
+.headlineGroup {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+}
+
 .headline {
     font-family: var(--font-heading);
     font-size: var(--text-hero, clamp(3rem, 6vw, 5.25rem));
@@ -917,6 +930,34 @@
     color: #8B0A10;
 }
 
+.creditBanner {
+    margin-top: 8px;
+    padding: 12px;
+    border-radius: 6px;
+    border: 1px dashed rgba(139, 10, 16, 0.45);
+    background: rgba(139, 10, 16, 0.06);
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.creditBannerTop {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 8px;
+    font-size: 0.875rem;
+    font-weight: 800;
+    color: #8B0A10;
+}
+
+.creditBannerNote {
+    font-size: 0.75rem;
+    line-height: 1.45;
+    color: #4A3A30;
+    margin: 0;
+}
+
 .scaleFooter {
     display: flex;
     justify-content: space-between;
@@ -953,6 +994,45 @@
 .infoCardHighlight {
     background: linear-gradient(145deg, rgba(139, 10, 16, 0.24) 0%, rgba(245, 155, 26, 0.08) 100%);
     border-color: rgba(245, 155, 26, 0.45);
+}
+
+@keyframes pickupGlowPulse {
+    0%, 100% {
+        box-shadow:
+            0 0 0 1px rgba(245, 155, 26, 0.35),
+            0 0 18px rgba(245, 155, 26, 0.22),
+            inset 0 0 18px rgba(245, 155, 26, 0.08);
+        border-color: rgba(245, 155, 26, 0.55);
+    }
+    50% {
+        box-shadow:
+            0 0 0 1px rgba(245, 155, 26, 0.6),
+            0 0 28px rgba(245, 155, 26, 0.38),
+            inset 0 0 24px rgba(245, 155, 26, 0.14);
+        border-color: rgba(245, 155, 26, 0.85);
+    }
+}
+
+.infoCardPickupGlow {
+    background: linear-gradient(145deg, rgba(245, 155, 26, 0.16) 0%, rgba(139, 10, 16, 0.14) 100%);
+    border-color: rgba(245, 155, 26, 0.65);
+    box-shadow:
+        0 0 0 1px rgba(245, 155, 26, 0.4),
+        0 0 22px rgba(245, 155, 26, 0.28),
+        inset 0 0 20px rgba(245, 155, 26, 0.1);
+    animation: pickupGlowPulse 3.2s ease-in-out infinite;
+}
+
+.pickupWindowValue {
+    font-size: 0.95rem;
+    font-weight: 800;
+    color: #fff;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .infoCardPickupGlow {
+        animation: none;
+    }
 }
 
 .infoHeader {

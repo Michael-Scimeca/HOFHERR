@@ -4,13 +4,13 @@ import { useEffect, useState } from 'react';
 import styles from './SmsTemplatesSection.module.css';
 
 const DEFAULT_CONFIRMED =
-    "Hofherr Meat Co.: Thanks, {name}! Order {orderNumber} is confirmed for {storeName} ({storeAddress}). Pickup: {pickupTime}. Est. total: {total} ({paymentNote}). We'll text you the moment it's wrapped & ready! Questions? (847) 441-6328";
+    "Hofherr Meat Co.: Thanks, {name}! Order {orderNumber} is confirmed for {storeName} ({storeAddress}). Pickup: {pickupTime}. Est. {total} · {paymentNote}. Final total set by exact scale weight. We'll text you when it's weighed & ready! (847) 441-6328";
 
 const DEFAULT_READY =
-    'Hofherr Meat Co.: Hey {name}, your order {orderNumber} is wrapped & READY for pickup at {storeName} ({storeAddress})! {paymentNote} Questions? (847) 441-6328';
+    'Hofherr Meat Co.: Hey {name}, your order {orderNumber} is weighed, wrapped & READY for pickup at {storeName} ({storeAddress})! {paymentNote} Questions? (847) 441-6328';
 
-const CONFIRMED_TOKENS = ['{name}', '{orderNumber}', '{storeName}', '{storeAddress}', '{pickupTime}', '{total}', '{paymentNote}'];
-const READY_TOKENS = ['{name}', '{orderNumber}', '{storeName}', '{storeAddress}', '{paymentNote}'];
+const CONFIRMED_TOKENS = ['{name}', '{orderNumber}', '{storeName}', '{storeAddress}', '{pickupTime}', '{total}', '{deposit}', '{paymentNote}'];
+const READY_TOKENS = ['{name}', '{orderNumber}', '{storeName}', '{storeAddress}', '{deposit}', '{paymentNote}'];
 
 function renderPreview(template: string, type: 'confirmed' | 'ready'): string {
     const vars: Record<string, string> =
@@ -21,15 +21,17 @@ function renderPreview(template: string, type: 'confirmed' | 'ready'): string {
                   storeName: 'The Butcher Shop',
                   storeAddress: '300 Happ Rd, Northfield',
                   pickupTime: 'Today · 2:30 PM',
-                  total: '$50.00',
-                  paymentNote: 'Pay at pickup',
+                  total: '$156.92',
+                  deposit: '$40.00',
+                  paymentNote: '$40.00 deposit paid (refundable until cutting); balance after weighing',
               }
             : {
                   name: 'Michael',
                   orderNumber: '#4F9A2B',
                   storeName: 'The Butcher Shop',
                   storeAddress: '300 Happ Rd, Northfield',
-                  paymentNote: 'Pay at the counter when you pick up.',
+                  deposit: '$40.00',
+                  paymentNote: '$40.00 deposit credited — settle the remaining scale-weighted balance at pickup.',
               };
 
     return template

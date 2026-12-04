@@ -4,6 +4,7 @@ import { useState, useCallback, useTransition, useEffect, useRef, useMemo, Suspe
 import { createPortal } from 'react-dom';
 import { useSearchParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
+import Image from 'next/image';
 import { useSession, signIn, signOut } from 'next-auth/react';
 import { useCartCount } from '@/context/CartContext';
 import { usePageTransition } from '@/components/PageTransition';
@@ -17,13 +18,23 @@ import {
 import BurnModalShell, { BurnPanel } from '@/components/BurnModalShell';
 import { lockScroll } from '@/lib/scrollLock';
 import { estimateCartServings } from '@/lib/servings';
-import StorefrontEnhancements, { type ReorderItem } from './StorefrontEnhancements';
+import StorefrontEnhancements, { type CatalogItemMeta, type ReorderItem } from './StorefrontEnhancements';
+import FavoriteFlameLottie from '@/components/FavoriteFlameLottie';
+import TestRunCheckoutModal from '@/app/buy-test/TestRunCheckoutModal';
 import {
+    DEPOSIT_TIERS,
     FREE_GIFT_NAME,
     FREE_GIFT_THRESHOLD,
     MINI_CART_UPSELLS,
+    WEIGHT_TOLERANCE,
+    capOrderMaxTotal,
+    estimateStandardLb,
     formatDisplayPrice,
+    formatPounds,
+    getDepositSummary,
     getSteakhouseAnchor,
+    isWeightedPrice,
+    round2,
     type MiniCartUpsell,
 } from './storefrontData';
 const TAX_RATE = 0.0225; // 2.25% based on reference image
@@ -798,15 +809,15 @@ function fuzzyMatch(text: string, query: string): boolean {
 
 // ── Highlight matched text ──────────────────────────────────────────
 function HighlightText({ text, query }: { text: string; query: string }) {
-    if (!query.trim()) return <>{text}</>;
+    if (!query.trim()) return <span>{text}</span>;
     const idx = text.toLowerCase().indexOf(query.toLowerCase());
-    if (idx === -1) return <>{text}</>;
+    if (idx === -1) return <span>{text}</span>;
     return (
-        <>
+        <span>
             {text.slice(0, idx)}
             <mark className={styles.searchHighlight}>{text.slice(idx, idx + query.length)}</mark>
             {text.slice(idx + query.length)}
-        </>
+        </span>
     );
 }
 
@@ -868,9 +879,11 @@ const ITEM_MAX_QTY = 10;
 export default function CustomOrdersPage({
     sanityButcher,
     sanityDepot,
+    testRunMode = false,
 }: {
     sanityButcher?: Category[];
     sanityDepot?: Category[];
+    testRunMode?: boolean;
 } = {}) {
     const butcherCategories = sanityButcher && sanityButcher.length > 0 ? sanityButcher : MAIN_CATEGORIES;
     const depotCategories = sanityDepot && sanityDepot.length > 0 ? sanityDepot : DEPOT_CATEGORIES;
@@ -936,7 +949,7 @@ export default function CustomOrdersPage({
     const [searchQuery, setSearchQuery] = useState(() => searchParams.get('q') ?? '');
     const [searchFocused, setSearchFocused] = useState(false);
     const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
-    const [hideOutOfStock, setHideOutOfStock] = useState(false);
+    const [hideOutOfStock, setHideOutOfStock] = useState(true);
     const [recentSearches, setRecentSearches] = useState<string[]>([]);
     const [placeholderIdx, setPlaceholderIdx] = useState(0);
     const [restockOpen, setRestockOpen] = useState<string | null>(null);
@@ -996,12 +1009,10 @@ export default function CustomOrdersPage({
                             { name: 'Boneless Pork Shoulder', price: '$8.99/lb', qty: 2, note: '' },
                         ]
                 );
-                setDrawerClosing(false);
-                setDrawerOpen(true);
+                setRailExpanded(true);
             } else if (kind === 'cart-empty') {
                 setCart([]);
-                setDrawerClosing(false);
-                setDrawerOpen(true);
+                setRailExpanded(false);
             }
         };
         window.addEventListener('hofherr-dev-shop-overlay', onDevOverlay);
@@ -1083,6 +1094,7 @@ export default function CustomOrdersPage({
         setActiveStore(store);
         setSearchQuery('');
         const firstCat = store === 'butcher' ? butcherCategories[0].id : depotCategories[0].id;
+        activeCatRef.current = firstCat;
         setActiveCategory(firstCat);
         if (isMobileViewport) {
             requestAnimationFrame(() => {
@@ -1092,20 +1104,56 @@ export default function CustomOrdersPage({
             window.scrollTo({ top: 0, behavior: 'smooth' });
         }
     };
-    const [drawerOpen, setDrawerOpen] = useState(false);
-    const [drawerClosing, setDrawerClosing] = useState(false);
-    const drawerAfterCloseRef = useRef<(() => void) | null>(null);
-    const requestCloseDrawer = useCallback((afterClose?: () => void) => {
-        drawerAfterCloseRef.current = afterClose || null;
-        setDrawerClosing(true);
+    const [weightConsentAgreed, setWeightConsentAgreed] = useState(false);
+    const [railExpanded, setRailExpanded] = useState(false);
+    const [railExtrasOpen, setRailExtrasOpen] = useState(false);
+    const [railUpsellOpen, setRailUpsellOpen] = useState(false);
+    const cartRailRef = useRef<HTMLElement>(null);
+
+    useEffect(() => {
+        if (!railExpanded) return;
+        const onKeyDown = (e: KeyboardEvent) => {
+            if (e.key === 'Escape') {
+                setRailExpanded(false);
+                setRailUpsellOpen(false);
+            }
+        };
+        const onPointerDown = (e: PointerEvent) => {
+            const target = e.target as HTMLElement | null;
+            if (!target) return;
+            if (cartRailRef.current?.contains(target)) return;
+            if (target.closest('[data-cart-icon], [data-keep-cart-open]')) return;
+            setRailExpanded(false);
+            setRailUpsellOpen(false);
+        };
+        window.addEventListener('keydown', onKeyDown);
+        document.addEventListener('pointerdown', onPointerDown, true);
+        return () => {
+            window.removeEventListener('keydown', onKeyDown);
+            document.removeEventListener('pointerdown', onPointerDown, true);
+        };
+    }, [railExpanded]);
+    const [testRunOpen, setTestRunOpen] = useState(false);
+    const [checkoutCheering, setCheckoutCheering] = useState(false);
+    const [railBurningOut, setRailBurningOut] = useState(false);
+    const checkoutCheerTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+    useEffect(() => () => {
+        if (checkoutCheerTimerRef.current) clearTimeout(checkoutCheerTimerRef.current);
     }, []);
-    const handleDrawerBurnOutComplete = useCallback(() => {
-        setDrawerClosing(false);
-        setDrawerOpen(false);
-        const nextAction = drawerAfterCloseRef.current;
-        drawerAfterCloseRef.current = null;
-        nextAction?.();
-    }, []);
+    const handleRailCheckout = useCallback(() => {
+        if (checkoutCheering || railBurningOut || !weightConsentAgreed) return;
+        setCheckoutCheering(true);
+        checkoutCheerTimerRef.current = setTimeout(() => {
+            setCheckoutCheering(false);
+            if (testRunMode) {
+                setTestRunOpen(true);
+            } else {
+                try { localStorage.setItem('hofherr_active_store', activeStore); } catch { }
+                setRailBurningOut(true);
+                navigateTo('/checkout');
+            }
+        }, 700);
+    }, [checkoutCheering, railBurningOut, weightConsentAgreed, testRunMode, activeStore, navigateTo]);
     const [checkoutOpen, setCheckoutOpen] = useState(false);
     const [checkoutClosing, setCheckoutClosing] = useState(false);
     const [form, setForm] = useState({ name: '', phone: '', email: '', pickup: '' });
@@ -1126,33 +1174,28 @@ export default function CustomOrdersPage({
         setCheckoutOpen(false);
     }, []);
 
-    // No page scrolling behind the cart drawer or the checkout modal.
-    // Release scroll lock immediately when any modal/drawer starts its burn-out exit.
-    const overlayOpen = (drawerOpen && !drawerClosing) || (checkoutOpen && !checkoutClosing);
+    // No page scrolling behind the checkout modal.
+    // Release scroll lock immediately when modal starts its burn-out exit.
+    const overlayOpen = checkoutOpen && !checkoutClosing;
     useEffect(() => {
         if (!overlayOpen) return;
         return lockScroll();
     }, [overlayOpen]);
 
     useEffect(() => {
-        if (!drawerOpen && !checkoutOpen) return;
+        if (!checkoutOpen) return;
         const onKeyDown = (e: KeyboardEvent) => {
             if (e.key !== 'Escape') return;
-            if (checkoutOpen) {
-                if (!isPending) {
-                    setCheckoutClosing(true);
-                    if (typeof window !== 'undefined' && (window.location.search.includes('login=true') || window.location.search.includes('signup=true'))) {
-                        window.history.replaceState(null, '', window.location.pathname);
-                    }
+            if (!isPending) {
+                setCheckoutClosing(true);
+                if (typeof window !== 'undefined' && (window.location.search.includes('login=true') || window.location.search.includes('signup=true'))) {
+                    window.history.replaceState(null, '', window.location.pathname);
                 }
-            } else if (drawerOpen) {
-                drawerAfterCloseRef.current = null;
-                setDrawerClosing(true);
             }
         };
         window.addEventListener('keydown', onKeyDown);
         return () => window.removeEventListener('keydown', onKeyDown);
-    }, [drawerOpen, checkoutOpen, isPending]);
+    }, [checkoutOpen, isPending]);
 
     // ── Auth & Customer States ────────────────────────────────────────────────
     const [user, setUser] = useState<{ id: string, name: string, email: string, phone?: string } | null>(null);
@@ -1334,12 +1377,10 @@ export default function CustomOrdersPage({
                         { name: 'Boneless Pork Shoulder', price: '$8.99/lb', qty: 2, note: '' },
                     ]
             );
-            setDrawerClosing(false);
-            setDrawerOpen(true);
+            setRailExpanded(true);
         } else if (devModal === 'cart-empty') {
             setCart([]);
-            setDrawerClosing(false);
-            setDrawerOpen(true);
+            setRailExpanded(false);
         }
 
         if ((login || signup) && !isLoggedIn) {
@@ -1352,8 +1393,7 @@ export default function CustomOrdersPage({
         }
 
         if (openCart) {
-            setDrawerClosing(false);
-            setDrawerOpen(true);
+            setRailExpanded(true);
         }
     }, [searchParams, isLoggedIn, authIntent, showMaxStockToast]);
 
@@ -1582,19 +1622,26 @@ export default function CustomOrdersPage({
         setDateThumbLeft((scrollLeft / (scrollWidth - clientWidth)) * (clientWidth - thumbW));
     }, []);
 
-    // Update horizontal thumb on mount & resize
+    // Update custom scrollbars on mount & resize
     useEffect(() => {
         updateHThumb();
         updateDateThumb();
+        updateSideThumb();
         window.addEventListener('resize', updateHThumb);
         window.addEventListener('resize', updateDateThumb);
+        window.addEventListener('resize', updateSideThumb);
         return () => {
             window.removeEventListener('resize', updateHThumb);
             window.removeEventListener('resize', updateDateThumb);
+            window.removeEventListener('resize', updateSideThumb);
         };
-    }, [updateHThumb, updateDateThumb]);
+    }, [updateHThumb, updateDateThumb, updateSideThumb]);
 
-    const { setCount, registerCartOpener, triggerFlyAnimation } = useCartCount();
+    const { setCount, registerCartOpener, triggerFlyAnimation, setActiveStore: setGlobalActiveStore } = useCartCount();
+
+    useEffect(() => {
+        setGlobalActiveStore(activeStore);
+    }, [activeStore, setGlobalActiveStore]);
 
 
     // ── Load cart from localStorage on first render (per-store) ──
@@ -1644,9 +1691,9 @@ export default function CustomOrdersPage({
         } catch { }
     }, []);
 
-    // ── Register drawer opener so navbar cart icon can open it ──
+    // ── Register cart opener so navbar shopping bag icon toggles the Right Cart Rail ──
     useEffect(() => {
-        registerCartOpener(() => setDrawerOpen(true));
+        registerCartOpener(() => setRailExpanded((prev) => !prev));
         return () => registerCartOpener(null);
     }, [registerCartOpener]);
 
@@ -1676,10 +1723,13 @@ export default function CustomOrdersPage({
             const sections = ids.map(id => document.getElementById(id)).filter(Boolean) as HTMLElement[];
             if (!sections.length) return;
 
-            // Calculate top offset: navbar + sticky mobile header
+            // Calculate top offset: navbar + sticky mobile header (mobile only — sidebar sits beside menu on desktop)
             const navEl = document.querySelector('header');
             const navH = navEl?.getBoundingClientRect().height ?? 0;
-            const mobileH = mobileHeaderRef.current?.getBoundingClientRect().height ?? 0;
+            const mobileH =
+                window.innerWidth <= 820
+                    ? (mobileHeaderRef.current?.getBoundingClientRect().height ?? 0)
+                    : 0;
             const topOffset = navH + mobileH + 40;
 
             // Find the last section whose top has scrolled past the offset
@@ -1722,22 +1772,38 @@ export default function CustomOrdersPage({
         activeCatRef.current = id;
         setActiveCategory(id);
         isScrollingTo.current = true;
-        const el = document.getElementById(id);
-        if (el) {
+
+        const performScroll = () => {
+            const el = document.getElementById(id);
+            if (!el) return;
             const navEl = document.querySelector('header');
             const navH = navEl?.getBoundingClientRect().height ?? 0;
-            const isMobile = window.innerWidth < 769;
+            const isStackedHeader = window.innerWidth <= 820;
             const headerEl = mobileHeaderRef.current;
-            const mobileH = isMobile && headerEl ? headerEl.getBoundingClientRect().height : 0;
-            const offset = navH + mobileH + 24;
-            const top = el.getBoundingClientRect().top + window.scrollY - offset;
-            window.scrollTo({ top, behavior: 'smooth' });
+            const mobileH = isStackedHeader && headerEl ? headerEl.getBoundingClientRect().height : 0;
+            const offset = navH + mobileH + 16;
+            const targetTop = Math.max(0, Math.round(el.getBoundingClientRect().top + window.scrollY - offset));
+            const lenis = (window as unknown as { lenis?: { scrollTo: (t: number, opts?: { duration?: number; immediate?: boolean }) => void } }).lenis;
+            if (lenis) {
+                lenis.scrollTo(targetTop, { duration: 0.65 });
+            } else {
+                window.scrollTo({ top: targetTop, behavior: 'smooth' });
+            }
+        };
+
+        if (!document.getElementById(id) && (showFavoritesOnly || searchQuery)) {
+            if (showFavoritesOnly) setShowFavoritesOnly(false);
+            if (searchQuery) setSearchQuery('');
+            requestAnimationFrame(() => requestAnimationFrame(performScroll));
+        } else {
+            performScroll();
         }
+
         // Re-enable observer after scroll completes
         const onEnd = () => { isScrollingTo.current = false; window.removeEventListener('scrollend', onEnd); };
         window.addEventListener('scrollend', onEnd, { once: true });
-        // Fallback timeout in case scrollend isn't supported
-        setTimeout(() => { isScrollingTo.current = false; }, 1500);
+        // Fallback timeout in case scrollend isn't supported (e.g. iOS Safari)
+        setTimeout(() => { isScrollingTo.current = false; }, 1000);
     };
 
     const handleBulkAddItems = useCallback((incoming: ReorderItem[]) => {
@@ -1746,13 +1812,15 @@ export default function CustomOrdersPage({
             for (const item of incoming) {
                 const idx = next.findIndex((i) => i.name === item.name);
                 if (idx >= 0) {
-                    next[idx] = {
+                    const updatedItem = {
                         ...next[idx],
                         qty: Math.min(ITEM_MAX_QTY, next[idx].qty + item.qty),
                         note: item.note || next[idx].note,
                     };
+                    next.splice(idx, 1);
+                    next.unshift(updatedItem);
                 } else {
-                    next.push({
+                    next.unshift({
                         name: item.name,
                         price: item.price,
                         qty: Math.min(ITEM_MAX_QTY, item.qty),
@@ -1774,14 +1842,13 @@ export default function CustomOrdersPage({
         setCart(prev => {
             const existingIndex = prev.findIndex(i => i.name === upsell.name);
             if (existingIndex >= 0) {
-                const updated = [...prev];
-                updated[existingIndex] = {
-                    ...updated[existingIndex],
-                    qty: Math.min(ITEM_MAX_QTY, updated[existingIndex].qty + 1),
+                const updatedItem = {
+                    ...prev[existingIndex],
+                    qty: Math.min(ITEM_MAX_QTY, prev[existingIndex].qty + 1),
                 };
-                return updated;
+                return [updatedItem, ...prev.filter((_, idx) => idx !== existingIndex)];
             }
-            return [...prev, { name: upsell.name, price: upsell.price, qty: 1, note: '' }];
+            return [{ name: upsell.name, price: upsell.price, qty: 1, note: '' }, ...prev];
         });
     }, []);
 
@@ -1797,14 +1864,13 @@ export default function CustomOrdersPage({
         setCart(prev => {
             const existingIndex = prev.findIndex(i => i.name === item.name);
             if (existingIndex >= 0) {
-                const updated = [...prev];
-                updated[existingIndex] = {
-                    ...updated[existingIndex],
-                    qty: Math.min(ITEM_MAX_QTY, updated[existingIndex].qty + 1),
+                const updatedItem = {
+                    ...prev[existingIndex],
+                    qty: Math.min(ITEM_MAX_QTY, prev[existingIndex].qty + 1),
                 };
-                return updated;
+                return [updatedItem, ...prev.filter((_, idx) => idx !== existingIndex)];
             }
-            return [...prev, { ...item, qty: 1, note: '' }];
+            return [{ ...item, qty: 1, note: '' }, ...prev];
         });
 
         const rect = e.currentTarget.getBoundingClientRect();
@@ -1904,6 +1970,25 @@ export default function CustomOrdersPage({
     };
 
     const baseCategories = activeStore === 'butcher' ? butcherCategories : depotCategories;
+
+    const catalogLookup = useMemo(() => {
+        const map: Record<string, CatalogItemMeta> = {};
+        for (const cat of [...butcherCategories, ...depotCategories]) {
+            for (const item of cat.items) {
+                const key = item.name.toLowerCase();
+                if (!map[key]) {
+                    map[key] = {
+                        desc: item.desc,
+                        image: item.image,
+                        stockStatus: item.stockStatus,
+                        isNew: item.isNew,
+                        origin: item.origin,
+                    };
+                }
+            }
+        }
+        return map;
+    }, [butcherCategories, depotCategories]);
 
     // Pull 2 real, existing in-stock companion items from the active store's catalog (zero invented items or price changes)
     const cartRailUpsells = useMemo(() => {
@@ -2112,6 +2197,10 @@ export default function CustomOrdersPage({
                     alt={activeStore === 'butcher' ? 'The Butcher Shop — Northfield' : 'The Depot — Winnetka'}
                     className={styles.locationHeroImg}
                 />
+                <div
+                    className={styles.locationHeroBlackOverlay}
+                    aria-hidden="true"
+                />
                 <div className={styles.locationHeroOverlay}>
                     <div className={`container ${styles.locationHeroContent}`}>
                         <h1 className={styles.locationHeroTitle}>
@@ -2132,14 +2221,14 @@ export default function CustomOrdersPage({
                             <div className={styles.hoursNoticeLeft}>
                                 <span className={styles.hoursNoticeIcon}>🕙</span>
                                 <div>
-                                    <div className={styles.hoursNoticeTitle}>Today's Online Ordering Hours</div>
-                                    <div className={styles.hoursNoticeTime}>10:00am – 6:00pm</div>
+                                    <div className={styles.hoursNoticeTitle}>Pickup Hours (Northfield)</div>
+                                    <div className={styles.hoursNoticeTime}>Tue–Fri 10am–6pm · Sat 10am–5pm · Sun 10am–4pm</div>
                                 </div>
                             </div>
                             <div className={styles.hoursNoticeDivider} />
                             <div className={styles.hoursNoticeRight}>
-                                <span className={styles.hoursNoticeBadge}>Online Ordering Currently Closed</span>
-                                <span className={styles.hoursNoticeSchedule}>You may schedule your order in advance</span>
+                                <span className={styles.hoursNoticeBadge}>Order Online Anytime (24/7)</span>
+                                <span className={styles.hoursNoticeSchedule}>Orders placed after cutoff (2 hrs before close) or after hours are ready next business day</span>
                             </div>
                         </>
                     ) : (
@@ -2147,21 +2236,44 @@ export default function CustomOrdersPage({
                             <div className={styles.hoursNoticeLeft}>
                                 <span className={styles.hoursNoticeIcon}>🕙</span>
                                 <div>
-                                    <div className={styles.hoursNoticeTitle}>Depot Pickup Hours</div>
-                                    <div className={styles.hoursNoticeTime}>Pickup: 3:30pm – 6:30pm</div>
+                                    <div className={styles.hoursNoticeTitle}>Depot Pickup Hours (Winnetka)</div>
+                                    <div className={styles.hoursNoticeTime}>Mon–Fri 3:30pm – 6:30pm</div>
                                 </div>
                             </div>
                             <div className={styles.hoursNoticeDivider} />
                             <div className={styles.hoursNoticeRight}>
-                                <span className={styles.hoursNoticeBadge}>Order by 1:30pm for same-day pickup</span>
-                                <span className={styles.hoursNoticeSchedule}>Indicate weight in item's special instructions · Final total may vary by weight</span>
+                                <span className={styles.hoursNoticeBadge}>Order Online Anytime (24/7)</span>
+                                <span className={styles.hoursNoticeSchedule}>Order by 1:30pm for same-day pickup — later orders are ready next business day</span>
                             </div>
                         </>
                     )}
                 </div>
-            </div >
+            </div>
 
-            <div className={`container ${styles.layout} ${mounted && cart.length > 0 ? styles.layoutWithRail : ''}`}>
+            {/* ── Ordering Instructions Full-Width Strip ── */}
+            <div className={activeStore === 'depot' ? styles.depotInfoNotice : styles.butcherInfoNotice}>
+                <div className={`container ${styles.orderingNoticeInner}`}>
+                    <div className={styles.depotInfoIcon}>{activeStore === 'depot' ? '🏪' : '🥩'}</div>
+                    <div className={styles.depotInfoBody}>
+                        <div className={activeStore === 'depot' ? styles.depotInfoTitle : styles.butcherInfoTitle}>
+                            {activeStore === 'depot' ? 'Depot Ordering Instructions' : 'Ordering Instructions'}
+                        </div>
+                        <p className={styles.depotInfoText}>
+                            {activeStore === 'depot' ? (
+                                <>
+                                    Order by <strong>1:30pm</strong> for <strong>3:30–6:30pm</strong> pickup. Add weight or prep requests in <strong>item notes</strong> — final total is weighed at pickup.
+                                </>
+                            ) : (
+                                <>
+                                    Order steaks by the <strong>piece</strong>, sausages by the <strong>pack</strong>, and roasts/ground cuts by the <strong>lb</strong>. Add thickness or exact weight in <strong>item notes</strong> — final total is weighed at pickup.
+                                </>
+                            )}
+                        </p>
+                    </div>
+                </div>
+            </div>
+
+            <div className={`container ${styles.layout} ${activeStore === 'depot' ? styles.layoutDepotGlow : styles.layoutButcherGlow} ${mounted && cart.length > 0 && railExpanded ? styles.layoutWithRail : ''}`}>
 
                 {/* Sidebar */}
                 <aside className={styles.sidebar}>
@@ -2174,154 +2286,151 @@ export default function CustomOrdersPage({
 
 
                         <div className={`${styles.mobileCommandCard} ${mobileSearchOpen || searchQuery ? styles.mobileCommandCardSearchOpen : ''}`}>
-                        <div className={styles.storeSwitch}>
-                            <span className={`${styles.storeSwitchLabel} ${activeStore === 'butcher' ? styles.storeSwitchLabelActive : ''}`}>🥩 Butcher</span>
-                            <button
-                                type="button"
-                                role="switch"
-                                aria-checked={activeStore === 'depot'}
-                                className={`${styles.storeSwitchTrack} ${activeStore === 'depot' ? styles.storeSwitchTrackOn : ''}`}
-                                onClick={() => switchStore(activeStore === 'butcher' ? 'depot' : 'butcher')}
-                                aria-label={activeStore === 'depot' ? 'Switch to The Butcher Shop' : 'Switch to The Depot'}
-                            >
-                                <span className={styles.storeSwitchKnob} aria-hidden="true">
-                                    {activeStore === 'depot' ? (
-                                        <svg className={styles.storeSwitchIcon} viewBox="0 0 24 24" fill="none">
-                                            <path d="M3 10.5L12 4l9 6.5" stroke="#0c2340" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
-                                            <path d="M5.5 10.5V19h13v-8.5" fill="#0c2340" />
-                                            <path d="M10 19v-4.5a2 2 0 0 1 4 0V19" fill="#e0f2fe" />
-                                            <circle cx="12" cy="8.5" r="1.2" fill="#e0f2fe" />
-                                        </svg>
-                                    ) : (
-                                        <svg className={styles.storeSwitchIcon} viewBox="0 0 24 24" fill="none" stroke="#ffffff" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-                                            <path d="M4 5h12v10H8l-4-4V5z" fill="#ffffff" fillOpacity="0.92" />
-                                            <circle cx="7.5" cy="8.5" r="1" fill="#7f1d1d" stroke="none" />
-                                            <path d="M16 12l4.5 4.5a1.5 1.5 0 0 1-2.1 2.1L14 14.2" />
-                                        </svg>
-                                    )}
-                                </span>
-                            </button>
-                            <span className={`${styles.storeSwitchLabel} ${activeStore === 'depot' ? styles.storeSwitchLabelActive : ''}`}>Depot</span>
-                        </div>
+                            <div className={styles.storeSwitch} role="group" aria-label="Select pickup store">
+                                <button
+                                    type="button"
+                                    aria-pressed={activeStore === 'butcher'}
+                                    className={`${styles.storeSwitchBtn} ${activeStore === 'butcher' ? styles.storeSwitchBtnButcherActive : ''}`}
+                                    onClick={() => switchStore('butcher')}
+                                >
+                                    🥩 Butcher
+                                </button>
+                                <button
+                                    type="button"
+                                    aria-pressed={activeStore === 'depot'}
+                                    className={`${styles.storeSwitchBtn} ${activeStore === 'depot' ? styles.storeSwitchBtnDepotActive : ''}`}
+                                    onClick={() => switchStore('depot')}
+                                >
+                                    🏪 Depot
+                                </button>
+                            </div>
 
-                        {/* Unified Search Row */}
-                        <div className={styles.searchRow} ref={searchRowRef}>
-                            <div className={`${styles.searchWrap} ${searchFocused ? styles.searchWrapFocused : ''} ${mobileSearchOpen || searchQuery ? styles.searchWrapMobileOpen : ''}`}>
-                                <svg className={styles.searchIcon} width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="11" cy="11" r="8" /><path d="m21 21-4.3-4.3" /></svg>
-                                <input
-                                    ref={searchRef}
-                                    type="text"
-                                    placeholder={PLACEHOLDER_TEXTS[activeStore][placeholderIdx % PLACEHOLDER_TEXTS[activeStore].length]}
-                                    value={searchQuery}
-                                    onChange={e => setSearchQuery(e.target.value)}
-                                    onFocus={() => setSearchFocused(true)}
-                                    onBlur={() => { setTimeout(() => setSearchFocused(false), 200); saveRecentSearch(searchQuery); }}
-                                    onKeyDown={e => {
-                                        if (e.key === 'Escape') {
-                                            setMobileSearchOpen(false);
-                                            searchRef.current?.blur();
-                                            return;
-                                        }
-                                        if ((e.key === 'Tab' || e.key === 'ArrowRight') && suggestions[0] && searchQuery) {
-                                            const s = suggestions[0];
-                                            if (s.toLowerCase().startsWith(searchQuery.toLowerCase())) {
-                                                e.preventDefault();
-                                                setSearchQuery(s);
+                            {/* Unified Search Row */}
+                            <div className={styles.searchRow} ref={searchRowRef}>
+                                <div className={`${styles.searchWrap} ${searchFocused ? styles.searchWrapFocused : ''} ${mobileSearchOpen || searchQuery ? styles.searchWrapMobileOpen : ''}`}>
+                                    <svg className={styles.searchIcon} width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="11" cy="11" r="8" /><path d="m21 21-4.3-4.3" /></svg>
+                                    <input
+                                        ref={searchRef}
+                                        type="text"
+                                        placeholder={PLACEHOLDER_TEXTS[activeStore][placeholderIdx % PLACEHOLDER_TEXTS[activeStore].length]}
+                                        value={searchQuery}
+                                        onChange={e => setSearchQuery(e.target.value)}
+                                        onFocus={() => setSearchFocused(true)}
+                                        onBlur={() => { setTimeout(() => setSearchFocused(false), 200); saveRecentSearch(searchQuery); }}
+                                        onKeyDown={e => {
+                                            if (e.key === 'Escape') {
+                                                setMobileSearchOpen(false);
+                                                searchRef.current?.blur();
+                                                return;
                                             }
-                                        }
-                                    }}
-                                    className={styles.searchInput}
-                                />
-                                {/* Inline ghost autocomplete */}
-                                {searchQuery && suggestions[0] && suggestions[0].toLowerCase().startsWith(searchQuery.toLowerCase()) && (
-                                    <span className={styles.searchGhost} aria-hidden="true">
-                                        <span className={styles.searchGhostHidden}>{searchQuery}</span>{suggestions[0].slice(searchQuery.length)}
-                                    </span>
-                                )}
-                                {searchQuery && (
-                                    <>
-                                        <span className={styles.searchCount}>{totalResults}</span>
-                                        <button className={styles.searchClear} onClick={() => { saveRecentSearch(searchQuery); setSearchQuery(''); setActiveCategory(baseCategories[0].id); window.scrollTo({ top: 0, behavior: 'smooth' }); }} type="button" aria-label="Clear search">
-                                            ✕
-                                        </button>
-                                    </>
-                                )}
-                                {/* Dropdown */}
-                                {searchFocused && (suggestions.length > 0 || (!searchQuery && recentSearches.length > 0)) && (
-                                    <div className={styles.searchDropdown}>
-                                        {!searchQuery && recentSearches.length > 0 && (
-                                            <>
-                                                <div className={styles.searchDropLabel}>Recent</div>
-                                                {recentSearches.map(s => (
-                                                    <button key={s} className={styles.searchDropItem} onMouseDown={() => setSearchQuery(s)}>
-                                                        <span className={styles.searchDropRecent}>🕑</span> {s}
-                                                    </button>
-                                                ))}
-                                            </>
-                                        )}
-                                        {searchQuery && suggestions.length > 0 && (
-                                            <>
-                                                <div className={styles.searchDropLabel}>Suggestions</div>
-                                                {suggestions.map(s => (
-                                                    <button key={s} className={styles.searchDropItem} onMouseDown={() => setSearchQuery(s)}>
-                                                        <HighlightText text={s} query={searchQuery} />
-                                                    </button>
-                                                ))}
-                                            </>
-                                        )}
-                                    </div>
-                                )}
+                                            if ((e.key === 'Tab' || e.key === 'ArrowRight') && suggestions[0] && searchQuery) {
+                                                const s = suggestions[0];
+                                                if (s.toLowerCase().startsWith(searchQuery.toLowerCase())) {
+                                                    e.preventDefault();
+                                                    setSearchQuery(s);
+                                                }
+                                            }
+                                        }}
+                                        className={styles.searchInput}
+                                    />
+                                    {/* Inline ghost autocomplete */}
+                                    {searchQuery && suggestions[0] && suggestions[0].toLowerCase().startsWith(searchQuery.toLowerCase()) && (
+                                        <span className={styles.searchGhost} aria-hidden="true">
+                                            <span className={styles.searchGhostHidden}>{searchQuery}</span>{suggestions[0].slice(searchQuery.length)}
+                                        </span>
+                                    )}
+                                    {searchQuery && (
+                                        <>
+                                            <span className={styles.searchCount}>{totalResults}</span>
+                                            <button className={styles.searchClear} onClick={() => { saveRecentSearch(searchQuery); setSearchQuery(''); setActiveCategory(baseCategories[0].id); window.scrollTo({ top: 0, behavior: 'smooth' }); }} type="button" aria-label="Clear search">
+                                                ✕
+                                            </button>
+                                        </>
+                                    )}
+                                    {/* Dropdown */}
+                                    {searchFocused && (suggestions.length > 0 || (!searchQuery && recentSearches.length > 0)) && (
+                                        <div className={styles.searchDropdown}>
+                                            {!searchQuery && recentSearches.length > 0 && (
+                                                <>
+                                                    <div className={styles.searchDropLabel}>Recent</div>
+                                                    {recentSearches.map(s => (
+                                                        <button key={s} className={styles.searchDropItem} onMouseDown={() => setSearchQuery(s)}>
+                                                            <span className={styles.searchDropRecent}>🕑</span> {s}
+                                                        </button>
+                                                    ))}
+                                                </>
+                                            )}
+                                            {searchQuery && suggestions.length > 0 && (
+                                                <>
+                                                    <div className={styles.searchDropLabel}>Suggestions</div>
+                                                    {suggestions.map(s => (
+                                                        <button key={s} className={styles.searchDropItem} onMouseDown={() => setSearchQuery(s)}>
+                                                            <HighlightText text={s} query={searchQuery} />
+                                                        </button>
+                                                    ))}
+                                                </>
+                                            )}
+                                        </div>
+                                    )}
+                                </div>
+                                <div className={styles.filterPillsRow}>
+                                    <button
+                                        type="button"
+                                        className={`${styles.mobileSearchToggleBtn} ${mobileSearchOpen || searchQuery ? styles.mobileSearchToggleBtnActive : ''}`}
+                                        aria-label={mobileSearchOpen || searchQuery ? 'Close search' : 'Open search'}
+                                        aria-expanded={mobileSearchOpen || Boolean(searchQuery)}
+                                        onClick={() => {
+                                            const next = !(mobileSearchOpen || Boolean(searchQuery));
+                                            if (!next && searchQuery) {
+                                                setSearchQuery('');
+                                            }
+                                            setMobileSearchOpen(next);
+                                            if (next) {
+                                                requestAnimationFrame(() => searchRef.current?.focus());
+                                            }
+                                        }}
+                                    >
+                                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                                            <circle cx="11" cy="11" r="8" />
+                                            <path d="m21 21-4.3-4.3" />
+                                        </svg>
+                                    </button>
+                                    <button
+                                        className={`${styles.hideOosBtn} ${hideOutOfStock ? styles.hideOosBtnActive : ''}`}
+                                        onClick={() => setHideOutOfStock(h => !h)}
+                                        aria-pressed={hideOutOfStock}
+                                        type="button"
+                                    >
+                                        <span className={styles.favDesktopText}>
+                                            {hideOutOfStock
+                                                ? hiddenCount > 0
+                                                    ? `✓ IN STOCK (+${hiddenCount} OOS)`
+                                                    : '✓ IN STOCK ONLY'
+                                                : 'ONLY SHOW IN STOCK'}
+                                        </span>
+                                        <span className={styles.favMobileText}>
+                                            {hideOutOfStock
+                                                ? hiddenCount > 0
+                                                    ? `✓ IN STOCK (+${hiddenCount})`
+                                                    : '✓ IN STOCK'
+                                                : 'ONLY IN STOCK'}
+                                        </span>
+                                    </button>
+                                    <button
+                                        className={`${styles.favFilterBtn} ${showFavoritesOnly ? styles.favFilterBtnActive : ''}`}
+                                        onClick={() => setShowFavoritesOnly(f => !f)}
+                                        type="button"
+                                        aria-label={showFavoritesOnly ? 'Showing favorites' : `Filter favorites (${favorites.size})`}
+                                    >
+                                        <span className={styles.favDesktopText}>
+                                            {showFavoritesOnly ? '🔥 SHOWING FAVORITES' : `🔥 FAVORITES (${favorites.size})`}
+                                        </span>
+                                        <span className={styles.favMobileText}>
+                                            🔥 {favorites.size}
+                                        </span>
+                                    </button>
+                                </div>
                             </div>
-                            <div className={styles.filterPillsRow}>
-                                <button
-                                    type="button"
-                                    className={`${styles.mobileSearchToggleBtn} ${mobileSearchOpen || searchQuery ? styles.mobileSearchToggleBtnActive : ''}`}
-                                    aria-label={mobileSearchOpen || searchQuery ? 'Close search' : 'Open search'}
-                                    aria-expanded={mobileSearchOpen || Boolean(searchQuery)}
-                                    onClick={() => {
-                                        const next = !(mobileSearchOpen || Boolean(searchQuery));
-                                        if (!next && searchQuery) {
-                                            setSearchQuery('');
-                                        }
-                                        setMobileSearchOpen(next);
-                                        if (next) {
-                                            requestAnimationFrame(() => searchRef.current?.focus());
-                                        }
-                                    }}
-                                >
-                                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                                        <circle cx="11" cy="11" r="8" />
-                                        <path d="m21 21-4.3-4.3" />
-                                    </svg>
-                                </button>
-                                <button
-                                    className={`${styles.favFilterBtn} ${showFavoritesOnly ? styles.favFilterBtnActive : ''}`}
-                                    onClick={() => setShowFavoritesOnly(f => !f)}
-                                    type="button"
-                                    aria-label={showFavoritesOnly ? 'Showing favorites' : `Filter favorites (${favorites.size})`}
-                                >
-                                    <span className={styles.favDesktopText}>
-                                        {showFavoritesOnly ? '🔥 SHOWING FAVORITES' : `🔥 FAVORITES (${favorites.size})`}
-                                    </span>
-                                    <span className={styles.favMobileText}>
-                                        🔥 {favorites.size}
-                                    </span>
-                                </button>
-                                <button
-                                    className={`${styles.hideOosBtn} ${hideOutOfStock ? styles.hideOosBtnActive : ''}`}
-                                    onClick={() => setHideOutOfStock(h => !h)}
-                                    aria-pressed={hideOutOfStock}
-                                    type="button"
-                                >
-                                    <span className={styles.favDesktopText}>
-                                        {hideOutOfStock ? `✓ IN STOCK ONLY · SHOW ALL (${hiddenCount})` : 'ONLY SHOW IN STOCK'}
-                                    </span>
-                                    <span className={styles.favMobileText}>
-                                        {hideOutOfStock ? `✓ SHOW ALL (${hiddenCount})` : 'ONLY IN STOCK'}
-                                    </span>
-                                </button>
-                            </div>
-                        </div>
                         </div>
 
                         {/* Horizontal custom scrollbar (mobile) */}
@@ -2442,35 +2551,14 @@ export default function CustomOrdersPage({
                         </section>
                     )}
 
-                    {/* ── Depot Ordering Info ── */}
-                    {activeStore === 'depot' && (
-                        <div className={styles.depotInfoNotice}>
-                            <div className={styles.depotInfoIcon}>🏪</div>
-                            <div className={styles.depotInfoBody}>
-                                <div className={styles.depotInfoTitle}>Depot Ordering Instructions</div>
-                                <p className={styles.depotInfoText}>
-                                    Order by <strong>1:30pm</strong> for pick up between <strong>3:30pm – 6:30pm</strong>. Please indicate the quantity of each item desired. If you have a specific weight you would like, please indicate the amount in the item&apos;s special instructions. The total amount given at the end of checkout may not reflect the actual total due because it does not factor in the weight of the products. Thank you!
-                                </p>
-                            </div>
-                        </div>
-                    )}
-
-                    {/* ── Butcher Ordering Info ── */}
-                    {activeStore === 'butcher' && (
-                        <div className={styles.butcherInfoNotice}>
-                            <div className={styles.depotInfoIcon}>🥩</div>
-                            <div className={styles.depotInfoBody}>
-                                <div className={styles.butcherInfoTitle}>Ordering Instructions</div>
-                                <p className={styles.depotInfoText}>
-                                    Indicate <strong>quantity</strong>, not weight. For a specific weight, note it in the item&apos;s <strong>special instructions</strong> — checkout totals may not reflect final weight-based pricing.
-                                </p>
-                            </div>
-                        </div>
-                    )}
-
-                    {/* ── 1-Click Buy Again & Curated Butcher Bundles ── */}
-                    {activeStore === 'butcher' && !searchQuery.trim() && !showFavoritesOnly && (
-                        <StorefrontEnhancements isLoggedIn={isLoggedIn} onAddItems={handleBulkAddItems} />
+                    {/* ── Storefront Top Strip (Butcher: Buy Again + Holiday · Depot: Grab & Go Sandwiches & Drinks) ── */}
+                    {!searchQuery.trim() && !showFavoritesOnly && (
+                        <StorefrontEnhancements
+                            activeStore={activeStore}
+                            isLoggedIn={isLoggedIn}
+                            onAddItems={handleBulkAddItems}
+                            catalogLookup={catalogLookup}
+                        />
                     )}
 
                     {/* ── Recently Ordered Section ── */}
@@ -2522,6 +2610,11 @@ export default function CustomOrdersPage({
                                         <h2 id={`${cat.id}-heading`} className={styles.catTitle}>{cat.label}</h2>
                                         {cat.sub && <p className={styles.catSub}>{cat.sub}</p>}
                                     </div>
+                                    {cat.id === 'catering' && (
+                                        <Link href="/catering#build-your-package" className={styles.catCtaBtn}>
+                                            Schedule Your Event Today
+                                        </Link>
+                                    )}
                                 </div>
                                 {cat.id === 'beef' && (
                                     <div className={styles.beefValueBanner}>
@@ -2546,206 +2639,63 @@ export default function CustomOrdersPage({
                                             }
                                         }
                                         return cat.items.map(item => (
-                                        <div key={item.name} className={`${styles.item} ${item.inStock === false ? styles.itemOut : ''} ${flagshipBeefName === item.name ? styles.itemFlagship : ''}`}>
-                                            <div className={styles.itemMain}>
-                                                {/* Favorite Flame */}
-                                                <button
-                                                    className={`${styles.favBtn} ${favorites.has(item.name) ? styles.favBtnActive : ''}`}
-                                                    onClick={() => toggleFavorite(item.name)}
-                                                    aria-label={favorites.has(item.name) ? 'Remove from favorites' : 'Add to favorites'}
-                                                    type="button"
-                                                >
-                                                    {favorites.has(item.name) ? '🔥' : '🔥'}
-                                                </button>
-                                                {item.image && (
-                                                    <img
-                                                        src={item.image}
-                                                        alt={
-                                                            item.desc
-                                                                ? `${item.name} — ${item.desc} at Hofherr Meat Co.`
-                                                                : `${item.name} craft butcher cut — Hofherr Meat Co., Northfield IL`
-                                                        }
-                                                        className={styles.itemThumb}
-                                                    />
-                                                )}
-                                                <div className={styles.itemInfo}>
-                                                    <div className={styles.itemName}>
-                                                        <HighlightText text={item.name} query={searchQuery} />
-                                                        {flagshipBeefName === item.name && <span className={styles.flagshipBadge}>★ Butcher&apos;s Reserve</span>}
-                                                        {item.isNew && <span className={styles.stockBadge} data-status="new">✨ NEW</span>}
-                                                        {item.stockStatus === 'low-stock' && <span className={styles.stockBadge} data-status="low">🔥 Almost Gone</span>}
-                                                        {item.stockStatus === 'pre-order' && <span className={styles.stockBadge} data-status="preorder">📦 Pre-Order</span>}
-                                                        {item.stockStatus === 'seasonal' && <span className={styles.stockBadge} data-status="seasonal">🌿 Seasonal</span>}
-                                                    </div>
-                                                    {item.desc && <div className={styles.itemDesc}><HighlightText text={item.desc} query={searchQuery} /></div>}
-                                                    {item.origin && <div className={styles.itemOrigin}>{item.origin}</div>}
-                                                    {(() => {
-                                                        const anchor = getSteakhouseAnchor(item.name);
-                                                        return anchor ? (
-                                                            <div className={styles.itemAnchor}>{anchor}</div>
-                                                        ) : null;
-                                                    })()}
-                                                </div>
-                                            </div>
-                                            <div className={styles.itemRight}>
-                                                {item.salePrice ? (
-                                                    <div className={styles.itemPriceWrap}>
-                                                        <span className={styles.itemPriceOld}>{formatDisplayPrice(item.price)}</span>
-                                                        <span className={styles.itemPriceSale}>{formatDisplayPrice(item.salePrice)}</span>
-                                                    </div>
-                                                ) : (
-                                                    <span className={styles.itemPrice}>{formatDisplayPrice(item.price)}</span>
-                                                )}
-                                                {item.inStock === false ? (
-                                                    <div className={styles.restockWrap}>
-                                                        {restockSubmitted.has(item.name) ? (
-                                                            <span className={styles.restockDone}>Requested ✓</span>
-                                                        ) : restockOpen === item.name && isLoggedIn ? (() => {
-                                                            const signedInName = (user?.name || authUser?.name || '').trim() || 'Hofherr Customer';
-                                                            const signedInPhone = (user?.phone || authUser?.phone || form.phone || '').trim();
-                                                            const signedInEmail = (user?.email || authUser?.email || form.email || '').trim();
-                                                            const effectiveContactType: 'phone' | 'email' = signedInPhone ? 'phone' : 'email';
-                                                            const effectiveContact = signedInPhone || signedInEmail;
-
-                                                            return (
-                                                                <div className={styles.restockForm}>
-                                                                    <button className={styles.restockClose} onClick={() => setRestockOpen(null)} aria-label="Close">×</button>
-                                                                    <div className={styles.restockItemName}>{item.name}</div>
-                                                                    <p className={styles.restockDesc}>
-                                                                        We will notify you by email ({signedInEmail || effectiveContact}) and on your profile page as soon as we have restocked this item.
-                                                                    </p>
-                                                                    <div className={styles.restockQtyRow}>
-                                                                        <span className={styles.restockQtyLabel}>Qty:</span>
-                                                                        <button className={styles.restockQtyBtn} onClick={() => setRestockQty(q => Math.max(1, q - 1))}>−</button>
-                                                                        <span className={styles.restockQtyVal}>{restockQty}</span>
-                                                                        <button className={styles.restockQtyBtn} onClick={() => setRestockQty(q => q + 1)}>+</button>
-                                                                    </div>
-                                                                    <button
-                                                                        className={styles.restockSubmit}
-                                                                        disabled={!effectiveContact}
-                                                                        onClick={() => {
-                                                                            const localId = `local-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
-                                                                            const nowIso = new Date().toISOString();
-                                                                            const request = {
-                                                                                _id: localId,
-                                                                                name: signedInName,
-                                                                                customerName: signedInName,
-                                                                                customerEmail: signedInEmail,
-                                                                                contactType: effectiveContactType,
-                                                                                contact: effectiveContact,
-                                                                                contactValue: effectiveContact,
-                                                                                item: item.name,
-                                                                                price: item.price,
-                                                                                qty: restockQty,
-                                                                                store: activeStore,
-                                                                                status: 'pending' as const,
-                                                                                createdAt: nowIso,
-                                                                                timestamp: nowIso,
-                                                                            };
-                                                                            try {
-                                                                                const saved = localStorage.getItem('hofherr_restock_requests');
-                                                                                const existing = saved ? JSON.parse(saved) : [];
-                                                                                const filtered = Array.isArray(existing)
-                                                                                    ? existing.filter((r: { item?: string; store?: string }) => !(r.item === item.name && r.store === activeStore))
-                                                                                    : [];
-                                                                                filtered.unshift(request);
-                                                                                localStorage.setItem('hofherr_restock_requests', JSON.stringify(filtered));
-                                                                            } catch { }
-
-                                                                            fetch('/api/restock-request', {
-                                                                                method: 'POST',
-                                                                                headers: { 'Content-Type': 'application/json' },
-                                                                                body: JSON.stringify(request),
-                                                                            })
-                                                                                .then(async res => {
-                                                                                    if (!res.ok) return;
-                                                                                    const data = await res.json();
-                                                                                    if (data?.id) {
-                                                                                        try {
-                                                                                            const saved = localStorage.getItem('hofherr_restock_requests');
-                                                                                            const list = saved ? JSON.parse(saved) : [];
-                                                                                            if (Array.isArray(list)) {
-                                                                                                const updated = list.map((r: { _id?: string }) =>
-                                                                                                    r._id === localId ? { ...r, _id: data.id } : r
-                                                                                                );
-                                                                                                localStorage.setItem('hofherr_restock_requests', JSON.stringify(updated));
-                                                                                            }
-                                                                                        } catch { }
-                                                                                    }
-                                                                                })
-                                                                                .catch(() => { });
-
-                                                                            setRestockSubmitted(prev => new Set(prev).add(item.name));
-                                                                            setRestockOpen(null);
-                                                                            setRestockQty(1);
-                                                                            setRestockToast(true);
-                                                                            setTimeout(() => setRestockToast(false), 3000);
-                                                                        }}
-                                                                    >
-                                                                        Submit Request
-                                                                    </button>
-                                                                </div>
-                                                            );
-                                                        })() : (
+                                            <div key={item.name} className={`${styles.item} ${item.image ? styles.itemHasImg : ''} ${item.inStock === false ? styles.itemOut : ''} ${flagshipBeefName === item.name ? styles.itemFlagship : ''}`}>
+                                                <div className={styles.itemMain}>
+                                                    {/* Favorite Flame */}
+                                                    <button
+                                                        className={`${styles.favBtn} ${favorites.has(item.name) ? styles.favBtnActive : ''}`}
+                                                        onClick={() => toggleFavorite(item.name)}
+                                                        aria-label={favorites.has(item.name) ? 'Remove from favorites' : 'Add to favorites'}
+                                                        data-keep-cart-open
+                                                        type="button"
+                                                    >
+                                                        <FavoriteFlameLottie active={favorites.has(item.name)} size={22} />
+                                                    </button>
+                                                    {item.image && (
+                                                        <img
+                                                            src={item.image}
+                                                            alt={
+                                                                item.desc
+                                                                    ? `${item.name} — ${item.desc} at Hofherr Meat Co.`
+                                                                    : `${item.name} craft butcher cut — Hofherr Meat Co., Northfield IL`
+                                                            }
+                                                            className={styles.itemThumb}
+                                                        />
+                                                    )}
+                                                    <div className={styles.itemInfo}>
+                                                        <div className={styles.itemName}>
+                                                            <HighlightText text={item.name} query={searchQuery} />
                                                             <button
-                                                                className={styles.restockBtn}
-                                                                onClick={() => {
-                                                                    if (!isLoggedIn) {
-                                                                        setPendingRestockItem(item.name);
-                                                                        setAuthIntent('restock');
-                                                                        setAuthMode('login');
-                                                                        setCheckoutClosing(false);
-                                                                        setCheckoutOpen(true);
-                                                                        return;
-                                                                    }
-                                                                    setRestockOpen(item.name);
-                                                                    setRestockQty(1);
-                                                                }}
-                                                            >
-                                                                Request Restock
-                                                            </button>
-                                                        )}
-                                                    </div>
-                                                ) : (() => {
-                                                    const inCartItem = mounted ? cart.find(i => i.name === item.name) : undefined;
-                                                    if (!inCartItem) {
-                                                        return (
-                                                            <button
+                                                                className={`${styles.favBtn} ${styles.favBtnInline} ${favorites.has(item.name) ? styles.favBtnActive : ''}`}
+                                                                onClick={() => toggleFavorite(item.name)}
+                                                                aria-label={favorites.has(item.name) ? 'Remove from favorites' : 'Add to favorites'}
+                                                                data-keep-cart-open
                                                                 type="button"
-                                                                className={styles.addBtn}
-                                                                onClick={(e) => handleRowAddClick(item, e)}
                                                             >
-                                                                Add to Cart
+                                                                <FavoriteFlameLottie active={favorites.has(item.name)} size={22} />
                                                             </button>
-                                                        );
-                                                    }
-                                                    const isNoteOpen = expandedNoteItem === item.name;
-                                                    return (
-                                                        <div className={styles.inlineCartCtrl}>
-                                                            <div className={styles.inlineStepper}>
-                                                                <button
-                                                                    type="button"
-                                                                    className={styles.inlineStepBtn}
-                                                                    onClick={() => {
-                                                                        if (inCartItem.qty <= 1 && isNoteOpen) {
-                                                                            setExpandedNoteItem(null);
-                                                                        }
-                                                                        changeQty(item.name, -1);
-                                                                    }}
-                                                                    aria-label={`Decrease ${item.name} quantity`}
-                                                                >
-                                                                    −
-                                                                </button>
-                                                                <span className={styles.inlineStepVal}>{inCartItem.qty}</span>
-                                                                <button
-                                                                    type="button"
-                                                                    className={styles.inlineStepBtn}
-                                                                    onClick={(e) => handleRowAddClick(item, e)}
-                                                                    aria-label={`Increase ${item.name} quantity`}
-                                                                >
-                                                                    +
-                                                                </button>
-                                                            </div>
+                                                            {flagshipBeefName === item.name && <span className={styles.flagshipBadge}>★ Butcher&apos;s Reserve</span>}
+                                                            {item.isNew && <span className={styles.stockBadge} data-status="new">✨ NEW</span>}
+                                                            {item.stockStatus === 'low-stock' && <span className={styles.stockBadge} data-status="low">🔥 Almost Gone</span>}
+                                                            {item.stockStatus === 'pre-order' && <span className={styles.stockBadge} data-status="preorder">📦 Pre-Order</span>}
+                                                            {item.stockStatus === 'seasonal' && <span className={styles.stockBadge} data-status="seasonal">🌿 Seasonal</span>}
+                                                        </div>
+                                                        {item.desc && <div className={styles.itemDesc}><HighlightText text={item.desc} query={searchQuery} /></div>}
+                                                        {item.origin && <div className={styles.itemOrigin}>{item.origin}</div>}
+                                                    </div>
+                                                </div>
+                                                {(() => {
+                                                    const anchor = getSteakhouseAnchor(item.name);
+                                                    return anchor ? (
+                                                        <div className={styles.itemAnchor}>{anchor}</div>
+                                                    ) : null;
+                                                })()}
+                                                <div className={styles.itemRight} data-keep-cart-open>
+                                                    {item.inStock !== false && (() => {
+                                                        const inCartItem = mounted ? cart.find(i => i.name === item.name) : undefined;
+                                                        if (!inCartItem) return null;
+                                                        const isNoteOpen = expandedNoteItem === item.name;
+                                                        return (
                                                             <button
                                                                 type="button"
                                                                 className={`${styles.inlineNoteBtn} ${inCartItem.note ? styles.inlineNoteBtnSaved : ''}`}
@@ -2754,34 +2704,223 @@ export default function CustomOrdersPage({
                                                             >
                                                                 {inCartItem.note ? '✓ Note' : '+ Note'}
                                                             </button>
+                                                        );
+                                                    })()}
+                                                    {item.salePrice ? (
+                                                        <div className={styles.itemPriceWrap}>
+                                                            <span className={styles.itemPriceOld}>{formatDisplayPrice(item.price)}</span>
+                                                            <span className={styles.itemPriceSale}>{formatDisplayPrice(item.salePrice)}</span>
+                                                        </div>
+                                                    ) : (
+                                                        <span className={styles.itemPrice}>{formatDisplayPrice(item.price)}</span>
+                                                    )}
+                                                    {item.inStock === false ? (
+                                                        <div className={styles.restockWrap}>
+                                                            {restockSubmitted.has(item.name) ? (
+                                                                <span className={styles.restockDone}>Requested ✓</span>
+                                                            ) : restockOpen === item.name && isLoggedIn ? (() => {
+                                                                const signedInName = (user?.name || authUser?.name || '').trim() || 'Hofherr Customer';
+                                                                const signedInPhone = (user?.phone || authUser?.phone || form.phone || '').trim();
+                                                                const signedInEmail = (user?.email || authUser?.email || form.email || '').trim();
+                                                                const effectiveContactType: 'phone' | 'email' = signedInPhone ? 'phone' : 'email';
+                                                                const effectiveContact = signedInPhone || signedInEmail;
+
+                                                                return (
+                                                                    <div className={styles.restockForm}>
+                                                                        <button className={styles.restockClose} onClick={() => setRestockOpen(null)} aria-label="Close">×</button>
+                                                                        <div className={styles.restockItemName}>{item.name}</div>
+                                                                        <p className={styles.restockDesc}>
+                                                                            We will notify you by email ({signedInEmail || effectiveContact}) and on your profile page as soon as we have restocked this item.
+                                                                        </p>
+                                                                        <div className={styles.restockQtyRow}>
+                                                                            <span className={styles.restockQtyLabel}>Qty:</span>
+                                                                            <button className={styles.restockQtyBtn} onClick={() => setRestockQty(q => Math.max(1, q - 1))}>−</button>
+                                                                            <span className={styles.restockQtyVal}>{restockQty}</span>
+                                                                            <button className={styles.restockQtyBtn} onClick={() => setRestockQty(q => q + 1)}>+</button>
+                                                                        </div>
+                                                                        <button
+                                                                            className={styles.restockSubmit}
+                                                                            disabled={!effectiveContact}
+                                                                            onClick={() => {
+                                                                                const localId = `local-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+                                                                                const nowIso = new Date().toISOString();
+                                                                                const request = {
+                                                                                    _id: localId,
+                                                                                    name: signedInName,
+                                                                                    customerName: signedInName,
+                                                                                    customerEmail: signedInEmail,
+                                                                                    contactType: effectiveContactType,
+                                                                                    contact: effectiveContact,
+                                                                                    contactValue: effectiveContact,
+                                                                                    item: item.name,
+                                                                                    price: item.price,
+                                                                                    qty: restockQty,
+                                                                                    store: activeStore,
+                                                                                    status: 'pending' as const,
+                                                                                    createdAt: nowIso,
+                                                                                    timestamp: nowIso,
+                                                                                };
+                                                                                try {
+                                                                                    const saved = localStorage.getItem('hofherr_restock_requests');
+                                                                                    const existing = saved ? JSON.parse(saved) : [];
+                                                                                    const filtered = Array.isArray(existing)
+                                                                                        ? existing.filter((r: { item?: string; store?: string }) => !(r.item === item.name && r.store === activeStore))
+                                                                                        : [];
+                                                                                    filtered.unshift(request);
+                                                                                    localStorage.setItem('hofherr_restock_requests', JSON.stringify(filtered));
+                                                                                } catch { }
+
+                                                                                fetch('/api/restock-request', {
+                                                                                    method: 'POST',
+                                                                                    headers: { 'Content-Type': 'application/json' },
+                                                                                    body: JSON.stringify(request),
+                                                                                })
+                                                                                    .then(async res => {
+                                                                                        if (!res.ok) return;
+                                                                                        const data = await res.json();
+                                                                                        if (data?.id) {
+                                                                                            try {
+                                                                                                const saved = localStorage.getItem('hofherr_restock_requests');
+                                                                                                const list = saved ? JSON.parse(saved) : [];
+                                                                                                if (Array.isArray(list)) {
+                                                                                                    const updated = list.map((r: { _id?: string }) =>
+                                                                                                        r._id === localId ? { ...r, _id: data.id } : r
+                                                                                                    );
+                                                                                                    localStorage.setItem('hofherr_restock_requests', JSON.stringify(updated));
+                                                                                                }
+                                                                                            } catch { }
+                                                                                        }
+                                                                                    })
+                                                                                    .catch(() => { });
+
+                                                                                setRestockSubmitted(prev => new Set(prev).add(item.name));
+                                                                                setRestockOpen(null);
+                                                                                setRestockQty(1);
+                                                                                setRestockToast(true);
+                                                                                setTimeout(() => setRestockToast(false), 3000);
+                                                                            }}
+                                                                        >
+                                                                            Submit Request
+                                                                        </button>
+                                                                    </div>
+                                                                );
+                                                            })() : isLoggedIn ? (
+                                                                <button
+                                                                    type="button"
+                                                                    className={styles.restockBtn}
+                                                                    onClick={() => {
+                                                                        setRestockOpen(item.name);
+                                                                        setRestockQty(1);
+                                                                    }}
+                                                                >
+                                                                    Request Restock
+                                                                </button>
+                                                            ) : (
+                                                                <button
+                                                                    type="button"
+                                                                    className={styles.restockAuthBtn}
+                                                                    onClick={() => {
+                                                                        setPendingRestockItem(item.name);
+                                                                        setAuthIntent('restock');
+                                                                        setAuthMode('login');
+                                                                        setCheckoutClosing(false);
+                                                                        setCheckoutOpen(true);
+                                                                    }}
+                                                                >
+                                                                    Sign up or sign in to request restock
+                                                                </button>
+                                                            )}
+                                                        </div>
+                                                    ) : (() => {
+                                                        const inCartItem = mounted ? cart.find(i => i.name === item.name) : undefined;
+                                                        const isNoteOpen = expandedNoteItem === item.name;
+                                                        return (
+                                                            <div className={styles.ctrlSlot}>
+                                                                {!inCartItem ? (
+                                                                    <button
+                                                                        type="button"
+                                                                        className={styles.addBtn}
+                                                                        onClick={(e) => handleRowAddClick(item, e)}
+                                                                    >
+                                                                        Add to Cart
+                                                                    </button>
+                                                                ) : (
+                                                                    <div className={styles.inlineStepper}>
+                                                                        <button
+                                                                            type="button"
+                                                                            className={styles.inlineStepBtn}
+                                                                            onClick={() => {
+                                                                                if (inCartItem.qty <= 1 && isNoteOpen) {
+                                                                                    setExpandedNoteItem(null);
+                                                                                }
+                                                                                changeQty(item.name, -1);
+                                                                            }}
+                                                                            aria-label={`Decrease ${item.name} quantity`}
+                                                                        >
+                                                                            −
+                                                                        </button>
+                                                                        <span className={styles.inlineStepVal}>{inCartItem.qty}</span>
+                                                                        <button
+                                                                            type="button"
+                                                                            className={styles.inlineStepBtn}
+                                                                            onClick={(e) => handleRowAddClick(item, e)}
+                                                                            aria-label={`Increase ${item.name} quantity`}
+                                                                        >
+                                                                            +
+                                                                        </button>
+                                                                    </div>
+                                                                )}
+                                                            </div>
+                                                        );
+                                                    })()}
+                                                </div>
+                                                {expandedNoteItem === item.name && (() => {
+                                                    const inCartItem = cart.find(i => i.name === item.name);
+                                                    if (!inCartItem) return null;
+                                                    return (
+                                                        <div className={styles.inlineNoteRow} data-keep-cart-open>
+                                                            <textarea
+                                                                rows={3}
+                                                                className={styles.inlineNoteInput}
+                                                                placeholder="Special instructions (e.g. 1.5&quot; thick, 2 lbs, trimmed)…"
+                                                                value={inCartItem.note}
+                                                                onChange={(e) => updateItemNote(item.name, e.target.value)}
+                                                                maxLength={250}
+                                                            />
+                                                            <button
+                                                                type="button"
+                                                                className={styles.inlineNoteDone}
+                                                                onClick={() => setExpandedNoteItem(null)}
+                                                            >
+                                                                Done
+                                                            </button>
                                                         </div>
                                                     );
                                                 })()}
+                                                {item.inStock !== false && isWeightedPrice(item.salePrice || item.price) && (() => {
+                                                    const unitPrice = parseItemPrice(item.salePrice || item.price);
+                                                    if (!(unitPrice > 0)) return null;
+                                                    const stdLb = estimateStandardLb(item.name, item.desc);
+                                                    const inCartItem = mounted ? cart.find(i => i.name === item.name) : undefined;
+                                                    if (inCartItem) {
+                                                        const orderedLb = round2(inCartItem.qty * stdLb);
+                                                        const maxLb = round2(orderedLb * (1 + WEIGHT_TOLERANCE));
+                                                        const estTotal = round2(orderedLb * unitPrice);
+                                                        const maxPrice = round2(maxLb * unitPrice);
+                                                        return (
+                                                            <p className={styles.itemDisclosure}>
+                                                                {inCartItem.qty} × ≈ {formatPounds(orderedLb)} · est. ${estTotal.toFixed(2)}. You pay actual weight after we cut it, up to {formatPounds(maxLb)} (${maxPrice.toFixed(2)} max).
+                                                            </p>
+                                                        );
+                                                    }
+                                                    const estEach = round2(stdLb * unitPrice);
+                                                    return (
+                                                        <p className={styles.itemDisclosure}>
+                                                            Approx. {formatPounds(stdLb)} each (~${estEach.toFixed(2)}). Final price is set by actual weight after we cut it.
+                                                        </p>
+                                                    );
+                                                })()}
                                             </div>
-                                            {expandedNoteItem === item.name && (() => {
-                                                const inCartItem = cart.find(i => i.name === item.name);
-                                                if (!inCartItem) return null;
-                                                return (
-                                                    <div className={styles.inlineNoteRow}>
-                                                        <input
-                                                            type="text"
-                                                            className={styles.inlineNoteInput}
-                                                            placeholder="Special instructions (e.g. 1.5&quot; thick, 2 lbs, trimmed)…"
-                                                            value={inCartItem.note}
-                                                            onChange={(e) => updateItemNote(item.name, e.target.value)}
-                                                            maxLength={250}
-                                                        />
-                                                        <button
-                                                            type="button"
-                                                            className={styles.inlineNoteDone}
-                                                            onClick={() => setExpandedNoteItem(null)}
-                                                        >
-                                                            Done
-                                                        </button>
-                                                    </div>
-                                                );
-                                            })()}
-                                        </div>
                                         ));
                                     })()}
                                 </div>
@@ -2791,438 +2930,441 @@ export default function CustomOrdersPage({
                 </main>
             </div>
 
-            {/* ── Fixed Right-Edge Mini Cart List (Desktop >= 1200px, shown when cart has items) ── */}
-            {mounted && cart.length > 0 && !drawerOpen && createPortal((() => {
-                const railSubtotal = cart.reduce((s, i) => s + parseItemPrice(i.price) * i.qty, 0);
-                const freeRemaining = Math.max(0, Math.ceil(FREE_GIFT_THRESHOLD - railSubtotal));
+            {/* ── Fixed Right-Edge Mini Cart List (shown when cart has items) ── */}
+            {mounted && cart.length > 0 && createPortal((() => {
+                const railLineMeta = cart.map(item => {
+                    const unitPrice = parseItemPrice(item.price);
+                    const weighted = isWeightedPrice(item.price);
+                    const stdLb = weighted ? estimateStandardLb(item.name) : 0;
+                    const orderedLb = weighted ? round2(item.qty * stdLb) : 0;
+                    const maxLb = weighted ? round2(orderedLb * (1 + WEIGHT_TOLERANCE)) : 0;
+                    const estimate = weighted ? round2(orderedLb * unitPrice) : round2(item.qty * unitPrice);
+                    const maxPrice = weighted ? round2(maxLb * unitPrice) : estimate;
+                    return { item, weighted, orderedLb, maxLb, estimate, maxPrice };
+                });
+                const railSubtotal = round2(railLineMeta.reduce((s, m) => s + m.estimate, 0));
+                const railTax = round2(railSubtotal * TAX_RATE);
+                const railEstTotal = round2(railSubtotal + railTax);
+                const railRawMax = round2(railLineMeta.reduce((s, m) => s + m.maxPrice, 0));
+                const railMaxSubtotal = capOrderMaxTotal(railSubtotal, railRawMax);
+                const railMaxTotal = round2(railMaxSubtotal + round2(railMaxSubtotal * TAX_RATE));
+                const hasWeightedInCart = railLineMeta.some(m => m.weighted);
+                const depositInfo = getDepositSummary(railSubtotal);
+                const railEstBalance = round2(Math.max(0, railEstTotal - depositInfo.deposit));
+                const freeGap = round2(Math.max(0, FREE_GIFT_THRESHOLD - railSubtotal));
+                const freeRemaining = Math.max(0, Math.ceil(freeGap));
                 const freeProgressPct = Math.min(100, Math.round((railSubtotal / FREE_GIFT_THRESHOLD) * 100));
                 const freeUnlocked = freeRemaining === 0;
                 const cartNames = new Set(cart.map(i => i.name));
-                const availableUpsells = MINI_CART_UPSELLS.filter(u => !cartNames.has(u.name)).slice(0, 3);
+                const availableUpsells = MINI_CART_UPSELLS.filter(u => !cartNames.has(u.name));
+
+                if (!railExpanded) {
+                    const tabTheme = activeStore === 'depot' ? styles.depotTheme : styles.butcherTheme;
+                    return (
+                        <button
+                            type="button"
+                            className={`${styles.cartRailPill} ${tabTheme}`}
+                            onClick={() => setRailExpanded(true)}
+                            aria-label={`Open Your Order (${totalItems(cart)} items, estimated $${railSubtotal.toFixed(2)})`}
+                        >
+                            <span className={styles.cartRailCount}>{totalItems(cart)}</span>
+                            <span className={styles.cartRailPillInfo}>
+                                <span className={styles.cartRailTabTitle}>Your Order</span>
+                                <span className={styles.cartRailTabTotal}>${railEstTotal.toFixed(2)}</span>
+                            </span>
+                            <span className={styles.cartRailPillCta}>Open →</span>
+                        </button>
+                    );
+                }
 
                 return (
-                <aside
-                    className={`${styles.cartRail} ${activeStore === 'depot' ? styles.depotTheme : styles.butcherTheme}`}
-                    aria-label="Live cart summary"
-                >
-                    <div className={styles.cartRailHeader}>
-                        <div className={styles.cartRailTitleRow}>
-                            <span className={styles.cartRailTitle}>Your Order</span>
-                            <span className={styles.cartRailCount}>{totalItems(cart)}</span>
-                        </div>
-                        <span className={styles.cartRailStore}>
-                            {activeStore === 'butcher' ? '300 Happ Rd · Northfield' : '754 Elm St · Winnetka Depot'}
-                        </span>
-                    </div>
-
-                    {/* Zero-Price Free Gift Threshold Progress */}
-                    <div className={`${styles.cartRailPerk} ${freeUnlocked ? styles.cartRailPerkUnlocked : ''}`}>
-                        <div className={styles.cartRailPerkText}>
-                            {freeUnlocked ? (
-                                <>✓ <strong>{FREE_GIFT_NAME}</strong> unlocked!</>
-                            ) : (
-                                <>Add <strong>${freeRemaining}</strong> more for <strong>{FREE_GIFT_NAME}</strong></>
-                            )}
-                        </div>
-                        <div className={styles.cartRailPerkTrack} aria-hidden="true">
-                            <div
-                                className={styles.cartRailPerkFill}
-                                style={{ '--free-pct': `${freeProgressPct}%` } as React.CSSProperties}
-                            />
-                        </div>
-                    </div>
-
-                    <div className={styles.cartRailListHeader}>
-                        <span className={styles.cartRailListTitle}>Items in Your Order</span>
-                        <span className={styles.cartRailListBadge}>
-                            {cart.reduce((s, i) => s + i.qty, 0)}
-                        </span>
-                    </div>
-
-                    <ul className={styles.cartRailList} data-lenis-prevent>
-                        {cart.map(item => (
-                            <li key={item.name} className={styles.cartRailItem}>
-                                <div className={styles.cartRailItemTop}>
-                                    <span className={styles.cartRailItemName}>{item.name}</span>
-                                    <button
-                                        type="button"
-                                        className={styles.cartRailRemove}
-                                        onClick={() => removeItem(item.name)}
-                                        aria-label={`Remove ${item.name}`}
-                                    >
-                                        ×
-                                    </button>
+                    <BurnPanel
+                        className={`${styles.cartRail} ${activeStore === 'depot' ? styles.depotTheme : styles.butcherTheme}`}
+                        direction="right-to-left"
+                        closing={railBurningOut}
+                        zIndex={1200}
+                        onCloseComplete={() => {
+                            setRailBurningOut(false);
+                            setRailExpanded(false);
+                            setRailUpsellOpen(false);
+                        }}
+                    >
+                    <aside
+                        ref={cartRailRef}
+                        className={styles.cartRailInner}
+                        aria-label="Live cart summary"
+                    >
+                        <div className={styles.cartRailHeader}>
+                            <div className={styles.cartRailTitleRow}>
+                                <div className={styles.cartRailTitleGroup}>
+                                    <span className={styles.cartRailTitle}>Your Order</span>
+                                    <span className={styles.cartRailCount}>{totalItems(cart)}</span>
                                 </div>
-                                {item.note && (
-                                    <div className={styles.cartRailItemNote}>{item.note}</div>
-                                )}
-                                <div className={styles.cartRailItemBottom}>
-                                    <span className={styles.cartRailItemPrice}>{formatDisplayPrice(item.price)}</span>
-                                    <div className={styles.cartRailQty}>
-                                        <button
-                                            type="button"
-                                            className={styles.cartRailQtyBtn}
-                                            onClick={() => changeQty(item.name, -1)}
-                                            aria-label={`Decrease ${item.name} quantity`}
-                                        >
-                                            −
-                                        </button>
-                                        <span className={styles.cartRailQtyVal}>{item.qty}</span>
-                                        <button
-                                            type="button"
-                                            className={styles.cartRailQtyBtn}
-                                            onClick={() => changeQty(item.name, 1)}
-                                            aria-label={`Increase ${item.name} quantity`}
-                                        >
-                                            +
-                                        </button>
-                                    </div>
-                                </div>
-                            </li>
-                        ))}
-                    </ul>
-
-                    {/* McDonald's "Complete the Plate" 1-Tap Cross-Sell */}
-                    {availableUpsells.length > 0 && (
-                        <div className={styles.cartRailUpsell}>
-                            <div className={styles.cartRailUpsellLabel}>Complete the Plate</div>
-                            <div className={styles.cartRailUpsellList}>
-                                {availableUpsells.map(upsell => (
-                                    <div key={upsell.name} className={styles.cartRailUpsellRow}>
-                                        <div className={styles.cartRailUpsellInfo}>
-                                            <span className={styles.cartRailUpsellName}>{upsell.name}</span>
-                                            <span className={styles.cartRailUpsellPrice}>
-                                                {formatDisplayPrice(upsell.price)} · {upsell.tag}
-                                            </span>
-                                        </div>
-                                        <button
-                                            type="button"
-                                            className={styles.cartRailUpsellBtn}
-                                            onClick={() => handleQuickUpsellAdd(upsell)}
-                                            aria-label={`Add ${upsell.name} to cart`}
-                                        >
-                                            + Add
-                                        </button>
-                                    </div>
-                                ))}
+                                <button
+                                    type="button"
+                                    className={styles.cartRailCollapseBtn}
+                                    onClick={() => { setRailExpanded(false); setRailUpsellOpen(false); }}
+                                    aria-label="Hide Your Order sidebar"
+                                >
+                                    Hide
+                                </button>
                             </div>
-                        </div>
-                    )}
-
-                    {cartRailUpsells.length > 0 && (
-                        <div className={styles.cartRailUpsellBox}>
-                            <span className={styles.cartRailUpsellTitle}>Complete the Plate</span>
-                            {cartRailUpsells.map(up => (
-                                <div key={up.name} className={styles.cartRailUpsellRow}>
-                                    <div className={styles.cartRailUpsellInfo}>
-                                        <span className={styles.cartRailUpsellName}>{up.name}</span>
-                                        <span className={styles.cartRailUpsellPrice}>{up.price}</span>
-                                    </div>
-                                    <button
-                                        type="button"
-                                        className={styles.cartRailUpsellAdd}
-                                        onClick={(e) => handleRowAddClick(up, e)}
-                                    >
-                                        + Add
-                                    </button>
-                                </div>
-                            ))}
-                        </div>
-                    )}
-
-                    <div className={styles.cartRailFooter}>
-                        <div className={styles.cartRailTotalRow}>
-                            <span className={styles.cartRailTotalLabel}>Est. Subtotal</span>
-                            <span className={styles.cartRailTotalVal}>
-                                {formatDisplayPrice(`$${railSubtotal.toFixed(2)}`)}
+                            <span className={styles.cartRailStore}>
+                                {activeStore === 'butcher' ? '300 Happ Rd · Northfield' : '754 Elm St · Winnetka Depot'}
                             </span>
                         </div>
-                        <div className={styles.cartRailActions}>
-                            <button
-                                type="button"
-                                className={styles.cartRailCheckoutBtn}
-                                onClick={() => navigateTo('/checkout')}
-                            >
-                                Checkout →
-                            </button>
-                            <button
-                                type="button"
-                                className={styles.cartRailExpandBtn}
-                                onClick={() => setDrawerOpen(true)}
-                            >
-                                Notes &amp; Tip
-                            </button>
+
+                        {/* Zero-Price Free Gift Threshold Progress */}
+                        <div className={`${styles.cartRailPerk} ${freeUnlocked ? styles.cartRailPerkUnlocked : ''}`}>
+                            <div className={styles.cartRailPerkText}>
+                                {freeUnlocked ? (
+                                    <>✓ <strong>{FREE_GIFT_NAME}</strong> included, on us.</>
+                                ) : (
+                                    <>Add <strong>${freeRemaining}</strong> more for <strong>{FREE_GIFT_NAME}</strong></>
+                                )}
+                            </div>
+                            <div className={styles.cartRailPerkTrack} aria-hidden="true">
+                                <div
+                                    className={styles.cartRailPerkFill}
+                                    style={{ '--free-pct': `${freeProgressPct}%` } as React.CSSProperties}
+                                />
+                            </div>
                         </div>
-                    </div>
-                </aside>
+
+                        {/* Smart Gap-Closing "Goes With Your Order" Cross-Sell (collapsible dropdown) */}
+                        {availableUpsells.length > 0 && (
+                            <div className={styles.cartRailUpsell}>
+                                <button
+                                    type="button"
+                                    className={styles.cartRailUpsellToggle}
+                                    aria-expanded={railUpsellOpen}
+                                    onClick={() => setRailUpsellOpen(o => !o)}
+                                >
+                                    <span className={styles.cartRailUpsellLabel}>
+                                        Goes With Your Order ({availableUpsells.length})
+                                    </span>
+                                    <span className={styles.cartRailUpsellChevron}>
+                                        {railUpsellOpen ? '▲' : '▼'}
+                                    </span>
+                                </button>
+                                {railUpsellOpen && (
+                                    <div className={styles.cartRailUpsellList} data-lenis-prevent>
+                                        {availableUpsells.map(upsell => {
+                                            const upPrice = parseItemPrice(upsell.price);
+                                            const unlocksFree = !freeUnlocked && upPrice >= freeGap;
+                                            const toGoAfter = round2(Math.max(0, freeGap - upPrice));
+                                            return (
+                                                <div key={upsell.name} className={styles.cartRailUpsellRow}>
+                                                    <div className={styles.cartRailUpsellInfo}>
+                                                        <span className={styles.cartRailUpsellName}>{upsell.name}</span>
+                                                        <span className={styles.cartRailUpsellPrice}>
+                                                            {formatDisplayPrice(upsell.price)} · {upsell.tag}
+                                                            {!freeUnlocked && (
+                                                                unlocksFree ? (
+                                                                    <span className={styles.cartRailUpsellUnlock}> · unlocks free gift</span>
+                                                                ) : (
+                                                                    <span> · ${toGoAfter.toFixed(0)} to go</span>
+                                                                )
+                                                            )}
+                                                        </span>
+                                                    </div>
+                                                    <button
+                                                        type="button"
+                                                        className={styles.cartRailUpsellBtn}
+                                                        onClick={() => handleQuickUpsellAdd(upsell)}
+                                                        aria-label={`Add ${upsell.name} to cart`}
+                                                    >
+                                                        + {formatDisplayPrice(upsell.price)}
+                                                    </button>
+                                                </div>
+                                            );
+                                        })}
+                                    </div>
+                                )}
+                            </div>
+                        )}
+
+                        {availableUpsells.length === 0 && cartRailUpsells.length > 0 && (
+                            <div className={styles.cartRailUpsell}>
+                                <button
+                                    type="button"
+                                    className={styles.cartRailUpsellToggle}
+                                    aria-expanded={railUpsellOpen}
+                                    onClick={() => setRailUpsellOpen(o => !o)}
+                                >
+                                    <span className={styles.cartRailUpsellLabel}>
+                                        Goes With Your Order ({cartRailUpsells.length})
+                                    </span>
+                                    <span className={styles.cartRailUpsellChevron}>
+                                        {railUpsellOpen ? '▲' : '▼'}
+                                    </span>
+                                </button>
+                                {railUpsellOpen && (
+                                    <div className={styles.cartRailUpsellList} data-lenis-prevent>
+                                        {cartRailUpsells.map(up => (
+                                            <div key={up.name} className={styles.cartRailUpsellRow}>
+                                                <div className={styles.cartRailUpsellInfo}>
+                                                    <span className={styles.cartRailUpsellName}>{up.name}</span>
+                                                    <span className={styles.cartRailUpsellPrice}>{up.price}</span>
+                                                </div>
+                                                <button
+                                                    type="button"
+                                                    className={styles.cartRailUpsellBtn}
+                                                    onClick={(e) => handleRowAddClick(up, e)}
+                                                >
+                                                    + Add
+                                                </button>
+                                            </div>
+                                        ))}
+                                    </div>
+                                )}
+                            </div>
+                        )}
+
+                        <div className={styles.cartRailListHeader}>
+                            <span className={styles.cartRailListTitle}>Items in Your Order</span>
+                            <span className={styles.cartRailListBadge}>
+                                {cart.reduce((s, i) => s + i.qty, 0)}
+                            </span>
+                        </div>
+
+                        <ul className={styles.cartRailList} data-lenis-prevent>
+                            {railLineMeta.map(({ item, weighted, orderedLb, maxLb }) => (
+                                <li key={item.name} className={styles.cartRailItem}>
+                                    <div className={styles.cartRailItemTop}>
+                                        <span className={styles.cartRailItemName}>{item.name}</span>
+                                    </div>
+                                    <div className={styles.cartRailItemWeight}>
+                                        {weighted
+                                            ? `about ${formatPounds(orderedLb)} · up to ${formatPounds(maxLb)}`
+                                            : 'fixed price'}
+                                    </div>
+                                    {item.note && (
+                                        <div className={styles.cartRailItemNote}>{item.note}</div>
+                                    )}
+                                    <div className={styles.cartRailItemBottom}>
+                                        <span className={styles.cartRailItemPrice}>{formatDisplayPrice(item.price)}</span>
+                                        <div className={styles.cartRailQtyGroup}>
+                                            <div className={styles.cartRailQty}>
+                                                <button
+                                                    type="button"
+                                                    className={styles.cartRailQtyBtn}
+                                                    onClick={() => changeQty(item.name, -1)}
+                                                    aria-label={`Decrease ${item.name} quantity`}
+                                                >
+                                                    −
+                                                </button>
+                                                <span className={styles.cartRailQtyVal}>{item.qty}</span>
+                                                <button
+                                                    type="button"
+                                                    className={styles.cartRailQtyBtn}
+                                                    onClick={() => changeQty(item.name, 1)}
+                                                    aria-label={`Increase ${item.name} quantity`}
+                                                >
+                                                    +
+                                                </button>
+                                            </div>
+                                            <button
+                                                type="button"
+                                                className={styles.cartRailTrashBtn}
+                                                onClick={() => removeItem(item.name)}
+                                                aria-label={`Remove all ${item.name} from order`}
+                                                title={`Remove all ${item.name}`}
+                                            >
+                                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                                                    <polyline points="3 6 5 6 21 6" />
+                                                    <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6" />
+                                                    <path d="M10 11v6" />
+                                                    <path d="M14 11v6" />
+                                                    <path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2" />
+                                                </svg>
+                                            </button>
+                                        </div>
+                                    </div>
+                                </li>
+                            ))}
+                        </ul>
+
+                        <div className={styles.cartRailFooter}>
+                            <div className={styles.cartRailExtrasWrap}>
+                                <button
+                                    type="button"
+                                    className={styles.cartRailExtrasToggle}
+                                    aria-expanded={railExtrasOpen}
+                                    onClick={() => setRailExtrasOpen(o => !o)}
+                                >
+                                    <span>
+                                        📝 Order Note
+                                        {orderNote.trim() ? ' ✓' : ''}
+                                    </span>
+                                    <span>{railExtrasOpen ? '▲' : '▼'}</span>
+                                </button>
+                                {railExtrasOpen && (
+                                    <div className={styles.cartRailExtrasBody}>
+                                        <textarea
+                                            className={styles.drawerNote_input}
+                                            placeholder="Whole-order instructions (e.g. call before cutting, vacuum seal)…"
+                                            value={orderNote}
+                                            onChange={e => setOrderNote(e.target.value)}
+                                            rows={2}
+                                            maxLength={300}
+                                        />
+                                    </div>
+                                )}
+                            </div>
+
+                            <div className={styles.cartRailTotals}>
+                                <div className={styles.cartRailCapRow}>
+                                    <span>Subtotal</span>
+                                    <span>${railSubtotal.toFixed(2)}</span>
+                                </div>
+                                <div className={styles.cartRailCapRow}>
+                                    <span>Est. Tax (2.25%)</span>
+                                    <span>${railTax.toFixed(2)}</span>
+                                </div>
+                                <div className={styles.cartRailTotalRow}>
+                                    <span className={styles.cartRailTotalLabel}>Estimated Total</span>
+                                    <span className={styles.cartRailTotalVal}>
+                                        {formatDisplayPrice(`$${railEstTotal.toFixed(2)}`)}
+                                    </span>
+                                </div>
+                                {hasWeightedInCart && (
+                                    <div className={styles.cartRailCapRow}>
+                                        <span>Most you could pay</span>
+                                        <span>${railMaxTotal.toFixed(2)}</span>
+                                    </div>
+                                )}
+                                <ul className={styles.cartRailTierList} aria-label="Butcher Counter Credit schedule">
+                                    {DEPOSIT_TIERS.map(t => (
+                                        <li
+                                            key={t.label}
+                                            className={t.label === depositInfo.tier.label ? styles.cartRailTierActive : ''}
+                                        >
+                                            <span>{t.label}</span>
+                                            <span>{t.deposit > 0 ? `$${t.deposit} credit` : 'None, card saved'}</span>
+                                        </li>
+                                    ))}
+                                </ul>
+                                <div className={styles.cartRailDepositBox}>
+                                    <div className={styles.cartRailDepositMain}>
+                                        <span>
+                                            <strong>
+                                                {depositInfo.hasDeposit
+                                                    ? 'Butcher Counter Credit'
+                                                    : 'No upfront credit needed'}
+                                            </strong>
+                                            <span className={styles.cartRailDepositRule}>{depositInfo.rule}</span>
+                                        </span>
+                                        <span className={styles.cartRailDepositVal}>
+                                            ${depositInfo.deposit.toFixed(2)}
+                                        </span>
+                                    </div>
+                                    <div className={styles.cartRailDepositSub}>
+                                        <span>
+                                            {depositInfo.hasDeposit
+                                                ? 'Est. balance after credit & weighing'
+                                                : 'Est. balance after we weigh it'}
+                                        </span>
+                                        <span>${railEstBalance.toFixed(2)}</span>
+                                    </div>
+                                    {depositInfo.hasDeposit &&
+                                        (depositInfo.isTopTier || (depositInfo.tierHeadroom !== null && depositInfo.tierHeadroom >= 5)) && (
+                                            <p className={styles.cartRailHeadroom}>
+                                                {depositInfo.isTopTier
+                                                    ? `✨ $${depositInfo.deposit} max credit locked in — add anything else with $0 extra due today.`
+                                                    : `✨ $${depositInfo.deposit} credit locked in — add up to $${depositInfo.tierHeadroom} more with $0 extra due today.`}
+                                            </p>
+                                        )}
+                                </div>
+                            </div>
+
+                            <label className={styles.cartRailConsent}>
+                                <input
+                                    type="checkbox"
+                                    checked={weightConsentAgreed}
+                                    onChange={e => {
+                                        const checked = e.target.checked;
+                                        setWeightConsentAgreed(checked);
+                                        if (checked) {
+                                            try {
+                                                const checkboxText = `I agree to ${depositInfo.hasDeposit ? `load $${depositInfo.deposit} in Butcher Counter Credit now (refundable deposit) and ` : ''}have my card charged the balance once my order is weighed, never more than $${railMaxTotal.toFixed(2)} in total.`;
+                                                localStorage.setItem(
+                                                    'hofherr_checkout_consent_v1',
+                                                    JSON.stringify({
+                                                        agreedAt: new Date().toISOString(),
+                                                        checkboxText,
+                                                    })
+                                                );
+                                            } catch {
+                                                /* ignore */
+                                            }
+                                        }
+                                    }}
+                                />
+                                <span>
+                                    I agree to{' '}
+                                    {depositInfo.hasDeposit
+                                        ? `load $${depositInfo.deposit} in Butcher Counter Credit now (refundable deposit) and `
+                                        : ''}
+                                    have my card charged the balance once my order is weighed, never more than $
+                                    {railMaxTotal.toFixed(2)} in total.
+                                </span>
+                            </label>
+
+                            <div className={styles.cartRailAssure}>
+                                <span className={styles.cartRailAssureAvatar}>
+                                    <Image
+                                        src="/assets/team/sean-hofherr-safety-seal.webp"
+                                        alt="Sean Hofherr, owner and butcher at Hofherr Meat Co."
+                                        width={80}
+                                        height={106}
+                                    />
+                                </span>
+                                {checkoutCheering && (
+                                    <span className={styles.cartRailCheer} role="status">
+                                        Ooo yeah!
+                                    </span>
+                                )}
+                                <p className={styles.cartRailAssureText}>
+                                    <strong>Sean Hofherr &amp; his butchers cut this fresh.</strong>
+                                    <span>
+                                        {activeStore === 'butcher' ? 'Northfield Butcher Shop' : 'Winnetka Depot'}
+                                    </span>
+                                </p>
+                            </div>
+
+                            <div className={styles.cartRailActions}>
+                                <button
+                                    type="button"
+                                    className={styles.cartRailCheckoutBtn}
+                                    disabled={!weightConsentAgreed || checkoutCheering}
+                                    onClick={handleRailCheckout}
+                                >
+                                    {depositInfo.hasDeposit
+                                        ? `Load $${depositInfo.deposit} Counter Credit · Checkout →`
+                                        : 'Checkout · Pay After Weighing →'}
+                                </button>
+                            </div>
+                            <p className={styles.cartRailGuarantee}>
+                                {depositInfo.hasDeposit
+                                    ? '100% applied to your ticket · refundable until we start cutting.'
+                                    : 'Nothing is charged until your order is weighed.'}
+                            </p>
+                        </div>
+                    </aside>
+                    </BurnPanel>
                 );
             })(), document.body)}
 
-            {/* ── Cart Drawer ── */}
-            {
-                mounted && drawerOpen && createPortal((
-                    <div
-                        className={`${styles.overlay} ${drawerClosing ? styles.overlayClosing : ''}`}
-                        data-pt-portal
-                        data-lenis-prevent={drawerClosing ? undefined : true}
-                        onClick={() => requestCloseDrawer()}
-                    >
-                        <BurnPanel
-                            className={styles.drawer}
-                            direction="right-to-left"
-                            closing={drawerClosing}
-                            onCloseComplete={handleDrawerBurnOutComplete}
-                            onClick={e => e.stopPropagation()}
-                        >
-                            <div className={styles.drawerPickupBanner}>
-                                📍 Pickup at {activeStore === 'butcher' ? 'The Butcher Shop' : 'The Depot'}
-                            </div>
-                            <div className={styles.drawerHead}>
-                                <div className={styles.drawerHeadLeft}>
-                                    <img src={animCfg.flyImageSrc || '/assets/item.png?v=2'} alt="" width={160} height={160} className={styles.drawerParcelImg} />
-                                    <div>
-                                        <h3>Your Order</h3>
-                                        {user && (
-                                            <div className={styles.drawerUser}>
-                                                <span>Logged in as <strong>{user.name}</strong></span>
-                                                <div className={styles.drawerUserLinks}>
-                                                    <Link
-                                                        href="/dashboard"
-                                                        onClick={e => {
-                                                            e.preventDefault();
-                                                            requestCloseDrawer(() => navigateTo('/dashboard'));
-                                                        }}
-                                                    >
-                                                        My Dashboard
-                                                    </Link>
-                                                    <button onClick={handleLogout}>Log Out</button>
-                                                </div>
-                                            </div>
-                                        )}
-                                    </div>
-                                </div>
-                                <button className={styles.closeBtn} onClick={() => requestCloseDrawer()}>✕</button>
-                            </div>
-
-                            {cart.length === 0 ? (
-                                <p className={styles.emptyCart}>Your cart is empty.</p>
-                            ) : (
-                                <>
-                                    {/* ── Scrollable body ── */}
-                                    <div className={styles.drawerBody}>
-                                        {/* Items */}
-                                        <div className={styles.cartItems}>
-                                            <div className={styles.drawerSectionLabel} style={{ marginTop: '12px' }}>Your Basket</div>
-                                            {cart.map(item => {
-                                                const unit = parseItemPrice(item.price);
-                                                const priceStr = String(item.price ?? '');
-                                                const isPerLb = priceStr.includes('/lb');
-                                                const lineEst = unit * item.qty;
-                                                return (
-                                                    <div key={item.name} className={styles.cartItem}>
-                                                        <div className={styles.cartItemInfo}>
-                                                            <div className={styles.cartItemName}>{item.name}</div>
-                                                            <div className={styles.cartItemPrice}>
-                                                                {item.price} × {item.qty}
-                                                                {unit > 0 && (
-                                                                    <span style={{ color: '#aaa', marginLeft: 6, fontSize: 11 }}>
-                                                                        = {fmtTotal(lineEst)}{isPerLb ? '/lb est.' : ''}
-                                                                    </span>
-                                                                )}
-                                                            </div>
-                                                            {item.note && <div className={styles.cartItemNote}>📝 {item.note}</div>}
-                                                        </div>
-                                                        <div className={styles.cartItemControls}>
-                                                            <button className={styles.qtyBtn} onClick={() => changeQty(item.name, -1)}>−</button>
-                                                            <span className={styles.qtyNum}>{item.qty}</span>
-                                                            <button className={styles.qtyBtn} onClick={() => changeQty(item.name, 1)}>+</button>
-                                                            <button
-                                                                type="button"
-                                                                className={styles.removeBtn}
-                                                                onClick={() => removeItem(item.name)}
-                                                                aria-label={`Remove ${item.name}`}
-                                                                title={`Remove ${item.name}`}
-                                                            >
-                                                                <svg
-                                                                    width="14"
-                                                                    height="14"
-                                                                    viewBox="0 0 24 24"
-                                                                    fill="none"
-                                                                    stroke="currentColor"
-                                                                    strokeWidth="1.9"
-                                                                    strokeLinecap="round"
-                                                                    strokeLinejoin="round"
-                                                                    aria-hidden="true"
-                                                                >
-                                                                    <path d="M3 6h18" />
-                                                                    <path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
-                                                                    <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6" />
-                                                                    <line x1="10" y1="11" x2="10" y2="17" />
-                                                                    <line x1="14" y1="11" x2="14" y2="17" />
-                                                                </svg>
-                                                            </button>
-                                                        </div>
-                                                    </div>
-                                                );
-                                            })}
-                                        </div>
-
-                                        {/* Order Note */}
-                                        <div className={styles.drawerSection}>
-                                            <div className={styles.drawerSectionLabel}>📝 Order Note</div>
-                                            <textarea
-                                                className={styles.drawerNote_input}
-                                                placeholder="Any instructions for the whole order? (e.g. call before cutting, vacuum seal, etc.)"
-                                                value={orderNote}
-                                                onChange={e => setOrderNote(e.target.value)}
-                                                rows={2}
-                                                maxLength={300}
-                                            />
-                                        </div>
-
-                                        {/* Tip Selector in Drawer */}
-                                        <div className={styles.drawerSection}>
-                                            <div className={styles.tipLabel}>💝 Add a Tip for Our Team</div>
-                                            <div className={styles.tipGrid}>
-                                                {[0, 10, 15, 20].map(pct => (
-                                                    <button
-                                                        key={pct}
-                                                        type="button"
-                                                        className={`${styles.tipBtn} ${!showTipCustom && tipPercent === pct ? styles.tipBtnActive : ''}`}
-                                                        onClick={() => {
-                                                            setTipPercent(pct);
-                                                            setShowTipCustom(false);
-                                                            setTipCustom('');
-                                                        }}
-                                                    >
-                                                        {pct === 0 ? 'None' : `${pct}%`}
-                                                    </button>
-                                                ))}
-                                                <button
-                                                    type="button"
-                                                    className={`${styles.tipBtn} ${showTipCustom ? styles.tipBtnActive : ''}`}
-                                                    onClick={() => {
-                                                        setShowTipCustom(true);
-                                                        setTipPercent(null);
-                                                    }}
-                                                >
-                                                    Custom
-                                                </button>
-                                            </div>
-                                            {showTipCustom && (
-                                                <div className={styles.tipCustomRow}>
-                                                    <span style={{ color: 'var(--fg)', fontWeight: 700 }}>$</span>
-                                                    <input
-                                                        type="number"
-                                                        min="0"
-                                                        step="0.50"
-                                                        placeholder="0.00"
-                                                        className={styles.tipCustomInput}
-                                                        value={tipCustom}
-                                                        onChange={e => setTipCustom(e.target.value)}
-                                                    />
-                                                </div>
-                                            )}
-                                            {tipAmount > 0 && (
-                                                <div className={styles.tipAmount}>Tip: {fmtTotal(tipAmount)}</div>
-                                            )}
-                                        </div>
-
-                                        {/* Upsell strip */}
-                                        {(() => {
-                                            const cartNames = new Set(cart.map(i => i.name));
-                                            const popular = [
-                                                { name: 'Dry-Aged Ribeye', price: '$44.99/lb' },
-                                                { name: 'House Bratwurst', price: '$8.99/lb' },
-                                                { name: 'Beef Tallow', price: '$6.99/lb' },
-                                                { name: 'Wagyu Beef Patties', price: '$18.99/lb' },
-                                                { name: 'Pork Belly', price: '$9.99/lb' },
-                                            ].filter(p => !cartNames.has(p.name)).slice(0, 3);
-                                            if (popular.length === 0) return null;
-                                            return (
-                                                <div className={styles.drawerSection}>
-                                                    <div className={styles.drawerSectionLabel} style={{ color: '#800020', borderTop: '1px solid var(--border)', paddingTop: '20px', marginTop: '10px' }}>✨ Recommended Add-ons</div>
-                                                    <div className={styles.upsellList}>
-                                                        {popular.map(p => (
-                                                            <div key={p.name} className={styles.upsellItem}>
-                                                                <div>
-                                                                    <div className={styles.upsellName}>{p.name}</div>
-                                                                    <div className={styles.upsellPrice}>{p.price}</div>
-                                                                </div>
-                                                                <button
-                                                                    className={styles.upsellAdd}
-                                                                    onClick={(e) => {
-                                                                        const btn = e.currentTarget;
-                                                                        const rect = btn.getBoundingClientRect();
-                                                                        triggerFlyAnimation({
-                                                                            x: rect.left + rect.width / 2,
-                                                                            y: rect.top + rect.height / 2,
-                                                                            itemName: p.name,
-                                                                            categoryIcon: categoryIconByItemName.get(p.name),
-                                                                            arrivingQty: 1,
-                                                                        });
-                                                                        setCart(prev => {
-                                                                            const exists = prev.find(i => i.name === p.name);
-                                                                            if (exists) return prev.map(i => i.name === p.name ? { ...i, qty: i.qty + 1 } : i);
-                                                                            return [...prev, { name: p.name, price: p.price, qty: 1, note: '' }];
-                                                                        });
-                                                                    }}
-                                                                >+ Add</button>
-                                                            </div>
-                                                        ))}
-                                                    </div>
-                                                </div>
-                                            );
-                                        })()}
-                                    </div>
-
-                                    {/* ── Pinned Footer ── */}
-                                    <div className={styles.drawerFoot}>
-                                        <div className={styles.drawerStats}>
-                                            <span>🥩 {cart.reduce((s, i) => s + i.qty, 0)} item{cart.reduce((s, i) => s + i.qty, 0) !== 1 ? 's' : ''}</span>
-                                            <span>⚖️ ~{cart.filter(i => String(i.price ?? '').includes('/lb')).reduce((s, i) => s + i.qty, 0)} lbs est.</span>
-                                            {(() => {
-                                                const servings = estimateCartServings(cart);
-                                                return servings ? <span>👥 {servings.label}</span> : null;
-                                            })()}
-                                        </div>
-                                        <div className={styles.drawerTotalRow}>
-                                            <span>Estimated Subtotal</span>
-                                            <strong>{fmtTotal(cart.reduce((s, i) => s + parseItemPrice(i.price) * i.qty, 0))}</strong>
-                                        </div>
-                                        <div className={styles.drawerTotalRow}>
-                                            <span>Estimated Tax</span>
-                                            <strong>{fmtTotal(cart.reduce((s, i) => s + parseItemPrice(i.price) * i.qty, 0) * TAX_RATE)}</strong>
-                                        </div>
-                                        {tipAmount > 0 && (
-                                            <div className={styles.drawerTotalRow}>
-                                                <span>Tip</span>
-                                                <strong>{fmtTotal(tipAmount)}</strong>
-                                            </div>
-                                        )}
-                                        <div className={`${styles.drawerTotalRow} ${styles.drawerFinalTotal}`}>
-                                            <span>Estimated Total</span>
-                                            <strong>{fmtTotal(cart.reduce((s, i) => s + parseItemPrice(i.price) * i.qty, 0) * (1 + TAX_RATE) + tipAmount)}</strong>
-                                        </div>
-                                        <p className={styles.drawerPriceNote}>
-                                            *Final total is determined by exact scale weight at pickup.<br />
-                                            Prices are estimates. Final adjustment may occur based on actual weight.
-                                        </p>
-                                        <p className={styles.drawerNote}>Secure checkout · Visa, Apple Pay, Google Pay, PayPal</p>
-                                        <button className={styles.checkoutBtn} onClick={() => {
-                                            // Save active store so /checkout page can read it
-                                            try { localStorage.setItem('hofherr_active_store', activeStore); } catch { }
-                                            requestCloseDrawer(() => navigateTo('/checkout'));
-                                        }}>
-                                            Proceed to Checkout
-                                        </button>
-                                    </div>
-                                </>
-                            )}
-                        </BurnPanel>
-                    </div>
-                ), document.body)
-            }
+            {/* ── Interactive Test Run Checkout Modal (shown only on /buy-test) ── */}
+            {mounted && testRunMode && testRunOpen && createPortal(
+                <TestRunCheckoutModal
+                    store={activeStore}
+                    items={cart}
+                    onClose={() => setTestRunOpen(false)}
+                />,
+                document.body
+            )}
 
             {/* ── Checkout Modal ── */}
             {
@@ -3241,132 +3383,44 @@ export default function CustomOrdersPage({
                             onClick={e => e.stopPropagation()}
                         >
                             <div className={styles.choiceView}>
-                                        <div className={styles.choiceSocialHeader} style={{ textAlign: 'center', marginBottom: '4px' }}>
-                                            <h3 className={styles.choiceAuthHeading}>
-                                                {authMode === 'forgot' ? 'Reset Password' : authMode === 'register' ? 'Create An Account' : 'Welcome Back'}
-                                            </h3>
-                                            <p style={{ fontSize: '13px', color: 'var(--text-muted)', margin: '2px 0 6px' }}>
-                                                {authMode === 'forgot'
-                                                    ? 'We will send you a reset link'
-                                                    : authMode === 'register'
-                                                        ? (authIntent === 'restock' ? 'Create an account to request restock alerts' : 'Join for faster checkout & rewards')
-                                                        : (authIntent === 'restock' ? 'Sign in to request restock alerts for this item' : 'Sign in to continue to checkout')}
-                                            </p>
-                                        </div>
+                                <div className={styles.choiceSocialHeader} style={{ textAlign: 'center', marginBottom: '4px' }}>
+                                    <h3 className={styles.choiceAuthHeading}>
+                                        {authMode === 'forgot' ? 'Reset Password' : authMode === 'register' ? 'Create An Account' : 'Welcome Back'}
+                                    </h3>
+                                    <p style={{ fontSize: '13px', color: 'var(--text-muted)', margin: '2px 0 6px' }}>
+                                        {authMode === 'forgot'
+                                            ? 'We will send you a reset link'
+                                            : authMode === 'register'
+                                                ? (authIntent === 'restock' ? 'Create an account to request restock alerts' : 'Join for faster checkout & rewards')
+                                                : (authIntent === 'restock' ? 'Sign in to request restock alerts for this item' : 'Sign in to continue to checkout')}
+                                    </p>
+                                </div>
 
-                                        <div className={`${styles.choiceLayout} ${styles.choiceFocused}`}>
-                                            {(authMode === 'register') && (
-                                                <div className={styles.choiceColGuest}>
-                                                    {authMode === 'register' ? (
-                                                        <div className={styles.guestContent}>
-                                                            <form className={styles.loginFields} onSubmit={handleRegister}>
-                                                                <div className={styles.authRow}>
-                                                                    <div className={styles.authField}><label htmlFor="reg-name">Full Name</label><input required type="text" id="reg-name" name="name" autoComplete="name" className={styles.authInput} placeholder="John Doe" value={registerData.name} onChange={e => setRegisterData(d => ({ ...d, name: e.target.value }))} /></div>
-                                                                    <div className={styles.authField}><label htmlFor="reg-phone">Phone</label><input required type="tel" id="reg-phone" name="tel" autoComplete="tel" className={styles.authInput} placeholder="555-555-5555" value={registerData.phone} onChange={e => setRegisterData(d => ({ ...d, phone: formatPhoneNumber(e.target.value) }))} /></div>
-                                                                </div>
-                                                                <div className={styles.authRow}>
-                                                                    <div className={styles.authField}><label htmlFor="reg-email">Email</label><input required type="email" id="reg-email" name="email" autoComplete="email" className={styles.authInput} placeholder="your@email.com" value={registerData.email} onChange={e => setRegisterData(d => ({ ...d, email: e.target.value }))} /></div>
-                                                                    <div className={styles.authField}><label htmlFor="reg-password">Password</label><input required type="password" id="reg-password" name="new-password" autoComplete="new-password" className={styles.authInput} placeholder="••••••••" value={registerData.password} onChange={e => setRegisterData(d => ({ ...d, password: e.target.value }))} /></div>
-                                                                </div>
-                                                                <div className={styles.authField}><label htmlFor="reg-address">Address</label><input required type="text" id="reg-address" name="address" autoComplete="street-address" className={styles.authInput} placeholder="123 Meat St, Northfield, IL" value={registerData.address} onChange={e => setRegisterData(d => ({ ...d, address: e.target.value }))} /></div>
-
-                                                                {authError && authMode === 'register' && <p className={styles.authErrorLine}>⚠️ {authError}</p>}
-                                                                <button type="submit" className={styles.loginBtn} style={{ marginTop: '4px', padding: '12px' }} disabled={authLoading}>{authLoading ? 'Creating...' : 'Create Account'}</button>
-                                                            </form>
-
-                                                            <div className={styles.dividerOr}><span>or sign up with</span></div>
-
-                                                            <div className={styles.socialGrid}>
-                                                                <button type="button" className={styles.socialBtnFlat} onClick={() => signIn('google', { callbackUrl: '/online-orders' })}>
-                                                                    <svg width="18" height="18" viewBox="0 0 24 24"><path d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" fill="#4285F4" /><path d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" fill="#34A853" /><path d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z" fill="#FBBC05" /><path d="M12 5.38c1.62 0 3.06 0.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c0.87-2.6 3.3-4.53 6.16-4.53z" fill="#EA4335" /></svg>
-                                                                    Google
-                                                                </button>
-                                                                <button type="button" className={styles.socialBtnFlat} onClick={() => signIn('apple', { callbackUrl: '/online-orders' })}>
-                                                                    <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M16.92 14c-.03-2.93 2.4-4.34 2.5-4.4-1.36-2-3.48-2.26-4.22-2.3-1.8-.18-3.52 1.05-4.44 1.05-.9 0-2.32-1-3.8-1-1.92 0-3.68 1.1-4.66 2.82C.3 13.62 1.55 19.38 3.5 22.18c1 1.44 2.18 3.03 3.75 3 1.5-.04 2.1-.96 3.9-.96 1.8 0 2.34.96 3.9.92 1.6-.04 2.6-1.46 3.56-2.88 1.12-1.62 1.58-3.2 1.6-3.28-.02-.02-2.3-1.02-2.3-3.98zm-3.3-8.8c.84-1 1.4-2.4 1.25-3.8-1.2.05-2.65.8-3.5 1.8-.75.86-1.4 2.3-1.2 3.66 1.34.1 2.6-.66 3.45-1.66z" /></svg>
-                                                                    Apple
-                                                                </button>
-                                                                <button type="button" className={styles.socialBtnFlat} onClick={() => signIn('azure-ad', { callbackUrl: '/online-orders' })}>
-                                                                    <svg width="18" height="18" viewBox="0 0 20 20"><rect x="1" y="1" width="8.5" height="8.5" fill="#f25022" /><rect x="10.5" y="1" width="8.5" height="8.5" fill="#7fbb00" /><rect x="1" y="10.5" width="8.5" height="8.5" fill="#00a1f1" /><rect x="10.5" y="10.5" width="8.5" height="8.5" fill="#ffbb00" /></svg>
-                                                                    Microsoft
-                                                                </button>
-                                                                <button type="button" className={styles.socialBtnFlat} onClick={() => signIn('facebook', { callbackUrl: '/online-orders' })}>
-                                                                    <svg width="18" height="18" viewBox="0 0 24 24" fill="#1877F2"><path d="M24 12.073c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.99 4.388 10.954 10.125 11.854v-8.385H7.078v-3.47h3.047V9.43c0-3.007 1.792-4.669 4.533-4.669 1.312 0 2.686.235 2.686.235v2.953H15.83c-1.491 0-1.956.925-1.956 1.874v2.25h3.328l-.532 3.47h-2.796v8.385C19.612 23.027 24 18.062 24 12.073z" /></svg>
-                                                                    Facebook
-                                                                </button>
-                                                            </div>
-
-                                                            <div className={styles.switchAuth} style={{ textAlign: 'center' }}>
-                                                                Already have an account? <button type="button" onClick={() => setAuthMode('login')} style={{ background: 'none', border: 'none', padding: 0, color: 'inherit', textDecoration: 'underline', cursor: 'pointer', font: 'inherit' }}>Log In</button>
-                                                            </div>
-                                                            {!user && (
-                                                                <button
-                                                                    type="button"
-                                                                    className={styles.secondaryBtn}
-                                                                    onClick={() => { setCheckoutOpen(false); setAuthMode(null); navigateTo('/checkout'); }}
-                                                                >
-                                                                    Checkout as Guest instead
-                                                                </button>
-                                                            )}
+                                <div className={`${styles.choiceLayout} ${styles.choiceFocused}`}>
+                                    {(authMode === 'register') && (
+                                        <div className={styles.choiceColGuest}>
+                                            {authMode === 'register' ? (
+                                                <div className={styles.guestContent}>
+                                                    <form className={styles.loginFields} onSubmit={handleRegister}>
+                                                        <div className={styles.authRow}>
+                                                            <div className={styles.authField}><label htmlFor="reg-name">Full Name</label><input required type="text" id="reg-name" name="name" autoComplete="name" className={styles.authInput} placeholder="John Doe" value={registerData.name} onChange={e => setRegisterData(d => ({ ...d, name: e.target.value }))} /></div>
+                                                            <div className={styles.authField}><label htmlFor="reg-phone">Phone</label><input required type="tel" id="reg-phone" name="tel" autoComplete="tel" className={styles.authInput} placeholder="555-555-5555" value={registerData.phone} onChange={e => setRegisterData(d => ({ ...d, phone: formatPhoneNumber(e.target.value) }))} /></div>
                                                         </div>
-                                                    ) : (
-                                                        <div className={styles.guestContent}>
-                                                            <h3>Guest Checkout</h3>
-                                                            <p>Proceed without an account</p>
-                                                            <button type="button" className={styles.guestBtn} onClick={() => { setCheckoutOpen(false); navigateTo('/checkout'); }}>Continue As Guest</button>
-                                                            <div className={styles.dividerOr}><span>or</span></div>
-                                                            <button type="button" className={styles.createBtn} onClick={() => { setAuthMode('register'); setAuthError(''); }}>Create An Account</button>
+                                                        <div className={styles.authRow}>
+                                                            <div className={styles.authField}><label htmlFor="reg-email">Email</label><input required type="email" id="reg-email" name="email" autoComplete="email" className={styles.authInput} placeholder="your@email.com" value={registerData.email} onChange={e => setRegisterData(d => ({ ...d, email: e.target.value }))} /></div>
+                                                            <div className={styles.authField}><label htmlFor="reg-password">Password</label><input required type="password" id="reg-password" name="new-password" autoComplete="new-password" className={styles.authInput} placeholder="••••••••" value={registerData.password} onChange={e => setRegisterData(d => ({ ...d, password: e.target.value }))} /></div>
                                                         </div>
-                                                    )}
-                                                </div>
-                                            )}
+                                                        <div className={styles.authField}><label htmlFor="reg-address">Address</label><input required type="text" id="reg-address" name="address" autoComplete="street-address" className={styles.authInput} placeholder="123 Meat St, Northfield, IL" value={registerData.address} onChange={e => setRegisterData(d => ({ ...d, address: e.target.value }))} /></div>
 
-
-
-                                            {(authMode === 'forgot') && (
-                                                <div className={styles.choiceColLogin}>
-                                                    {forgotSuccess ? (
-                                                        <div style={{ textAlign: 'center', padding: '20px 0' }}>
-                                                            <h4 style={{ color: 'var(--red)', marginBottom: '8px' }}>Check Your Email</h4>
-                                                            <p style={{ color: 'var(--text-muted)' }}>If an account exists for that email, we've sent a password reset link.</p>
-                                                            <button
-                                                                type="button"
-                                                                className={styles.loginBtn}
-                                                                onClick={() => setAuthMode('login')}
-                                                                style={{ marginTop: '24px' }}>
-                                                                Back to Login
-                                                            </button>
-                                                        </div>
-                                                    ) : (
-                                                        <form className={styles.loginFields} onSubmit={handleForgotSubmit}>
-                                                            <div className={styles.authField}>
-                                                                <label htmlFor="forgot-email">Email Address</label>
-                                                                <input type="email" id="forgot-email" className={styles.authInput} placeholder="your@email.com" value={forgotEmail} onChange={e => setForgotEmail(e.target.value)} required />
-                                                            </div>
-                                                            {authError && authMode === 'forgot' && <p className={styles.authErrorLine}>⚠️ {authError}</p>}
-                                                            <button type="submit" className={styles.loginBtn} disabled={authLoading}>{authLoading ? 'Sending...' : 'Send Reset Link'}</button>
-                                                            <div className={styles.forgotPass} style={{ marginTop: '12px', textAlign: 'center' }}>
-                                                                <button type="button" onClick={() => { setAuthMode('login'); setAuthError(''); }} style={{ background: 'none', border: 'none', padding: 0, color: 'inherit', textDecoration: 'underline', cursor: 'pointer', font: 'inherit' }}>Nevermind, I remember it</button>
-                                                            </div>
-                                                        </form>
-                                                    )}
-                                                </div>
-                                            )}
-
-                                            {(authMode === 'login') && (
-                                                <div className={styles.choiceColLogin}>
-                                                    <form className={styles.loginFields} onSubmit={handleLogin}>
-                                                        <div className={styles.authField}><label htmlFor="login-email">Email Address</label><input type="email" id="login-email" name="email" autoComplete="email" className={styles.authInput} placeholder="your@email.com" value={loginData.email} onChange={e => setLoginData(d => ({ ...d, email: e.target.value }))} /></div>
-                                                        <div className={styles.authField}><label htmlFor="login-password">Password</label><input type="password" id="login-password" name="password" autoComplete="current-password" className={styles.authInput} placeholder="••••••••" value={loginData.password} onChange={e => setLoginData(d => ({ ...d, password: e.target.value }))} /></div>
-                                                        <div className={styles.forgotPass}><button type="button" onClick={() => { setAuthMode('forgot'); setAuthError(''); }} style={{ background: 'none', border: 'none', padding: 0, color: 'inherit', textDecoration: 'underline', cursor: 'pointer', font: 'inherit' }}>Forgot password?</button></div>
-                                                        {authError && authMode === 'login' && <p className={styles.authErrorLine}>⚠️ {authError}</p>}
-                                                        <button type="submit" className={styles.loginBtn} disabled={authLoading}>{authLoading ? 'Logging in...' : 'Log In'}</button>
+                                                        {authError && authMode === 'register' && <p className={styles.authErrorLine}>⚠️ {authError}</p>}
+                                                        <button type="submit" className={styles.loginBtn} style={{ marginTop: '4px', padding: '12px' }} disabled={authLoading}>{authLoading ? 'Creating...' : 'Create Account'}</button>
                                                     </form>
 
-                                                    <div className={styles.dividerOr}><span>or sign in with</span></div>
+                                                    <div className={styles.dividerOr}><span>or sign up with</span></div>
 
                                                     <div className={styles.socialGrid}>
                                                         <button type="button" className={styles.socialBtnFlat} onClick={() => signIn('google', { callbackUrl: '/online-orders' })}>
-                                                            <svg width="18" height="18" viewBox="0 0 24 24"><path d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" fill="#4285F4" /><path d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" fill="#34A853" /><path d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z" fill="#FBBC05" /><path d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z" fill="#EA4335" /></svg>
+                                                            <svg width="18" height="18" viewBox="0 0 24 24"><path d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" fill="#4285F4" /><path d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" fill="#34A853" /><path d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z" fill="#FBBC05" /><path d="M12 5.38c1.62 0 3.06 0.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c0.87-2.6 3.3-4.53 6.16-4.53z" fill="#EA4335" /></svg>
                                                             Google
                                                         </button>
                                                         <button type="button" className={styles.socialBtnFlat} onClick={() => signIn('apple', { callbackUrl: '/online-orders' })}>
@@ -3384,9 +3438,9 @@ export default function CustomOrdersPage({
                                                     </div>
 
                                                     <div className={styles.switchAuth} style={{ textAlign: 'center' }}>
-                                                        Don&apos;t have an account? <button type="button" onClick={() => { setAuthMode('register'); setAuthError(''); }} style={{ background: 'none', border: 'none', padding: 0, color: 'inherit', textDecoration: 'underline', cursor: 'pointer', font: 'inherit' }}>Sign Up</button>
+                                                        Already have an account? <button type="button" onClick={() => setAuthMode('login')} style={{ background: 'none', border: 'none', padding: 0, color: 'inherit', textDecoration: 'underline', cursor: 'pointer', font: 'inherit' }}>Log In</button>
                                                     </div>
-                                                    {!user && authIntent !== 'restock' && authIntent !== 'browse' && (
+                                                    {!user && (
                                                         <button
                                                             type="button"
                                                             className={styles.secondaryBtn}
@@ -3396,9 +3450,97 @@ export default function CustomOrdersPage({
                                                         </button>
                                                     )}
                                                 </div>
+                                            ) : (
+                                                <div className={styles.guestContent}>
+                                                    <h3>Guest Checkout</h3>
+                                                    <p>Proceed without an account</p>
+                                                    <button type="button" className={styles.guestBtn} onClick={() => { setCheckoutOpen(false); navigateTo('/checkout'); }}>Continue As Guest</button>
+                                                    <div className={styles.dividerOr}><span>or</span></div>
+                                                    <button type="button" className={styles.createBtn} onClick={() => { setAuthMode('register'); setAuthError(''); }}>Create An Account</button>
+                                                </div>
                                             )}
                                         </div>
-                                    </div>
+                                    )}
+
+
+
+                                    {(authMode === 'forgot') && (
+                                        <div className={styles.choiceColLogin}>
+                                            {forgotSuccess ? (
+                                                <div style={{ textAlign: 'center', padding: '20px 0' }}>
+                                                    <h4 style={{ color: 'var(--red)', marginBottom: '8px' }}>Check Your Email</h4>
+                                                    <p style={{ color: 'var(--text-muted)' }}>If an account exists for that email, we've sent a password reset link.</p>
+                                                    <button
+                                                        type="button"
+                                                        className={styles.loginBtn}
+                                                        onClick={() => setAuthMode('login')}
+                                                        style={{ marginTop: '24px' }}>
+                                                        Back to Login
+                                                    </button>
+                                                </div>
+                                            ) : (
+                                                <form className={styles.loginFields} onSubmit={handleForgotSubmit}>
+                                                    <div className={styles.authField}>
+                                                        <label htmlFor="forgot-email">Email Address</label>
+                                                        <input type="email" id="forgot-email" className={styles.authInput} placeholder="your@email.com" value={forgotEmail} onChange={e => setForgotEmail(e.target.value)} required />
+                                                    </div>
+                                                    {authError && authMode === 'forgot' && <p className={styles.authErrorLine}>⚠️ {authError}</p>}
+                                                    <button type="submit" className={styles.loginBtn} disabled={authLoading}>{authLoading ? 'Sending...' : 'Send Reset Link'}</button>
+                                                    <div className={styles.forgotPass} style={{ marginTop: '12px', textAlign: 'center' }}>
+                                                        <button type="button" onClick={() => { setAuthMode('login'); setAuthError(''); }} style={{ background: 'none', border: 'none', padding: 0, color: 'inherit', textDecoration: 'underline', cursor: 'pointer', font: 'inherit' }}>Nevermind, I remember it</button>
+                                                    </div>
+                                                </form>
+                                            )}
+                                        </div>
+                                    )}
+
+                                    {(authMode === 'login') && (
+                                        <div className={styles.choiceColLogin}>
+                                            <form className={styles.loginFields} onSubmit={handleLogin}>
+                                                <div className={styles.authField}><label htmlFor="login-email">Email Address</label><input type="email" id="login-email" name="email" autoComplete="email" className={styles.authInput} placeholder="your@email.com" value={loginData.email} onChange={e => setLoginData(d => ({ ...d, email: e.target.value }))} /></div>
+                                                <div className={styles.authField}><label htmlFor="login-password">Password</label><input type="password" id="login-password" name="password" autoComplete="current-password" className={styles.authInput} placeholder="••••••••" value={loginData.password} onChange={e => setLoginData(d => ({ ...d, password: e.target.value }))} /></div>
+                                                <div className={styles.forgotPass}><button type="button" onClick={() => { setAuthMode('forgot'); setAuthError(''); }} style={{ background: 'none', border: 'none', padding: 0, color: 'inherit', textDecoration: 'underline', cursor: 'pointer', font: 'inherit' }}>Forgot password?</button></div>
+                                                {authError && authMode === 'login' && <p className={styles.authErrorLine}>⚠️ {authError}</p>}
+                                                <button type="submit" className={styles.loginBtn} disabled={authLoading}>{authLoading ? 'Logging in...' : 'Log In'}</button>
+                                            </form>
+
+                                            <div className={styles.dividerOr}><span>or sign in with</span></div>
+
+                                            <div className={styles.socialGrid}>
+                                                <button type="button" className={styles.socialBtnFlat} onClick={() => signIn('google', { callbackUrl: '/online-orders' })}>
+                                                    <svg width="18" height="18" viewBox="0 0 24 24"><path d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" fill="#4285F4" /><path d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" fill="#34A853" /><path d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z" fill="#FBBC05" /><path d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z" fill="#EA4335" /></svg>
+                                                    Google
+                                                </button>
+                                                <button type="button" className={styles.socialBtnFlat} onClick={() => signIn('apple', { callbackUrl: '/online-orders' })}>
+                                                    <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M16.92 14c-.03-2.93 2.4-4.34 2.5-4.4-1.36-2-3.48-2.26-4.22-2.3-1.8-.18-3.52 1.05-4.44 1.05-.9 0-2.32-1-3.8-1-1.92 0-3.68 1.1-4.66 2.82C.3 13.62 1.55 19.38 3.5 22.18c1 1.44 2.18 3.03 3.75 3 1.5-.04 2.1-.96 3.9-.96 1.8 0 2.34.96 3.9.92 1.6-.04 2.6-1.46 3.56-2.88 1.12-1.62 1.58-3.2 1.6-3.28-.02-.02-2.3-1.02-2.3-3.98zm-3.3-8.8c.84-1 1.4-2.4 1.25-3.8-1.2.05-2.65.8-3.5 1.8-.75.86-1.4 2.3-1.2 3.66 1.34.1 2.6-.66 3.45-1.66z" /></svg>
+                                                    Apple
+                                                </button>
+                                                <button type="button" className={styles.socialBtnFlat} onClick={() => signIn('azure-ad', { callbackUrl: '/online-orders' })}>
+                                                    <svg width="18" height="18" viewBox="0 0 20 20"><rect x="1" y="1" width="8.5" height="8.5" fill="#f25022" /><rect x="10.5" y="1" width="8.5" height="8.5" fill="#7fbb00" /><rect x="1" y="10.5" width="8.5" height="8.5" fill="#00a1f1" /><rect x="10.5" y="10.5" width="8.5" height="8.5" fill="#ffbb00" /></svg>
+                                                    Microsoft
+                                                </button>
+                                                <button type="button" className={styles.socialBtnFlat} onClick={() => signIn('facebook', { callbackUrl: '/online-orders' })}>
+                                                    <svg width="18" height="18" viewBox="0 0 24 24" fill="#1877F2"><path d="M24 12.073c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.99 4.388 10.954 10.125 11.854v-8.385H7.078v-3.47h3.047V9.43c0-3.007 1.792-4.669 4.533-4.669 1.312 0 2.686.235 2.686.235v2.953H15.83c-1.491 0-1.956.925-1.956 1.874v2.25h3.328l-.532 3.47h-2.796v8.385C19.612 23.027 24 18.062 24 12.073z" /></svg>
+                                                    Facebook
+                                                </button>
+                                            </div>
+
+                                            <div className={styles.switchAuth} style={{ textAlign: 'center' }}>
+                                                Don&apos;t have an account? <button type="button" onClick={() => { setAuthMode('register'); setAuthError(''); }} style={{ background: 'none', border: 'none', padding: 0, color: 'inherit', textDecoration: 'underline', cursor: 'pointer', font: 'inherit' }}>Sign Up</button>
+                                            </div>
+                                            {!user && authIntent !== 'restock' && authIntent !== 'browse' && (
+                                                <button
+                                                    type="button"
+                                                    className={styles.secondaryBtn}
+                                                    onClick={() => { setCheckoutOpen(false); setAuthMode(null); navigateTo('/checkout'); }}
+                                                >
+                                                    Checkout as Guest instead
+                                                </button>
+                                            )}
+                                        </div>
+                                    )}
+                                </div>
+                            </div>
                         </BurnModalShell>
                     </div>
                 ), document.body)

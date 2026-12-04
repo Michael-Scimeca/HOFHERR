@@ -185,6 +185,14 @@ async function saveOrderToSanity(session: Stripe.Checkout.Session) {
         status: 'paid',
         items: items,
         stripeSessionId: session.id,
+        consent: {
+            agreedAt: metadata.consent_agreed_at || new Date().toISOString(),
+            checkboxText: metadata.consent_text || '',
+            depositAmount: Number.parseFloat(metadata.deposit_amount || '0') || 0,
+            maxTotalCapped: Number.parseFloat(metadata.max_total_capped || '0') || 0,
+            estimatedTotal: Number.parseFloat(metadata.estimated_total || '0') || 0,
+            paymentMethod: 'stripe',
+        },
         createdAt: new Date().toISOString(),
     };
 

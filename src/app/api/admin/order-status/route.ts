@@ -4,6 +4,7 @@ import { auth } from '@/auth';
 import { sendEmail } from '@/lib/email';
 import { buildOrderReadyEmail } from '@/lib/email-templates';
 import { buildOrderReadySmsLive, sendOrderSms } from '@/lib/sms';
+import { estimateStandardLb, getDepositSummary, isWeightedPrice, round2 } from '@/app/online-orders/storefrontData';
 
 interface OrderNotificationDoc {
     _id: string;
@@ -71,12 +72,27 @@ export async function POST(req: Request) {
 
             const tasks: Promise<void>[] = [];
 
+            const estSubtotal =
+                existing.items && existing.items.length > 0
+                    ? round2(
+                          existing.items.reduce((sum, item) => {
+                              const m = String(item.price || '').match(/\$([\d.]+)/);
+                              const unit = m ? Number.parseFloat(m[1]) : 0;
+                              if (!unit) return sum;
+                              const lb = isWeightedPrice(item.price || '') ? estimateStandardLb(item.name) : 1;
+                              return sum + unit * lb * item.qty;
+                          }, 0)
+                      )
+                    : 0;
+            const depositAmount = estSubtotal > 0 ? getDepositSummary(estSubtotal).deposit : 0;
+
             if (customerEmail) {
                 const { subject, html, text } = buildOrderReadyEmail({
                     customerName,
                     orderNumber: existing.orderNumber,
                     storeId,
                     isPaid,
+                    depositAmount,
                     items: existing.items,
                 });
                 tasks.push(
@@ -94,6 +110,7 @@ export async function POST(req: Request) {
                     customerName,
                     storeId,
                     isPaid,
+                    depositAmount,
                 });
                 tasks.push(
                     sendOrderSms(customerPhone, smsBody)

@@ -148,7 +148,18 @@
     color: var(--fg);
 }
 .sidebarBtn { width: 100%; font: inherit; cursor: pointer; text-align: left; }
-.tocScroll { max-height: calc(100vh - 380px); overflow-y: auto; padding-right: 4px; }
+.tocScroll {
+    max-height: calc(100vh - 380px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding-right: 6px;
+    scrollbar-width: thin;
+    scrollbar-color: rgba(255, 255, 255, 0.22) transparent;
+}
+.tocScroll::-webkit-scrollbar { width: 5px; }
+.tocScroll::-webkit-scrollbar-track { background: transparent; }
+.tocScroll::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.22); border-radius: 999px; }
+.tocScroll::-webkit-scrollbar-thumb:hover { background: rgba(255, 255, 255, 0.38); }
 .btnRow { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
 .btn, .btnPrimary {
     font: inherit; font-size: 0.85rem; cursor: pointer; padding: 9px 14px; text-decoration: none;

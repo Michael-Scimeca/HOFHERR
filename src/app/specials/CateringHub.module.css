@@ -49,7 +49,7 @@
     flex-direction: column;
     align-self: flex-start;
     position: sticky;
-    top: 100px;
+    top: 120px;
 }
 
 .colTitle {
@@ -89,7 +89,7 @@
     padding: 0;
     align-self: flex-start;
     position: sticky;
-    top: 100px;
+    top: 120px;
 }
 
 @media (min-width: 769px) {
@@ -160,6 +160,186 @@
 
 .fullWidthBtn {
     width: 100%;
+}
+
+/* ── Deposit Schedule, Deposit Box, Consent & Sean Assurance (mirrors Cart Rail) ── */
+.estimateTotalRow {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    padding-top: 16px;
+    border-top: 1px dashed rgba(255, 255, 255, 0.18);
+    margin-bottom: 12px;
+}
+
+.estimateTotalLabel {
+    font-size: 12px;
+    font-weight: 800;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--fg-3);
+}
+
+.estimateTotalVal {
+    font-size: 22px;
+    font-weight: 900;
+    color: var(--fg);
+}
+
+.depositTierList {
+    list-style: none;
+    margin: 0 0 12px;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    font-size: 12px;
+    color: var(--fg-muted);
+}
+
+.depositTierList li {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+}
+
+.depositTierActive {
+    color: var(--fg);
+    font-weight: 700;
+}
+
+.depositTierActive span:last-child {
+    color: var(--red);
+    font-weight: 800;
+}
+
+.depositBox {
+    background: rgba(204, 14, 29, 0.1);
+    border: 1px solid rgba(204, 14, 29, 0.32);
+    border-radius: var(--radius-sm);
+    padding: 12px 14px;
+    margin-bottom: 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.depositMain {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 10px;
+}
+
+.depositMain strong {
+    display: block;
+    font-size: 13px;
+    font-weight: 800;
+    color: var(--fg);
+}
+
+.depositRule {
+    display: block;
+    font-size: 11px;
+    color: var(--fg-muted);
+    margin-top: 2px;
+}
+
+.depositVal {
+    font-size: 18px;
+    font-weight: 900;
+    color: var(--fg);
+    white-space: nowrap;
+}
+
+.depositSub {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    padding-top: 8px;
+    border-top: 1px solid rgba(255, 255, 255, 0.1);
+    font-size: 12px;
+    color: var(--fg-3);
+}
+
+.depositSub span:last-child {
+    font-weight: 700;
+    color: var(--fg-2);
+    white-space: nowrap;
+}
+
+.consentLabel {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    font-size: 11.5px;
+    line-height: 1.45;
+    color: var(--fg-3);
+    margin-bottom: 14px;
+    cursor: pointer;
+}
+
+.consentLabel input {
+    margin-top: 2px;
+    accent-color: var(--red);
+    flex-shrink: 0;
+}
+
+.assureCard {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 12px;
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--border);
+    background: rgba(255, 255, 255, 0.03);
+    margin-bottom: 14px;
+}
+
+.assureAvatar {
+    width: 42px;
+    height: 42px;
+    border-radius: 999px;
+    overflow: hidden;
+    flex-shrink: 0;
+    border: 1px solid rgba(var(--gold-rgb), 0.45);
+}
+
+.assureAvatar img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: center top;
+    display: block;
+}
+
+.assureText {
+    margin: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    font-size: 12px;
+    line-height: 1.35;
+}
+
+.assureText strong {
+    color: var(--fg);
+    font-weight: 700;
+}
+
+.assureText span {
+    color: var(--fg-muted);
+    font-size: 11px;
+}
+
+.guaranteeNote {
+    font-size: 11px;
+    line-height: 1.5;
+    color: var(--fg-muted);
+    text-align: center;
+    margin: 12px 0 0;
 }
 
 /* Responsiveness */

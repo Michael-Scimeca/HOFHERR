@@ -222,20 +222,18 @@
         padding: 0;
     }
 
-    /* Photo fills the card — 130% tall for parallax travel room */
+    /* Photo fills the card flush */
     .listThumb {
         position: absolute;
         left: 0;
-        top: -15%;
+        top: 0;
         width: 100%;
-        height: 130%;
+        height: 100%;
         object-fit: cover;
         border-radius: 0;
         border: none;
         cursor: crosshair;
-        will-change: transform;
         filter: brightness(0.75);
-        /* Only transition filter — JS owns transform */
         transition: filter 0.4s;
     }
 

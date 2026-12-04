@@ -1,0 +1,592 @@
+.page {
+    min-height: 100vh;
+    background: var(--bg);
+    color: var(--fg);
+    padding: 120px 0 96px;
+}
+
+.header {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+    padding-bottom: var(--space-6);
+    border-bottom: 1px solid var(--border);
+}
+
+.title {
+    font-family: var(--font-heading);
+    font-size: clamp(2rem, 3.6vw, 3rem);
+    font-weight: 800;
+    letter-spacing: 0.02em;
+    text-transform: uppercase;
+    margin: 0;
+    line-height: 1;
+}
+
+.subtitle {
+    margin: 0;
+    font-size: 0.95rem;
+    color: var(--fg-3);
+    max-width: 720px;
+}
+
+/* ── Control Dock ── */
+.controlsSection {
+    padding: var(--space-5) 0;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+}
+
+.presetGrid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: var(--space-3);
+}
+
+.presetBtn {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 4px;
+    padding: var(--space-3) var(--space-4);
+    border-radius: var(--radius);
+    border: 1px solid var(--border);
+    background: rgba(255, 255, 255, 0.03);
+    color: var(--fg-2);
+    text-align: left;
+    cursor: pointer;
+    transition: border-color 0.16s ease, background-color 0.16s ease, transform 0.16s ease;
+}
+
+.presetBtn:hover {
+    border-color: rgba(var(--gold-rgb), 0.5);
+    background: rgba(255, 255, 255, 0.05);
+}
+
+.presetBtnActive {
+    border-color: var(--red);
+    background: rgba(var(--red-rgb), 0.14);
+    color: var(--fg);
+    box-shadow: 0 0 0 1px rgba(var(--red-rgb), 0.35);
+}
+
+.presetTitle {
+    font-size: 0.875rem;
+    font-weight: 800;
+    color: var(--fg);
+}
+
+.presetDesc {
+    font-size: 0.75rem;
+    color: var(--fg-muted);
+    line-height: 1.4;
+}
+
+.actionBar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: var(--space-3);
+    padding: var(--space-3) var(--space-4);
+    border-radius: var(--radius);
+    border: 1px solid var(--border);
+    background: #0c0b0a;
+}
+
+.actionGroup {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+}
+
+.primaryToggle {
+    padding: 10px 20px;
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--red);
+    background: var(--red);
+    color: #fff;
+    font-size: 0.8125rem;
+    font-weight: 800;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    cursor: pointer;
+    transition: background-color 0.15s ease, transform 0.15s ease;
+}
+
+.primaryToggle:hover {
+    background: var(--red-dark);
+    transform: translateY(-1px);
+}
+
+.speedBtn {
+    padding: 8px 12px;
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--border);
+    background: transparent;
+    color: var(--fg-3);
+    font-size: 0.75rem;
+    font-weight: 700;
+    cursor: pointer;
+    transition: border-color 0.15s ease, color 0.15s ease, background-color 0.15s ease;
+}
+
+.speedBtnActive {
+    border-color: var(--gold);
+    background: rgba(var(--gold-rgb), 0.14);
+    color: var(--gold-light);
+}
+
+.metaBadge {
+    font-size: 0.75rem;
+    color: var(--fg-muted);
+    font-family: monospace;
+}
+
+/* ── Live Stage Frame ── */
+.stageWrap {
+    position: relative;
+    overflow: hidden;
+    border-radius: var(--radius-lg);
+    border: 1px solid var(--border);
+    background: #060606;
+    min-height: 640px;
+    --dur: 420ms;
+}
+
+/* Preset 5: Split-Screen Squeeze uses true 2-col grid */
+.stageSplit {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 0px;
+    transition: grid-template-columns var(--dur) cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.stageSplitOpen {
+    grid-template-columns: minmax(0, 1fr) 330px;
+}
+
+.storefrontCanvas {
+    position: relative;
+    padding: 24px;
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+    transform-origin: left center;
+    transition:
+        padding-right var(--dur) cubic-bezier(0.22, 1, 0.36, 1),
+        transform var(--dur) cubic-bezier(0.22, 1, 0.36, 1),
+        filter var(--dur) cubic-bezier(0.22, 1, 0.36, 1),
+        opacity var(--dur) ease;
+}
+
+/* Preset 1 & 2 & 6: Push storefront right padding */
+.canvasPushOpen {
+    padding-right: 354px;
+}
+
+/* Preset 3: Glass Overlay — zero reflow, dims storefront */
+.canvasOverlayOpen {
+    filter: brightness(0.58) blur(1px);
+}
+
+/* Preset 4: Depth Scale — scales back slightly */
+.canvasDepthOpen {
+    padding-right: 354px;
+    transform: scale(0.975);
+    filter: brightness(0.84);
+}
+
+/* Backdrop click catcher for overlay mode */
+.stageBackdrop {
+    position: absolute;
+    inset: 0;
+    z-index: 5;
+    background: rgba(0, 0, 0, 0.28);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity var(--dur) ease;
+}
+
+.stageBackdropOpen {
+    opacity: 1;
+    pointer-events: auto;
+}
+
+/* ── Mock Storefront Content ── */
+.mockStripHead {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 12px;
+}
+
+.mockStripTitle {
+    font-family: var(--font-heading);
+    font-size: 1.35rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+    margin: 0;
+}
+
+.mockStripSub {
+    font-size: 0.75rem;
+    color: var(--fg-muted);
+}
+
+.roastGrid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+    gap: 12px;
+}
+
+.roastCard {
+    padding: 12px;
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--border);
+    background: #0c0c0c;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    transition: transform var(--dur) cubic-bezier(0.22, 1, 0.36, 1), border-color 0.2s ease;
+}
+
+.staggerActive .roastCard {
+    animation: cardSettle var(--dur) cubic-bezier(0.22, 1, 0.36, 1) both;
+    animation-delay: calc(var(--stagger-idx, 0) * 32ms);
+}
+
+.roastTop {
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
+    font-size: 0.8125rem;
+    font-weight: 700;
+}
+
+.roastPrice {
+    color: var(--gold);
+    white-space: nowrap;
+}
+
+.roastDesc {
+    margin: 0;
+    font-size: 0.72rem;
+    color: var(--fg-muted);
+    line-height: 1.4;
+}
+
+.roastBtn {
+    margin-top: auto;
+    padding: 6px 8px;
+    border-radius: 4px;
+    border: 1px solid rgba(var(--red-rgb), 0.45);
+    background: rgba(var(--red-rgb), 0.14);
+    color: var(--fg);
+    font-size: 0.7rem;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    text-align: center;
+}
+
+.rowList {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.itemRow {
+    position: relative;
+    overflow: hidden;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 16px 20px 16px 124px;
+    min-height: 92px;
+    border-radius: var(--radius);
+    border: 1px solid var(--border);
+    background: rgba(255, 255, 255, 0.02);
+    transition: transform var(--dur) cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.staggerActive .itemRow {
+    animation: cardSettle var(--dur) cubic-bezier(0.22, 1, 0.36, 1) both;
+    animation-delay: calc(var(--stagger-idx, 0) * 35ms);
+}
+
+.itemThumbMock {
+    position: absolute;
+    top: 0;
+    left: 0;
+    bottom: 0;
+    width: 104px;
+    background: linear-gradient(135deg, #3b1114 0%, #1d0c0d 55%, #0c0909 100%);
+    border-right: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.6rem;
+}
+
+.itemMeta {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 0;
+}
+
+.itemName {
+    font-size: 0.95rem;
+    font-weight: 800;
+    color: var(--fg);
+}
+
+.itemDesc {
+    font-size: 0.78rem;
+    color: var(--fg-3);
+}
+
+.itemRight {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex-shrink: 0;
+}
+
+.itemPrice {
+    font-size: 0.92rem;
+    font-weight: 800;
+    color: var(--fg);
+}
+
+.itemAddBtn {
+    padding: 8px 14px;
+    border-radius: 6px;
+    border: none;
+    background: var(--red);
+    color: #fff;
+    font-size: 0.75rem;
+    font-weight: 800;
+}
+
+/* ── Cart Rail Panel & 6 Transition Variants ── */
+.rail {
+    position: absolute;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    width: 330px;
+    z-index: 10;
+    background: #0d0c0b;
+    border-left: 1px solid rgba(var(--red-rgb), 0.45);
+    border-top: 2px solid var(--red);
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    padding: 16px;
+    box-shadow: -16px 0 40px rgba(0, 0, 0, 0.75);
+}
+
+/* Preset 5 (split) uses in-flow column instead of absolute */
+.railSplit {
+    position: relative;
+    width: 330px;
+    min-width: 0;
+    overflow: hidden;
+    opacity: 0;
+    transform: translateX(24px);
+    transition: opacity var(--dur) ease, transform var(--dur) cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.railSplitOpen {
+    opacity: 1;
+    transform: translateX(0);
+}
+
+/* Preset 1: Smooth Push & Reflow */
+.railPush {
+    transform: translateX(100%);
+    opacity: 0.6;
+    pointer-events: none;
+    transition: transform var(--dur) cubic-bezier(0.22, 1, 0.36, 1), opacity var(--dur) ease;
+}
+
+.railPushOpen {
+    transform: translateX(0);
+    opacity: 1;
+    pointer-events: auto;
+}
+
+/* Preset 2: Spring Slide */
+.railSpring {
+    transform: translateX(105%);
+    opacity: 0;
+    pointer-events: none;
+    transition: transform var(--dur) cubic-bezier(0.34, 1.28, 0.64, 1), opacity calc(var(--dur) * 0.65) ease;
+}
+
+.railSpringOpen {
+    transform: translateX(0);
+    opacity: 1;
+    pointer-events: auto;
+}
+
+/* Preset 3: Glass Overlay */
+.railOverlay {
+    transform: translateX(100%);
+    pointer-events: none;
+    background: rgba(13, 12, 11, 0.94);
+    backdrop-filter: blur(14px);
+    transition: transform var(--dur) cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.railOverlayOpen {
+    transform: translateX(0);
+    pointer-events: auto;
+}
+
+/* Preset 4: Depth Scale */
+.railDepth {
+    transform: translateX(100%) scale(0.98);
+    opacity: 0;
+    pointer-events: none;
+    transition: transform var(--dur) cubic-bezier(0.22, 1, 0.36, 1), opacity var(--dur) ease;
+}
+
+.railDepthOpen {
+    transform: translateX(0) scale(1);
+    opacity: 1;
+    pointer-events: auto;
+}
+
+/* Preset 6: Ember Reveal (clip-path wipe + crimson edge glow) */
+.railEmber {
+    clip-path: inset(0 0 0 100%);
+    opacity: 0.85;
+    pointer-events: none;
+    transition: clip-path var(--dur) cubic-bezier(0.16, 1, 0.3, 1), opacity var(--dur) ease, box-shadow var(--dur) ease;
+}
+
+.railEmberOpen {
+    clip-path: inset(0 0 0 0);
+    opacity: 1;
+    pointer-events: auto;
+    box-shadow: -20px 0 48px rgba(204, 14, 29, 0.25), -4px 0 16px rgba(0, 0, 0, 0.8);
+}
+
+.railHeader {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding-bottom: 12px;
+    border-bottom: 1px solid var(--border);
+}
+
+.railTitle {
+    font-family: var(--font-heading);
+    font-size: 1.35rem;
+    font-weight: 800;
+    text-transform: uppercase;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.railBadge {
+    width: 22px;
+    height: 22px;
+    border-radius: 999px;
+    background: var(--red);
+    color: #fff;
+    font-family: var(--font-body);
+    font-size: 0.72rem;
+    font-weight: 800;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.railHideBtn {
+    padding: 5px 12px;
+    border-radius: 6px;
+    border: 1px solid var(--border);
+    background: rgba(255, 255, 255, 0.04);
+    color: var(--fg-2);
+    font-size: 0.75rem;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.railBody {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    margin: 14px 0 auto;
+}
+
+.railItem {
+    padding: 10px 12px;
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--border);
+    border-left: 2px solid var(--red);
+    background: rgba(255, 255, 255, 0.02);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 0.82rem;
+}
+
+.railItemPrice {
+    color: var(--gold);
+    font-weight: 700;
+}
+
+.railDeposit {
+    padding: 12px;
+    border-radius: var(--radius-sm);
+    border: 1px solid rgba(var(--red-rgb), 0.35);
+    background: rgba(var(--red-rgb), 0.1);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 12px;
+    font-size: 0.82rem;
+}
+
+.railCta {
+    width: 100%;
+    padding: 11px;
+    border-radius: var(--radius-sm);
+    border: none;
+    background: var(--red);
+    color: #fff;
+    font-size: 0.8rem;
+    font-weight: 800;
+    cursor: pointer;
+}
+
+@keyframes cardSettle {
+    0% {
+        opacity: 0.72;
+        transform: translateX(10px) scale(0.985);
+    }
+    100% {
+        opacity: 1;
+        transform: translateX(0) scale(1);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .stageWrap,
+    .storefrontCanvas,
+    .rail,
+    .roastCard,
+    .itemRow {
+        transition: none !important;
+        animation: none !important;
+    }
+}

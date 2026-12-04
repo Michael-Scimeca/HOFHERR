@@ -1,12 +1,14 @@
 import type { Metadata } from 'next';
-import BuyTestClient from './BuyTestClient';
+import { OnlineOrdersView } from '../online-orders/page';
+
+export const dynamic = 'force-dynamic';
 
 export const metadata: Metadata = {
-    title: 'Deposit Checkout Test | Hofherr Meat Co.',
-    description: 'Prototype of deposit-now, pay-by-the-scale-later online ordering.',
+    title: 'Order Online (Test Run) | Hofherr Meat Co.',
+    description: 'Live Hofherr Meat Co. online ordering storefront with interactive Quick Buy & Sign Up test run.',
     robots: { index: false, follow: false },
 };
 
 export default function BuyTestPage() {
-    return <BuyTestClient />;
+    return <OnlineOrdersView testRunMode />;
 }

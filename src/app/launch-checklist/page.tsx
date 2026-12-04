@@ -56,7 +56,7 @@ const ALL_FEATURE_CATEGORIES: FeatureCategory[] = [
         routeLabel: 'Open Checkout →',
         features: [
             { name: '15-Minute Pickup Windows & Slot Caps', detail: 'Live slot capacity throttled by Admin Max Pickups / 15-Min Slot setting + Pickup Window confirmation card.', status: 'live' },
-            { name: 'Curbside Trunk Drop-Off', detail: 'Optional curbside handoff with vehicle make/color fields and Happ Rd arrival instructions.', status: 'live' },
+            { name: 'Curbside Trunk Drop-Off (Paused)', detail: 'Paused for now — customers currently pay inside at the counter. Can be re-enabled once a handheld tablet/phone card reader or card-on-file balance charging is active.', status: 'needs-key' },
             { name: 'Call Me / Email Me Preference', detail: 'Dynamic required fields, preferred contact highlighting, and order-note tagging (no customer SMS clutter).', status: 'live' },
             { name: 'Order Confirmed & Order Ready Email + SMS', detail: 'Automatically sends both a branded email (Resend) and a text message (Bird) when an order is placed and when staff mark it Ready.', status: 'live' },
             { name: 'Pay at Store Default ($0 Online Fee)', detail: 'Customers reserve online for free and pay at pickup on your existing POS — zero online card fees on weighted butcher cuts.', status: 'live' },
@@ -111,6 +111,7 @@ const ALL_FEATURE_CATEGORIES: FeatureCategory[] = [
             { name: 'Google Search & Local Pack Preview (/google-preview)', detail: 'Live Google SERP & Business Profile preview with the new identity.', status: 'live' },
             { name: 'Sales Psychology Lab (/sales-psychology)', detail: '14 peer-reviewed conversion studies + interactive Before/After Steak & Decoy Simulators.', status: 'live' },
             { name: 'Hosting & Operating Costs Calculator (/costs)', detail: 'Interactive $0-launch budget modeler for Netlify, Resend, Sanity, Pay at Store & Helcim online payments, plus Bird SMS.', status: 'live' },
+            { name: 'Existing Customer Onboarding & Legal Playbook (/customer-onboarding)', detail: 'CAN-SPAM, TCPA, PCI-DSS & Illinois PIPA rules for importing existing POS/Mailchimp customers plus 1-tap claim-account flows.', status: 'live' },
             { name: 'Pre-Launch Search Indexing Lockdown (noindex)', detail: 'Test site is blocked from Google/Bing via robots.ts, layout metadata, and X-Robots-Tag until NEXT_PUBLIC_ALLOW_INDEXING=true.', status: 'live' },
         ],
     },
@@ -122,7 +123,7 @@ const VERIFIED_GROUPS: { title: string; routes: { label: string; href: string; n
         routes: [
             { label: 'Home', href: '/', note: 'Hero two-location guide, full-bleed video, Italian Beef & Rotisserie live badges, Asymmetric Bento' },
             { label: 'Online Orders (Butcher & Depot)', href: '/online-orders', note: '1-tap inline add, Butcher Red / Depot Blue themes, Fixed Mini Cart Rail, Email QR Quick-Order' },
-            { label: 'Checkout & Pickup Windows', href: '/checkout', note: 'Pay at Store ($0 online fee) default, 15-min pickup slots, Curbside Trunk Drop-Off, Call/Email preference' },
+            { label: 'Checkout & Pickup Windows', href: '/checkout', note: 'Pay at Store ($0 online fee) default, 15-min pickup slots, Walk-In Counter pickup (Curbside paused pending mobile reader/card-on-file), Call/Email preference' },
             { label: 'Specials', href: '/specials', note: 'Live Chicago-time Italian Beef & Rotisserie Chicken scarcity status' },
             { label: 'Selections & Cut Guide', href: '/selections', note: 'Full butcher case guide & primal cuts' },
             { label: 'Gift Cards', href: '/gift-cards', note: 'Digital & in-store gift cards' },
@@ -149,6 +150,7 @@ const VERIFIED_GROUPS: { title: string; routes: { label: string; href: string; n
             { label: 'Customer Dashboard', href: '/dashboard', note: 'Order rewards, 7-Animal Mastery, restock alerts (admin test buttons hidden from customers)' },
             { label: 'Sales Psychology', href: '/sales-psychology', note: '14 conversion studies & interactive steak/decoy simulators' },
             { label: 'Hosting & Operating Costs', href: '/costs', note: 'Interactive monthly budget calculator ($0 launch tiers, Pay at Store vs. Helcim, Bird SMS)' },
+            { label: 'Customer Onboarding (Legal)', href: '/customer-onboarding', note: 'CAN-SPAM, TCPA, PCI-DSS & Illinois PIPA guide + 1-tap existing-customer claim flows' },
             { label: 'Social Profiles & Google SERP', href: '/admin-dashboard/admin?tab=subscribers', note: 'IG/FB/X profile mockups, downloadable PNGs & /google-preview' },
         ],
     },

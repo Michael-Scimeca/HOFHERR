@@ -1,6 +1,4 @@
 import Link from 'next/link';
-import ParallaxMedia from '@/components/ParallaxMedia';
-import ParallaxImg from '@/app/bbq/ParallaxImg';
 import bbqStyles from '@/app/bbq/page.module.css';
 import styles from '../specials/page.module.css';
 
@@ -43,9 +41,12 @@ export default function PigRoastsSection() {
             <div className="container">
 
                 <div className={styles.sectionImageWrapper}>
-                    <ParallaxMedia
+                    <video
                         src="/video-clips/PIG-GRIL.mp4"
-                        type="video"
+                        autoPlay
+                        loop
+                        muted
+                        playsInline
                         className={styles.sectionImage}
                     />
                 </div>
@@ -73,7 +74,7 @@ export default function PigRoastsSection() {
                                     const img = getThumb(item);
                                     return (
                                         <li key={item} className={img ? bbqStyles.hasThumb : ''}>
-                                            {img && <ParallaxImg src={img} alt={item} className={bbqStyles.listThumb} />}
+                                            {img && <img src={img} alt={item} className={bbqStyles.listThumb} loading="lazy" />}
                                             <span>{item}</span>
                                         </li>
                                     );
@@ -98,7 +99,7 @@ export default function PigRoastsSection() {
                                     const img = getThumb(item);
                                     return (
                                         <li key={item} className={img ? bbqStyles.hasThumb : ''}>
-                                            {img && <ParallaxImg src={img} alt={item} className={bbqStyles.listThumb} />}
+                                            {img && <img src={img} alt={item} className={bbqStyles.listThumb} loading="lazy" />}
                                             <span>{item}</span>
                                         </li>
                                     );
@@ -116,7 +117,7 @@ export default function PigRoastsSection() {
                                     const img = getThumb(item);
                                     return (
                                         <li key={item} className={img ? bbqStyles.hasThumb : ''}>
-                                            {img && <ParallaxImg src={img} alt={item} className={bbqStyles.listThumb} />}
+                                            {img && <img src={img} alt={item} className={bbqStyles.listThumb} loading="lazy" />}
                                             <span>{item}</span>
                                         </li>
                                     );

@@ -49,7 +49,7 @@ export default function Hero() {
                                 </p>
                                 <div className={styles.locationLinks}>
                                     <Link href="/online-orders?store=butcher" className={styles.locationAction}>
-                                        Go to Butcher Shop →
+                                        Go to Butcher Shop
                                     </Link>
                                     <a
                                         href="https://www.google.com/maps/dir/?api=1&destination=300+Happ+Rd,+Northfield,+IL+60093"
@@ -57,7 +57,7 @@ export default function Hero() {
                                         rel="noopener noreferrer"
                                         className={styles.locationMapLink}
                                     >
-                                        Directions ↗
+                                        Directions
                                     </a>
                                 </div>
                             </div>
@@ -73,7 +73,7 @@ export default function Hero() {
                                 </p>
                                 <div className={styles.locationLinks}>
                                     <Link href="/online-orders?store=depot" className={styles.locationActionDepot}>
-                                        Go to The Depot →
+                                        Go to The Depot
                                     </Link>
                                     <a
                                         href="https://www.google.com/maps/dir/?api=1&destination=754+Elm+St,+Winnetka,+IL+60093"
@@ -81,7 +81,7 @@ export default function Hero() {
                                         rel="noopener noreferrer"
                                         className={styles.locationMapLink}
                                     >
-                                        Directions ↗
+                                        Directions
                                     </a>
                                 </div>
                             </div>

@@ -90,18 +90,18 @@
     grid-column: 1 / -1;
 }
 
+.heritageItem {
+    margin: 0;
+}
+
 .heritageImg {
     width: 100%;
     aspect-ratio: 16 / 9;
     height: auto;
     object-fit: cover;
+    object-position: top;
     display: block;
     filter: grayscale(100%) contrast(1.05);
-    transition: filter 0.4s ease;
-}
-
-.heritageItem:hover .heritageImg {
-    filter: grayscale(30%) sepia(20%) contrast(1.1);
 }
 
 .heritageCaption {
@@ -405,7 +405,7 @@
 }
 
 .teamBio {
-    font-size: 15.5px;
+    font-size: 18.5px;
     color: var(--fg-muted);
     line-height: 1.85;
     margin: 0;
