@@ -100,9 +100,10 @@
 .contentInner {
     position: relative;
     z-index: 1;
-    max-width: 640px;
+    width: 100%;
+    max-width: none;
     margin: 0;
-    padding: 62px 0 8vw; /* fixed top gap; was 4vw, which changed with window width */
+    padding: 62px 0 8vw;
 }
 
 .headline {
@@ -417,7 +418,6 @@
 }
 
 .faqSection {
-    border-top: 1px solid var(--border);
     padding-top: 32px;
 }
 

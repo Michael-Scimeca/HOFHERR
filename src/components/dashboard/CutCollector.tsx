@@ -368,15 +368,10 @@ export default function CutCollector({
                 </div>
             )}
 
-            {/* ── Main Stage Grid: 3-Column Widescreen (Left Animal Rail + Center Cut Map + Right Order & Recipe Setup) ── */}
-            <div
-                id={`animal-panel-${selectedAnimalId}`}
-                role="tabpanel"
-                className={`${styles.stageGrid} ${styles.stageGridThreeCol}`}
-            >
-                {/* ── Left Rail: Vertical Animal Selector + Overall Score ── */}
-                <aside className={styles.leftRailCard} aria-label="Animal selector and guild score">
-                    <div className={styles.leftRailScoreBlock}>
+            {/* ── Full-Width Top Animal Selector + Overall Score Bar ── */}
+            <div className={styles.leftRailCard} aria-label="Animal selector and guild score">
+                <div className={styles.leftRailScoreBlock}>
+                    <div className={styles.leftRailScoreHead}>
                         <h2 id="cut-collection-heading" className={styles.leftRailTitle}>
                             {userName}&apos;s Cut Collection
                         </h2>
@@ -384,80 +379,60 @@ export default function CutCollector({
                             <span className={styles.leftRailScoreBig}>{progress.totalCollected}</span>
                             <span className={styles.leftRailScoreSub}>/ {TOTAL_CUTS_COUNT} Cuts ({progress.overallPercent}%)</span>
                         </div>
-                        <div className={styles.progressBarTrack} role="progressbar" aria-valuenow={progress.overallPercent} aria-valuemin={0} aria-valuemax={100} aria-label="Overall cuts progress">
-                            <div
-                                className={styles.progressBarFill}
-                                style={{ '--progress-pct': `${progress.overallPercent}%` } as React.CSSProperties}
-                            />
-                        </div>
                     </div>
-
-                    <div className={styles.leftRailTabsList} role="tablist" aria-label="Select Animal Anatomy">
-                        {ANIMAL_IDS.map((animalId) => {
-                            const animal = CUT_MAP_DATA[animalId];
-                            const animalProg = progress.animals[animalId];
-                            const isActive = animalId === selectedAnimalId;
-                            return (
-                                <button
-                                    key={animalId}
-                                    type="button"
-                                    role="tab"
-                                    aria-selected={isActive}
-                                    className={`${styles.leftRailTabBtn} ${isActive ? styles.tabBtnActive : ''} ${animalProg.isComplete ? styles.tabComplete : ''}`}
-                                    onClick={() => {
-                                        setSelectedAnimalId(animalId);
-                                        setSelectedCutId(null);
-                                        setHoveredCutId(null);
-                                        setQuickOrderCutId(null);
-                                        setFeaturedSteakProduct(null);
-                                        setActiveRecipeCutId(null);
-                                    }}
-                                >
-                                    <div className={styles.tabHeader}>
-                                        <span className={styles.tabName}>{animal.name}</span>
-                                        <span className={styles.tabBadge}>
-                                            {animalProg.collectedCount}/{animalProg.totalCount}
-                                        </span>
-                                    </div>
-                                    <div className={styles.tabMiniTrack}>
-                                        <div
-                                            className={styles.tabMiniFill}
-                                            style={{ '--tab-mini-pct': `${animalProg.percent}%` } as React.CSSProperties}
-                                        />
-                                    </div>
-                                </button>
-                            );
-                        })}
+                    <div className={styles.progressBarTrack} role="progressbar" aria-valuenow={progress.overallPercent} aria-valuemin={0} aria-valuemax={100} aria-label="Overall cuts progress">
+                        <div
+                            className={styles.progressBarFill}
+                            style={{ '--progress-pct': `${progress.overallPercent}%` } as React.CSSProperties}
+                        />
                     </div>
+                </div>
 
-                    <div className={styles.leftRailSimBlock}>
-                        <span className={styles.leftRailSimLabel}>PREVIEW PROGRESS:</span>
-                        <div className={styles.leftRailSimBtns}>
+                <div className={styles.leftRailTabsList} role="tablist" aria-label="Select Animal Anatomy">
+                    {ANIMAL_IDS.map((animalId) => {
+                        const animal = CUT_MAP_DATA[animalId];
+                        const animalProg = progress.animals[animalId];
+                        const isActive = animalId === selectedAnimalId;
+                        return (
                             <button
+                                key={animalId}
                                 type="button"
-                                className={`${styles.simBtnCompact} ${simulationMode === 'none' ? styles.simBtnActive : ''}`}
-                                onClick={() => setSimulationMode('none')}
+                                role="tab"
+                                aria-selected={isActive}
+                                className={`${styles.leftRailTabBtn} ${isActive ? styles.tabBtnActive : ''} ${animalProg.isComplete ? styles.tabComplete : ''}`}
+                                onClick={() => {
+                                    setSelectedAnimalId(animalId);
+                                    setSelectedCutId(null);
+                                    setHoveredCutId(null);
+                                    setQuickOrderCutId(null);
+                                    setFeaturedSteakProduct(null);
+                                    setActiveRecipeCutId(null);
+                                }}
                             >
-                                Real ({orders.length})
+                                <div className={styles.tabHeader}>
+                                    <span className={styles.tabName}>{animal.name}</span>
+                                    <span className={styles.tabBadge}>
+                                        {animalProg.collectedCount}/{animalProg.totalCount}
+                                    </span>
+                                </div>
+                                <div className={styles.tabMiniTrack}>
+                                    <div
+                                        className={styles.tabMiniFill}
+                                        style={{ '--tab-mini-pct': `${animalProg.percent}%` } as React.CSSProperties}
+                                    />
+                                </div>
                             </button>
-                            <button
-                                type="button"
-                                className={`${styles.simBtnCompact} ${simulationMode === 'animal' ? styles.simBtnActive : ''}`}
-                                onClick={() => setSimulationMode(simulationMode === 'animal' ? 'none' : 'animal')}
-                            >
-                                ⚡ {activeAnimal.name}
-                            </button>
-                            <button
-                                type="button"
-                                className={`${styles.simBtnCompact} ${simulationMode === 'grand_slam' ? styles.simBtnActiveGold : ''}`}
-                                onClick={() => setSimulationMode(simulationMode === 'grand_slam' ? 'none' : 'grand_slam')}
-                            >
-                                🏆 All 7
-                            </button>
-                        </div>
-                    </div>
-                </aside>
+                        );
+                    })}
+                </div>
+            </div>
 
+            {/* ── Main Stage Grid: Cut Map + Order Summary ── */}
+            <div
+                id={`animal-panel-${selectedAnimalId}`}
+                role="tabpanel"
+                className={`${styles.stageGrid} ${styles.stageGridThreeCol}`}
+            >
                 {/* ── Center/Left Column: Interactive Vector Silhouette ── */}
                 <div className={styles.chartPanel}>
                     <div className={styles.chartHeader}>
@@ -826,6 +801,8 @@ export default function CutCollector({
                             {quickOrderCutDef && (
                                 <div
                                     ref={popoverRef}
+                                    data-lenis-prevent
+                                    onWheel={(e) => e.stopPropagation()}
                                     className={`${styles.quickOrderPopover} ${
                                         quickOrderCutDef.labelX > 650 ? styles.quickOrderPopoverLeft : ''
                                     }`}
@@ -868,7 +845,11 @@ export default function CutCollector({
                                         </div>
                                     )}
 
-                                    <div className={styles.popoverProductsList}>
+                                    <div
+                                        className={styles.popoverProductsList}
+                                        data-lenis-prevent
+                                        onWheel={(e) => e.stopPropagation()}
+                                    >
                                         {orderedProductsForPopover.map((prodName) => {
                                             const detail = COUNTER_CUT_DETAILS[prodName] || {
                                                 price: '$19.99/lb',
@@ -1011,9 +992,9 @@ export default function CutCollector({
 
                         <div className={styles.statsRow}>
                             <div className={styles.statItem}>
-                                <span className={styles.statLabel}>Times Ordered</span>
+                                <span className={styles.statLabel}>Items Ordered</span>
                                 <span className={styles.statValue}>
-                                    {`${dailyOrderSummary.totalCount}×`}
+                                    {dailyOrderSummary.totalCount}
                                 </span>
                             </div>
                             <div className={styles.statItem}>
@@ -1112,116 +1093,6 @@ export default function CutCollector({
                             )}
                         </div>
                     </div>
-
-                    {/* ── Docked Butcher's Recipe Setup Card (Right Column in 3-Column Layout) ── */}
-                    {activeRecipeCut?.recipe && (
-                        <div className={styles.recipeSetupCard}>
-                            <div className={styles.recipeSetupTopRow}>
-                                <div className={styles.recipeSetupHeadingCol}>
-                                    <span className={styles.recipeSetupEyebrow}>
-                                        📖 BUTCHER&apos;S RECIPE SETUP
-                                    </span>
-                                    <h4 className={styles.recipeSetupCutTitle}>
-                                        {activeAnimal.name} {activeRecipeCut.name} ·{' '}
-                                        <span>{activeRecipeCut.recipe.method}</span>
-                                    </h4>
-                                </div>
-                                {adventurousCutsForAnimal.length > 1 && (
-                                    <div
-                                        className={styles.recipeCutSwitchRow}
-                                        role="tablist"
-                                        aria-label="Select cut recipe"
-                                    >
-                                        {adventurousCutsForAnimal.map((advCut) => {
-                                            const isCutActive = advCut.id === activeRecipeCut.id;
-                                            return (
-                                                <button
-                                                    key={advCut.id}
-                                                    type="button"
-                                                    role="tab"
-                                                    aria-selected={isCutActive}
-                                                    className={`${styles.recipeCutPill} ${
-                                                        isCutActive ? styles.recipeCutPillActive : ''
-                                                    }`}
-                                                    onClick={() => {
-                                                        setActiveRecipeCutId(advCut.id);
-                                                        setSelectedCutId(advCut.id);
-                                                    }}
-                                                >
-                                                    🏅 {advCut.name}
-                                                </button>
-                                            );
-                                        })}
-                                    </div>
-                                )}
-                            </div>
-
-                            <strong className={styles.recipeDishName}>
-                                {activeRecipeCut.recipe.title}
-                            </strong>
-
-                            <div className={styles.recipeSpecsGrid}>
-                                <div className={styles.recipeSpecPill}>
-                                    <span className={styles.recipeSpecLabel}>PREP</span>
-                                    <span className={styles.recipeSpecValue}>
-                                        {activeRecipeCut.recipe.prepTime}
-                                    </span>
-                                </div>
-                                <div className={styles.recipeSpecPill}>
-                                    <span className={styles.recipeSpecLabel}>COOK</span>
-                                    <span className={styles.recipeSpecValue}>
-                                        {activeRecipeCut.recipe.cookTime}
-                                    </span>
-                                </div>
-                                <div className={styles.recipeSpecPill}>
-                                    <span className={styles.recipeSpecLabel}>SETUP</span>
-                                    <span className={styles.recipeSpecValue}>
-                                        {activeRecipeCut.recipe.method}
-                                    </span>
-                                </div>
-                            </div>
-
-                            <ol className={styles.recipeSetupStepsList}>
-                                {activeRecipeCut.recipe.steps.map((stepText, idx) => (
-                                    <li key={stepText} className={styles.recipeSetupStepItem}>
-                                        <span className={styles.recipeStepNum}>{idx + 1}</span>
-                                        <span className={styles.recipeStepBody}>{stepText}</span>
-                                    </li>
-                                ))}
-                            </ol>
-
-                            <div className={styles.recipeSetupTipBanner}>
-                                <span className={styles.recipeSetupTipText}>
-                                    <strong>💡 Butcher&apos;s Shortcut:</strong> {activeRecipeCut.recipe.chefTip}
-                                </span>
-                            </div>
-
-                            <div className={styles.recipeSetupActionsRow}>
-                                {activeRecipeCut.preparedProducts?.[0] && (
-                                    <button
-                                        type="button"
-                                        className={styles.recipeOrderPrepBtn}
-                                        onClick={(e) =>
-                                            addCutProductToCart(activeRecipeCut.preparedProducts![0], e)
-                                        }
-                                    >
-                                        🍲 + Order Prepared ({activeRecipeCut.name})
-                                    </button>
-                                )}
-                                {activeRecipeCut.products[0] && (
-                                    <button
-                                        type="button"
-                                        className={styles.recipeOrderRawBtn}
-                                        onClick={(e) =>
-                                            addCutProductToCart(activeRecipeCut.products[0], e)
-                                        }
-                                    >
-                                        🥩 + Raw {activeRecipeCut.products[0]}
-                                    </button>
-                                )}
-                            </div>
-                        </div>
-                    )}
                 </aside>
             </div>
         </section>

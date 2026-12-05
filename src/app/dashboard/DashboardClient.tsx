@@ -7,10 +7,9 @@ import CutCollector from '@/components/dashboard/CutCollector';
 import { ANIMAL_IDS, CUT_MAP_DATA, type AnimalId } from '@/data/cutMap';
 import {
     calculateCutProgress,
-    evaluateTangibleRewards,
 } from '@/lib/cutCollector';
 import { useCartCount } from '@/context/CartContext';
-import { Toggle } from '@/components/Toggle';
+import RestockAlertsShowcase from './RestockAlertsShowcase';
 
 const ANIMAL_REWARD_META: Record<AnimalId, { emoji: string; short: string }> = {
     beef: { emoji: '🐄', short: 'Beef' },
@@ -149,7 +148,7 @@ const TRACKER_STAGES = [
         stepDetail: 'Ticket printed at counter & queued for trimming.',
         title: 'Order Placed · In Butcher Queue',
         statuses: ['pending', 'paid'],
-        etaText: '~25 mins · 2:28 PM',
+        etaText: 'In Queue',
         defaultStatus: 'paid' as TrackerStatus,
     },
     {
@@ -160,7 +159,7 @@ const TRACKER_STAGES = [
         stepDetail: 'Hand-cut, weighed on scale & wrapped in kraft paper.',
         title: 'On the Block · Hand-Cutting & Wrapping',
         statuses: ['processing'],
-        etaText: '~12 mins · 2:15 PM',
+        etaText: 'Being Cut',
         defaultStatus: 'processing' as TrackerStatus,
     },
     {
@@ -171,7 +170,7 @@ const TRACKER_STAGES = [
         stepDetail: 'Twine-tied parcel waiting in the cold case.',
         title: 'Ready for Pickup · Wrapped at Counter',
         statuses: ['ready_paid', 'ready_pending'],
-        etaText: 'Ready now',
+        etaText: 'Ready Now',
         defaultStatus: 'ready_paid' as TrackerStatus,
     },
     {
@@ -182,7 +181,7 @@ const TRACKER_STAGES = [
         stepDetail: 'Picked up & logged in your Butcher Guide history.',
         title: 'Picked Up · Complete',
         statuses: ['completed'],
-        etaText: 'Complete',
+        etaText: 'Picked Up',
         defaultStatus: 'completed' as TrackerStatus,
     },
 ] as const;
@@ -206,9 +205,30 @@ const TRACKER_STORES: Record<TrackerStoreId, { name: string; address: string; ma
 const TRACKER_SHOP_PHONE = { label: '(847) 441-6328', href: 'tel:+18474416328' };
 
 const FAKE_ACTIVE_ORDER_ITEMS = [
-    { name: 'USDA Prime Dry-Aged Bone-In Ribeye (16 oz)', qty: 2, note: 'Cut 1.75" thick, extra marbled' },
-    { name: 'House-Smoked Applewood Slab Bacon (1.5 lb)', qty: 1, note: 'Thick cut' },
-    { name: 'Fresh Hot Italian Sausage (1 lb)', qty: 2 },
+    {
+        name: 'USDA Prime Dry-Aged Bone-In Ribeye (16 oz)',
+        qty: 2,
+        note: 'Cut 1.75" thick, extra marbled',
+        isWeighed: true,
+        weighedLb: '2.14 lb',
+        price: 84.0,
+    },
+    {
+        name: 'House-Smoked Applewood Slab Bacon (1.5 lb)',
+        qty: 1,
+        note: 'Thick cut',
+        isWeighed: false,
+        weighedLb: null,
+        price: 24.0,
+    },
+    {
+        name: 'Fresh Hot Italian Sausage (1 lb)',
+        qty: 2,
+        note: undefined,
+        isWeighed: false,
+        weighedLb: null,
+        price: 21.98,
+    },
 ];
 
 function getTrackerStageIndex(status: TrackerStatus): number {
@@ -588,13 +608,22 @@ export default function DashboardClient({
     const trackerActiveIndex = getTrackerStageIndex(trackerStatus);
     const trackerActiveStage = trackerActiveIndex >= 0 ? TRACKER_STAGES[trackerActiveIndex] : null;
     const trackerStoreInfo = TRACKER_STORES[trackerStore];
+    const rawPickup = initialOrders[0]?.metadata?.pickup || '';
+    const pickupTimePart = /[·•]/.test(rawPickup)
+        ? rawPickup.split(/[·•]/).pop()?.replace(/\s*window$/i, '').trim()
+        : rawPickup.replace(/\s*window$/i, '').trim();
+    const activePickupWindow = pickupTimePart ? `Today · ${pickupTimePart}` : 'Today · 2:00 PM';
     const trackerEtaLabel =
-        trackerCancelled || trackerActiveStage?.key === 'ready' || trackerActiveStage?.key === 'done'
+        trackerCancelled
             ? 'Status'
-            : 'Estimated ready time';
+            : trackerActiveStage?.key === 'ready' || trackerActiveStage?.key === 'done'
+              ? 'Pickup Status'
+              : 'Scheduled Pickup';
     const trackerEtaValue = trackerCancelled
         ? 'Cancelled'
-        : trackerActiveStage?.etaText || '—';
+        : trackerActiveStage?.key === 'ready' || trackerActiveStage?.key === 'done'
+          ? trackerActiveStage.etaText
+          : activePickupWindow;
 
     const trackerCanSelfCancel = !trackerCancelled && trackerActiveStage?.key === 'placed';
     const trackerCancelConfirmOpen = trackerCanSelfCancel && trackerCancelConfirmFor === trackerStatus;
@@ -611,14 +640,17 @@ export default function DashboardClient({
         setTrackerAutoPlay(true);
     };
 
+    const effectiveOrders = initialOrders;
+    const effectiveRestocks = restockRequests;
+
     // ── Computed stats & Previous Purchases catalog ──
-    const totalCutsOrdered = initialOrders.reduce(
+    const totalCutsOrdered = effectiveOrders.reduce(
         (acc, o) => acc + (o.items || []).reduce((sum, i) => sum + (i.qty || i.quantity || 1), 0),
         0
     );
 
     const storeCounts = { butcher: 0, depot: 0 };
-    initialOrders.forEach(o => {
+    effectiveOrders.forEach(o => {
         if (o.metadata?.store_id === 'depot') storeCounts.depot++;
         else storeCounts.butcher++;
     });
@@ -626,7 +658,7 @@ export default function DashboardClient({
 
     const previousPurchases = useMemo<PreviousPurchaseItem[]>(() => {
         const map = new Map<string, PreviousPurchaseItem>();
-        for (const order of initialOrders) {
+        for (const order of effectiveOrders) {
             const storeId: 'butcher' | 'depot' =
                 order.metadata?.store_id === 'depot' ? 'depot' : 'butcher';
             for (const item of order.items || []) {
@@ -652,17 +684,17 @@ export default function DashboardClient({
             }
         }
         return Array.from(map.values()).sort((a, b) => b.totalQty - a.totalQty);
-    }, [initialOrders]);
+    }, [effectiveOrders]);
 
     const signatureCut = previousPurchases[0] || null;
-    const lastOrder = initialOrders[0] || null;
+    const lastOrder = effectiveOrders[0] || null;
 
     const filteredOrders = useMemo(
         () =>
             storeFilter === 'all'
-                ? initialOrders
-                : initialOrders.filter(o => o.metadata?.store_id === storeFilter),
-        [initialOrders, storeFilter]
+                ? effectiveOrders
+                : effectiveOrders.filter(o => o.metadata?.store_id === storeFilter),
+        [effectiveOrders, storeFilter]
     );
 
     // ── Handlers ──
@@ -810,7 +842,7 @@ export default function DashboardClient({
     };
 
     const effectiveOrdersForRewards = useMemo(() => {
-        const merged = [...initialOrders];
+        const merged = [...effectiveOrders];
         if (liveCartItems.length > 0) {
             merged.push({
                 _id: 'live-cart-reward-preview',
@@ -821,16 +853,11 @@ export default function DashboardClient({
             });
         }
         return merged;
-    }, [initialOrders, liveCartItems]);
+    }, [effectiveOrders, liveCartItems]);
 
     const cutProgress = useMemo(
         () => calculateCutProgress(effectiveOrdersForRewards),
         [effectiveOrdersForRewards]
-    );
-
-    const tangibleRewards = useMemo(
-        () => evaluateTangibleRewards(cutProgress),
-        [cutProgress]
     );
 
     const completedAnimalsCount = useMemo(
@@ -969,25 +996,6 @@ export default function DashboardClient({
                                         </svg>
                                     </button>
                                 </div>
-
-                                {/* Bottom Order Count & Rank Crest on Avatar */}
-                                <div
-                                    className={styles.dashAvatarOrderCrest}
-                                    title={`${totalRewardOrders} completed orders · ${activeOrderTier.title} Rank (${activeOrderTier.perk})`}
-                                >
-                                    <span className={styles.dashOrderCrestIcon} aria-hidden="true">
-                                        {activeOrderTier.badge}
-                                    </span>
-                                    <span className={styles.dashOrderCrestCount}>
-                                        {totalRewardOrders} {totalRewardOrders === 1 ? 'Order' : 'Orders'}
-                                    </span>
-                                    <span className={styles.dashOrderCrestDivider} aria-hidden="true">
-                                        •
-                                    </span>
-                                    <span className={styles.dashOrderCrestRank}>
-                                        {activeOrderTier.title}
-                                    </span>
-                                </div>
                             </div>
 
                             {isAvatarPickerOpen && (
@@ -1025,185 +1033,52 @@ export default function DashboardClient({
 
                             <h1 className={styles.dashProfileName}>{displayName}</h1>
 
+                            <div className={styles.dashTextActionRow}>
+                                {!isEditing && (
+                                    <>
+                                        <button
+                                            type="button"
+                                            onClick={() => setIsEditing(true)}
+                                            className={styles.dashTextActionBtn}
+                                        >
+                                            Edit
+                                        </button>
+                                        <span className={styles.dashTextActionSep} aria-hidden="true">·</span>
+                                    </>
+                                )}
+                                {isAdmin && (
+                                    <>
+                                        <button
+                                            type="button"
+                                            onClick={() => navigateTo('/admin-dashboard/admin')}
+                                            className={styles.dashTextActionBtn}
+                                        >
+                                            Admin Console
+                                        </button>
+                                        <span className={styles.dashTextActionSep} aria-hidden="true">·</span>
+                                    </>
+                                )}
+                                <button
+                                    type="button"
+                                    onClick={handleLogout}
+                                    className={`${styles.dashTextActionBtn} ${styles.dashTextActionBtnDanger}`}
+                                >
+                                    Sign Out
+                                </button>
+                            </div>
+
                             <div className={styles.dashHandleRow}>
                                 <span className={styles.dashHandleBadge}>@{displayUsername}</span>
-                                <span className={styles.dashGuildBadge}>
-                                    {activeOrderTier.badge} {activeOrderTier.title}
-                                </span>
+                                {displayPhone && (
+                                    <span className={styles.dashHandleBadge}>{formatPhone(displayPhone)}</span>
+                                )}
                                 {isAdmin && <span className={styles.dashAdminBadge}>👑 Master Admin</span>}
                             </div>
 
-                            {/* ── Profile Reward System: Order Milestones & 7-Animal Completion ── */}
-                            <div className={styles.dashRewardPanel} aria-label="Butcher Guild Reward Progress">
-                                {/* Order Count Milestone Track */}
-                                <div className={styles.dashOrderRewardSection}>
-                                    <div className={styles.dashRewardHeaderRow}>
-                                        <span className={styles.dashRewardSectionLabel}>
-                                            {activeOrderTier.badge} Order Rewards ({totalRewardOrders}{' '}
-                                            {totalRewardOrders === 1 ? 'Order' : 'Orders'})
-                                        </span>
-                                        <span className={styles.dashRewardNextText}>
-                                            {activeOrderTier.nextAt
-                                                ? `${activeOrderTier.nextAt - totalRewardOrders} more to unlock next rank`
-                                                : 'Max Guild Rank Unlocked ★'}
-                                        </span>
-                                    </div>
-                                    <div
-                                        className={styles.dashOrderProgressTrack}
-                                        role="progressbar"
-                                        aria-valuenow={orderMilestoneProgressPct}
-                                        aria-valuemin={0}
-                                        aria-valuemax={100}
-                                        aria-label="Order tier milestone progress"
-                                    >
-                                        <div
-                                            className={styles.dashOrderProgressFill}
-                                            style={
-                                                {
-                                                    '--reward-pct': `${orderMilestoneProgressPct}%`,
-                                                } as React.CSSProperties
-                                            }
-                                        />
-                                    </div>
-                                    <div className={styles.dashOrderMilestonesRow}>
-                                        {ORDER_REWARD_MILESTONES.map(milestone => {
-                                            const unlocked = totalRewardOrders >= milestone;
-                                            return (
-                                                <span
-                                                    key={milestone}
-                                                    className={`${styles.dashMilestonePill} ${
-                                                        unlocked ? styles.dashMilestonePillUnlocked : ''
-                                                    }`}
-                                                >
-                                                    {unlocked ? '✓' : '○'} {milestone}{' '}
-                                                    {milestone === 1 ? 'Order' : 'Orders'}
-                                                </span>
-                                            );
-                                        })}
-                                    </div>
-                                    <p className={styles.dashRewardPerkNote}>{activeOrderTier.perk}</p>
-                                </div>
-
-                                {/* 7-Animal Parts Mastery Strip */}
-                                <div className={styles.dashAnimalMasterySection}>
-                                    <div className={styles.dashRewardHeaderRow}>
-                                        <span className={styles.dashRewardSectionLabel}>
-                                            🏆 7-Animal Mastery ({completedAnimalsCount}/{ANIMAL_IDS.length} Animals)
-                                        </span>
-                                        <span className={styles.dashRewardNextText}>
-                                            {cutProgress.totalCollected}/{cutProgress.totalPossible} Total Parts
-                                        </span>
-                                    </div>
-                                    <div className={styles.dashAnimalMasteryGrid}>
-                                        {ANIMAL_IDS.map(animalId => {
-                                            const prog = cutProgress.animals[animalId];
-                                            const meta = ANIMAL_REWARD_META[animalId];
-                                            return (
-                                                <button
-                                                    key={animalId}
-                                                    type="button"
-                                                    onClick={() => handleSelectAnimalFromProfile(animalId)}
-                                                    className={`${styles.dashAnimalMiniCard} ${
-                                                        prog.isComplete
-                                                            ? styles.dashAnimalMiniCardComplete
-                                                            : prog.collectedCount > 0
-                                                              ? styles.dashAnimalMiniCardPartial
-                                                              : ''
-                                                    }`}
-                                                    title={`View ${meta.short} chart (${prog.collectedCount}/${prog.totalCount} parts collected)`}
-                                                >
-                                                    <div className={styles.dashAnimalMiniTop}>
-                                                        <span className={styles.dashAnimalMiniEmoji} aria-hidden="true">
-                                                            {meta.emoji}
-                                                        </span>
-                                                        {prog.isComplete && (
-                                                            <span className={styles.dashAnimalMiniCheck} aria-hidden="true">
-                                                                ★
-                                                            </span>
-                                                        )}
-                                                    </div>
-                                                    <span className={styles.dashAnimalMiniName}>{meta.short}</span>
-                                                    <span className={styles.dashAnimalMiniParts}>
-                                                        {prog.collectedCount}/{prog.totalCount}
-                                                    </span>
-                                                     <div className={styles.dashAnimalMiniBarTrack} aria-hidden="true">
-                                                        <div
-                                                            className={styles.dashAnimalMiniBarFill}
-                                                            style={
-                                                                {
-                                                                    '--animal-pct': `${prog.percent}%`,
-                                                                } as React.CSSProperties
-                                                            }
-                                                        />
-                                                    </div>
-                                                </button>
-                                            );
-                                        })}
-                                    </div>
-                                </div>
-
-                                {/* Real Completion Payoffs Locker on Profile Card */}
-                                <div className={styles.dashTangibleLockerSection}>
-                                    <div className={styles.dashRewardHeaderRow}>
-                                        <span className={styles.dashRewardSectionLabel}>
-                                            🎁 Real Completion Payoffs
-                                        </span>
-                                        <span className={styles.dashRewardNextText}>
-                                            {tangibleRewards.filter(r => r.unlocked).length}/4 Earned
-                                        </span>
-                                    </div>
-                                    <div className={styles.dashTangibleMiniList}>
-                                        {tangibleRewards.map(reward => (
-                                            <div
-                                                key={reward.id}
-                                                className={`${styles.dashTangibleMiniRow} ${
-                                                    reward.unlocked
-                                                        ? styles.dashTangibleMiniRowUnlocked
-                                                        : styles.dashTangibleMiniRowLocked
-                                                }`}
-                                            >
-                                                <span className={styles.dashTangibleMiniIcon} aria-hidden="true">
-                                                    {reward.icon}
-                                                </span>
-                                                <div className={styles.dashTangibleMiniBody}>
-                                                    <div className={styles.dashTangibleMiniTop}>
-                                                        <span className={styles.dashTangibleMiniTitle}>
-                                                            {reward.title}
-                                                        </span>
-                                                        <span
-                                                            className={
-                                                                reward.unlocked
-                                                                    ? styles.dashTangibleBadgeEarned
-                                                                    : styles.dashTangibleBadgeLocked
-                                                            }
-                                                        >
-                                                            {reward.unlocked ? `✓ ${reward.claimCode}` : `${reward.progressPct}%`}
-                                                        </span>
-                                                    </div>
-                                                    <span className={styles.dashTangibleMiniSub}>
-                                                        {reward.remainingText}
-                                                    </span>
-                                                </div>
-                                            </div>
-                                        ))}
-                                    </div>
-                                </div>
-                                {/* Member Contact & Delivery Details (Merged inside Unified Profile Card) */}
-                                <div className={styles.dashContactDetailsSection}>
-                                    <div className={styles.dashRewardHeaderRow}>
-                                        <span className={styles.dashRewardSectionLabel}>
-                                            📋 Contact &amp; Delivery Details
-                                        </span>
-                                        <a
-                                            href={`/dashboard/${displayUsername}`}
-                                            className={styles.publicProfileLink}
-                                            title="Open your guild dashboard profile"
-                                        >
-                                            Guild Dashboard ↗
-                                        </a>
-                                    </div>
-
-                                    {isEditing ? (
+                            {/* Edit Profile Form (shown only when editing) */}
+                            {isEditing && (
+                                <div className={styles.dashRewardPanel}>
+                                    <div className={styles.dashContactDetailsSection}>
                                         <div className={styles.dashMergedDetailsStack}>
                                             <div className={styles.infoItem}>
                                                 <label htmlFor="dash-edit-name" className={styles.infoLabel}>
@@ -1237,38 +1112,6 @@ export default function DashboardClient({
                                                 </span>
                                             </div>
                                             <div className={styles.infoItem}>
-                                                <label htmlFor="dash-edit-favcut" className={styles.infoLabel}>
-                                                    Favorite Butcher Cut
-                                                </label>
-                                                <input
-                                                    id="dash-edit-favcut"
-                                                    className={styles.editInput}
-                                                    value={editFavoriteCut}
-                                                    onChange={e => setEditFavoriteCut(e.target.value)}
-                                                    placeholder="e.g. USDA Prime Dry-Aged Ribeye"
-                                                />
-                                            </div>
-                                            <div className={styles.infoItem}>
-                                                <label htmlFor="dash-edit-bio" className={styles.infoLabel}>
-                                                    Butcher Bio / Cooking Style
-                                                </label>
-                                                <textarea
-                                                    id="dash-edit-bio"
-                                                    className={styles.editTextarea}
-                                                    value={editBio}
-                                                    onChange={e => setEditBio(e.target.value)}
-                                                    placeholder="Share your favorite cuts or smoking style..."
-                                                    rows={2}
-                                                    maxLength={250}
-                                                />
-                                            </div>
-                                            <div className={styles.infoItem}>
-                                                <p className={styles.infoLabel}>Email Address</p>
-                                                <p className={`${styles.infoValue} ${styles.mutedEmailValue}`}>
-                                                    {email}
-                                                </p>
-                                            </div>
-                                            <div className={styles.infoItem}>
                                                 <label htmlFor="dash-edit-phone" className={styles.infoLabel}>
                                                     Primary Phone
                                                 </label>
@@ -1280,273 +1123,33 @@ export default function DashboardClient({
                                                     placeholder="555-555-5555"
                                                 />
                                             </div>
-                                            <div className={styles.infoItem}>
-                                                <label htmlFor="dash-edit-address" className={styles.infoLabel}>
-                                                    Saved Address
-                                                </label>
-                                                <input
-                                                    id="dash-edit-address"
-                                                    className={styles.editInput}
-                                                    value={editAddress}
-                                                    onChange={e => setEditAddress(e.target.value)}
-                                                    placeholder="123 Main St, City"
-                                                />
-                                            </div>
-                                            <div className={styles.infoItem}>
-                                                <label htmlFor="dash-edit-birthday" className={styles.infoLabel}>
-                                                    Birthday
-                                                </label>
-                                                <input
-                                                    id="dash-edit-birthday"
-                                                    type="date"
-                                                    className={styles.editInput}
-                                                    value={editBirthday}
-                                                    onChange={e => setEditBirthday(e.target.value)}
-                                                />
-                                            </div>
-                                            <div className={styles.infoItem}>
-                                                <label htmlFor="dash-edit-pickup" className={styles.infoLabel}>
-                                                    Preferred Pickup Time
-                                                </label>
-                                                <select
-                                                    id="dash-edit-pickup"
-                                                    className={styles.editInput}
-                                                    value={editPickupTime}
-                                                    onChange={e => setEditPickupTime(e.target.value)}
-                                                >
-                                                    <option value="">No preference</option>
-                                                    <option value="10:00 AM">10:00 AM</option>
-                                                    <option value="11:00 AM">11:00 AM</option>
-                                                    <option value="12:00 PM">12:00 PM (Noon)</option>
-                                                    <option value="1:00 PM">1:00 PM</option>
-                                                    <option value="2:00 PM">2:00 PM</option>
-                                                    <option value="3:00 PM">3:00 PM</option>
-                                                    <option value="4:00 PM">4:00 PM</option>
-                                                    <option value="5:00 PM">5:00 PM</option>
-                                                </select>
-                                            </div>
-                                            <div className={`${styles.infoItem} ${styles.newsletterRow}`}>
-                                                <span id="dash-edit-newsletter-label" className={`${styles.infoLabel} ${styles.noMarginTitle}`}>
-                                                    Weekly Specials Emails
-                                                </span>
-                                                <Toggle
-                                                    checked={editNewsletter}
-                                                    onChange={setEditNewsletter}
-                                                    aria-labelledby="dash-edit-newsletter-label"
-                                                    size="md"
-                                                />
-                                            </div>
                                         </div>
-                                    ) : (
-                                        <div className={styles.dashMergedDetailsStack}>
-                                            {displayFavoriteCut && (
-                                                <div className={styles.infoItem}>
-                                                    <p className={styles.infoLabel}>Favorite Butcher Cut</p>
-                                                    <p className={styles.infoValue}>🥩 {displayFavoriteCut}</p>
-                                                </div>
-                                            )}
-                                            {displayBio && (
-                                                <div className={styles.infoItem}>
-                                                    <p className={styles.infoLabel}>Butcher Bio</p>
-                                                    <p className={styles.infoValue}>{displayBio}</p>
-                                                </div>
-                                            )}
-                                            <div className={styles.infoItem}>
-                                                <p className={styles.infoLabel}>Email Address</p>
-                                                <p className={styles.infoValue}>{email}</p>
-                                            </div>
-                                            <div className={styles.infoItem}>
-                                                <p className={styles.infoLabel}>Primary Phone</p>
-                                                <p className={styles.infoValue}>
-                                                    {displayPhone ? formatPhone(displayPhone) : 'Not provided'}
-                                                </p>
-                                            </div>
-                                            <div className={styles.infoItem}>
-                                                <p className={styles.infoLabel}>Saved Address</p>
-                                                <p className={styles.infoValue}>
-                                                    {displayAddress || 'No address saved'}
-                                                </p>
-                                            </div>
-                                            {displayBirthday && (
-                                                <div className={styles.infoItem}>
-                                                    <p className={styles.infoLabel}>Birthday</p>
-                                                    <p className={styles.infoValue}>{displayBirthday} 🎂</p>
-                                                </div>
-                                            )}
-                                            {displayPickupTime && (
-                                                <div className={styles.infoItem}>
-                                                    <p className={styles.infoLabel}>Preferred Pickup</p>
-                                                    <p className={styles.infoValue}>⏱ {displayPickupTime}</p>
-                                                </div>
-                                            )}
-                                            <div className={styles.infoItem}>
-                                                <div className={styles.newsletterLabelWithInfo}>
-                                                    <p className={`${styles.infoLabel} ${styles.noMarginTitle}`}>
-                                                        Weekly Specials
-                                                    </p>
-                                                    <span className={styles.infoTooltipWrap}>
-                                                        <button
-                                                            type="button"
-                                                            className={styles.infoIconBtn}
-                                                            aria-label="What does subscribing to Weekly Specials mean?"
-                                                        >
-                                                            i
-                                                        </button>
-                                                        <span role="tooltip" className={styles.infoTooltipPopup}>
-                                                            <strong>What you get:</strong> Weekly butcher&apos;s
-                                                            cut drops, dry-aged steak releases, weekend BBQ
-                                                            smokehouse specials, and early holiday roast
-                                                            reservations. No spam — unsubscribe anytime.
-                                                        </span>
-                                                    </span>
-                                                </div>
-                                                <div className={styles.newsletterStatusRow}>
-                                                    <span className={styles.infoValue}>
-                                                        {displayNewsletter ? '✅ Subscribed' : '○ Not subscribed'}
-                                                    </span>
-                                                    <button
-                                                        type="button"
-                                                        onClick={handleToggleNewsletterDirect}
-                                                        className={
-                                                            displayNewsletter
-                                                                ? styles.unsubscribeInlineBtn
-                                                                : styles.subscribeInlineBtn
-                                                        }
-                                                    >
-                                                        {displayNewsletter ? 'Unsubscribe' : 'Subscribe'}
-                                                    </button>
-                                                </div>
-                                            </div>
-
-                                            {initialOrders.length > 0 && (
-                                                <div className={styles.statsBarGrid}>
-                                                    {[
-                                                        {
-                                                            label: 'Total Orders',
-                                                            value: String(initialOrders.length),
-                                                            icon: '📦',
-                                                        },
-                                                        {
-                                                            label: 'Cuts Ordered',
-                                                            value: String(totalCutsOrdered),
-                                                            icon: '🔪',
-                                                        },
-                                                        {
-                                                            label: 'Fave Store',
-                                                            value:
-                                                                favoriteStore === 'depot'
-                                                                    ? 'The Depot'
-                                                                    : 'Butcher Shop',
-                                                            icon: favoriteStore === 'depot' ? '🏪' : '🥩',
-                                                        },
-                                                        {
-                                                            label: 'Preferred Pickup',
-                                                            value: displayPickupTime || 'In-Store',
-                                                            icon: '⏱',
-                                                        },
-                                                    ].map(stat => (
-                                                        <div
-                                                            key={stat.label}
-                                                            className={`${styles.statCard} ${styles.statBarItem}`}
-                                                        >
-                                                            <div className={styles.statBarIcon}>{stat.icon}</div>
-                                                            <div className={styles.statBarValue}>{stat.value}</div>
-                                                            <div className={styles.statBarLabel}>{stat.label}</div>
-                                                        </div>
-                                                    ))}
-                                                </div>
-                                            )}
-                                        </div>
-                                    )}
+                                    </div>
                                 </div>
-                            </div>
+                            )}
 
-                            <div className={styles.dashActionRow}>
-                                <button
-                                    type="button"
-                                    onClick={() => {
-                                        const url = `${window.location.origin}/dashboard/${displayUsername}`;
-                                        navigator.clipboard.writeText(url);
-                                        setCopiedProfileLink(true);
-                                        setTimeout(() => setCopiedProfileLink(false), 2500);
-                                    }}
-                                    className={styles.dashShareBtn}
-                                >
-                                    {copiedProfileLink ? '✓ Link Copied!' : 'Share Profile'}
-                                </button>
-
-                                {!isEditing ? (
+                            {isEditing && (
+                                <div className={styles.dashActionRow}>
                                     <button
                                         type="button"
-                                        onClick={() => setIsEditing(true)}
-                                        className={styles.dashEditBtn}
+                                        onClick={handleCancelEdit}
+                                        className={styles.dashCancelBtn}
                                     >
-                                        Edit Profile
+                                        Cancel
                                     </button>
-                                ) : (
-                                    <>
-                                        <button
-                                            type="button"
-                                            onClick={handleCancelEdit}
-                                            className={styles.dashCancelBtn}
-                                        >
-                                            Cancel
-                                        </button>
-                                        <button
-                                            type="button"
-                                            onClick={handleSaveProfile}
-                                            className={styles.dashSaveBtn}
-                                            disabled={isSaving}
-                                        >
-                                            {isSaving ? 'Saving…' : 'Save Changes'}
-                                        </button>
-                                    </>
-                                )}
-
-                                {isAdmin && (
                                     <button
                                         type="button"
-                                        onClick={() => navigateTo('/admin-dashboard/admin')}
-                                        className={styles.dashAdminLinkBtn}
+                                        onClick={handleSaveProfile}
+                                        className={styles.dashSaveBtn}
+                                        disabled={isSaving}
                                     >
-                                        ⚡ Admin Console
+                                        {isSaving ? 'Saving…' : 'Save Changes'}
                                     </button>
-                                )}
-
-                                <button type="button" onClick={handleLogout} className={styles.dashLogoutBtn}>
-                                    Sign Out
-                                </button>
-                            </div>
+                                </div>
+                            )}
 
                             {saveMessage && <p className={styles.statTrend}>{saveMessage}</p>}
                         </div>
-
-                        {/* ── Your Signature Cut ── */}
-                        {signatureCut && (
-                            <div className={`${styles.statCard} ${styles.signatureCutCard}`}>
-                                <span className={styles.statLabel}>Your Signature Cut</span>
-                                <div className={styles.signatureCutName}>{signatureCut.name}</div>
-                                <p className={styles.signatureCutSub}>
-                                    Ordered {signatureCut.totalQty}× across all visits
-                                </p>
-                                <button
-                                    type="button"
-                                    onClick={() =>
-                                        handleBuySingleItemAgain(
-                                            {
-                                                name: signatureCut.name,
-                                                price: signatureCut.priceCents,
-                                                desc: signatureCut.desc,
-                                            },
-                                            signatureCut.storeId
-                                        )
-                                    }
-                                    className={`${styles.primaryActionBtn} ${styles.fullWidthActionBtn}`}
-                                >
-                                    🛒 Buy Signature Cut Again
-                                </button>
-                            </div>
-                        )}
 
                         {/* ── Gift Card ── */}
                         <div className={`${styles.giftCardCard} ${styles.giftCardTopOffset}`}>
@@ -1577,149 +1180,60 @@ export default function DashboardClient({
 
                     {/* ── Right Column ── */}
                     <div className={styles.mainColumn}>
-                        {/* ── Restock Notifications & Watchlist ── */}
-                        {restockRequests.length > 0 && (
-                            <section
-                                className={styles.restockNotificationsSection}
-                                aria-labelledby="restock-notifications-heading"
-                            >
-                                <div className={styles.restockSectionHeader}>
-                                    <div>
-                                        <h2
-                                            id="restock-notifications-heading"
-                                            className={`${styles.sectionTitle} ${styles.noMarginTitle}`}
-                                        >
-                                            🔔 Restock Alerts &amp; Requested Cuts ({restockRequests.length})
-                                        </h2>
-                                        <p className={styles.restockSectionSub}>
-                                            When a cut you requested is restocked, we email{' '}
-                                            <strong>{email}</strong> and post an instant alert here on your profile.
-                                        </p>
-                                    </div>
-                                    {restockRequests.some(r => r.status === 'notified') && (
-                                        <span className={styles.restockFilledPillCount}>
-                                            {restockRequests.filter(r => r.status === 'notified').length} Back in Stock!
-                                        </span>
-                                    )}
+                        {effectiveOrders.length === 0 ? (
+                            <section className={styles.freshEmptyCard} aria-labelledby="fresh-welcome-heading">
+                                <h2 id="fresh-welcome-heading" className={styles.freshEmptyTitle}>
+                                    Welcome to the Counter, {displayName.split(' ')[0]}
+                                </h2>
+                                <p className={styles.freshEmptySub}>
+                                    You haven&apos;t placed your first order yet. Start with hand-cut USDA Prime steaks
+                                    from The Butcher Shop in Northfield or hot Italian beef and smoked meats from The
+                                    Depot in Winnetka — your live order tracker, restock alerts, and butcher cut map
+                                    will come alive as soon as you order.
+                                </p>
+                                <div className={styles.freshEmptyActions}>
+                                    <button
+                                        type="button"
+                                        onClick={() => navigateTo('/online-orders?store=butcher')}
+                                        className={styles.freshBtnButcher}
+                                    >
+                                        Shop The Butcher Shop
+                                    </button>
+                                    <button
+                                        type="button"
+                                        onClick={() => navigateTo('/online-orders?store=depot')}
+                                        className={styles.freshBtnDepot}
+                                    >
+                                        Shop The Depot
+                                    </button>
                                 </div>
-
-                                {restockNoticeBanner && (
-                                    <div className={styles.restockToastAlert} role="status">
-                                        {restockNoticeBanner}
+                                <div className={styles.freshEmptySteps}>
+                                    <div className={styles.freshStepItem}>
+                                        <span className={styles.freshStepNum}>01 · Hand-Cut</span>
+                                        <span className={styles.freshStepTitle}>Weighed on Our Scale</span>
+                                        <span className={styles.freshStepDesc}>
+                                            Custom cuts are trimmed to your exact thickness and weighed before pickup.
+                                        </span>
                                     </div>
-                                )}
-
-                                <div className={styles.restockCardsStack}>
-                                    {restockRequests.map(reqItem => {
-                                        const isFilled = reqItem.status === 'notified';
-                                        const storeLabel =
-                                            reqItem.store === 'depot'
-                                                ? 'The Depot (Winnetka)'
-                                                : 'The Butcher Shop (Northfield)';
-                                        return (
-                                            <div
-                                                key={`${reqItem._id}-${reqItem.item}`}
-                                                className={`${styles.restockAlertCard} ${
-                                                    isFilled
-                                                        ? styles.restockAlertCardFilled
-                                                        : styles.restockAlertCardPending
-                                                }`}
-                                            >
-                                                <div className={styles.restockAlertMain}>
-                                                    <div className={styles.restockAlertBadgeRow}>
-                                                        <span
-                                                            className={
-                                                                isFilled
-                                                                    ? styles.restockBadgeFilled
-                                                                    : styles.restockBadgePending
-                                                            }
-                                                        >
-                                                            {isFilled
-                                                                ? '✓ Filled · Back in Stock!'
-                                                                : '⏳ Waiting on Butcher Restock'}
-                                                        </span>
-                                                        <span className={styles.restockStoreTag}>
-                                                            {reqItem.store === 'depot'
-                                                                ? '🏪 The Depot'
-                                                                : '🥩 Butcher Shop'}
-                                                        </span>
-                                                        {isFilled && (
-                                                            <span className={styles.restockEmailSentTag}>
-                                                                ✉ Email Sent to {email}
-                                                            </span>
-                                                        )}
-                                                    </div>
-
-                                                    <h3 className={styles.restockItemHeading}>
-                                                        {reqItem.qty}× {reqItem.item}
-                                                    </h3>
-
-                                                    <p className={styles.restockItemMeta}>
-                                                        {isFilled ? (
-                                                            <>
-                                                                Your requested cut has been filled at{' '}
-                                                                <strong>{storeLabel}</strong> and is ready to order now!
-                                                            </>
-                                                        ) : (
-                                                            <>
-                                                                Requested for <strong>{storeLabel}</strong> • We will
-                                                                email <strong>{email}</strong> and notify your profile as
-                                                                soon as it&apos;s back on the block.
-                                                            </>
-                                                        )}
-                                                    </p>
-                                                </div>
-
-                                                <div className={styles.restockAlertActions}>
-                                                    {isFilled ? (
-                                                        <>
-                                                            <button
-                                                                type="button"
-                                                                onClick={() => {
-                                                                    handleBuySingleItemAgain(
-                                                                        {
-                                                                            name: reqItem.item,
-                                                                            price: reqItem.price || 1299,
-                                                                        },
-                                                                        reqItem.store === 'depot'
-                                                                            ? 'depot'
-                                                                            : 'butcher'
-                                                                    );
-                                                                }}
-                                                                className={styles.restockOrderNowBtn}
-                                                            >
-                                                                🛒 Add to Order
-                                                            </button>
-                                                            <button
-                                                                type="button"
-                                                                onClick={() =>
-                                                                    handleDismissRestockRequest(reqItem)
-                                                                }
-                                                                className={styles.restockDismissBtn}
-                                                            >
-                                                                Dismiss
-                                                            </button>
-                                                        </>
-                                                    ) : (
-                                                        <button
-                                                            type="button"
-                                                            onClick={() =>
-                                                                handleDismissRestockRequest(reqItem)
-                                                            }
-                                                            className={styles.restockDismissBtn}
-                                                        >
-                                                            Cancel Request
-                                                        </button>
-                                                    )}
-                                                </div>
-                                            </div>
-                                        );
-                                    })}
+                                    <div className={styles.freshStepItem}>
+                                        <span className={styles.freshStepNum}>02 · Live Updates</span>
+                                        <span className={styles.freshStepTitle}>Block-to-Counter Tracker</span>
+                                        <span className={styles.freshStepDesc}>
+                                            Follow your ticket from Placed to Cutting to Ready right here.
+                                        </span>
+                                    </div>
+                                    <div className={styles.freshStepItem}>
+                                        <span className={styles.freshStepNum}>03 · Cut Collector</span>
+                                        <span className={styles.freshStepTitle}>Unlock All 7 Animals</span>
+                                        <span className={styles.freshStepDesc}>
+                                            Every cut you order lights up your interactive butcher chart below.
+                                        </span>
+                                    </div>
                                 </div>
                             </section>
-                        )}
-
-                        {/* ── Active Order Tracker (Test Mode) ── */}
+                        ) : (
+                        <>
+                        {/* ── Active Order Tracker ── */}
                         <section
                             className={`${styles.liveTrackerCard} ${
                                 trackerCancelled ? styles.liveTrackerCancelled : ''
@@ -1861,41 +1375,188 @@ export default function DashboardClient({
                                 })}
                             </div>
 
-                            <div className={styles.liveTrackerDetails}>
-                                <div>
-                                    <div className={styles.liveTrackerKicker}>Pickup Location</div>
-                                    <div className={styles.liveTrackerDetailMain}>
-                                        {trackerStoreInfo.name}
-                                    </div>
-                                    <a
-                                        className={styles.liveTrackerDetailLink}
-                                        href={trackerStoreInfo.mapsUrl}
-                                        target="_blank"
-                                        rel="noopener noreferrer"
-                                    >
-                                        {trackerStoreInfo.address}
-                                    </a>
-                                </div>
-                                <div>
-                                    <div className={styles.liveTrackerKicker}>Order Items</div>
-                                    <ul className={styles.liveTrackerItemsList}>
-                                        {FAKE_ACTIVE_ORDER_ITEMS.map(item => (
-                                            <li key={item.name}>
-                                                <span className={styles.liveTrackerItemQty}>
-                                                    {item.qty}×
-                                                </span>{' '}
-                                                {item.name}
-                                                {item.note && (
-                                                    <span className={styles.liveTrackerItemNote}>
-                                                        {' '}
-                                                        — {item.note}
+                            {(() => {
+                                const isFinalWeighed =
+                                    trackerStatus === 'ready_paid' ||
+                                    trackerStatus === 'ready_pending' ||
+                                    trackerStatus === 'completed';
+                                const subtotal = FAKE_ACTIVE_ORDER_ITEMS.reduce((sum, i) => sum + i.price, 0);
+                                const tax = Number((subtotal * 0.0225).toFixed(2));
+                                const total = Number((subtotal + tax).toFixed(2));
+                                const credit = 50.0;
+                                const balance = Math.max(0, Number((total - credit).toFixed(2)));
+                                const approxPrefix = isFinalWeighed ? '' : '≈ ';
+
+                                return (
+                                    <div className={styles.trackerBreakdownGrid}>
+                                        {/* Left Card: Structured Items Table + Butcher Note */}
+                                        <div className={styles.trackerPanelCard}>
+                                            <div className={styles.trackerPanelHead}>
+                                                <span>
+                                                    <strong>Order #HM-4892</strong>{' '}
+                                                    <span className={styles.trackerPanelStore}>
+                                                        · {trackerStoreInfo.name}
                                                     </span>
-                                                )}
-                                            </li>
-                                        ))}
-                                    </ul>
-                                </div>
-                            </div>
+                                                </span>
+                                                <span
+                                                    className={`${styles.trackerStatusTag} ${
+                                                        isFinalWeighed
+                                                            ? styles.trackerStatusTagFinal
+                                                            : styles.trackerStatusTagProgress
+                                                    }`}
+                                                >
+                                                    {isFinalWeighed ? 'Weighed · Final' : 'In Process · Not Final'}
+                                                </span>
+                                            </div>
+
+                                            <div className={styles.trackerTableWrap}>
+                                                <table className={styles.trackerItemsTable}>
+                                                    <thead>
+                                                        <tr>
+                                                            <th>Item</th>
+                                                            <th>Ordered</th>
+                                                            <th>Actual Weight (LB)</th>
+                                                            <th>Price</th>
+                                                        </tr>
+                                                    </thead>
+                                                    <tbody>
+                                                        {FAKE_ACTIVE_ORDER_ITEMS.map(item => (
+                                                            <tr key={item.name}>
+                                                                <td>
+                                                                    <span className={styles.trackerItemTitle}>
+                                                                        {item.qty} × {item.name}
+                                                                    </span>
+                                                                    {item.note && (
+                                                                        <span className={styles.trackerItemSubNote}>
+                                                                            Note: {item.note}
+                                                                        </span>
+                                                                    )}
+                                                                </td>
+                                                                <td>{item.qty}</td>
+                                                                <td>
+                                                                    {item.isWeighed ? (
+                                                                        isFinalWeighed ? (
+                                                                            <span className={styles.trackerWeightFinal}>
+                                                                                {item.weighedLb}
+                                                                            </span>
+                                                                        ) : (
+                                                                            <span className={styles.trackerWeightMuted}>
+                                                                                on scale at block
+                                                                            </span>
+                                                                        )
+                                                                    ) : (
+                                                                        <span className={styles.trackerWeightMuted}>
+                                                                            fixed · no weighing
+                                                                        </span>
+                                                                    )}
+                                                                </td>
+                                                                <td>
+                                                                    <span className={styles.trackerPriceVal}>
+                                                                        ${item.price.toFixed(2)}
+                                                                    </span>
+                                                                    <span
+                                                                        className={
+                                                                            item.isWeighed && !isFinalWeighed
+                                                                                ? styles.trackerPriceTagEst
+                                                                                : styles.trackerPriceTagFixed
+                                                                        }
+                                                                    >
+                                                                        {item.isWeighed
+                                                                            ? isFinalWeighed
+                                                                                ? 'Weighed'
+                                                                                : 'Est'
+                                                                            : 'Fixed'}
+                                                                    </span>
+                                                                </td>
+                                                            </tr>
+                                                        ))}
+                                                    </tbody>
+                                                </table>
+                                            </div>
+
+                                            <div className={styles.trackerButcherNoteBox}>
+                                                <strong>Butcher Note:</strong> Ribeyes hand-cut to 1.75&quot; thick and
+                                                wrapped in kraft butcher paper. Pickup at{' '}
+                                                <a
+                                                    className={styles.liveTrackerDetailLink}
+                                                    href={trackerStoreInfo.mapsUrl}
+                                                    target="_blank"
+                                                    rel="noopener noreferrer"
+                                                >
+                                                    {trackerStoreInfo.address}
+                                                </a>
+                                                .
+                                            </div>
+                                        </div>
+
+                                        {/* Right Card: Payment Summary */}
+                                        <div className={styles.trackerPanelCard}>
+                                            <span className={styles.trackerPayKicker}>
+                                                {isFinalWeighed
+                                                    ? 'Payment · Final Weight Confirmed'
+                                                    : 'Payment · Not Final Yet'}
+                                            </span>
+
+                                            <div className={styles.trackerPayRows}>
+                                                <div className={styles.trackerPayRow}>
+                                                    <span>{isFinalWeighed ? 'Subtotal' : 'Estimated subtotal'}</span>
+                                                    <span className={styles.trackerPayVal}>
+                                                        {approxPrefix}${subtotal.toFixed(2)}
+                                                    </span>
+                                                </div>
+                                                <div className={styles.trackerPayRow}>
+                                                    <span>Tax (2.25%)</span>
+                                                    <span className={styles.trackerPayVal}>
+                                                        {approxPrefix}${tax.toFixed(2)}
+                                                    </span>
+                                                </div>
+                                                <div className={styles.trackerPayRow}>
+                                                    <span>{isFinalWeighed ? 'Total' : 'Estimated total'}</span>
+                                                    <span className={styles.trackerPayVal}>
+                                                        {approxPrefix}${total.toFixed(2)}
+                                                    </span>
+                                                </div>
+                                                <div className={styles.trackerPayRow}>
+                                                    <span>Butcher Counter Credit</span>
+                                                    <span className={styles.trackerPayVal}>
+                                                        − ${credit.toFixed(2)}
+                                                    </span>
+                                                </div>
+
+                                                <hr className={styles.trackerPayRule} />
+
+                                                <div className={styles.trackerBalanceRow}>
+                                                    <span className={styles.trackerBalanceLabel}>
+                                                        {isFinalWeighed ? 'Final balance' : 'Estimated balance'}
+                                                    </span>
+                                                    <span
+                                                        className={`${styles.trackerBalanceBox} ${
+                                                            isFinalWeighed ? styles.trackerBalanceBoxFinal : ''
+                                                        }`}
+                                                    >
+                                                        {approxPrefix}${balance.toFixed(2)}
+                                                    </span>
+                                                </div>
+                                            </div>
+
+                                            <p className={styles.trackerPayHint}>
+                                                {isFinalWeighed
+                                                    ? 'Final weight has been confirmed on our scale. Ready for pickup at the counter.'
+                                                    : 'Final balance updates automatically once your custom cuts are weighed on the block.'}
+                                            </p>
+
+                                            <a
+                                                className={styles.trackerDirectionsBtn}
+                                                href={trackerStoreInfo.mapsUrl}
+                                                target="_blank"
+                                                rel="noopener noreferrer"
+                                            >
+                                                Directions to {trackerStoreInfo.name} ↗
+                                            </a>
+                                        </div>
+                                    </div>
+                                );
+                            })()}
 
                             {/* ── Change or Cancel ── */}
                             <div className={styles.liveTrackerHelp}>
@@ -1967,173 +1628,31 @@ export default function DashboardClient({
                                     </p>
                                 )}
                             </div>
-
-                            {/* ── Test Controls (Admin Only) ── */}
-                            {isAdmin && (
-                            <div className={styles.liveTrackerControls}>
-                                <div className={styles.liveTrackerControlsHeader}>
-                                    <span className={styles.liveTrackerTestBadge}>Test Mode</span>
-                                    <span className={styles.liveTrackerControlsSub}>
-                                        Click any step above or use the controls below to test order progress
-                                    </span>
-                                </div>
-                                <div className={styles.liveTrackerControlRow}>
-                                    <label className={styles.liveTrackerField}>
-                                        <span>Order Status</span>
-                                        <select
-                                            value={trackerStatus}
-                                            onChange={e => {
-                                                setTrackerAutoPlay(false);
-                                                setTrackerCancelConfirmFor(null);
-                                                setTrackerStatus(e.target.value as TrackerStatus);
-                                            }}
-                                        >
-                                            {TRACKER_STATUS_OPTIONS.map(opt => (
-                                                <option key={opt.value} value={opt.value}>
-                                                    {opt.label}
-                                                </option>
-                                            ))}
-                                        </select>
-                                    </label>
-                                    <label className={styles.liveTrackerField}>
-                                        <span>Pickup Location</span>
-                                        <select
-                                            value={trackerStore}
-                                            onChange={e =>
-                                                setTrackerStore(e.target.value as TrackerStoreId)
-                                            }
-                                        >
-                                            <option value="butcher">The Butcher Shop (Northfield)</option>
-                                            <option value="depot">The Depot (Winnetka)</option>
-                                        </select>
-                                    </label>
-                                    <button
-                                        type="button"
-                                        className={styles.liveTrackerDemoBtn}
-                                        onClick={
-                                            trackerAutoPlay
-                                                ? () => setTrackerAutoPlay(false)
-                                                : handleStartTrackerDemo
-                                        }
-                                    >
-                                        {trackerAutoPlay ? '■ Stop Demo' : '▶ Play Demo'}
-                                    </button>
-                                </div>
-                            </div>
-                            )}
                         </section>
 
-                        {/* ── Member Specials (Placed High Up on Profile) ── */}
-                        {specials.length > 0 && (
-                            <section className={styles.specialsSection}>
-                                <h2 className={styles.sectionTitle}>🔥 Member Specials</h2>
-                                <p className={styles.specialsIntro}>
-                                    Exclusive deals for logged-in members. Don&apos;t miss out!
-                                </p>
-                                <div className={styles.specialsGrid}>
-                                    {specials.map(special => (
-                                        <div key={special._id} className={styles.specialCard}>
-                                            {special.badge && (
-                                                <span
-                                                    className={styles.specialBadge}
-                                                    data-badge={special.badge}
-                                                >
-                                                    {special.badge.replace('-', ' ').toUpperCase()}
-                                                </span>
-                                            )}
-                                            {special.image && (
-                                                <div className={styles.specialImageWrap}>
-                                                    <img
-                                                        src={special.image}
-                                                        alt={special.title}
-                                                        className={styles.specialImage}
-                                                    />
-                                                </div>
-                                            )}
-                                            <div className={styles.specialContent}>
-                                                <h3 className={styles.specialTitle}>{special.title}</h3>
-                                                {special.description && (
-                                                    <p className={styles.specialDesc}>{special.description}</p>
-                                                )}
-                                                <button
-                                                    type="button"
-                                                    onClick={() => navigateTo('/online-orders')}
-                                                    className={`${styles.primaryActionBtn} ${styles.specialActionBtn}`}
-                                                >
-                                                    Shop Now
-                                                </button>
-                                            </div>
-                                        </div>
-                                    ))}
-                                </div>
-                            </section>
-                        )}
-
-                        {/* ── Buy It Again: Previous Purchases Shelf ── */}
-                        {previousPurchases.length > 0 && (
-                            <section className={styles.buyAgainSection} aria-labelledby="buy-again-heading">
-                                <div className={styles.buyAgainHeader}>
-                                    <h2
-                                        id="buy-again-heading"
-                                        className={`${styles.sectionTitle} ${styles.noMarginTitle}`}
-                                    >
-                                        🥩 Buy It Again ({previousPurchases.length})
-                                    </h2>
-                                    <p className={styles.buyAgainSubtitle}>
-                                        Your previously purchased cuts — add any item back to your cart in one click
-                                    </p>
-                                </div>
-                                <div className={styles.buyAgainGrid}>
-                                    {previousPurchases.map(item => (
-                                        <div key={item.name} className={styles.buyAgainCard}>
-                                            <div className={styles.buyAgainCardTop}>
-                                                <div className={styles.buyAgainMetaRow}>
-                                                    <span
-                                                        className={`${styles.storeTag} ${
-                                                            item.storeId === 'depot'
-                                                                ? styles.storeTagDepot
-                                                                : styles.storeTagButcher
-                                                        }`}
-                                                    >
-                                                        {item.storeId === 'depot'
-                                                            ? '🏪 The Depot'
-                                                            : '🥩 Butcher Shop'}
-                                                    </span>
-                                                    <span className={styles.buyAgainCountBadge}>
-                                                        Ordered {item.totalQty}×
-                                                    </span>
-                                                </div>
-                                                <h3 className={styles.buyAgainItemName}>{item.name}</h3>
-                                                {item.desc && (
-                                                    <p className={styles.buyAgainItemDesc}>{item.desc}</p>
-                                                )}
-                                            </div>
-                                            <div className={styles.buyAgainFooter}>
-                                                <span className={styles.buyAgainLastDate}>
-                                                    Last ordered {formatDateShort(item.lastOrderedAt)}
-                                                </span>
-                                                <button
-                                                    type="button"
-                                                    onClick={() =>
-                                                        handleBuySingleItemAgain(
-                                                            {
-                                                                name: item.name,
-                                                                price: item.priceCents,
-                                                                desc: item.desc,
-                                                            },
-                                                            item.storeId
-                                                        )
-                                                    }
-                                                    className={styles.buyAgainBtn}
-                                                >
-                                                    + Buy Again
-                                                </button>
-                                            </div>
-                                        </div>
-                                    ))}
-                                </div>
-                            </section>
-                        )}
+                        {/* ── Restock Alerts & Requested Cuts ── */}
+                        <RestockAlertsShowcase
+                            items={effectiveRestocks}
+                            email={email}
+                            noticeBanner={restockNoticeBanner}
+                            onAddToOrder={reqItem => {
+                                handleBuySingleItemAgain(
+                                    {
+                                        name: reqItem.item,
+                                        price: reqItem.price || 1299,
+                                    },
+                                    reqItem.store === 'depot' ? 'depot' : 'butcher'
+                                );
+                            }}
+                            onDismiss={reqItem => {
+                                const match = restockRequests.find(
+                                    r => r._id === reqItem._id && r.item === reqItem.item
+                                );
+                                if (match) {
+                                    handleDismissRestockRequest(match);
+                                }
+                            }}
+                        />
 
                         {/* ── Quick Reorder (Last Order) ── */}
                         {lastOrder && (
@@ -2184,176 +1703,89 @@ export default function DashboardClient({
                             </div>
                         )}
 
-                        {/* ── Order History Header + Filter ── */}
-                        <div className={styles.orderHistoryHeader}>
-                            <h2 className={`${styles.sectionTitle} ${styles.noMarginTitle}`}>
-                                Order History ({initialOrders.length})
-                            </h2>
-                            {initialOrders.length > 0 && (
-                                <div className={styles.filterGroup}>
-                                    {(['all', 'butcher', 'depot'] as const).map(f => (
-                                        <button
-                                            key={f}
-                                            type="button"
-                                            onClick={() => setStoreFilter(f)}
-                                            className={`${styles.filterBtn} ${
-                                                storeFilter === f ? styles.filterBtnActive : ''
+                        {/* ── Buy It Again: Previous Purchases Shelf ── */}
+                        {previousPurchases.length > 0 && (
+                            <section className={styles.buyAgainSection} aria-labelledby="buy-again-heading">
+                                <div className={styles.buyAgainHeader}>
+                                    <h2
+                                        id="buy-again-heading"
+                                        className={`${styles.sectionTitle} ${styles.noMarginTitle}`}
+                                    >
+                                        🥩 Buy It Again ({previousPurchases.length})
+                                    </h2>
+                                    <p className={styles.buyAgainSubtitle}>
+                                        Your previously purchased cuts — add any item back to your cart in one click
+                                    </p>
+                                </div>
+                                <div className={styles.buyAgainGrid}>
+                                    {previousPurchases.map(item => (
+                                        <div
+                                            key={item.name}
+                                            className={`${styles.buyAgainCard} ${
+                                                item.storeId === 'depot'
+                                                    ? styles.buyAgainCardDepot
+                                                    : styles.buyAgainCardButcher
                                             }`}
                                         >
-                                            {f === 'all'
-                                                ? 'All'
-                                                : f === 'butcher'
-                                                  ? '🥩 Butcher'
-                                                  : '🏪 Depot'}
-                                        </button>
-                                    ))}
-                                </div>
-                            )}
-                        </div>
-
-                        <div className={styles.orderList}>
-                            {filteredOrders.length > 0 ? (
-                                filteredOrders.map(order => {
-                                    const isCopied = copiedOrderId === order.orderNumber;
-                                    const orderStoreId: 'butcher' | 'depot' =
-                                        order.metadata?.store_id === 'depot' ? 'depot' : 'butcher';
-                                    return (
-                                        <div
-                                            key={order._id}
-                                            className={`${styles.orderCard} ${styles.orderCardRelative}`}
-                                        >
-                                            <StoreBadge storeId={order.metadata?.store_id} />
-                                            <div className={styles.orderHeader}>
-                                                <div className={styles.orderIdRow}>
-                                                    <span className={styles.orderId}>
-                                                        Order #{order.orderNumber}
-                                                    </span>
-                                                    <button
-                                                        type="button"
-                                                        onClick={() => handleCopyOrderId(order.orderNumber)}
-                                                        title="Copy order #"
-                                                        className={`${styles.copyOrderBtn} ${
-                                                            isCopied ? styles.copyOrderBtnActive : ''
+                                            <div className={styles.buyAgainCardTop}>
+                                                <div className={styles.buyAgainMetaRow}>
+                                                    <span
+                                                        className={`${styles.storeTag} ${
+                                                            item.storeId === 'depot'
+                                                                ? styles.storeTagDepot
+                                                                : styles.storeTagButcher
                                                         }`}
                                                     >
-                                                        {isCopied ? '✓ Copied!' : '⎘ Copy'}
-                                                    </button>
+                                                        {item.storeId === 'depot'
+                                                            ? '🏪 The Depot'
+                                                            : '🥩 Butcher Shop'}
+                                                    </span>
+                                                    <span className={styles.buyAgainCountBadge}>
+                                                        Ordered {item.totalQty}×
+                                                    </span>
                                                 </div>
-                                                <span
-                                                    className={`${styles.orderStatusPill} ${
-                                                        styles[
-                                                            'status_' +
-                                                                (order.status || 'pending')
-                                                                    .toLowerCase()
-                                                                    .replace('-', '_')
-                                                        ]
-                                                    }`}
-                                                >
-                                                    {order.status || 'Processing'}
-                                                </span>
-                                            </div>
-                                            <div className={styles.orderBody}>
-                                                <div className={styles.orderItemsWrap}>
-                                                    {(order.items || []).map(item => (
-                                                        <div
-                                                            key={`${item.name}-${item.note || ''}`}
-                                                            className={styles.orderItemActionPill}
-                                                        >
-                                                            <span>
-                                                                {item.qty || item.quantity || 1}x {item.name}
-                                                            </span>
-                                                            <button
-                                                                type="button"
-                                                                onClick={() =>
-                                                                    handleBuySingleItemAgain(
-                                                                        item,
-                                                                        orderStoreId
-                                                                    )
-                                                                }
-                                                                className={styles.orderItemBuyBtn}
-                                                            >
-                                                                + Buy Again
-                                                            </button>
-                                                        </div>
-                                                    ))}
-                                                </div>
-                                                <p className={styles.orderDate}>
-                                                    {formatDate(order.createdAt)}
-                                                </p>
-                                                {order.metadata?.pickup && (
-                                                    <p className={styles.pickupMeta}>
-                                                        <span className={styles.pickupMetaLabel}>
-                                                            Pickup:{' '}
-                                                        </span>
-                                                        <strong className={styles.pickupMetaStrong}>
-                                                            {order.metadata.pickup}
-                                                        </strong>
-                                                    </p>
-                                                )}
-                                                {(order.items || []).some(i => i.note) && (
-                                                    <div className={styles.orderNotesList}>
-                                                        {(order.items || [])
-                                                            .filter(i => i.note)
-                                                            .map(item => (
-                                                                <p
-                                                                    key={`${item.name}-${item.note}`}
-                                                                    className={styles.orderNoteItem}
-                                                                >
-                                                                    <strong>{item.name}:</strong> {item.note}
-                                                                </p>
-                                                            ))}
-                                                    </div>
+                                                <h3 className={styles.buyAgainItemName}>{item.name}</h3>
+                                                {item.desc && (
+                                                    <p className={styles.buyAgainItemDesc}>{item.desc}</p>
                                                 )}
                                             </div>
-                                            <div className={styles.orderFooter}>
-                                                <span className={styles.orderDate}>
-                                                    {(order.items || []).reduce(
-                                                        (sum, i) => sum + (i.qty || i.quantity || 1),
-                                                        0
-                                                    )}{' '}
-                                                    items
+                                            <div className={styles.buyAgainFooter}>
+                                                <span className={styles.buyAgainLastDate}>
+                                                    Last ordered {formatDateShort(item.lastOrderedAt)}
                                                 </span>
                                                 <button
                                                     type="button"
-                                                    onClick={() => handleReorder(order)}
-                                                    className={styles.reorderBtn}
+                                                    onClick={() =>
+                                                        handleBuySingleItemAgain(
+                                                            {
+                                                                name: item.name,
+                                                                price: item.priceCents,
+                                                                desc: item.desc,
+                                                            },
+                                                            item.storeId
+                                                        )
+                                                    }
+                                                    className={styles.buyAgainBtn}
                                                 >
-                                                    Repurchase Entire Order
+                                                    + Buy Again
                                                 </button>
                                             </div>
                                         </div>
-                                    );
-                                })
-                            ) : (
-                                <div className={styles.emptyOrdersBox}>
-                                    {storeFilter === 'all'
-                                        ? 'Your culinary journey begins with your first order.'
-                                        : `No orders from ${
-                                              storeFilter === 'butcher' ? 'the Butcher Shop' : 'The Depot'
-                                          } yet.`}
-                                    {storeFilter === 'all' && (
-                                        <div className={styles.emptyOrdersActionWrap}>
-                                            <button
-                                                type="button"
-                                                onClick={() => navigateTo('/online-orders')}
-                                                className={styles.primaryActionBtn}
-                                            >
-                                                Shop the Collection
-                                            </button>
-                                        </div>
-                                    )}
+                                    ))}
                                 </div>
-                            )}
-                        </div>
+                            </section>
+                        )}
+                        </>
+                        )}
+
+                        {/* ── Cut Collection Gamified Butcher Chart ── */}
+                        <CutCollector
+                            orders={effectiveOrders}
+                            userName={displayName}
+                            isAuthenticated={true}
+                        />
                     </div>
                 </div>
-
-                {/* ── Cut Collection Gamified Butcher Chart ── */}
-                <CutCollector
-                    orders={initialOrders}
-                    userName={displayName}
-                    isAuthenticated={true}
-                />
             </main>
         </div>
     );
