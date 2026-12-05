@@ -61,17 +61,15 @@ export async function GET(req: NextRequest) {
         const session = await auth();
         const url = new URL(req.url);
         const queryEmail = (url.searchParams.get('email') || session?.user?.email || '').trim();
-        const queryName = (url.searchParams.get('name') || session?.user?.name || '').trim();
 
-        if (!queryEmail && !queryName) {
+        if (!queryEmail) {
             return NextResponse.json({ requests: [] });
         }
 
         const requests = await adminClient.fetch(
             `*[_type == "restockRequest" && (
                 (defined(customerEmail) && lower(customerEmail) == lower($email)) ||
-                (contactType == "email" && lower(contactValue) == lower($email)) ||
-                (defined(customerName) && lower(customerName) == lower($name))
+                (contactType == "email" && lower(contactValue) == lower($email))
             )] | order(createdAt desc) {
                 _id,
                 customerName,
@@ -86,8 +84,7 @@ export async function GET(req: NextRequest) {
                 notifiedAt
             }`,
             {
-                email: queryEmail || '__none__',
-                name: queryName || '__none__',
+                email: queryEmail,
             }
         );
 

@@ -1,5 +1,6 @@
 import Stripe from 'stripe';
 import { NextResponse } from 'next/server';
+import { adminClient } from '@/sanity/adminClient';
 import { fulfillStripeOrder, isSessionConfirmed, type FulfillResult } from '@/lib/fulfillStripeOrder';
 
 export async function GET(req: Request) {
@@ -68,6 +69,7 @@ export async function GET(req: Request) {
         const isDev = process.env.NODE_ENV === 'development';
 
         let fulfillment: FulfillResult | null = null;
+        let sanityOrder: { status?: string; orderNumber?: string } | null = null;
         if (isConfirmed) {
             try {
                 const resendNotifications = isDev && searchParams.get('resend') === '1';
@@ -75,27 +77,43 @@ export async function GET(req: Request) {
             } catch (err) {
                 console.error('[Verify] Order fulfillment failed:', err);
             }
+            try {
+                sanityOrder = await adminClient.fetch<{ status?: string; orderNumber?: string } | null>(
+                    `*[_type == "order" && (_id == $docId || stripeSessionId == $stripeId)][0]{
+                        orderNumber,
+                        status
+                    }`,
+                    { docId: `order-${sessionLike.id}`, stripeId: sessionLike.id }
+                );
+            } catch (err) {
+                console.error('[Verify] Sanity status lookup failed:', err);
+            }
         }
 
-        return NextResponse.json({
-            paid: isConfirmed,
-            customerName: sessionLike.metadata?.customer_name ?? '',
-            orderSummary: sessionLike.metadata?.order_summary ?? '',
-            taxAmount: sessionLike.metadata?.tax_amount ?? '0.00',
-            totalAmount: sessionLike.metadata?.total_amount ?? '0.00',
-            storeId: sessionLike.metadata?.store_id ?? 'butcher',
-            pickupTime: sessionLike.metadata?.pickup_time ?? '',
-            emailSent: fulfillment?.emailSent ?? false,
-            smsSent: fulfillment?.smsSent ?? false,
-            alreadyFulfilled: fulfillment?.alreadyFulfilled ?? false,
-            ...(isDev
-                ? {
-                      emailError: fulfillment?.emailError,
-                      smsError: fulfillment?.smsError,
-                      orderSaved: fulfillment?.orderSaved,
-                  }
-                : {}),
-        });
+        return NextResponse.json(
+            {
+                paid: isConfirmed,
+                orderNumber: sanityOrder?.orderNumber ?? sessionLike.id.slice(-8).toUpperCase(),
+                orderStatus: sanityOrder?.status ?? (sessionLike.payment_status === 'paid' ? 'paid' : 'pending'),
+                customerName: sessionLike.metadata?.customer_name ?? '',
+                orderSummary: sessionLike.metadata?.order_summary ?? '',
+                taxAmount: sessionLike.metadata?.tax_amount ?? '0.00',
+                totalAmount: sessionLike.metadata?.total_amount ?? '0.00',
+                storeId: sessionLike.metadata?.store_id ?? 'butcher',
+                pickupTime: sessionLike.metadata?.pickup_time ?? '',
+                emailSent: fulfillment?.emailSent ?? false,
+                smsSent: fulfillment?.smsSent ?? false,
+                alreadyFulfilled: fulfillment?.alreadyFulfilled ?? false,
+                ...(isDev
+                    ? {
+                          emailError: fulfillment?.emailError,
+                          smsError: fulfillment?.smsError,
+                          orderSaved: fulfillment?.orderSaved,
+                      }
+                    : {}),
+            },
+            { headers: { 'Cache-Control': 'no-store' } }
+        );
     } catch (err) {
         console.error('Stripe verify error:', err);
         return NextResponse.json({ paid: false, error: 'Verification failed' }, { status: 500 });

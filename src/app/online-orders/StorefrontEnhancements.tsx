@@ -216,8 +216,9 @@ export default function StorefrontEnhancements({
                 }
             }
 
-            // 2. Fallback / supplement from local recent order history
-            if (collected.length < 4 && typeof window !== 'undefined') {
+            // 2. For logged-out guests only, fall back to browser-local recent order history
+            // (Signed-in accounts strictly use their own Sanity /api/orders history so new users start clean)
+            if (!isLoggedIn && collected.length < 4 && typeof window !== 'undefined') {
                 try {
                     const raw = window.localStorage.getItem(RECENT_ORDERS_KEY);
                     if (raw) {

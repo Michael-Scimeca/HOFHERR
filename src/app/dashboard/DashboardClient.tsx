@@ -473,70 +473,30 @@ export default function DashboardClient({
 
     useEffect(() => {
         let cancelled = false;
+        const controller = new AbortController();
         const syncRestockRequests = async () => {
-            let localItems: RestockRequestData[] = [];
-            try {
-                const raw = window.localStorage.getItem('hofherr_restock_requests');
-                if (raw) {
-                    const parsed = JSON.parse(raw);
-                    if (Array.isArray(parsed)) {
-                        localItems = parsed.map((r: RestockRequestData, idx: number) => ({
-                            _id: r._id || `local-${r.item}-${r.store || 'butcher'}-${idx}`,
-                            customerName: r.customerName || userName,
-                            customerEmail: r.customerEmail || email,
-                            contactType: r.contactType || 'email',
-                            contactValue: r.contactValue || r.contact || email,
-                            item: r.item,
-                            price: r.price,
-                            qty: r.qty || 1,
-                            store: r.store || 'butcher',
-                            status: r.status || 'pending',
-                            createdAt: r.createdAt || r.timestamp || new Date().toISOString(),
-                            notifiedAt: r.notifiedAt,
-                        }));
-                    }
-                }
-            } catch {
-                // ignore storage read error
-            }
-
+            if (!email) return;
             let serverItems: RestockRequestData[] = initialRestockRequests;
             try {
                 const res = await fetch(
-                    `/api/restock-request?email=${encodeURIComponent(email)}&name=${encodeURIComponent(userName)}`
+                    `/api/restock-request?email=${encodeURIComponent(email)}`,
+                    { cache: 'no-store', signal: controller.signal }
                 );
+                if (cancelled) return;
                 if (res.ok) {
                     const data = await res.json();
+                    if (cancelled) return;
                     if (Array.isArray(data.requests)) {
                         serverItems = data.requests;
                     }
                 }
             } catch {
-                // fallback to initialRestockRequests + localItems
+                // fallback to initialRestockRequests
             }
 
             if (cancelled) return;
 
-            const mergedMap = new Map<string, RestockRequestData>();
-            for (const s of serverItems) {
-                const key = `${s.item.toLowerCase()}__${s.store || 'butcher'}`;
-                mergedMap.set(key, s);
-            }
-            for (const l of localItems) {
-                const key = `${l.item.toLowerCase()}__${l.store || 'butcher'}`;
-                const existing = mergedMap.get(key);
-                if (!existing) {
-                    mergedMap.set(key, l);
-                } else if (l.status === 'notified' && existing.status !== 'notified') {
-                    mergedMap.set(key, { ...existing, status: 'notified', notifiedAt: l.notifiedAt });
-                } else if (existing.status === 'notified' && l.status !== 'notified') {
-                    // Sync server's filled state back to localStorage
-                    l.status = 'notified';
-                    l.notifiedAt = existing.notifiedAt;
-                }
-            }
-
-            const mergedList = Array.from(mergedMap.values()).sort((a, b) => {
+            const sortedList = [...serverItems].sort((a, b) => {
                 if (a.status === 'notified' && b.status !== 'notified') return -1;
                 if (b.status === 'notified' && a.status !== 'notified') return 1;
                 return (
@@ -544,17 +504,15 @@ export default function DashboardClient({
                 );
             });
 
-            setRestockRequests(mergedList);
-            try {
-                window.localStorage.setItem('hofherr_restock_requests', JSON.stringify(mergedList));
-            } catch {}
+            setRestockRequests(sortedList);
         };
 
-        syncRestockRequests();
+        void syncRestockRequests();
         return () => {
             cancelled = true;
+            controller.abort();
         };
-    }, [email, userName, initialRestockRequests]);
+    }, [email, initialRestockRequests]);
 
     const handleDismissRestockRequest = async (reqItem: RestockRequestData) => {
         const nextList = restockRequests.filter(
@@ -578,13 +536,71 @@ export default function DashboardClient({
         }
     };
 
-    // ── Live Order Tracker (Test Order #HM-4892) ──
-    const [trackerStatus, setTrackerStatus] = useState<TrackerStatus>('processing');
-    const [trackerStore, setTrackerStore] = useState<TrackerStoreId>('butcher');
+    // ── Live Order Tracker (synced with latest Sanity order + Admin status updates) ──
+    const latestOrder = initialOrders[0] ?? null;
+    const initialTrackerStatus = ((): TrackerStatus => {
+        const s = latestOrder?.status;
+        if (
+            s === 'pending' ||
+            s === 'paid' ||
+            s === 'processing' ||
+            s === 'ready_paid' ||
+            s === 'ready_pending' ||
+            s === 'completed' ||
+            s === 'cancelled'
+        ) {
+            return s;
+        }
+        return 'paid';
+    })();
+    const [trackerStatus, setTrackerStatus] = useState<TrackerStatus>(initialTrackerStatus);
+    const [trackerStore] = useState<TrackerStoreId>(
+        latestOrder?.metadata?.store_id === 'depot' ? 'depot' : 'butcher'
+    );
     const [trackerAutoPlay, setTrackerAutoPlay] = useState(false);
     // Holds the status the customer was at when they asked to cancel, so the
     // confirm prompt closes by itself if the order moves on to another step.
     const [trackerCancelConfirmFor, setTrackerCancelConfirmFor] = useState<TrackerStatus | null>(null);
+
+    const latestOrderNumber = latestOrder?.orderNumber ?? null;
+
+    useEffect(() => {
+        if (!latestOrderNumber) return;
+        if (trackerStatus === 'completed' || trackerStatus === 'cancelled') return;
+
+        let cancelled = false;
+        const controller = new AbortController();
+        const pollOrderStatus = async () => {
+            if (cancelled || (typeof document !== 'undefined' && document.hidden)) return;
+            try {
+                const res = await fetch(
+                    `/api/orders/status?order_number=${encodeURIComponent(latestOrderNumber)}`,
+                    { cache: 'no-store', signal: controller.signal }
+                );
+                if (cancelled || !res.ok) return;
+                const data = (await res.json()) as { found?: boolean; status?: TrackerStatus };
+                if (cancelled) return;
+                if (data.found && data.status) {
+                    setTrackerStatus(data.status);
+                }
+            } catch {
+                // Keep last known status on transient network hiccup or abort
+            }
+        };
+
+        const intervalId = window.setInterval(pollOrderStatus, 15_000);
+        const handleVisibility = () => {
+            if (!document.hidden) void pollOrderStatus();
+        };
+        document.addEventListener('visibilitychange', handleVisibility);
+
+        return () => {
+            cancelled = true;
+            controller.abort();
+            window.clearInterval(intervalId);
+            document.removeEventListener('visibilitychange', handleVisibility);
+        };
+    }, [latestOrderNumber, trackerStatus]);
 
     useEffect(() => {
         if (!trackerAutoPlay) return;
@@ -1322,21 +1338,13 @@ export default function DashboardClient({
                                                     : undefined
                                             }
                                         >
-                                            <button
-                                                type="button"
-                                                className={`${styles.liveSeg} ${stateClass}`}
-                                                onClick={() => {
-                                                    setTrackerAutoPlay(false);
-                                                    setTrackerCancelConfirmFor(null);
-                                                    setTrackerStatus(stage.defaultStatus);
-                                                }}
-                                            >
+                                            <div className={`${styles.liveSeg} ${stateClass}`}>
                                                 <span className={styles.liveSegFill} aria-hidden="true" />
                                                 <span className={styles.liveSegNum} aria-hidden="true">
                                                     {done ? '✓' : i + 1}
                                                 </span>
                                                 <span className={styles.liveSegLabel}>{stage.short}</span>
-                                            </button>
+                                            </div>
                                         </li>
                                     );
                                 })}
@@ -1353,14 +1361,8 @@ export default function DashboardClient({
                                     const done = !trackerCancelled && (i < trackerActiveIndex || finished);
                                     const active = !trackerCancelled && !finished && i === trackerActiveIndex;
                                     return (
-                                        <button
+                                        <div
                                             key={`acct-step-${stage.key}`}
-                                            type="button"
-                                            onClick={() => {
-                                                setTrackerAutoPlay(false);
-                                                setTrackerCancelConfirmFor(null);
-                                                setTrackerStatus(stage.defaultStatus);
-                                            }}
                                             className={`${styles.trackerStepCard} ${
                                                 done
                                                     ? styles.trackerStepCardDone
@@ -1379,7 +1381,7 @@ export default function DashboardClient({
                                             </div>
                                             <div className={styles.trackerStepName}>{stage.stepName}</div>
                                             <div className={styles.trackerStepDesc}>{stage.stepDetail}</div>
-                                        </button>
+                                        </div>
                                     );
                                 })}
                             </div>

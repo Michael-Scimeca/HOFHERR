@@ -63,6 +63,7 @@ const ALL_FEATURE_CATEGORIES: FeatureCategory[] = [
             { name: 'Updated Legal Terms, Privacy & Checkout Walkthrough', detail: 'Scale-weight pricing, +$15 cap, 5-tier Counter Credit, refund-until-cutting, no-show, catering deposits, and Flat vs. Percentage comparison live on /terms, /privacy & /checkout-details.', status: 'live' },
             { name: 'Production Snag Alert Emails (/api/error-report)', detail: 'Unhandled production errors automatically email browser, OS, route, and stack trace with 5-minute dedup and dev-mode guard.', status: 'live' },
             { name: 'Curbside Trunk Drop-Off (Paused)', detail: 'Paused for now — customers currently pick up at the counter. Ready to re-enable once a handheld reader or card-on-file balance charging is active.', status: 'needs-key' },
+            { name: 'Gift Card Code at Checkout (Sanity vs. Square API)', detail: 'Validate (/api/gift-cards/validate) and checkout (/api/checkout) currently check Sanity giftCard docs (balanceCents) — NOT Square Gift Cards API. Needs Square API token, manual Sanity codes, or hiding the field.', status: 'needs-key' },
             { name: 'Live Payment Processor Keys (Stripe / Helcim)', detail: 'Checkout, webhooks, and Counter Credit metadata are wired — waiting on live production keys & processor sign-off before charging real cards.', status: 'needs-key' },
         ],
     },
@@ -208,6 +209,13 @@ const MANUAL_TASKS: ManualTask[] = [
         detail: 'The Admin Weigh-at-Pickup panel already prints weight, price/lb, Counter Credit applied, tax, and final balance on the Counter Scale Receipt — confirm the physical counter scales have current Illinois Dept. of Agriculture certification seals.',
         href: '/admin-dashboard/admin',
         hrefLabel: 'Open Weigh-at-Pickup →',
+    },
+    {
+        id: 'gift-card-square-vs-sanity',
+        title: 'Decide on Hofherr Gift Card Code at /checkout (Square API vs. Sanity vs. Hide)',
+        detail: 'Currently wired to Sanity giftCard documents: /api/gift-cards/validate looks up code/active/expiry/balanceCents in Sanity, and /api/checkout re-validates and subtracts the balance. It is NOT connected to Square’s Gift Cards API yet, so Square eGift cards (squareup.com/gift/...) will not auto-recognize online unless we: (1) connect Square Gift Cards API with a Square Access Token, (2) manage giftCard codes in Sanity Studio, or (3) hide the checkout code field for now since Square cards redeem in-store.',
+        href: '/checkout',
+        hrefLabel: 'View on Checkout →',
     },
     {
         id: 'clean-test-data',

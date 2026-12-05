@@ -66,33 +66,71 @@ const TRACKER_STAGES: {
     },
 ];
 
+type BackendOrderStatus =
+    | 'pending'
+    | 'paid'
+    | 'processing'
+    | 'ready_paid'
+    | 'ready_pending'
+    | 'completed'
+    | 'cancelled';
+
+function mapBackendStatusToStageIdx(orderStatus: BackendOrderStatus): number {
+    if (orderStatus === 'completed') return 2;
+    if (orderStatus === 'ready_paid' || orderStatus === 'ready_pending') return 1;
+    return 0;
+}
+
 function SuccessContent() {
     const params = useSearchParams();
     const sessionId = params.get('session_id');
+    const paymentIntentId = params.get('payment_intent');
+    const setupIntentId = params.get('setup_intent');
+    const orderNumberParam = params.get('orderNumber');
     const stageParam = params.get('stage');
     const [status, setStatus] = useState<'loading' | 'ok' | 'error'>('loading');
-    const [stageIdx, setStageIdx] = useState<number>(() => {
-        if (!stageParam) return 0;
-        const found = TRACKER_STAGES.findIndex((s) => s.key === stageParam);
-        return found >= 0 ? found : 0;
+    const [liveOrderStatus, setLiveOrderStatus] = useState<BackendOrderStatus>(() => {
+        if (stageParam === 'done') return 'completed';
+        if (stageParam === 'ready') return 'ready_paid';
+        return 'paid';
     });
     const [orderDetails, setOrderDetails] = useState<{
         name: string;
         summary: string;
+        orderNumber?: string;
         taxAmount?: string;
         totalAmount?: string;
         pickupTime?: string;
         storeId?: string;
     } | null>(null);
 
+    const statusPollQuery = useMemo(() => {
+        if (sessionId && sessionId.startsWith('cs_')) {
+            return `session_id=${encodeURIComponent(sessionId)}`;
+        }
+        if (paymentIntentId && paymentIntentId.startsWith('pi_')) {
+            return `payment_intent=${encodeURIComponent(paymentIntentId)}`;
+        }
+        if (setupIntentId && setupIntentId.startsWith('seti_')) {
+            return `setup_intent=${encodeURIComponent(setupIntentId)}`;
+        }
+        const effectiveOrderNumber = orderDetails?.orderNumber || orderNumberParam;
+        if (effectiveOrderNumber) {
+            return `order_number=${encodeURIComponent(effectiveOrderNumber)}`;
+        }
+        return null;
+    }, [sessionId, paymentIntentId, setupIntentId, orderDetails?.orderNumber, orderNumberParam]);
+
     useEffect(() => {
         const isInstore = params.get('instore') === 'true';
 
         if (isInstore) {
             setStatus('ok');
+            setLiveOrderStatus('pending');
             setOrderDetails({
                 name: params.get('name') || 'Guest',
                 summary: params.get('summary') || DEV_SAMPLE_ORDER.summary,
+                orderNumber: orderNumberParam || undefined,
                 pickupTime: params.get('pickupTime') || 'Ready during hours',
                 storeId: params.get('storeId') || 'butcher',
             });
@@ -106,8 +144,6 @@ function SuccessContent() {
             return;
         }
 
-        const paymentIntentId = params.get('payment_intent');
-        const setupIntentId = params.get('setup_intent');
         const verifyQuery = sessionId
             ? `session_id=${encodeURIComponent(sessionId)}`
             : paymentIntentId
@@ -133,7 +169,7 @@ function SuccessContent() {
             return;
         }
 
-        fetch(`/api/checkout/verify?${verifyQuery}`)
+        fetch(`/api/checkout/verify?${verifyQuery}`, { cache: 'no-store' })
             .then((r) => {
                 if (!r.ok) throw new Error('Verification request failed');
                 return r.json();
@@ -141,9 +177,13 @@ function SuccessContent() {
             .then((d) => {
                 if (d.paid) {
                     setStatus('ok');
+                    if (d.orderStatus) {
+                        setLiveOrderStatus(d.orderStatus as BackendOrderStatus);
+                    }
                     setOrderDetails({
                         name: d.customerName,
                         summary: d.orderSummary,
+                        orderNumber: d.orderNumber,
                         taxAmount: d.taxAmount,
                         totalAmount: d.totalAmount,
                         pickupTime: d.pickupTime,
@@ -164,7 +204,51 @@ function SuccessContent() {
         } catch {
             /* ignore */
         }
-    }, [sessionId, params]);
+    }, [sessionId, paymentIntentId, setupIntentId, orderNumberParam, params]);
+
+    // Live-sync order progress with Admin updates in Sanity every 10s
+    useEffect(() => {
+        if (status !== 'ok' || !statusPollQuery) return;
+        if (liveOrderStatus === 'completed' || liveOrderStatus === 'cancelled') return;
+
+        let cancelled = false;
+        const controller = new AbortController();
+
+        const syncStatus = async () => {
+            if (cancelled || (typeof document !== 'undefined' && document.hidden)) return;
+            try {
+                const res = await fetch(`/api/orders/status?${statusPollQuery}`, {
+                    cache: 'no-store',
+                    signal: controller.signal,
+                });
+                if (cancelled || !res.ok) return;
+                const data = (await res.json()) as {
+                    found?: boolean;
+                    status?: BackendOrderStatus;
+                };
+                if (cancelled) return;
+                if (data.found && data.status) {
+                    setLiveOrderStatus(data.status);
+                }
+            } catch {
+                // Keep last known status on transient network hiccup or abort
+            }
+        };
+
+        void syncStatus();
+        const intervalId = window.setInterval(syncStatus, 10_000);
+        const handleVisibility = () => {
+            if (!document.hidden) void syncStatus();
+        };
+        document.addEventListener('visibilitychange', handleVisibility);
+
+        return () => {
+            cancelled = true;
+            controller.abort();
+            window.clearInterval(intervalId);
+            document.removeEventListener('visibilitychange', handleVisibility);
+        };
+    }, [status, statusPollQuery, liveOrderStatus]);
 
     const items = useMemo(() => {
         if (!orderDetails?.summary) return [];
@@ -245,7 +329,27 @@ function SuccessContent() {
     }
 
     const isDepot = orderDetails?.storeId === 'depot';
-    const currentStage = TRACKER_STAGES[stageIdx] ?? TRACKER_STAGES[0];
+    const isCancelled = liveOrderStatus === 'cancelled';
+    const isProcessing = liveOrderStatus === 'processing';
+    const stageIdx = isCancelled ? -1 : mapBackendStatusToStageIdx(liveOrderStatus);
+    const currentStage = TRACKER_STAGES[Math.max(0, stageIdx)] ?? TRACKER_STAGES[0];
+    const trackerTitle = isCancelled
+        ? 'Order Cancelled'
+        : isProcessing
+          ? 'Butcher Cutting & Trimming'
+          : currentStage.title;
+    const trackerEtaLabel = isCancelled
+        ? 'Order Status'
+        : isProcessing
+          ? 'Butcher Counter Status'
+          : currentStage.etaLabel;
+    const trackerEtaValue = isCancelled
+        ? 'Cancelled'
+        : isProcessing
+          ? 'In Progress · On the Block'
+          : stageIdx === 0 && orderDetails?.pickupTime
+            ? orderDetails.pickupTime
+            : currentStage.etaValue;
 
     return (
         <div className={styles.splitLayout}>
@@ -269,23 +373,25 @@ function SuccessContent() {
                             <div className={styles.liveTrackerHeader}>
                                 <div>
                                     <span className={styles.liveTrackerKicker}>
-                                        LIVE ORDER TRACKING PROCESS · STEP {stageIdx + 1} OF {TRACKER_STAGES.length}
+                                        {isCancelled
+                                            ? 'LIVE ORDER TRACKING · CANCELLED'
+                                            : `LIVE ORDER TRACKING PROCESS · STEP ${stageIdx + 1} OF ${TRACKER_STAGES.length}`}
                                     </span>
-                                    <div className={styles.liveTrackerTitle}>{currentStage.title}</div>
+                                    <div className={styles.liveTrackerTitle}>{trackerTitle}</div>
                                 </div>
                                 <div className={styles.liveTrackerRight}>
                                     <div className={styles.etaBox}>
-                                        <span className={styles.etaLabel}>{currentStage.etaLabel}</span>
-                                        <div className={styles.etaValue}>{currentStage.etaValue}</div>
+                                        <span className={styles.etaLabel}>{trackerEtaLabel}</span>
+                                        <div className={styles.etaValue}>{trackerEtaValue}</div>
                                     </div>
                                 </div>
                             </div>
 
                             <ol className={styles.progressBar} aria-label="Order progress stages">
                                 {TRACKER_STAGES.map((stage, i) => {
-                                    const finished = stageIdx === TRACKER_STAGES.length - 1;
-                                    const isDone = i < stageIdx || finished;
-                                    const isActive = i === stageIdx && !finished;
+                                    const finished = !isCancelled && stageIdx === TRACKER_STAGES.length - 1;
+                                    const isDone = !isCancelled && (i < stageIdx || finished);
+                                    const isActive = !isCancelled && i === stageIdx && !finished;
                                     const segState = finished
                                         ? styles.segPickedUp
                                         : isDone
@@ -295,20 +401,16 @@ function SuccessContent() {
                                             : styles.segTodo;
                                     return (
                                         <li key={stage.key} className={styles.progressItem}>
-                                            <button
-                                                type="button"
-                                                onClick={() => {
-                                                    setStageIdx(i);
-                                                }}
+                                            <div
                                                 className={`${styles.segBtn} ${segState}`}
-                                                aria-current={i === stageIdx ? 'step' : undefined}
+                                                aria-current={!isCancelled && i === stageIdx ? 'step' : undefined}
                                             >
                                                 <span className={styles.segFill} aria-hidden="true" />
                                                 <span className={styles.segNum} aria-hidden="true">
                                                     {isDone ? '✓' : stage.stepNum}
                                                 </span>
                                                 <span className={styles.segLabel}>{stage.pillLabel}</span>
-                                            </button>
+                                            </div>
                                         </li>
                                     );
                                 })}
@@ -316,15 +418,15 @@ function SuccessContent() {
 
                             <div className={styles.processStepsList} role="group" aria-label="3-step order tracking process details">
                                 {TRACKER_STAGES.map((stage, i) => {
-                                    const isDone = i < stageIdx || stageIdx === TRACKER_STAGES.length - 1;
-                                    const isActive = i === stageIdx && stageIdx < TRACKER_STAGES.length - 1;
+                                    const isDone = !isCancelled && (i < stageIdx || stageIdx === TRACKER_STAGES.length - 1);
+                                    const isActive = !isCancelled && i === stageIdx && stageIdx < TRACKER_STAGES.length - 1;
+                                    const stepDetail =
+                                        i === 0 && isProcessing
+                                            ? 'Butcher is hand-cutting & trimming your cuts right now.'
+                                            : stage.stepDetail;
                                     return (
-                                        <button
+                                        <div
                                             key={`step-card-${stage.key}`}
-                                            type="button"
-                                            onClick={() => {
-                                                setStageIdx(i);
-                                            }}
                                             className={`${styles.processStepCard} ${
                                                 isDone
                                                     ? styles.processStepCardDone
@@ -338,12 +440,18 @@ function SuccessContent() {
                                                     Step {stage.stepNum}
                                                 </span>
                                                 <span className={styles.processStepEta}>
-                                                    {isDone ? '✓ Done' : isActive ? '● Active' : 'Pending'}
+                                                    {isCancelled
+                                                        ? 'Cancelled'
+                                                        : isDone
+                                                          ? '✓ Done'
+                                                          : isActive
+                                                            ? '● Active'
+                                                            : 'Pending'}
                                                 </span>
                                             </div>
                                             <div className={styles.processStepName}>{stage.short}</div>
-                                            <div className={styles.processStepDesc}>{stage.stepDetail}</div>
-                                        </button>
+                                            <div className={styles.processStepDesc}>{stepDetail}</div>
+                                        </div>
                                     );
                                 })}
                             </div>

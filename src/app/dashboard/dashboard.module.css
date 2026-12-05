@@ -3170,7 +3170,6 @@
     border: 1px solid #222;
     overflow: hidden;
     color: var(--text-secondary);
-    cursor: pointer;
     font-family: inherit;
     text-align: left;
     transition: color 0.35s ease, border-color 0.35s ease;
@@ -3243,11 +3242,6 @@
     background: linear-gradient(90deg, var(--green-depot, #142a1e) 0%, #16a34a 55%, #16a34a 100%);
 }
 
-.liveSegPickedUp:hover {
-    border-color: var(--green-success);
-    box-shadow: 0 0 22px rgba(34, 197, 94, 0.48);
-}
-
 .liveSegActive .liveSegFill {
     background: linear-gradient(90deg, var(--red-dark), var(--red), #ff3b4e, var(--red));
     background-size: 220% 100%;
@@ -3256,11 +3250,6 @@
 
 .liveSegActive {
     box-shadow: 0 0 22px rgba(204, 14, 29, 0.45);
-}
-
-.liveSegTodo:hover {
-    border-color: rgba(204, 14, 29, 0.5);
-    color: #fff;
 }
 
 @keyframes trackerSweep {
@@ -3494,7 +3483,6 @@
 }
 
 .trackerStepCard {
-    appearance: none;
     background: rgba(255, 255, 255, 0.025);
     border: 1px solid rgba(255, 255, 255, 0.08);
     border-radius: 10px;
@@ -3503,12 +3491,7 @@
     display: flex;
     flex-direction: column;
     gap: 4px;
-    cursor: pointer;
     transition: all 0.2s ease;
-}
-
-.trackerStepCard:hover {
-    border-color: rgba(245, 155, 26, 0.45);
 }
 
 .trackerStepCardDone {

@@ -745,8 +745,11 @@ export default function CheckoutClient() {
                 if (data.url) {
                     window.location.href = data.url;
                 } else {
+                    const orderNumParam = data.orderNumber
+                        ? `&orderNumber=${encodeURIComponent(data.orderNumber)}`
+                        : '';
                     navigateTo(
-                        `/order/success?instore=true&pickupTime=${encodeURIComponent(pickupString)}&name=${encodeURIComponent(resolvedName)}&storeId=${activeStore}&summary=${encodeURIComponent(cart.map(i => `${i.name} x${i.qty}`).join(', '))}`
+                        `/order/success?instore=true${orderNumParam}&pickupTime=${encodeURIComponent(pickupString)}&name=${encodeURIComponent(resolvedName)}&storeId=${activeStore}&summary=${encodeURIComponent(cart.map(i => `${i.name} x${i.qty}`).join(', '))}`
                     );
                 }
             } catch (err) {
@@ -1354,15 +1357,6 @@ export default function CheckoutClient() {
                                     {paymentMethod === 'instore' ? fmtTotal(total) : fmtTotal(estBalanceWithTax)}
                                 </span>
                             </div>
-                            {paymentMethod !== 'instore' &&
-                                depositInfo.hasDeposit &&
-                                (depositInfo.isTopTier || (depositInfo.tierHeadroom !== null && depositInfo.tierHeadroom >= 5)) && (
-                                    <p className={styles.summaryHeadroom}>
-                                        {depositInfo.isTopTier
-                                            ? `✨ $${depositInfo.deposit} max credit locked in — add anything else with $0 extra due today.`
-                                            : `✨ $${depositInfo.deposit} credit locked in — add up to $${depositInfo.tierHeadroom} more with $0 extra due today.`}
-                                    </p>
-                                )}
                         </div>
                         <p className={styles.summaryNote}>
                             {paymentMethod === 'instore'

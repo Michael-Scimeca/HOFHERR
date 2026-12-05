@@ -801,7 +801,7 @@
     font-family: var(--font-body), sans-serif;
     letter-spacing: 0.02em;
 }
-.submitBtn:hover:not(:disabled) { background: #9a0025; }
+.submitBtn:hover:not(:disabled) { background: var(--red, #800020); }
 .submitBtn:disabled { opacity: 0.6; cursor: not-allowed; }
 
 .stripeError { color: #ef4444; font-size: 13px; margin-top: 8px; }
