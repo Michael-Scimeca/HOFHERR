@@ -747,10 +747,24 @@
 }
 
 @media (min-width: 1200px) {
-    .layoutWithRail {
+    .layout {
         max-width: 100%;
         padding-left: max(var(--container-px), calc((100% - var(--max-w, 1400px)) / 2));
+        padding-right: max(var(--container-px), calc((100% - var(--max-w, 1400px)) / 2));
+        transition:
+            padding-right 0.5s cubic-bezier(0.22, 1, 0.36, 1),
+            padding-left 0.5s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .layoutWithRail {
+        padding-left: max(var(--container-px), calc((100% - var(--max-w, 1400px)) / 2));
         padding-right: max(426px, calc((100% - var(--max-w, 1400px)) / 2));
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .layout {
+        transition: none;
     }
 }
 
@@ -2024,12 +2038,66 @@
     border-bottom: 1px solid var(--border, rgba(0, 0, 0, 0.08));
 }
 
+@media (hover: hover) {
+    .sideLink:hover:not(.sideLinkActive) {
+        background: rgba(255, 255, 255, 0.06);
+        color: var(--fg);
+    }
+}
+
+.sideLink:focus-visible:not(.sideLinkActive) {
+    background: rgba(255, 255, 255, 0.06);
+    color: var(--fg);
+}
+
 
 .sideLinkActive {
     background: var(--red);
     color: #fff;
     font-weight: 700;
     border-radius: 0;
+}
+
+.sideLinkSoldOut {
+    opacity: 0.7;
+}
+
+.sideLabel {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.sideStockBadge,
+.sideStockSoldOut {
+    margin-left: auto;
+    flex-shrink: 0;
+    padding: 2px 6px;
+    border-radius: 999px;
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    white-space: nowrap;
+}
+
+.sideStockBadge {
+    background: rgba(204, 14, 29, 0.16);
+    border: 1px solid rgba(204, 14, 29, 0.42);
+    color: #f87171;
+}
+
+.sideStockSoldOut {
+    background: rgba(204, 14, 29, 0.28);
+    border: 1px solid rgba(204, 14, 29, 0.65);
+    color: #fca5a5;
+}
+
+.sideLinkActive .sideStockBadge,
+.sideLinkActive .sideStockSoldOut {
+    background: rgba(0, 0, 0, 0.28);
+    border-color: rgba(255, 255, 255, 0.4);
+    color: #fff;
 }
 
 .sideCard {
@@ -5202,6 +5270,13 @@
     background: var(--gold);
 }
 
+.favFilterBtn:disabled,
+.favFilterBtn:disabled:hover {
+    background: var(--gold-dark);
+    opacity: 0.45;
+    cursor: not-allowed;
+}
+
 .favFilterBtnActive {
     background: var(--red);
 }
@@ -5897,4 +5972,96 @@
     color: #fff;
     min-width: 14px;
     text-align: center;
+}
+
+/* ── Category fade jump: product list fades out, jumps, fades back in ── */
+.main {
+    transition: opacity 0.18s ease;
+}
+
+.mainFadeJump {
+    opacity: 0;
+}
+
+/* ── Section skeleton: placeholder cards in the store's theme colour ──
+   Every card and block is positioned from measurements of the real section,
+   so nothing moves when the real list fades back in. */
+.sectionSkeleton {
+    --sk-color: var(--red);
+    position: fixed;
+    top: var(--sk-top);
+    left: var(--sk-left);
+    width: var(--sk-width);
+    height: calc(100vh - var(--sk-top));
+    overflow: hidden;
+    z-index: 50;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.18s ease;
+}
+
+.sectionSkeletonDepot {
+    --sk-color: var(--depot-blue-light);
+}
+
+.sectionSkeletonVisible {
+    opacity: 1;
+}
+
+.skeletonTitle {
+    font-weight: 700;
+    letter-spacing: 0.02em;
+    text-transform: uppercase;
+}
+
+.skeletonCard {
+    position: absolute;
+    top: var(--sk-t);
+    left: 0;
+    width: 100%;
+    height: var(--sk-h);
+    overflow: hidden;
+    border: 1px solid color-mix(in srgb, var(--sk-color) 35%, transparent);
+    border-radius: var(--radius);
+    background: color-mix(in srgb, var(--sk-color) 6%, transparent);
+}
+
+.skeletonCard::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(100deg, transparent 30%, color-mix(in srgb, var(--sk-color) 24%, transparent) 50%, transparent 70%);
+    transform: translateX(-100%);
+    animation: skeletonShimmer 0.9s ease-in-out infinite;
+}
+
+.skeletonBar {
+    position: absolute;
+    left: var(--sk-x);
+    top: var(--sk-y);
+    width: var(--sk-w);
+    height: var(--sk-bh);
+    border-radius: var(--radius-sm);
+    background: color-mix(in srgb, var(--sk-color) 30%, transparent);
+}
+
+.skeletonBtn {
+    background: color-mix(in srgb, var(--sk-color) 55%, transparent);
+}
+
+.skeletonThumb {
+    border-radius: 0;
+    background: color-mix(in srgb, var(--sk-color) 18%, transparent);
+}
+
+@keyframes skeletonShimmer {
+    to {
+        transform: translateX(100%);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .skeletonCard::after {
+        animation: none;
+    }
 }

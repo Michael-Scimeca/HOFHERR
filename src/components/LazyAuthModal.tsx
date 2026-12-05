@@ -18,6 +18,19 @@ export default function LazyAuthModal() {
 
     useEffect(() => {
         if (mounted) return;
+        const params = new URLSearchParams(window.location.search);
+        const authParam = params.get('auth');
+        if (authParam === 'login' || authParam === 'register' || authParam === 'forgot') {
+            params.delete('auth');
+            const nextSearch = params.toString();
+            const nextUrl = `${window.location.pathname}${nextSearch ? `?${nextSearch}` : ''}${window.location.hash}`;
+            window.history.replaceState(null, '', nextUrl);
+            const timer = window.setTimeout(() => {
+                setInitialRequest({ mode: authParam });
+                setMounted(true);
+            }, 0);
+            return () => window.clearTimeout(timer);
+        }
         const onOpen = (e: Event) => {
             const detail = (e as CustomEvent<{ mode?: AuthMode; force?: boolean }>).detail ?? {};
             setInitialRequest(detail);

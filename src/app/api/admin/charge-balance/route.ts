@@ -1,0 +1,194 @@
+import Stripe from 'stripe';
+import { NextResponse } from 'next/server';
+import { adminClient } from '@/sanity/adminClient';
+import { auth } from '@/auth';
+import { isTestCardKey, settleOrderBalance, type BalanceResult, type TestCardKey } from '@/lib/chargeOrderBalance';
+
+/**
+ * Settles a weighed order from the admin dashboard: charges the card saved at checkout for
+ * the balance (or refunds part of the deposit), and records what happened on the order.
+ *
+ * POST { orderId, finalTotal, action?: 'charge' | 'counter', testCard? }
+ *   finalTotal  final weighed total in dollars, tax included
+ *   action      'counter' records that the customer paid at the register instead
+ *   testCard    localhost + sandbox keys only: force a declined / insufficient funds /
+ *               expired / 3D Secure result so each failure can be seen on the dashboard
+ */
+
+interface OrderForCharge {
+    _id: string;
+    orderNumber?: string;
+    stripeSessionId?: string;
+    consent?: { depositAmount?: number; maxTotalCapped?: number };
+    balancePayment?: { status?: string; attempts?: number };
+}
+
+const SETTLED = new Set(['succeeded', 'refunded', 'counter', 'nothing_due']);
+
+function toCents(dollars: number): number {
+    return Math.round(dollars * 100);
+}
+
+export async function POST(req: Request) {
+    const session = await auth();
+    if (!session?.user?.isAdmin) {
+        return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+    }
+
+    let body: { orderId?: unknown; finalTotal?: unknown; action?: unknown; testCard?: unknown };
+    try {
+        body = await req.json();
+    } catch {
+        return NextResponse.json({ error: 'Invalid request' }, { status: 400 });
+    }
+
+    const orderId = typeof body.orderId === 'string' ? body.orderId : '';
+    const finalTotal = typeof body.finalTotal === 'number' ? body.finalTotal : Number.NaN;
+    const action = body.action === 'counter' ? 'counter' : 'charge';
+    if (!orderId || !Number.isFinite(finalTotal) || finalTotal < 0 || finalTotal > 100000) {
+        return NextResponse.json({ error: 'Order ID and a valid final total are required' }, { status: 400 });
+    }
+
+    try {
+        const order = await adminClient.fetch<OrderForCharge | null>(
+            `*[_type == "order" && _id == $orderId][0]{ _id, orderNumber, stripeSessionId, consent, balancePayment }`,
+            { orderId }
+        );
+        if (!order) {
+            return NextResponse.json({ error: 'Order not found' }, { status: 404 });
+        }
+        if (order.balancePayment?.status && SETTLED.has(order.balancePayment.status)) {
+            return NextResponse.json(
+                { error: 'This order has already been settled.', outcome: 'already_settled' },
+                { status: 409 }
+            );
+        }
+
+        // The customer agreed to a maximum at checkout. Never bill past it, whatever the scale says.
+        const depositCents = toCents(order.consent?.depositAmount ?? 0);
+        const capCents = toCents(order.consent?.maxTotalCapped ?? 0);
+        const totalCents = capCents > 0 ? Math.min(toCents(finalTotal), capCents) : toCents(finalTotal);
+        const cappedAtMax = capCents > 0 && toCents(finalTotal) > capCents;
+        const balanceCents = totalCents - depositCents;
+        const priorAttempts = order.balancePayment?.attempts ?? 0;
+        const now = new Date().toISOString();
+
+        // ── Customer paid at the register instead ─────────────────────────────
+        if (action === 'counter') {
+            await adminClient
+                .patch(orderId)
+                .set({
+                    balancePayment: {
+                        status: 'counter',
+                        amountCents: Math.max(0, balanceCents),
+                        finalTotalCents: totalCents,
+                        attempts: priorAttempts,
+                        settledAt: now,
+                    },
+                })
+                .commit();
+            return NextResponse.json({ success: true, outcome: 'counter', amountCents: Math.max(0, balanceCents) });
+        }
+
+        if (!order.stripeSessionId) {
+            return NextResponse.json(
+                { success: false, outcome: 'no_card', message: 'No saved card on this order. Take payment at the counter.' },
+                { status: 409 }
+            );
+        }
+
+        const stripeKey = process.env.STRIPE_SECRET_KEY;
+        if (!stripeKey) {
+            return NextResponse.json({ error: 'Card payments are not configured.' }, { status: 503 });
+        }
+
+        // Forced test results are only honoured on a local dev server using sandbox keys
+        const isSandboxDev = process.env.NODE_ENV === 'development' && /^(sk|rk)_test_/.test(stripeKey);
+        const testCard: TestCardKey | undefined =
+            isSandboxDev && isTestCardKey(body.testCard) ? body.testCard : undefined;
+
+        const stripe = new Stripe(stripeKey);
+        const result: BalanceResult = await settleOrderBalance(stripe, {
+            sessionId: order.stripeSessionId,
+            orderId,
+            orderNumber: order.orderNumber,
+            balanceCents,
+            priorAttempts,
+            testCard,
+        });
+
+        // ── Record the result on the order ────────────────────────────────────
+        const record: Record<string, unknown> = { finalTotalCents: totalCents, lastAttemptAt: now };
+        if (result.outcome === 'charged') {
+            Object.assign(record, {
+                status: 'succeeded',
+                amountCents: result.amountCents,
+                paymentIntentId: result.paymentIntentId,
+                attempts: priorAttempts + 1,
+                settledAt: now,
+            });
+        } else if (result.outcome === 'refunded') {
+            Object.assign(record, {
+                status: 'refunded',
+                amountCents: result.amountCents,
+                refundId: result.refundId,
+                attempts: priorAttempts,
+                settledAt: now,
+            });
+        } else if (result.outcome === 'nothing_due') {
+            Object.assign(record, { status: 'nothing_due', amountCents: 0, attempts: priorAttempts, settledAt: now });
+        } else if (result.outcome === 'failed') {
+            Object.assign(record, {
+                status: 'failed',
+                amountCents: result.amountCents,
+                failureKind: result.failure.kind,
+                failureCode: result.failure.declineCode || result.failure.code || '',
+                failureMessage: result.failure.staffMessage,
+                attempts: priorAttempts + 1,
+            });
+        } else {
+            Object.assign(record, { status: 'needs_counter', attempts: priorAttempts });
+        }
+        await adminClient
+            .patch(orderId)
+            .set({ balancePayment: record })
+            .commit()
+            .catch((err: unknown) => console.error('[Charge Balance] Could not record result on order:', err));
+
+        if (result.outcome === 'charged' || result.outcome === 'refunded' || result.outcome === 'nothing_due') {
+            return NextResponse.json({
+                success: true,
+                outcome: result.outcome,
+                amountCents: 'amountCents' in result ? result.amountCents : 0,
+                cappedAtMax,
+            });
+        }
+
+        if (result.outcome === 'failed') {
+            console.warn(`[Charge Balance] ${orderId} failed: ${result.failure.kind}`);
+            // 402 Payment Required: the request was fine, the card was not
+            return NextResponse.json(
+                {
+                    success: false,
+                    outcome: 'failed',
+                    amountCents: result.amountCents,
+                    failureKind: result.failure.kind,
+                    message: result.failure.staffMessage,
+                    canRetry: result.failure.canRetry,
+                },
+                { status: 402 }
+            );
+        }
+
+        return NextResponse.json(
+            { success: false, outcome: result.outcome, message: result.message },
+            { status: 409 }
+        );
+    } catch (err) {
+        console.error('[Charge Balance] Error:', err);
+        return NextResponse.json(
+            { error: 'Could not reach the payment processor. Try again, or take payment at the counter.' },
+            { status: 500 }
+        );
+    }
+}

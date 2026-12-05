@@ -97,32 +97,30 @@ export default function AdminLoginPage() {
 
     return (
         <main className={styles.loginContainer}>
-            {/* ── Left: Illustration panel ─────────────────────────────── */}
-            <div className={styles.illustrationPanel}>
+            {/* ── Full-bleed Butcher Wrapping Paper Backdrop ── */}
+            <div className={styles.backdropLayer} aria-hidden="true">
                 <Image
                     src="/assets/identity/hofherr-wrapping-paper-print-hd.jpg"
-                    alt="Hofherr Meat Co. printed butcher wrapping paper"
+                    alt=""
                     fill
-                    sizes="(max-width: 768px) 100vw, 50vw"
-                    className={styles.illustrationImg}
+                    sizes="100vw"
+                    className={styles.backdropImg}
                     priority
                 />
-                <div className={styles.illustrationBadge}>
-                    <h2>HOFHERR MEAT CO.</h2>
-                    <p>Admin Console</p>
-                </div>
+                <div className={styles.backdropVignette} />
             </div>
 
-            {/* ── Right: Login form ────────────────────────────────────── */}
+            {/* ── Centered Floating Obsidian Vault Modal ── */}
             <div className={styles.formPanel}>
                 <div className={styles.loginCard}>
-                    <div className={styles.header}>
-                        <div className={styles.wordmark}>
-                            <img src="/assets/logo.svg" alt="Hofherr Meat Co." />
+                    <div className={styles.vaultTopBar} aria-hidden="true" />
+                    <div className={styles.cardInner}>
+                        <div className={styles.header}>
+                            <div className={styles.wordmark}>
+                                <img src="/assets/logo.svg" alt="Hofherr Meat Co." />
+                            </div>
+                            <h1 className={styles.subtitle}>Admin Console Access</h1>
                         </div>
-                        <div className={styles.subtitle}>Admin Dashboard Access</div>
-                        <div className={styles.divider} />
-                    </div>
 
                     {error && <div className={styles.error}>{error}</div>}
 
@@ -204,21 +202,10 @@ export default function AdminLoginPage() {
                             </div>
 
                             <div className={styles.inputGroup}>
-                                <label htmlFor="login-password" className={styles.label}>
-                                    Password
-                                </label>
-                                <input
-                                    id="login-password"
-                                    type="password"
-                                    name="password"
-                                    autoComplete="current-password"
-                                    className={styles.input}
-                                    placeholder="••••••••"
-                                    value={password}
-                                    onChange={e => setPassword(e.target.value)}
-                                    required
-                                />
-                                <div className={styles.forgotRow}>
+                                <div className={styles.labelRow}>
+                                    <label htmlFor="login-password" className={styles.label}>
+                                        Password
+                                    </label>
                                     <button
                                         type="button"
                                         onClick={() => {
@@ -230,6 +217,17 @@ export default function AdminLoginPage() {
                                         Forgot password?
                                     </button>
                                 </div>
+                                <input
+                                    id="login-password"
+                                    type="password"
+                                    name="password"
+                                    autoComplete="current-password"
+                                    className={styles.input}
+                                    placeholder="••••••••"
+                                    value={password}
+                                    onChange={e => setPassword(e.target.value)}
+                                    required
+                                />
                             </div>
 
                             <button type="submit" className={styles.button} disabled={loading}>
@@ -251,6 +249,7 @@ export default function AdminLoginPage() {
                         <Link href="/" className={styles.backLink}>
                             ← Back to Website
                         </Link>
+                    </div>
                     </div>
                 </div>
             </div>

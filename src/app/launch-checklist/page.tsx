@@ -44,23 +44,26 @@ const ALL_FEATURE_CATEGORIES: FeatureCategory[] = [
         features: [
             { name: 'Butcher Red ↔ Depot Blue Store Switcher', detail: '3D glossy Butcher Cleaver / Depot Station Roof toggle switching live menus, colors, and carts.', status: 'live' },
             { name: 'Instant 1-Tap Inline Ordering', detail: '1-tap + Add, inline − qty + stepper (removes at 1), and inline + Note input with zero popup friction.', status: 'live' },
-            { name: 'Fixed Right-Edge Mini Cart Rail + Fly Animation', detail: 'Always-visible desktop cart rail, animated navbar bag, and Stacked-Footer mobile/tablet card layout.', status: 'live' },
-            { name: 'Email QR Quick-Order Strip (?quickOrder=)', detail: 'Scanning an email QR code opens a 1-tap Featured Cuts strip at the top of the menu with + Add All.', status: 'live' },
-            { name: 'Non-Pricing Conversion Psychology', detail: 'Craft Butcher Value Framing banner, ★ Butcher’s Reserve highlight, and 2-item Complete the Plate cross-sell.', status: 'live' },
+            { name: 'Fixed Right-Edge Cart Rail + Global Site-Wide Drawer', detail: 'Unified Cart Rail on /online-orders and site-wide navbar bag, ember burn-out checkout transition, outside-click/Escape dismiss, and newly added items prepended to top.', status: 'live' },
+            { name: 'Butcher Counter Credit & Flat-Tier Headroom Nudge', detail: 'Flat credit tiers ($0 / $20 / $40 / $75 / $100), +5% (max +$15) weight cap, and live "add up to $X more with $0 extra due today" nudge inside both Cart Rails.', status: 'live' },
+            { name: 'Curated Butcher Bundles, Buy Again & Free Compound Butter', detail: '1-click Curated Butcher Bundles, enriched Buy Again reorder cards, Free House Compound Butter at $125, and collapsed-by-default Goes With Your Order cross-sells.', status: 'live' },
+            { name: 'Custom Lottie Favorite Flame & Conversion Psychology', detail: '60fps SVG Lottie favorite flame, steakhouse per-serving anchors, ★ Butcher’s Reserve halo highlight, and Email QR Quick-Order (?quickOrder=).', status: 'live' },
         ],
     },
     {
         id: 'checkout-fulfillment',
-        title: 'Checkout & Pickup Fulfillment',
+        title: 'Checkout, Counter Credit & Pickup Fulfillment',
         route: '/checkout',
         routeLabel: 'Open Checkout →',
         features: [
-            { name: '15-Minute Pickup Windows & Slot Caps', detail: 'Live slot capacity throttled by Admin Max Pickups / 15-Min Slot setting + Pickup Window confirmation card.', status: 'live' },
-            { name: 'Curbside Trunk Drop-Off (Paused)', detail: 'Paused for now — customers currently pay inside at the counter. Can be re-enabled once a handheld tablet/phone card reader or card-on-file balance charging is active.', status: 'needs-key' },
-            { name: 'Call Me / Email Me Preference', detail: 'Dynamic required fields, preferred contact highlighting, and order-note tagging (no customer SMS clutter).', status: 'live' },
-            { name: 'Order Confirmed & Order Ready Email + SMS', detail: 'Automatically sends both a branded email (Resend) and a text message (Bird) when an order is placed and when staff mark it Ready.', status: 'live' },
-            { name: 'Pay at Store Default ($0 Online Fee)', detail: 'Customers reserve online for free and pay at pickup on your existing POS — zero online card fees on weighted butcher cuts.', status: 'live' },
-            { name: 'Online Credit/Debit Card Checkout (Helcim)', detail: 'Optional Helcim interchange-plus checkout (~2.27% + 25¢ credit / ~0.55% + 25¢ debit, $0/mo, optional Fee Saver) — waiting on live Helcim keys.', status: 'needs-key' },
+            { name: '15-Minute Pickup Windows & 2-Hour Cutoff Buffer', detail: 'Live slot capacity throttled by Admin Max Pickups / 15-Min Slot, same-day cutoff countdown, and Pickup Window confirmation bar.', status: 'live' },
+            { name: 'Butcher Counter Credit & Proof-of-Consent Storage', detail: 'Stripe card checkout default + Pay at Store option; every Sanity order & Stripe session stores consent timestamp, exact checkbox text, Counter Credit amount, and max capped total.', status: 'live' },
+            { name: 'Admin Weigh-at-Pickup & Printable Counter Scale Receipt', detail: 'Enter actual cut weights at pickup, enforce +5% weight cap, and print thermal Counter Scale Receipts with weight, price/lb, Counter Credit applied, 2.25% tax, final balance & NTEP scale certification.', status: 'live' },
+            { name: 'Order Confirmed & Order Ready Email + SMS', detail: 'Automatically sends branded emails (Resend) and SMS (Bird) reflecting Butcher Counter Credit, weight caps, free compound butter, and pickup add-ons.', status: 'live' },
+            { name: 'Updated Legal Terms, Privacy & Checkout Walkthrough', detail: 'Scale-weight pricing, +$15 cap, 5-tier Counter Credit, refund-until-cutting, no-show, catering deposits, and Flat vs. Percentage comparison live on /terms, /privacy & /checkout-details.', status: 'live' },
+            { name: 'Production Snag Alert Emails (/api/error-report)', detail: 'Unhandled production errors automatically email browser, OS, route, and stack trace with 5-minute dedup and dev-mode guard.', status: 'live' },
+            { name: 'Curbside Trunk Drop-Off (Paused)', detail: 'Paused for now — customers currently pick up at the counter. Ready to re-enable once a handheld reader or card-on-file balance charging is active.', status: 'needs-key' },
+            { name: 'Live Payment Processor Keys (Stripe / Helcim)', detail: 'Checkout, webhooks, and Counter Credit metadata are wired — waiting on live production keys & processor sign-off before charging real cards.', status: 'needs-key' },
         ],
     },
     {
@@ -69,7 +72,7 @@ const ALL_FEATURE_CATEGORIES: FeatureCategory[] = [
         route: '/catering',
         routeLabel: 'Open Catering →',
         features: [
-            { name: 'Interactive Catering Package Calculator', detail: 'Live guest-count estimator, BBQ packages, and Whole-Hog Pig Roasts.', status: 'live' },
+            { name: 'Interactive Catering Calculator & Deposit Schedule', detail: 'Live guest-count estimator, sticky receipt summary, Catering Deposit tiers ($50 / $150 / $300 / 25% over $1,500 · $0 due today), BBQ packages & Pig Roasts.', status: 'live' },
             { name: 'Double-Line WebGL Fire Marquee & Retina Emblems', detail: 'Counter-scrolling 2-row marquee and crisp 2× Retina How-It-Works emblems.', status: 'live' },
             { name: 'Holiday Catering Guide + All 12 Hero Examples', detail: 'Interactive Home Hero preview gallery for all 12 holidays + seasonal selling points on /catering/holidays.', status: 'live' },
             { name: 'Recipes & Printable 12×16" Parcel Sheets', detail: 'Full recipe hub (/recipes) + printable butcher-paper cooking sheets (/recipes/sheets).', status: 'live' },
@@ -148,7 +151,9 @@ const VERIFIED_GROUPS: { title: string; routes: { label: string; href: string; n
             { label: 'Social Studio (IG · FB · X)', href: '/admin-dashboard/admin?tab=subscribers', note: '45 seeded ideas, live editable Facebook Feed preview, HTML/CSS recipe posters, Auto-Post toggle' },
             { label: 'Admin Inventory', href: '/admin/inventory', note: 'Live Sanity product stock & pricing controls' },
             { label: 'Customer Dashboard', href: '/dashboard', note: 'Order rewards, 7-Animal Mastery, restock alerts (admin test buttons hidden from customers)' },
-            { label: 'Sales Psychology', href: '/sales-psychology', note: '14 conversion studies & interactive steak/decoy simulators' },
+            { label: 'Sales Psychology Lab', href: '/sales-psychology', note: '24 peer-reviewed conversion studies & interactive steak/decoy simulators' },
+            { label: 'Checkout & Counter Credit Details', href: '/checkout-details', note: 'Walkthrough video, 5-tier Counter Credit table, Flat vs. Percentage comparison & legal disclosures' },
+            { label: 'Terms & Privacy Policies', href: '/terms', note: 'Updated scale-weight pricing, +$15 cap, Counter Credit, refund/no-show, catering deposits & Stripe/Bird/Resend privacy (/privacy)' },
             { label: 'Hosting & Operating Costs', href: '/costs', note: 'Interactive monthly budget calculator ($0 launch tiers, Pay at Store vs. Helcim, Bird SMS)' },
             { label: 'Customer Onboarding (Legal)', href: '/customer-onboarding', note: 'CAN-SPAM, TCPA, PCI-DSS & Illinois PIPA guide + 1-tap existing-customer claim flows' },
             { label: 'Social Profiles & Google SERP', href: '/admin-dashboard/admin?tab=subscribers', note: 'IG/FB/X profile mockups, downloadable PNGs & /google-preview' },
@@ -182,6 +187,27 @@ const MANUAL_TASKS: ManualTask[] = [
         detail: 'Double-check seasonal cuts, Depot items, and out-of-stock toggles before taking live customer orders.',
         href: '/admin/inventory',
         hrefLabel: 'Open Inventory →',
+    },
+    {
+        id: 'stripe-saved-card-signoff',
+        title: 'Confirm saved-card & variable final-charge wording with Stripe',
+        detail: 'Before charging live cards, verify with Stripe that the Butcher Counter Credit consent checkbox wording meets Stripe and card-network rules for charging a stored card after weighing.',
+        href: '/checkout-details',
+        hrefLabel: 'Review Consent Wording →',
+    },
+    {
+        id: 'accountant-sales-tax',
+        title: 'Confirm Illinois food sales tax timing with your accountant',
+        detail: 'Verify with your accountant how Illinois 2.25% food tax applies to weighed butcher items and whether tax is collected with the Counter Credit or with the final weighed charge.',
+        href: '/checkout-details',
+        hrefLabel: 'View Tax & Cap Setup →',
+    },
+    {
+        id: 'scale-certification',
+        title: 'Verify physical shop scale NTEP certification is current',
+        detail: 'The Admin Weigh-at-Pickup panel already prints weight, price/lb, Counter Credit applied, tax, and final balance on the Counter Scale Receipt — confirm the physical counter scales have current Illinois Dept. of Agriculture certification seals.',
+        href: '/admin-dashboard/admin',
+        hrefLabel: 'Open Weigh-at-Pickup →',
     },
     {
         id: 'clean-test-data',
@@ -509,7 +535,7 @@ export default async function LaunchChecklistPage() {
                                 <h3 className={styles.groupTitle}>{group.title}</h3>
                                 <ul className={styles.routeList}>
                                     {group.routes.map(route => (
-                                        <li key={route.href} className={styles.routeItem}>
+                                        <li key={`${route.href}-${route.label}`} className={styles.routeItem}>
                                             <Link href={route.href} className={styles.routeLink}>
                                                 <span className={styles.routeOk}>✓</span>
                                                 <span className={styles.routeText}>

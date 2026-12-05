@@ -231,7 +231,7 @@ export default function AuthModal({ initialRequest = null }: AuthModalProps) {
             <div className={styles.dividerOr}><span>{lead}</span></div>
             <div className={styles.socialGrid}>
                 {PROVIDERS.map((p) => (
-                    <button key={p.id} type="button" className={styles.socialBtnFlat} onClick={() => signIn(p.id, { callbackUrl: window.location.pathname })}>
+                    <button key={p.id} type="button" className={styles.socialBtnFlat} onClick={() => signIn(p.id, { callbackUrl: '/dashboard' })}>
                         {p.icon}
                         {p.label}
                     </button>

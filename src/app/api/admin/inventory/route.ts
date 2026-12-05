@@ -19,7 +19,7 @@ export async function GET() {
             }
         }
 
-        const [products, settings, orders, categories] = await Promise.all([
+        const [products, settings, orders, categories, pendingRestockRequests] = await Promise.all([
             adminClient.fetch(`
                 *[_type == "product"] | order(category->label asc, sortOrder asc, name asc) {
                     _id,
@@ -65,7 +65,20 @@ export async function GET() {
                     store
                 }
             `),
+            // Pending customer restock requests grouped by product name
+            adminClient.fetch<{ item?: string }[]>(`
+                *[_type == "restockRequest" && status == "pending"] {
+                    item
+                }
+            `).catch(() => []),
         ]);
+
+        const restockCountMap: Record<string, number> = {};
+        for (const reqDoc of pendingRestockRequests || []) {
+            const key = (reqDoc.item || '').trim().toLowerCase();
+            if (!key) continue;
+            restockCountMap[key] = (restockCountMap[key] || 0) + 1;
+        }
 
         // ── Build sales analytics per product ──
         const now = new Date();
@@ -110,9 +123,10 @@ export async function GET() {
             }
         }
 
-        // Merge sales data into products
+        // Merge sales data & pending restock request counts into products
         const enrichedProducts = products.map((p: any) => ({
             ...p,
+            restockRequestCount: restockCountMap[(p.name || '').trim().toLowerCase()] || 0,
             sales: salesMap[p.name] || { totalSold: 0, last30Days: 0, last7Days: 0, lastSoldDate: null, revenue: 0 },
         }));
 
@@ -316,6 +330,7 @@ export async function PATCH(req: Request) {
             ok: true,
             productId,
             notifiedRestockCount,
+            ...(isNowRestocked ? { restockRequestCount: 0 } : {}),
             ...patch,
         });
     } catch (error) {

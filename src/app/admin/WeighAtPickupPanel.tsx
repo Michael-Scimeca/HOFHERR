@@ -24,9 +24,30 @@ interface WeighAtPickupPanelProps {
     storeName: string;
     status: string;
     items: OrderItemInput[];
+    orderNote?: string;
+    /** Real order id. When set with cardOnFile, "Charge" bills the card saved at checkout. */
+    orderId?: string;
+    cardOnFile?: boolean;
+    balancePayment?: { status?: string; failureMessage?: string };
+    onStartCutting?: () => void;
     onMarkReady: () => void;
     onCompleteOrder: () => void;
 }
+
+type ChargeState = { phase: 'idle' } | { phase: 'working' } | { phase: 'failed'; message: string };
+
+/** Localhost only: force a card result so each failure can be checked on the dashboard. */
+const TEST_CARD_OPTIONS = [
+    { value: '', label: 'Saved card (real result)' },
+    { value: 'success', label: 'Approved' },
+    { value: 'card_declined', label: 'Declined' },
+    { value: 'insufficient_funds', label: 'Insufficient funds' },
+    { value: 'expired_card', label: 'Expired card' },
+    { value: 'authentication_required', label: 'Needs 3D Secure' },
+];
+
+const IS_DEV = process.env.NODE_ENV === 'development';
+const DEFAULT_FAILURE = 'The card was not charged. Try again, or take payment at the counter.';
 
 function parsePriceNumber(raw?: string | number): number {
     if (typeof raw === 'number') return Number.isFinite(raw) ? raw : 0;
@@ -52,11 +73,23 @@ export default function WeighAtPickupPanel({
     storeName,
     status,
     items,
+    orderNote,
+    orderId,
+    cardOnFile = false,
+    balancePayment,
+    onStartCutting,
     onMarkReady,
     onCompleteOrder,
 }: WeighAtPickupPanelProps) {
     const [weights, setWeights] = useState<Record<string, string>>({});
+    const [charge, setCharge] = useState<ChargeState>(() =>
+        balancePayment?.status === 'failed'
+            ? { phase: 'failed', message: balancePayment.failureMessage || DEFAULT_FAILURE }
+            : { phase: 'idle' }
+    );
+    const [testCard, setTestCard] = useState('');
 
+    const placed = status === 'pending' || status === 'paid';
     const ready = status === 'ready_paid' || status === 'ready_pending';
     const completed = status === 'completed';
 
@@ -165,6 +198,65 @@ export default function WeighAtPickupPanel({
     const refundDue = weighed && summary.finalBalance < 0;
     const balanceLabel = money(Math.abs(summary.finalBalance));
 
+    // Orders placed with a card are settled through Stripe; pay-at-store and demo orders are not
+    const hasSavedCard = Boolean(orderId) && cardOnFile;
+    const needsWeights = hasSavedCard && !summary.allWeighed;
+    const chargeFailed = charge.phase === 'failed';
+    const chargeWorking = charge.phase === 'working';
+
+    const settleBalance = async (action: 'charge' | 'counter') => {
+        if (!orderId) return;
+        setCharge({ phase: 'working' });
+        try {
+            const res = await fetch('/api/admin/charge-balance', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    orderId,
+                    finalTotal: summary.finalTotalWithTax,
+                    action,
+                    ...(IS_DEV && testCard ? { testCard } : {}),
+                }),
+            });
+            if (!res.ok) {
+                const errData: { outcome?: string; message?: string; error?: string } = await res
+                    .json()
+                    .catch(() => ({}));
+                if (errData.outcome === 'already_settled') {
+                    setCharge({ phase: 'idle' });
+                    onCompleteOrder();
+                    return;
+                }
+                setCharge({ phase: 'failed', message: errData.message || errData.error || DEFAULT_FAILURE });
+                return;
+            }
+            const data: { success?: boolean; outcome?: string; message?: string; error?: string } = await res
+                .json()
+                .catch(() => ({}));
+            if (data.success || data.outcome === 'already_settled') {
+                setCharge({ phase: 'idle' });
+                onCompleteOrder();
+                return;
+            }
+            setCharge({ phase: 'failed', message: data.message || data.error || DEFAULT_FAILURE });
+        } catch {
+            setCharge({ phase: 'failed', message: 'Could not reach the server. Check the connection and try again.' });
+        }
+    };
+
+    const completeLabel = summary.allWeighed
+        ? `✓ ${refundDue ? 'Refund' : 'Charge'} ${balanceLabel} · Complete`
+        : '✓ Complete Order';
+    let primaryLabel = completeLabel;
+    if (chargeWorking) primaryLabel = 'Charging card…';
+    else if (chargeFailed) primaryLabel = `↻ Try Card Again · ${balanceLabel}`;
+
+    let readyNote = 'Enter counter scale weights above if needed, or click to mark complete.';
+    if (needsWeights) readyNote = 'Enter every scale weight above to charge the card on file.';
+    else if (summary.anyOver)
+        readyNote = 'One item exceeded its +5% max cap, so it bills at the max and the extra is on us.';
+    else if (summary.allWeighed) readyNote = 'Weighed & ready — click to confirm pickup and close ticket.';
+
     const handlePrintCounterReceipt = () => {
         const win = window.open('', '_blank', 'width=420,height=720');
         if (!win) return;
@@ -267,35 +359,9 @@ export default function WeighAtPickupPanel({
         win.document.write(html);
         win.document.close();
     };
-    const toneClass = completed
-        ? styles.toneDone
-        : ready
-          ? styles.toneReady
-          : styles.tonePending;
-
-    const bannerTitle = completed
-        ? 'Final. Weighed, paid and picked up.'
-        : ready
-          ? weighed
-              ? 'All items weighed. Prices are final.'
-              : `Ready for pickup. Weigh at the counter: ${summary.weighedCount} of ${summary.weightedLines.length} weighed`
-          : 'In process: being cut. Nothing to enter yet.';
-
-    const bannerBody = completed
-        ? 'Order completed and receipt sent to customer.'
-        : ready
-          ? weighed
-              ? 'Verify final balance below, then charge & mark picked up.'
-              : 'Customer has been notified it is ready. Enter scale weights when they arrive.'
-          : 'Every price here is an estimate. When wrapped, tap Mark ready for pickup. Weighing happens at pickup.';
 
     return (
         <div className={styles.panel}>
-            <div className={`${styles.statusBanner} ${toneClass}`} role="status">
-                <strong>{bannerTitle}</strong>
-                <span>{bannerBody}</span>
-            </div>
-
             <div className={styles.grid}>
                 <div className={styles.card}>
                     <div className={styles.cardHead}>
@@ -393,6 +459,12 @@ export default function WeighAtPickupPanel({
                             </tbody>
                         </table>
                     </div>
+
+                    {orderNote && orderNote.trim() && (
+                        <div className={styles.butcherNoteBox}>
+                            <strong>🔪 Butcher Note:</strong> {orderNote}
+                        </div>
+                    )}
                 </div>
 
                 <aside className={styles.card} aria-label="Payment and scale balance">
@@ -436,31 +508,71 @@ export default function WeighAtPickupPanel({
                     </div>
 
                     {completed ? (
-                        <p className={`${styles.note} ${styles.noteOk}`}>
-                            ✓ {refundDue ? 'Refunded' : 'Charged'} {balanceLabel}. Order picked up.
-                        </p>
+                        <>
+                            <div className={styles.completeBadge} role="status">
+                                ✓ Order Complete
+                            </div>
+                            <p className={`${styles.note} ${styles.noteOk}`}>
+                                ✓ {refundDue ? 'Refunded' : 'Charged'} {balanceLabel}. Picked up &amp; logged.
+                            </p>
+                        </>
                     ) : ready ? (
                         <>
+                            {IS_DEV && hasSavedCard && (
+                                <label className={styles.testCardRow}>
+                                    <span>Test card result (localhost only)</span>
+                                    <select
+                                        className={styles.testCardSelect}
+                                        value={testCard}
+                                        onChange={e => setTestCard(e.target.value)}
+                                    >
+                                        {TEST_CARD_OPTIONS.map(opt => (
+                                            <option key={opt.value} value={opt.value}>
+                                                {opt.label}
+                                            </option>
+                                        ))}
+                                    </select>
+                                </label>
+                            )}
+                            {charge.phase === 'failed' && (
+                                <div className={styles.failBox} role="alert">
+                                    <strong>Card not charged</strong>
+                                    <span>{charge.message}</span>
+                                </div>
+                            )}
                             <button
                                 type="button"
                                 className={styles.primaryBtn}
-                                disabled={!summary.allWeighed}
-                                onClick={onCompleteOrder}
+                                disabled={chargeWorking || needsWeights}
+                                onClick={hasSavedCard ? () => settleBalance('charge') : onCompleteOrder}
                             >
-                                {summary.allWeighed
-                                    ? `${refundDue ? 'Refund' : 'Charge'} ${balanceLabel} & Mark Picked Up`
-                                    : 'Enter scale weights to charge'}
+                                {primaryLabel}
+                            </button>
+                            {chargeFailed && (
+                                <button
+                                    type="button"
+                                    className={styles.printReceiptBtn}
+                                    disabled={chargeWorking}
+                                    onClick={() => settleBalance('counter')}
+                                >
+                                    ✓ Paid at Counter · Complete
+                                </button>
+                            )}
+                            <p className={styles.note}>{readyNote}</p>
+                        </>
+                    ) : placed && onStartCutting ? (
+                        <>
+                            <button type="button" className={styles.primaryBtn} onClick={onStartCutting}>
+                                🔪 Start Cutting
                             </button>
                             <p className={styles.note}>
-                                {summary.anyOver
-                                    ? 'One item exceeded its +5% max cap, so it bills at the max and the extra is on us.'
-                                    : 'Weigh each cut at the counter, then confirm pickup & charge.'}
+                                Moves ticket to Step 2 (Cutting) so staff can pack &amp; trim before marking ready.
                             </p>
                         </>
                     ) : (
                         <>
                             <button type="button" className={styles.primaryBtn} onClick={onMarkReady}>
-                                Mark ready for pickup
+                                📦 Mark Ready for Pickup
                             </button>
                             <p className={styles.note}>
                                 No weights needed now. Customer is notified it&rsquo;s ready.
@@ -472,7 +584,7 @@ export default function WeighAtPickupPanel({
                         className={styles.printReceiptBtn}
                         onClick={handlePrintCounterReceipt}
                     >
-                        🖨️ Print Counter Scale Receipt
+                        🖨️ Print Scale Receipt
                     </button>
                 </aside>
             </div>

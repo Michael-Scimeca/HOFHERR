@@ -106,7 +106,17 @@ function SuccessContent() {
             return;
         }
 
-        if (!sessionId) {
+        const paymentIntentId = params.get('payment_intent');
+        const setupIntentId = params.get('setup_intent');
+        const verifyQuery = sessionId
+            ? `session_id=${encodeURIComponent(sessionId)}`
+            : paymentIntentId
+              ? `payment_intent=${encodeURIComponent(paymentIntentId)}`
+              : setupIntentId
+                ? `setup_intent=${encodeURIComponent(setupIntentId)}`
+                : null;
+
+        if (!verifyQuery) {
             if (process.env.NODE_ENV === 'development') {
                 setStatus('ok');
                 setOrderDetails({
@@ -123,7 +133,7 @@ function SuccessContent() {
             return;
         }
 
-        fetch(`/api/checkout/verify?session_id=${encodeURIComponent(sessionId)}`)
+        fetch(`/api/checkout/verify?${verifyQuery}`)
             .then((r) => {
                 if (!r.ok) throw new Error('Verification request failed');
                 return r.json();
@@ -146,6 +156,10 @@ function SuccessContent() {
             .catch(() => setStatus('error'));
 
         try {
+            localStorage.removeItem('hofherr_cart_butcher_v1');
+            localStorage.removeItem('hofherr_cart_depot_v1');
+            localStorage.removeItem('hofherr_cart_butcher');
+            localStorage.removeItem('hofherr_cart_depot');
             localStorage.removeItem('hofherr_cart');
         } catch {
             /* ignore */

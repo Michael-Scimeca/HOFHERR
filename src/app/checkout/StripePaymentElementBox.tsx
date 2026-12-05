@@ -1,0 +1,183 @@
+'use client';
+
+import { useState, type FormEvent } from 'react';
+import type { Stripe, Appearance } from '@stripe/stripe-js';
+import { Elements, PaymentElement, useStripe, useElements } from '@stripe/react-stripe-js';
+import styles from './checkout.module.css';
+
+interface StripePaymentElementBoxProps {
+    stripePromise: Promise<Stripe | null>;
+    clientSecret: string;
+    intentType: 'payment' | 'setup';
+    depositAmount: number;
+    estimatedTotalFormatted: string;
+    onBack: () => void;
+}
+
+const HOFHERR_STRIPE_APPEARANCE: Appearance = {
+    theme: 'night',
+    variables: {
+        colorPrimary: '#cc0e1d',
+        colorBackground: '#141416',
+        colorText: '#f5f0e8',
+        colorTextSecondary: '#a3a3a3',
+        colorTextPlaceholder: '#66625c',
+        colorDanger: '#f87171',
+        borderRadius: '8px',
+        fontFamily: 'Inter, system-ui, -apple-system, sans-serif',
+        spacingUnit: '4px',
+    },
+    rules: {
+        '.Input': {
+            backgroundColor: '#141416',
+            border: '1px solid rgba(255, 255, 255, 0.14)',
+            boxShadow: 'none',
+        },
+        '.Input:focus': {
+            border: '1px solid #b8985a',
+            boxShadow: '0 0 0 2px rgba(184, 152, 90, 0.22)',
+        },
+        '.Tab': {
+            backgroundColor: '#111113',
+            border: '1px solid rgba(255, 255, 255, 0.12)',
+        },
+        '.Tab--selected': {
+            backgroundColor: '#1a1514',
+            border: '1px solid #b8985a',
+            color: '#f5f0e8',
+        },
+        '.Label': {
+            color: '#b8b2a8',
+            fontWeight: '600',
+            fontSize: '12px',
+            textTransform: 'uppercase',
+            letterSpacing: '0.06em',
+        },
+    },
+};
+
+function InnerPaymentForm({
+    intentType,
+    depositAmount,
+    estimatedTotalFormatted,
+}: {
+    intentType: 'payment' | 'setup';
+    depositAmount: number;
+    estimatedTotalFormatted: string;
+}) {
+    const stripe = useStripe();
+    const elements = useElements();
+    const [submitting, setSubmitting] = useState(false);
+    const [errorMessage, setErrorMessage] = useState<string | null>(null);
+
+    const handlePaySubmit = async (e: FormEvent) => {
+        e.preventDefault();
+        if (!stripe || !elements || submitting) return;
+        setSubmitting(true);
+        setErrorMessage(null);
+
+        const returnUrl = `${window.location.origin}/order/success`;
+
+        const result =
+            intentType === 'payment'
+                ? await stripe.confirmPayment({
+                      elements,
+                      confirmParams: { return_url: returnUrl },
+                  })
+                : await stripe.confirmSetup({
+                      elements,
+                      confirmParams: { return_url: returnUrl },
+                  });
+
+        if (result.error) {
+            setErrorMessage(result.error.message || 'Your card could not be processed. Please check your details.');
+            setSubmitting(false);
+        }
+    };
+
+    const buttonLabel =
+        intentType === 'payment'
+            ? `Pay $${depositAmount.toFixed(2)} Butcher Counter Credit`
+            : 'Save Card & Reserve Order ($0 Today)';
+
+    return (
+        <form onSubmit={handlePaySubmit} className={styles.paymentElementForm}>
+            <div className={styles.paymentElementSummary}>
+                <div>
+                    <div className={styles.paymentElementTitle}>
+                        {intentType === 'payment'
+                            ? `Butcher Counter Credit — $${depositAmount.toFixed(2)}`
+                            : 'Card on File — $0.00 Charged Today'}
+                    </div>
+                    <p className={styles.paymentElementDesc}>
+                        {intentType === 'payment'
+                            ? `100% applied toward your pickup ticket (est. ${estimatedTotalFormatted}). Remaining balance charged after weighing.`
+                            : `Your card is securely vaulted with Stripe. You pay the exact weighed total (est. ${estimatedTotalFormatted}) at pickup.`}
+                    </p>
+                </div>
+            </div>
+
+            <PaymentElement
+                options={{
+                    layout: 'tabs',
+                    wallets: {
+                        applePay: 'auto',
+                        googlePay: 'auto',
+                    },
+                }}
+            />
+
+            {errorMessage && (
+                <div className={styles.stripeErrorBanner} role="alert">
+                    {errorMessage}
+                </div>
+            )}
+
+            <button
+                type="submit"
+                className={styles.submitBtn}
+                disabled={!stripe || !elements || submitting}
+            >
+                {submitting ? 'Processing with Stripe…' : buttonLabel}
+            </button>
+        </form>
+    );
+}
+
+export default function StripePaymentElementBox({
+    stripePromise,
+    clientSecret,
+    intentType,
+    depositAmount,
+    estimatedTotalFormatted,
+    onBack,
+}: StripePaymentElementBoxProps) {
+    return (
+        <div className={styles.embeddedStripeWrap}>
+            <div className={styles.embeddedStripeHeader}>
+                <button type="button" className={styles.embeddedBackBtn} onClick={onBack}>
+                    ← Edit Order Details
+                </button>
+                <span className={styles.embeddedSecureNote}>
+                    🔒 Encrypted by Stripe · Card never touches our server
+                </span>
+            </div>
+            <div className={styles.paymentElementCard}>
+                <Elements
+                    stripe={stripePromise}
+                    options={{
+                        clientSecret,
+                        appearance: HOFHERR_STRIPE_APPEARANCE,
+                    }}
+                >
+                    <InnerPaymentForm
+                        intentType={intentType}
+                        depositAmount={depositAmount}
+                        estimatedTotalFormatted={estimatedTotalFormatted}
+                    />
+                </Elements>
+            </div>
+        </div>
+    );
+}
+

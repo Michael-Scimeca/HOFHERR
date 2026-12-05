@@ -30,7 +30,10 @@ export async function GET() {
                 status,
                 createdAt,
                 pickupTime,
-                metadata
+                metadata,
+                noShow,
+                stripeSessionId,
+                balancePayment
             }`),
             adminClient.fetch(`*[_type == "category"]`),
             adminClient.fetch(`*[_type == "product"] { _id, name, category->{name} }`),

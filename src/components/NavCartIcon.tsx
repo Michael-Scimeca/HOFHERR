@@ -13,7 +13,16 @@ interface RemoveFeedback {
 export default function NavCartIcon() {
     const { count, badgeCount, openCart, activeStore } = useCartCount();
     const prevCountRef = useRef<number>(badgeCount);
+    const clickTimerRef = useRef<number | null>(null);
     const [removeFx, setRemoveFx] = useState<RemoveFeedback | null>(null);
+
+    useEffect(() => {
+        return () => {
+            if (clickTimerRef.current !== null) {
+                window.clearTimeout(clickTimerRef.current);
+            }
+        };
+    }, []);
 
     useEffect(() => {
         const prev = prevCountRef.current;
@@ -31,6 +40,21 @@ export default function NavCartIcon() {
         }
     }, [badgeCount]);
 
+    const handleCartClick = () => {
+        if (count === 0 && badgeCount === 0) {
+            if (clickTimerRef.current !== null) {
+                window.clearTimeout(clickTimerRef.current);
+            }
+            const id = Date.now();
+            setRemoveFx({ id, delta: 0, emptied: true });
+            clickTimerRef.current = window.setTimeout(() => {
+                setRemoveFx(curr => (curr?.id === id ? null : curr));
+                clickTimerRef.current = null;
+            }, 620);
+        }
+        openCart();
+    };
+
     const iconAnimClass = removeFx
         ? removeFx.emptied
             ? styles.cartBagEmptied
@@ -42,7 +66,7 @@ export default function NavCartIcon() {
             <button
                 type="button"
                 className={`${styles.cartIcon} ${iconAnimClass}`}
-                onClick={openCart}
+                onClick={handleCartClick}
                 data-cart-icon
                 aria-label={`Shopping Cart, ${count} items`}
             >

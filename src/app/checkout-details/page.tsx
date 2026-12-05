@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
+import DepositCompareSimulator from './DepositCompareSimulator';
 import styles from './page.module.css';
 
 export const metadata: Metadata = {
@@ -21,6 +22,14 @@ const DEPOSIT_ROWS: DepositRow[] = [
     { range: '$100 to $200', deposit: '$40', note: 'Flat deposit, charged at checkout.' },
     { range: '$200 to $400', deposit: '$75', note: 'Flat deposit, charged at checkout.' },
     { range: 'Over $400', deposit: '$100', note: 'Flat deposit, charged at checkout.' },
+];
+
+const PERCENT_SCALE_ROWS: { order: string; pct25: string; flat: string }[] = [
+    { order: '$42.50', pct25: '$10.63', flat: '$0 (card saved)' },
+    { order: '$84.30', pct25: '$21.08', flat: '$20.00' },
+    { order: '$123.96', pct25: '$30.99', flat: '$40.00' },
+    { order: '$267.45', pct25: '$66.86', flat: '$75.00' },
+    { order: '$489.80', pct25: '$122.45', flat: '$100.00' },
 ];
 
 interface Point {
@@ -78,8 +87,13 @@ interface Principle {
 const PRINCIPLES: Principle[] = [
     {
         principle: 'Commitment',
-        built: 'A flat deposit on orders of $50 or more.',
-        why: 'People follow through on things they have already paid toward. A small deposit cuts no-shows, which matters when the meat is cut to order and cannot go back in the case. Flat dollar tiers are easier to understand at a glance than a percentage.',
+        built: 'A flat Butcher Counter Credit on orders of $50 or more.',
+        why: 'People follow through on things they have already paid toward. Loading a small upfront credit cuts no-shows, which matters when the meat is cut to order and cannot go back in the case. Flat dollar tiers are easier to understand at a glance than a percentage.',
+    },
+    {
+        principle: 'Counter Credit, not "deposit"',
+        built: 'Framed as "Butcher Counter Credit" instead of a deposit or down payment, plus the "$0 extra due today" tier nudge.',
+        why: 'Words like "deposit" or "down payment" feel like a penalty or a hold. Framing the exact same money as loaded Butcher Counter Credit triggers the "Monopoly Money" effect (Raghubir & Srivastava, 2008): customers feel like they already have credit waiting on their ticket, so they gladly add more cuts online and grab extra rubs, sausages, or sides from the case at pickup.',
     },
     {
         principle: 'Certainty',
@@ -246,6 +260,86 @@ export default function CheckoutDetailsPage() {
                             </p>
                         </aside>
                     </div>
+
+                    <div className={styles.compareGrid}>
+                        <article className={`${styles.card} ${styles.compareCardActive}`}>
+                            <div className={styles.compareHeader}>
+                                <h3 className={styles.cardTitle}>Option 1: Flat Butcher Counter Credit</h3>
+                                <span className={styles.compareTagActive}>Active Setup · Recommended</span>
+                            </div>
+                            <p className={styles.body}>
+                                Clean round tiers ($0 / $20 / $40 / $75 / $100) framed as{' '}
+                                <strong>Butcher Counter Credit</strong> instead of a &ldquo;deposit&rdquo; or
+                                &ldquo;down payment.&rdquo; Calling it credit makes it feel like loaded store money on
+                                their ticket — giving shoppers the itch to spend more online and grab extra rubs,
+                                sausages, or cuts at the counter.
+                            </p>
+                            <p className={styles.compareMath}>
+                                <strong>Counter math:</strong> Scale reads <strong>$126.40</strong> −{' '}
+                                <strong>$40.00</strong> credit = <strong>$86.40</strong> balance. Zero mental math,
+                                zero odd cents at the register during a Saturday rush.
+                            </p>
+                            <ul className={styles.list}>
+                                <li>Fastest for staff at pickup — clean whole-dollar credit on every scale ticket.</li>
+                                <li>
+                                    Drives larger baskets: customers inside a tier see &ldquo;add up to $X more with $0
+                                    extra due today.&rdquo;
+                                </li>
+                                <li>Feels like loaded store credit rather than a fee.</li>
+                            </ul>
+                        </article>
+
+                        <article className={styles.card}>
+                            <div className={styles.compareHeader}>
+                                <h3 className={styles.cardTitle}>Option 2: Percentage Deposit (e.g., 25%)</h3>
+                                <span className={styles.compareTagAlt}>Alternative · Catering Over $1,500 Only</span>
+                            </div>
+                            <p className={styles.body}>
+                                Takes a flat percentage (such as 25%) of the estimated total at checkout. Useful for
+                                large invoiced Catering events over $1,500, but slower for everyday butcher counter
+                                pickups.
+                            </p>
+                            <p className={styles.compareMath}>
+                                <strong>The counter math problem:</strong> 25% of a $123.96 estimate is{' '}
+                                <strong>$30.99</strong>. When the weighed total is <strong>$126.40</strong>, someone at
+                                the counter has to subtract <strong>$30.99</strong> (<strong>$95.41</strong>) and key
+                                odd cents into the POS.
+                            </p>
+                            <div className={styles.compareTableWrap}>
+                                <table className={styles.compareTable}>
+                                    <thead>
+                                        <tr>
+                                            <th scope="col">Est. order</th>
+                                            <th scope="col">25% deposit</th>
+                                            <th scope="col">Flat credit (Opt. 1)</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        {PERCENT_SCALE_ROWS.map(row => (
+                                            <tr key={row.order}>
+                                                <th scope="row">{row.order}</th>
+                                                <td className={styles.comparePctVal}>{row.pct25}</td>
+                                                <td className={styles.compareFlatVal}>{row.flat}</td>
+                                            </tr>
+                                        ))}
+                                    </tbody>
+                                </table>
+                            </div>
+                            <ul className={styles.list}>
+                                <li>Creates uneven dollar-and-cent credits ($18.47, $30.99, $54.12) on every ticket.</li>
+                                <li>
+                                    Someone at the counter has to do math or explain fractional credit balances to
+                                    customers waiting in line.
+                                </li>
+                                <li>
+                                    Changes every time a customer adds a $6 rub or sausage pack, adding checkout
+                                    friction.
+                                </li>
+                            </ul>
+                        </article>
+                    </div>
+
+                    <DepositCompareSimulator />
                 </div>
             </section>
 

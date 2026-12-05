@@ -7,10 +7,9 @@ import { signOut, useSession } from 'next-auth/react';
 import styles from './admin.module.css';
 import Pagination from '@/components/shared/Pagination';
 import { usePageTransition } from '@/components/PageTransition';
-import { resolveOrderCutPieces } from '@/lib/cutCollector';
-import KitchenThrottleBar from '@/components/admin/KitchenThrottleBar';
 import SubscribersPanel from '@/components/admin/SubscribersPanel';
 import WeighAtPickupPanel from './WeighAtPickupPanel';
+import { getDepositSummary } from '@/app/online-orders/storefrontData';
 
 const loadPrintStudio = () => import('@/components/admin/print-studio/PrintStudioClient');
 const loadProductIdentity = () => import('@/app/product-identity/ProductIdentityClient');
@@ -69,6 +68,13 @@ interface Order {
         customer_email?: string;
         customer_phone?: string;
         order_note?: string;
+    };
+    noShow?: {
+        markedAt?: string;
+        disposition?: 'restocked' | 'spoilage';
+        feeAction?: 'credit_retained' | 'waived';
+        reminderSentAt?: string;
+        note?: string;
     };
 }
 
@@ -569,6 +575,22 @@ function mergeWithSeedOrders(apiOrders: Order[]): Order[] {
     ];
 }
 
+interface PendingStageMove {
+    targetStatus: string;
+    targetLabel: string;
+    expiresAt: number;
+}
+
+const STAGE_MOVE_DELAY_MS = 10_000;
+
+function getStageMoveLabel(status: string): string {
+    if (status === 'pending' || status === 'paid') return 'Step 1 · Order Placed';
+    if (status === 'processing') return 'Step 2 · Cutting (On the Block)';
+    if (status === 'ready_paid' || status === 'ready_pending') return 'Step 3 · Ready for Pickup';
+    if (status === 'completed') return 'Step 4 · Picked Up';
+    return status;
+}
+
 export default function AdminDashboard({
     username,
     initialData,
@@ -585,6 +607,15 @@ export default function AdminDashboard({
     const [products, setProducts] = useState<ProductItem[]>(() => initialData?.products ?? []);
     const [restocks, setRestocks] = useState<RestockRequestItem[]>(() => initialData?.restocks ?? []);
     const [packedByOrder, setPackedByOrder] = useState<Record<string, Record<number, boolean>>>({});
+    const [noShowOrder, setNoShowOrder] = useState<Order | null>(null);
+    const [noShowDisposition, setNoShowDisposition] = useState<'restocked' | 'spoilage'>('spoilage');
+    const [noShowFeeAction, setNoShowFeeAction] = useState<'credit_retained' | 'waived'>('credit_retained');
+    const [noShowNote, setNoShowNote] = useState('');
+    const [noShowBusy, setNoShowBusy] = useState<'remind' | 'confirm' | null>(null);
+    const [noShowFeedback, setNoShowFeedback] = useState<string | null>(null);
+    const [pendingMoves, setPendingMoves] = useState<Record<string, PendingStageMove>>({});
+    const [moveClockMs, setMoveClockMs] = useState<number>(0);
+    const moveTimersRef = useRef<Map<string, number>>(new Map());
 
     const togglePackedItem = (orderId: string, itemIdx: number) => {
         setPackedByOrder((prev) => ({
@@ -615,7 +646,7 @@ export default function AdminDashboard({
         }
     }, [searchParams]);
     const [orderFilter, setOrderFilter] = useState<string>('all');
-    const [inProgressStageFilter, setInProgressStageFilter] = useState<'all' | 'behind' | 'placed' | 'cutting' | 'ready' | 'done'>('all');
+    const [inProgressStageFilter, setInProgressStageFilter] = useState<'all' | 'behind' | 'placed' | 'cutting' | 'ready' | 'done' | 'no_show'>('all');
     const [progressSortBy, setProgressSortBy] = useState<'stage_asc' | 'stage_desc' | 'urgent_first' | 'total_desc' | 'newest'>('stage_asc');
     const [storeFilter, setStoreFilter] = useState<'all' | 'butcher' | 'depot'>('all');
     const { data: session } = useSession();
@@ -778,6 +809,186 @@ export default function AdminDashboard({
         }
     };
 
+    const pendingMoveCount = Object.keys(pendingMoves).length;
+
+    useEffect(() => {
+        if (pendingMoveCount === 0) return;
+        const intervalId = window.setInterval(() => {
+            setMoveClockMs(Date.now());
+        }, 250);
+        return () => window.clearInterval(intervalId);
+    }, [pendingMoveCount]);
+
+    useEffect(() => {
+        const timers = moveTimersRef.current;
+        return () => {
+            timers.forEach((timerId) => window.clearTimeout(timerId));
+            timers.clear();
+        };
+    }, []);
+
+    const cancelPendingMove = (orderId: string) => {
+        const existingTimer = moveTimersRef.current.get(orderId);
+        if (existingTimer !== undefined) {
+            window.clearTimeout(existingTimer);
+            moveTimersRef.current.delete(orderId);
+        }
+        setPendingMoves(prev => {
+            if (!prev[orderId]) return prev;
+            const next = { ...prev };
+            delete next[orderId];
+            return next;
+        });
+    };
+
+    const scheduleStageMove = (orderId: string, targetStatus: string) => {
+        if (targetStatus === 'completed') {
+            cancelPendingMove(orderId);
+            void handleStatusChange(orderId, 'completed', true);
+            return;
+        }
+        const existingTimer = moveTimersRef.current.get(orderId);
+        if (existingTimer !== undefined) {
+            window.clearTimeout(existingTimer);
+        }
+        const now = Date.now();
+        setMoveClockMs(now);
+        setPendingMoves(prev => ({
+            ...prev,
+            [orderId]: {
+                targetStatus,
+                targetLabel: getStageMoveLabel(targetStatus),
+                expiresAt: now + STAGE_MOVE_DELAY_MS,
+            },
+        }));
+        const timerId = window.setTimeout(() => {
+            moveTimersRef.current.delete(orderId);
+            setPendingMoves(prev => {
+                if (!prev[orderId]) return prev;
+                const next = { ...prev };
+                delete next[orderId];
+                return next;
+            });
+            void handleStatusChange(orderId, targetStatus, true);
+        }, STAGE_MOVE_DELAY_MS);
+        moveTimersRef.current.set(orderId, timerId);
+    };
+
+    const commitPendingMoveNow = (orderId: string) => {
+        const pending = pendingMoves[orderId];
+        if (!pending) return;
+        cancelPendingMove(orderId);
+        void handleStatusChange(orderId, pending.targetStatus, true);
+    };
+
+    const handleOpenNoShowModal = (order: Order) => {
+        const orderDollars = (order.total || 0) / 100;
+        const depositInfo = getDepositSummary(orderDollars);
+        setNoShowOrder(order);
+        setNoShowDisposition('spoilage');
+        setNoShowFeeAction(depositInfo.deposit > 0 ? 'credit_retained' : 'waived');
+        setNoShowNote(order.noShow?.note || '');
+        setNoShowFeedback(null);
+    };
+
+    const handleSendNoShowReminder = async () => {
+        if (!noShowOrder || noShowBusy) return;
+        setNoShowBusy('remind');
+        setNoShowFeedback(null);
+        const storeId = noShowOrder.metadata?.store_id === 'depot' ? 'depot' : 'butcher';
+        const storeName = ADMIN_STORE_INFO[storeId]?.name || 'The Butcher Shop';
+        try {
+            const res = await fetch('/api/admin/order-noshow', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    action: 'remind',
+                    orderId: noShowOrder._id,
+                    orderNumber: noShowOrder.orderNumber,
+                    customerName: noShowOrder.customer?.name || noShowOrder.metadata?.customer_name || '',
+                    customerEmail: noShowOrder.customer?.email || noShowOrder.metadata?.customer_email || '',
+                    customerPhone: noShowOrder.customer?.phone || noShowOrder.metadata?.customer_phone || '',
+                    storeName,
+                }),
+            });
+            if (!res.ok) {
+                setNoShowFeedback('Could not send pickup reminder. Please try again.');
+                return;
+            }
+            const data = await res.json();
+            const channels: string[] = [];
+            if (data.notifications?.smsSent) channels.push('SMS');
+            if (data.notifications?.emailSent) channels.push('Email');
+            const channelText = channels.length > 0 ? ` via ${channels.join(' + ')}` : '';
+            setNoShowFeedback(`✓ Closing pickup reminder sent${channelText}.`);
+            const sentAt = data.reminderSentAt || new Date().toISOString();
+            setRawOrders(prev =>
+                prev.map(o =>
+                    o._id === noShowOrder._id
+                        ? { ...o, noShow: { ...(o.noShow || {}), reminderSentAt: sentAt } }
+                        : o
+                )
+            );
+            setNoShowOrder(prev =>
+                prev ? { ...prev, noShow: { ...(prev.noShow || {}), reminderSentAt: sentAt } } : null
+            );
+        } catch {
+            setNoShowFeedback('Network error sending pickup reminder.');
+        } finally {
+            setNoShowBusy(null);
+        }
+    };
+
+    const handleConfirmNoShow = async () => {
+        if (!noShowOrder || noShowBusy) return;
+        setNoShowBusy('confirm');
+        setNoShowFeedback(null);
+        try {
+            const res = await fetch('/api/admin/order-noshow', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    action: 'mark_no_show',
+                    orderId: noShowOrder._id,
+                    orderNumber: noShowOrder.orderNumber,
+                    disposition: noShowDisposition,
+                    feeAction: noShowFeeAction,
+                    note: noShowNote,
+                    items: noShowOrder.items || [],
+                }),
+            });
+            if (!res.ok) {
+                setNoShowFeedback('Could not save no-show record. Please try again.');
+                return;
+            }
+            const data = await res.json();
+            const markedAt = data.markedAt || new Date().toISOString();
+            setRawOrders(prev =>
+                prev.map(o =>
+                    o._id === noShowOrder._id
+                        ? {
+                            ...o,
+                            status: 'no_show',
+                            minutesBehind: undefined,
+                            noShow: {
+                                ...(o.noShow || {}),
+                                markedAt,
+                                disposition: noShowDisposition,
+                                feeAction: noShowFeeAction,
+                                note: noShowNote.trim() || undefined,
+                            },
+                        }
+                        : o
+                )
+            );
+            setNoShowOrder(null);
+        } catch {
+            setNoShowFeedback('Network error saving no-show record.');
+        } finally {
+            setNoShowBusy(null);
+        }
+    };
+
     const handleExpireOrderToInventory = (orderId: string) => {
         const expiredTimestamp = new Date(INITIAL_ADMIN_NOW_MS - 26 * 60 * 60 * 1000).toISOString();
         const nextOrders = rawOrders.map(o => {
@@ -876,7 +1087,7 @@ export default function AdminDashboard({
     );
 
     const activeBoardOrders = useMemo(
-        () => orders.filter(o => !isOrderExpiredToInventoryHistory(o)),
+        () => orders.filter(o => !isOrderExpiredToInventoryHistory(o) && o.status !== 'no_show' && o.status !== 'cancelled'),
         [orders]
     );
 
@@ -887,9 +1098,13 @@ export default function AdminDashboard({
         o => o.status === 'ready_paid' || o.status === 'ready_pending'
     ).length;
     const pickedUpCount = recentPickedUpOrders.length;
+    const noShowOrders = useMemo(
+        () => orders.filter(o => o.status === 'no_show'),
+        [orders]
+    );
 
     const handleSelectProgressFilter = (
-        stageKey: 'all' | 'behind' | 'placed' | 'cutting' | 'ready' | 'done'
+        stageKey: 'all' | 'behind' | 'placed' | 'cutting' | 'ready' | 'done' | 'no_show'
     ) => {
         setInProgressStageFilter(stageKey);
         if (stageKey === 'all') setOrderFilter('all');
@@ -898,6 +1113,7 @@ export default function AdminDashboard({
         else if (stageKey === 'cutting') setOrderFilter('processing');
         else if (stageKey === 'ready') setOrderFilter('ready');
         else if (stageKey === 'done') setOrderFilter('completed');
+        else if (stageKey === 'no_show') setOrderFilter('no_show');
         setOrderPage(1);
     };
 
@@ -915,6 +1131,8 @@ export default function AdminDashboard({
             );
         } else if (inProgressStageFilter === 'done') {
             baseList = recentPickedUpOrders;
+        } else if (inProgressStageFilter === 'no_show') {
+            baseList = noShowOrders;
         }
 
         return [...baseList].sort((a, b) => {
@@ -938,7 +1156,7 @@ export default function AdminDashboard({
             }
             return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
         });
-    }, [activeBoardOrders, inProgressStageFilter, progressSortBy, recentPickedUpOrders, runningBehindOrders]);
+    }, [activeBoardOrders, inProgressStageFilter, noShowOrders, progressSortBy, recentPickedUpOrders, runningBehindOrders]);
 
     const groupedStageSections = useMemo(() => {
         const stageDefs = [
@@ -1215,6 +1433,17 @@ export default function AdminDashboard({
     const totalOrderPages = Math.max(1, Math.ceil(sortedOrders.length / 50));
     const paginatedOrders = sortedOrders.slice((orderPage - 1) * 50, orderPage * 50);
 
+    const customerNoShowByEmail = useMemo(() => {
+        const counts = new Map<string, number>();
+        rawOrders.forEach(o => {
+            if (o.status !== 'no_show') return;
+            const em = (o.customer?.email || o.metadata?.customer_email || '').toLowerCase();
+            if (!em) return;
+            counts.set(em, (counts.get(em) || 0) + 1);
+        });
+        return counts;
+    }, [rawOrders]);
+
     const customerSpendByEmail = useMemo(() => {
         const map = new Map<string, CustomerSpendBadge>();
         const agg = new Map<string, { spendCents: number; count: number }>();
@@ -1244,7 +1473,9 @@ export default function AdminDashboard({
     };
 
     const renderOrderTrackerCard = (order: Order, isUrgentCard = false) => {
-        const stageIdx = getStageIndex(order.status);
+        const pendingMove = pendingMoves[order._id];
+        const effectiveStatus = pendingMove?.targetStatus || order.status;
+        const stageIdx = getStageIndex(effectiveStatus);
         const stageObj = ADMIN_TRACKER_STAGES[stageIdx] || ADMIN_TRACKER_STAGES[0];
         const storeKey = order.metadata?.store_id === 'depot' ? 'depot' : 'butcher';
         const storeInfo = ADMIN_STORE_INFO[storeKey];
@@ -1253,7 +1484,6 @@ export default function AdminDashboard({
         const emailStr = order.customer?.email || order.metadata?.customer_email || '';
         const customerName = order.customer?.name || order.metadata?.customer_name || 'Guest';
         const customerBadge = getOrderCustomerBadge(order);
-        const ticketCutPieces = resolveOrderCutPieces(order.items || []);
 
         let etaText = order.pickupTime ? `Pickup · ${order.pickupTime}` : 'In Queue';
         if (stageIdx === 1 && order.pickupTime) {
@@ -1343,6 +1573,14 @@ export default function AdminDashboard({
                                 </span>{' '}
                                 {customerBadge.label}
                             </span>
+                            {(customerNoShowByEmail.get(emailStr.toLowerCase()) || 0) > 0 && (
+                                <span
+                                    className={styles.noShowStrikePill}
+                                    title="This customer has prior unclaimed / no-show orders"
+                                >
+                                    ⚠ {customerNoShowByEmail.get(emailStr.toLowerCase())} Prior No-Show
+                                </span>
+                            )}
                         </div>
                         <div className={styles.trackerCustomerNameRow}>
                             <span className={styles.trackerCustomerName}>
@@ -1383,12 +1621,12 @@ export default function AdminDashboard({
 
                 {/* 4-Stage Interactive Pill Progress Bar (matches /dashboard tracker) */}
                 <ol
-                    className={`${styles.trackerBar} ${order.status === 'completed' ? styles.trackerBarPickedUp : ''
+                    className={`${styles.trackerBar} ${effectiveStatus === 'completed' ? styles.trackerBarPickedUp : ''
                         }`}
                     aria-label={`Order ${order.orderNumber} progress`}
                 >
                     {ADMIN_TRACKER_STAGES.map((stage, i) => {
-                        const finished = order.status === 'completed';
+                        const finished = effectiveStatus === 'completed';
                         const done = i < stageIdx || finished;
                         const active = !finished && i === stageIdx;
                         const stateClass = finished
@@ -1404,7 +1642,7 @@ export default function AdminDashboard({
                                     type="button"
                                     className={`${styles.trackerSeg} ${stateClass}`}
                                     onClick={() =>
-                                        handleStatusChange(order._id, stage.targetStatus, true)
+                                        scheduleStageMove(order._id, stage.targetStatus)
                                     }
                                 >
                                     <span className={styles.trackerSegFill} aria-hidden="true" />
@@ -1444,13 +1682,6 @@ export default function AdminDashboard({
                                     Picked up {getHoursSincePickedUp(order) <= 1 ? '1h' : `${getHoursSincePickedUp(order)}h`} ago • Automatically expires from this live board after <strong>24 hours</strong> and archives into <strong>Inventory History</strong> so completed orders don&apos;t clutter the counter queue.
                                 </span>
                             </div>
-                            <button
-                                type="button"
-                                className={styles.expireNowBtn}
-                                onClick={() => handleExpireOrderToInventory(order._id)}
-                            >
-                                ⚡ Simulate 24h Expiry → Move to Inventory History
-                            </button>
                         </div>
                     </div>
                 )}
@@ -1458,14 +1689,14 @@ export default function AdminDashboard({
                 {/* ── 4-Step Order Tracking Process Cards (Admin / Butcher Control) ── */}
                 <div className={styles.adminStepsGrid} role="group" aria-label={`4-step tracking control for order ${order.orderNumber}`}>
                     {ADMIN_TRACKER_STAGES.map((stage, i) => {
-                        const finished = order.status === 'completed';
+                        const finished = effectiveStatus === 'completed';
                         const done = i < stageIdx || finished;
                         const active = !finished && i === stageIdx;
                         return (
                             <button
                                 key={`admin-step-${order._id}-${stage.key}`}
                                 type="button"
-                                onClick={() => handleStatusChange(order._id, stage.targetStatus, true)}
+                                onClick={() => scheduleStageMove(order._id, stage.targetStatus)}
                                 className={`${styles.adminStepCard} ${done
                                     ? styles.adminStepCardDone
                                     : active
@@ -1486,133 +1717,60 @@ export default function AdminDashboard({
                     })}
                 </div>
 
-                {/* ── Butcher's Guide to Cuts — Primal Cuts on Ticket ── */}
-                {ticketCutPieces.length > 0 && (
-                    <div className={styles.adminCutsShowcase}>
-                        <div className={styles.trackerKicker}>
-                            🥩 BUTCHER&apos;S GUIDE TO CUTS — PRIMAL PIECES ON TICKET ({ticketCutPieces.length})
+                {pendingMoves[order._id] && (() => {
+                    const pending = pendingMoves[order._id];
+                    const secsLeft = Math.max(
+                        1,
+                        Math.ceil((pending.expiresAt - (moveClockMs || pending.expiresAt - STAGE_MOVE_DELAY_MS)) / 1000)
+                    );
+                    return (
+                        <div className={styles.pendingMoveBanner} role="status" aria-live="polite">
+                            <span className={styles.pendingMoveText}>
+                                ⏳ Moving to <strong>{pending.targetLabel}</strong> in{' '}
+                                <strong>{secsLeft}s</strong>…
+                            </span>
+                            <div className={styles.pendingMoveActions}>
+                                <button
+                                    type="button"
+                                    className={styles.pendingMoveUndoBtn}
+                                    onClick={() => cancelPendingMove(order._id)}
+                                >
+                                    Undo
+                                </button>
+                                <button
+                                    type="button"
+                                    className={styles.pendingMoveNowBtn}
+                                    onClick={() => commitPendingMoveNow(order._id)}
+                                >
+                                    Move Now
+                                </button>
+                            </div>
                         </div>
-                        <div className={styles.adminCutsGrid}>
-                            {ticketCutPieces.map(piece => (
-                                <div key={`${order._id}-${piece.key}`} className={styles.adminCutCard}>
-                                    <div className={styles.adminCutStage}>
-                                        <svg
-                                            viewBox={piece.pieceViewBox}
-                                            className={styles.adminCutSvg}
-                                            role="img"
-                                            aria-label={`${piece.animalName} — ${piece.cutName} piece`}
-                                        >
-                                            <image
-                                                href={piece.cleanChartImage}
-                                                x="0"
-                                                y="0"
-                                                width="1200"
-                                                height="896"
-                                                preserveAspectRatio="xMidYMid meet"
-                                            />
-                                            <path
-                                                d={piece.svgPath}
-                                                className={styles.adminCutHighlight}
-                                            />
-                                            {piece.woodcutPath && (
-                                                <path
-                                                    d={piece.woodcutPath}
-                                                    className={styles.adminCutWoodcut}
-                                                />
-                                            )}
-                                            <text
-                                                x={piece.labelX}
-                                                y={piece.labelY}
-                                                className={styles.adminCutLabel}
-                                            >
-                                                {piece.cutName.toUpperCase()}
-                                            </text>
-                                        </svg>
-                                    </div>
-                                    <div className={styles.adminCutMeta}>
-                                        <span className={styles.adminCutBadge}>
-                                            ★ {piece.animalName} Guide · Cut #{piece.cutOrderIndex}/{piece.totalAnimalCuts}
-                                        </span>
-                                        <span className={styles.adminCutTitle}>
-                                            {piece.animalName}: {piece.cutName}
-                                        </span>
-                                        <span className={styles.adminCutProduct}>
-                                            {piece.matchedItems.map(m => `${m.orderedName} ×${m.qty}`).join(', ')}
-                                        </span>
-                                    </div>
-                                </div>
-                            ))}
-                        </div>
-                    </div>
-                )}
+                    );
+                })()}
 
-                <div className={styles.trackerDetailsGrid}>
-                    <div>
-                        <div className={styles.trackerKicker}>PICKUP LOCATION &amp; CUSTOMER</div>
-                        <div className={styles.trackerDetailMain}>{storeInfo.name}</div>
-                        <a
-                            className={styles.trackerDetailLink}
-                            href={storeInfo.mapsUrl}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                        >
-                            {storeInfo.address}
-                        </a>
-                        <div className={styles.trackerCustomerMeta}>
-                            <strong>
-                                {customerBadge.hasGoldStar && (
-                                    <span className={styles.customerNameGoldStar}>★ </span>
-                                )}
-                                👤 {customerName}{' '}
-                                <span className={styles.inlineSpendNote}>
-                                    ({customerBadge.shortLabel} · {formatCurrency(customerBadge.lifetimeDollars)})
-                                </span>
-                            </strong>
-                            {phoneStr && (
-                                <a
-                                    href={`tel:${phoneStr.replace(/\D/g, '')}`}
-                                    className={styles.urgentCustomerPhone}
-                                >
-                                    📞 {phoneStr}
-                                </a>
-                            )}
-                            {emailStr && (
-                                <a
-                                    href={`mailto:${emailStr}`}
-                                    className={styles.urgentCustomerEmail}
-                                >
-                                    ✉️ {emailStr}
-                                </a>
-                            )}
-                        </div>
-                    </div>
-                    <div>
-                        <div className={styles.trackerKicker}>ORDER ITEMS</div>
-                        <div className={styles.trackerKicker}>
-                            {order.status === 'processing'
-                                ? 'PACK CHECKLIST (CHECK EVERY CUT & SIDE BEFORE READY)'
-                                : 'ORDER ITEMS'}
-                        </div>
-                        <ul className={styles.trackerItemsList}>
-                            {(order.items || []).map(item => (
-                                <li key={`${order._id}-${item.name}`}>
-                                    <span className={styles.trackerItemQty}>
-                                        {item.qty || item.quantity || 1}×
-                                    </span>{' '}
-                                    {item.name}
-                                    {item.note && (
-                                        <span className={styles.trackerItemNote}>
-                                            {' '}
-                                            — {item.note}
-                                        </span>
-                                    )}
-                                </li>
-                            ))}
-                            {(order.items || []).map((item, itemIdx) => {
-                                const isChecked = Boolean(packedByOrder[order._id]?.[itemIdx]);
-                                return (
-                                    <li key={`${order._id}-${item.name}-${itemIdx}`}>
-                                        {order.status === 'processing' ? (
+                <WeighAtPickupPanel
+                    orderNumber={order.orderNumber || order._id.slice(-6).toUpperCase()}
+                    storeName={storeInfo.name}
+                    status={effectiveStatus}
+                    items={order.items || []}
+                    orderNote={order.metadata?.order_note}
+                    onStartCutting={() => scheduleStageMove(order._id, 'processing')}
+                    onMarkReady={() => scheduleStageMove(order._id, 'ready_paid')}
+                    onCompleteOrder={() => scheduleStageMove(order._id, 'completed')}
+                />
+
+                {effectiveStatus === 'processing' && (
+                    <div className={styles.trackerDetailsGrid}>
+                        <div className={styles.trackerPackSpan}>
+                            <div className={styles.trackerKicker}>
+                                PACK CHECKLIST (CHECK EVERY CUT &amp; SIDE BEFORE READY)
+                            </div>
+                            <ul className={styles.trackerItemsList}>
+                                {(order.items || []).map((item, itemIdx) => {
+                                    const isChecked = Boolean(packedByOrder[order._id]?.[itemIdx]);
+                                    return (
+                                        <li key={`${order._id}-${item.name}-${itemIdx}`}>
                                             <label className={`${styles.packItemLabel} ${isChecked ? styles.packItemChecked : ''}`}>
                                                 <input
                                                     type="checkbox"
@@ -1629,58 +1787,34 @@ export default function AdminDashboard({
                                                     )}
                                                 </span>
                                             </label>
-                                        ) : (
-                                            <>
-                                                <span className={styles.trackerItemQty}>
-                                                    {item.qty || item.quantity || 1}×
-                                                </span>{' '}
-                                                {item.name}
-                                                {item.note && (
-                                                    <span className={styles.trackerItemNote}> — {item.note}</span>
-                                                )}
-                                            </>
-                                        )}
-                                    </li>
-                                );
-                            })}
-                        </ul>
-                        {order.metadata?.order_note && (
-                            <div className={styles.orderSpecialNote}>
-                                <strong>🔪 Butcher Note:</strong> {order.metadata.order_note}
-                            </div>
-                        )}
+                                        </li>
+                                    );
+                                })}
+                            </ul>
+                        </div>
                     </div>
-                </div>
-
-                <WeighAtPickupPanel
-                    orderNumber={order.orderNumber || order._id.slice(-6).toUpperCase()}
-                    storeName={storeInfo.name}
-                    status={order.status}
-                    items={order.items || []}
-                    onMarkReady={() => handleStatusChange(order._id, 'ready_paid', true)}
-                    onCompleteOrder={() => handleStatusChange(order._id, 'completed', true)}
-                />
+                )}
 
                 <div className={styles.urgentActionsRow}>
-                    {(order.status === 'pending' || order.status === 'paid') && (
+                    {(effectiveStatus === 'pending' || effectiveStatus === 'paid') && (
                         <button
                             type="button"
                             className={styles.actionBtnPrimary}
-                            onClick={() => handleStatusChange(order._id, 'processing', true)}
+                            onClick={() => scheduleStageMove(order._id, 'processing')}
                         >
                             🔪 Move to Block (Step 2 · Cutting)
                         </button>
                     )}
-                    {order.status === 'processing' && (
+                    {effectiveStatus === 'processing' && (
                         <button
                             type="button"
                             className={styles.actionBtnPrimary}
-                            onClick={() => handleStatusChange(order._id, 'ready_paid', true)}
+                            onClick={() => scheduleStageMove(order._id, 'ready_paid')}
                         >
                             📦 Mark Ready for Pickup (Step 3 · Ready)
                         </button>
                     )}
-                    {order.status === 'processing' && (() => {
+                    {effectiveStatus === 'processing' && (() => {
                         const totalItems = (order.items || []).length;
                         const packedCount = (order.items || []).filter((_, idx) => Boolean(packedByOrder[order._id]?.[idx])).length;
                         const allPacked = totalItems === 0 || packedCount >= totalItems;
@@ -1689,7 +1823,7 @@ export default function AdminDashboard({
                                 type="button"
                                 disabled={!allPacked}
                                 className={allPacked ? styles.actionBtnPrimary : styles.actionBtnLocked}
-                                onClick={() => handleStatusChange(order._id, 'ready_paid', true)}
+                                onClick={() => scheduleStageMove(order._id, 'ready_paid')}
                             >
                                 {allPacked
                                     ? '📦 Mark Ready for Pickup (Step 3 · Ready)'
@@ -1697,21 +1831,30 @@ export default function AdminDashboard({
                             </button>
                         );
                     })()}
-                    {(order.status === 'ready_paid' || order.status === 'ready_pending') && (
-                        <button
-                            type="button"
-                            className={styles.actionBtnPrimary}
-                            onClick={() => handleStatusChange(order._id, 'completed', true)}
-                        >
-                            ✓ Confirm Picked Up (Step 4 · Complete)
-                        </button>
+                    {(effectiveStatus === 'ready_paid' || effectiveStatus === 'ready_pending') && (
+                        <>
+                            <button
+                                type="button"
+                                className={styles.actionBtnPrimary}
+                                onClick={() => scheduleStageMove(order._id, 'completed')}
+                            >
+                                ✓ Confirm Picked Up (Step 4 · Complete)
+                            </button>
+                            <button
+                                type="button"
+                                className={styles.actionBtnNoShow}
+                                onClick={() => handleOpenNoShowModal(order)}
+                            >
+                                🚫 No-Show / Unclaimed
+                            </button>
+                        </>
                     )}
-                    {order.status === 'completed' && (
+                    {effectiveStatus === 'completed' && (
                         <>
                             <button
                                 type="button"
                                 className={styles.actionBtnCompleted}
-                                onClick={() => handleStatusChange(order._id, 'ready_paid', true)}
+                                onClick={() => scheduleStageMove(order._id, 'ready_paid')}
                             >
                                 ✓ Order Picked Up (Click to Reopen Step 3)
                             </button>
@@ -1726,9 +1869,9 @@ export default function AdminDashboard({
                     )}
                     <select
                         aria-label={`Change status for order ${order.orderNumber}`}
-                        value={order.status || 'pending'}
+                        value={effectiveStatus || 'pending'}
                         onChange={e => handleStatusChange(order._id, e.target.value, true)}
-                        className={`${styles.statusDropdown} ${styles[`status_${order.status || 'pending'}`]
+                        className={`${styles.statusDropdown} ${styles[`status_${effectiveStatus || 'pending'}`]
                             }`}
                     >
                         <option value="pending">Pending (Unpaid)</option>
@@ -1737,6 +1880,7 @@ export default function AdminDashboard({
                         <option value="ready_paid">Ready for Pickup (Paid)</option>
                         <option value="ready_pending">Ready (Pay at Counter)</option>
                         <option value="completed">Picked Up (Completed)</option>
+                        <option value="no_show">No-Show (Unclaimed)</option>
                         <option value="cancelled">Cancelled</option>
                     </select>
                 </div>
@@ -1753,10 +1897,19 @@ export default function AdminDashboard({
             {/* ── Header ── */}
             <header className={styles.header}>
                 <div className={styles.headerTitleGroup}>
-                    <h1>
-                        Hofherr Meat Co. <span className={styles.headerTitleAccent}>| Admin Console</span>
-                        {username && <span className={styles.adminUserBadge}>@{username}</span>}
-                    </h1>
+                    {username && <span className={styles.adminUserBadge}>@{username}</span>}
+                    <div className={styles.headerTitleRow}>
+                        <h1>
+                            Hofherr Meat Co. <span className={styles.headerTitleAccent}>| Admin Console</span>
+                        </h1>
+                        <button
+                            type="button"
+                            onClick={() => signOut({ callbackUrl: '/admin/login' })}
+                            className={`${styles.headerBtn} ${styles.headerBtnDanger}`}
+                        >
+                            Sign Out
+                        </button>
+                    </div>
                     <p className={styles.headerSub}>
                         Live Butcher Block Queue, SLA Overdue Alerts &amp; Store Operations
                     </p>
@@ -1820,13 +1973,6 @@ export default function AdminDashboard({
                         className={`${styles.headerBtn} ${activeTab === 'google' ? styles.headerBtnGold : ''}`}
                     >
                         🔍 Google SEO
-                    </button>
-                    <button
-                        type="button"
-                        onClick={() => signOut({ callbackUrl: '/admin/login' })}
-                        className={`${styles.headerBtn} ${styles.headerBtnDanger}`}
-                    >
-                        Sign Out
                     </button>
                 </div>
             </header>
@@ -1957,57 +2103,13 @@ export default function AdminDashboard({
 
             {activeTab === 'orders' && (
                 <>
-                    {/* ── 🔥 LIVE KITCHEN LOAD & HOLIDAY PICKUP SLOT THROTTLE ── */}
-                    <KitchenThrottleBar />
-
-                    {/* ── 🚨 1. ORDERS RUNNING BEHIND & NEEDING IMMEDIATE ATTENTION ── */}
-                    {(inProgressStageFilter === 'all' || inProgressStageFilter === 'behind') && (
-                        <section className={styles.urgentSection} aria-labelledby="urgent-orders-heading">
-                            <div className={styles.sectionHeaderRow}>
-                                <div className={styles.sectionTitleWrap}>
-                                    <div className={styles.urgentKickerRow}>
-                                        <span className={styles.urgentPulseDot} aria-hidden="true" />
-                                        <span className={styles.urgentKicker}>
-                                            SLA Alert Queue • Immediate Action Required
-                                        </span>
-                                    </div>
-                                    <h2 id="urgent-orders-heading" className={styles.sectionHeading}>
-                                        Orders Running Behind ({runningBehindOrders.length})
-                                    </h2>
-                                    <p className={styles.sectionSubtext}>
-                                        These orders have passed their target prep milestone or have an imminent pickup window.
-                                    </p>
-                                </div>
-                            </div>
-
-                            {runningBehindOrders.length > 0 ? (
-                                <div className={styles.trackerCardsGrid}>
-                                    {runningBehindOrders.map(order => renderOrderTrackerCard(order, true))}
-                                </div>
-                            ) : (
-                                <div className={styles.allClearBanner}>
-                                    <span>
-                                        ✅ All caught up! Every active order is currently on schedule.
-                                    </span>
-                                    <button
-                                        type="button"
-                                        className={styles.actionBtnSecondary}
-                                        onClick={handleResetDemoQueue}
-                                    >
-                                        ↺ Restore Sample Overdue Orders
-                                    </button>
-                                </div>
-                            )}
-                        </section>
-                    )}
-
-                    {/* ── 🔪 2. ALL ORDERS SORTED BY PROGRESS STAGE ── */}
+                    {/* ── 🔪 ALL ORDERS SORTED BY PROGRESS STAGE ── */}
                     <section className={styles.inProgressSection} aria-labelledby="in-progress-heading">
                         <div className={styles.sectionHeaderRow}>
                             <div className={styles.sectionTitleWrap}>
                                 <h2 id="in-progress-heading" className={styles.sectionHeading}>
                                     {inProgressStageFilter === 'all' &&
-                                        `🔪 All Orders Sorted by Progress Stage (${activeInProgressOrders.length})`}
+                                        `All Orders Sorted by Progress Stage (${activeInProgressOrders.length})`}
                                     {inProgressStageFilter === 'behind' &&
                                         `🚨 Filtered: Orders Running Behind (${activeInProgressOrders.length})`}
                                     {inProgressStageFilter === 'placed' &&
@@ -2018,44 +2120,62 @@ export default function AdminDashboard({
                                         `03 · Filtered: Ready for Pickup (${activeInProgressOrders.length})`}
                                     {inProgressStageFilter === 'done' &&
                                         `04 · Filtered: Picked Up <24h — Theme Green (${activeInProgressOrders.length})`}
+                                    {inProgressStageFilter === 'no_show' &&
+                                        `🚫 Filtered: No-Show / Unclaimed Orders (${activeInProgressOrders.length})`}
                                 </h2>
                                 <p className={styles.sectionSubtext}>
                                     Live 4-stage progress trackers sorted out by stage (Step 1 Placed → Step 2 Cutting → Step 3 Ready → Step 4 Picked Up). Click any filter tab above or step on a bar to update its stage.
                                 </p>
                             </div>
-                            <div className={styles.stageFilterRow}>
+                            <div className={styles.stageFilterRow} role="tablist" aria-label="Filter orders by progress stage">
                                 {[
-                                    { key: 'all', label: `All Stages (${activeBoardOrders.length})` },
-                                    { key: 'behind', label: `🚨 Behind (${runningBehindOrders.length})` },
-                                    { key: 'placed', label: `1 · Placed (${placedCount})` },
-                                    { key: 'cutting', label: `2 · Cutting (${onTheBlockCount})` },
-                                    { key: 'ready', label: `3 · Ready (${readyForPickupCount})` },
-                                    { key: 'done', label: `4 · Picked Up (${pickedUpCount})` },
-                                ].map(tab => (
-                                    <button
-                                        key={tab.key}
-                                        type="button"
-                                        onClick={() =>
-                                            handleSelectProgressFilter(
-                                                tab.key as
-                                                | 'all'
-                                                | 'behind'
-                                                | 'placed'
-                                                | 'cutting'
-                                                | 'ready'
-                                                | 'done'
-                                            )
-                                        }
-                                        className={`${styles.stageFilterBtn} ${inProgressStageFilter === tab.key
-                                            ? tab.key === 'done'
-                                                ? styles.stageFilterBtnActiveGreen
-                                                : styles.stageFilterBtnActive
-                                            : ''
-                                            }`}
-                                    >
-                                        {tab.label}
-                                    </button>
-                                ))}
+                                    { key: 'all', label: 'All Stages', count: activeBoardOrders.length },
+                                    { key: 'behind', label: 'Behind', count: runningBehindOrders.length },
+                                    { key: 'placed', label: '1 · Placed', count: placedCount },
+                                    { key: 'cutting', label: '2 · Cutting', count: onTheBlockCount },
+                                    { key: 'ready', label: '3 · Ready', count: readyForPickupCount },
+                                    { key: 'done', label: '4 · Picked Up', count: pickedUpCount },
+                                    { key: 'no_show', label: 'No-Show', count: noShowOrders.length },
+                                ].map(tab => {
+                                    const isActive = inProgressStageFilter === tab.key;
+                                    const activeClass = isActive
+                                        ? tab.key === 'done'
+                                            ? styles.stageFilterBtnActiveGreen
+                                            : tab.key === 'behind'
+                                                ? styles.stageFilterBtnActiveBehind
+                                                : tab.key === 'no_show'
+                                                    ? styles.stageFilterBtnActiveNoShow
+                                                    : styles.stageFilterBtnActive
+                                        : '';
+                                    return (
+                                        <button
+                                            key={tab.key}
+                                            type="button"
+                                            role="tab"
+                                            aria-selected={isActive}
+                                            onClick={() =>
+                                                handleSelectProgressFilter(
+                                                    tab.key as
+                                                    | 'all'
+                                                    | 'behind'
+                                                    | 'placed'
+                                                    | 'cutting'
+                                                    | 'ready'
+                                                    | 'done'
+                                                    | 'no_show'
+                                                )
+                                            }
+                                            className={`${styles.stageFilterBtn} ${activeClass}`}
+                                        >
+                                            <span>{tab.label}</span>
+                                            <span
+                                                className={`${styles.stageFilterCount} ${isActive ? styles.stageFilterCountActive : ''}`}
+                                            >
+                                                {tab.count}
+                                            </span>
+                                        </button>
+                                    );
+                                })}
                             </div>
                         </div>
 
@@ -2071,14 +2191,6 @@ export default function AdminDashboard({
                                         >
                                             <div className={styles.stageGroupHeader}>
                                                 <div className={styles.stageGroupHeaderLeft}>
-                                                    <span
-                                                        className={`${styles.stageGroupStepPill} ${group.accent === 'done'
-                                                            ? styles.stageGroupStepPillGreen
-                                                            : ''
-                                                            }`}
-                                                    >
-                                                        {group.stepBadge}
-                                                    </span>
                                                     <div>
                                                         <h3 className={styles.stageGroupTitle}>
                                                             {group.title}{' '}
@@ -2092,13 +2204,6 @@ export default function AdminDashboard({
                                                         </p>
                                                     </div>
                                                 </div>
-                                                <button
-                                                    type="button"
-                                                    className={styles.stageGroupIsolateBtn}
-                                                    onClick={() => handleSelectProgressFilter(group.key)}
-                                                >
-                                                    Filter Only {group.stepBadge.slice(0, 7)} →
-                                                </button>
                                             </div>
                                             <div className={styles.trackerCardsGrid}>
                                                 {group.orders.map(order =>
@@ -2146,30 +2251,6 @@ export default function AdminDashboard({
                                 </div>
                             </div>
                         )}
-
-                        {expiredToInventoryOrders.length > 0 && (
-                            <div className={styles.inventoryArchiveNotice}>
-                                <div className={styles.inventoryArchiveNoticeLeft}>
-                                    <span className={styles.inventoryArchivePill}>
-                                        📦 AUTO-ARCHIVED TO INVENTORY HISTORY (&gt;24H POST-PICKUP)
-                                    </span>
-                                    <p className={styles.inventoryArchiveText}>
-                                        <strong>
-                                            {expiredToInventoryOrders.length}{' '}
-                                            {expiredToInventoryOrders.length === 1 ? 'picked-up order' : 'picked-up orders'}
-                                        </strong>{' '}
-                                        ({expiredToInventoryOrders.map(o => `#${o.orderNumber} ${o.customer?.name || o.metadata?.customer_name || 'Guest'}`).join(' • ')}) expired after 1 day and moved to Inventory History so they are no longer shown on this active board.
-                                    </p>
-                                </div>
-                                <button
-                                    type="button"
-                                    className={styles.archiveGoInventoryBtn}
-                                    onClick={() => navigateTo('/admin/inventory?tab=purchases')}
-                                >
-                                    🧾 Open Inventory History ({expiredToInventoryOrders.length}) →
-                                </button>
-                            </div>
-                        )}
                     </section>
                 </>
             )}
@@ -2208,434 +2289,609 @@ export default function AdminDashboard({
             ) : activeTab === 'google' ? (
                 <GoogleSeoEditorInline />
             ) : (
-            <div className={styles.tableContainer}>
-                {activeTab === 'orders' ? (
-                    <>
-                        <div className={styles.tableSectionHeader}>
-                            <h2 className={styles.sectionHeading}>All Orders Log ({filteredOrders.length})</h2>
-                            {expiredToInventoryOrders.length > 0 && (
-                                <button
-                                    type="button"
-                                    className={styles.archiveHeaderPillBtn}
-                                    onClick={() => navigateTo('/admin/inventory?tab=purchases')}
-                                >
-                                    📦 {expiredToInventoryOrders.length} Picked-Up {expiredToInventoryOrders.length === 1 ? 'Order' : 'Orders'} Expired (&gt;24h) → Moved to Inventory History
-                                </button>
-                            )}
-                        </div>
-                        <div className={styles.filterContainer}>
-                            <div className={styles.searchInputWrapper}>
-                                <input
-                                    type="text"
-                                    placeholder="Search order #, customer name, or email..."
-                                    value={orderSearchQuery}
-                                    onChange={e => {
-                                        setOrderSearchQuery(e.target.value);
-                                        setOrderPage(1);
-                                    }}
-                                    className={styles.searchInput}
-                                />
-                            </div>
-                            <div className={styles.filterTabs}>
-                                {[
-                                    {
-                                        key: 'all',
-                                        stageKey: 'all' as const,
-                                        label: `All Active & Recent (${activeBoardOrders.length})`,
-                                    },
-                                    {
-                                        key: 'behind',
-                                        stageKey: 'behind' as const,
-                                        label: `🚨 Running Behind (${runningBehindOrders.length})`,
-                                    },
-                                    {
-                                        key: 'placed',
-                                        stageKey: 'placed' as const,
-                                        label: `1 · Placed (${placedCount})`,
-                                    },
-                                    {
-                                        key: 'processing',
-                                        stageKey: 'cutting' as const,
-                                        label: `2 · Cutting / Block (${onTheBlockCount})`,
-                                    },
-                                    {
-                                        key: 'ready',
-                                        stageKey: 'ready' as const,
-                                        label: `3 · Ready (${readyForPickupCount})`,
-                                    },
-                                    {
-                                        key: 'completed',
-                                        stageKey: 'done' as const,
-                                        label: `4 · Picked Up <24h (${pickedUpCount})`,
-                                    },
-                                ].map(f => (
+                <div className={styles.tableContainer}>
+                    {activeTab === 'orders' ? (
+                        <>
+                            <div className={styles.tableSectionHeader}>
+                                <h2 className={styles.sectionHeading}>All Orders Log ({filteredOrders.length})</h2>
+                                {expiredToInventoryOrders.length > 0 && (
                                     <button
-                                        key={f.key}
                                         type="button"
-                                        onClick={() => {
-                                            handleSelectProgressFilter(f.stageKey);
-                                        }}
-                                        className={`${styles.filterPillBtn} ${orderFilter === f.key
-                                            ? f.key === 'completed'
-                                                ? styles.filterPillBtnActiveGreen
-                                                : styles.filterPillBtnActive
-                                            : ''
-                                            }`}
+                                        className={styles.archiveHeaderPillBtn}
+                                        onClick={() => navigateTo('/admin/inventory?tab=purchases')}
                                     >
-                                        {f.label}
+                                        📦 {expiredToInventoryOrders.length} Picked-Up {expiredToInventoryOrders.length === 1 ? 'Order' : 'Orders'} Expired (&gt;24h) → Moved to Inventory History
                                     </button>
-                                ))}
+                                )}
                             </div>
-                        </div>
-                        <div className={styles.tableScrollArea}>
-                            <table className={styles.table}>
-                                <thead>
-                                    <tr>
-                                        {(
-                                            [
-                                                ['orderNumber', 'Order #'],
-                                                ['customer', 'Customer'],
-                                                ['createdAt', 'Placed / Pickup'],
-                                                ['items', 'Items'],
-                                                ['total', 'Total'],
-                                                ['status', 'Stage / Status'],
-                                            ] as const
-                                        ).map(([f, label]) => (
-                                            <th
-                                                key={f}
-                                                onClick={() => handleSort(f)}
-                                                className={styles.sortableTh}
-                                            >
-                                                {label} {sortField === f && (sortDirection === 'asc' ? '↑' : '↓')}
-                                            </th>
-                                        ))}
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    {paginatedOrders.map(order => {
-                                        const isBehind =
-                                            isOrderInProgress(order.status) && (order.minutesBehind || 0) > 0;
-                                        const rowBadge = getOrderCustomerBadge(order);
-                                        return (
-                                            <tr
-                                                key={order._id}
-                                                className={`${styles.rowClickable} ${isBehind ? styles.rowBehind : ''
-                                                    }`}
-                                                onClick={() => handleOrderRowClick(order)}
-                                            >
-                                                <td>
-                                                    <strong>#{order.orderNumber}</strong>
-                                                    {isBehind && (
-                                                        <span className={styles.inlineOverdueTag}>
-                                                            +{order.minutesBehind}m Behind
-                                                        </span>
-                                                    )}
-                                                </td>
-                                                <td>
-                                                    <div className={styles.tableCustomerRow}>
-                                                        <span>
-                                                            {rowBadge.hasGoldStar && (
-                                                                <span className={styles.customerNameGoldStar}>
-                                                                    ★{' '}
-                                                                </span>
-                                                            )}
-                                                            {order.customer?.name ||
-                                                                order.metadata?.customer_name ||
-                                                                'Guest'}
-                                                        </span>
-                                                        <span
-                                                            className={`${styles.customerTierPillSm} ${styles[`customerTier_${rowBadge.tierKey}`]
-                                                                }`}
-                                                        >
-                                                            {rowBadge.shortLabel}
-                                                        </span>
-                                                    </div>
-                                                    <a
-                                                        href={`mailto:${order.customer?.email || order.metadata?.customer_email}`}
-                                                        className={styles.tableLink}
-                                                        onClick={e => e.stopPropagation()}
-                                                    >
-                                                        {order.customer?.email || order.metadata?.customer_email}
-                                                    </a>
-                                                    {(order.customer?.phone || order.metadata?.customer_phone) && (
-                                                        <div>
-                                                            <a
-                                                                href={`tel:${(order.customer?.phone || order.metadata?.customer_phone)?.replace(/\D/g, '')}`}
-                                                                className={styles.tableLink}
-                                                                onClick={e => e.stopPropagation()}
-                                                            >
-                                                                📞{' '}
-                                                                {order.customer?.phone ||
-                                                                    order.metadata?.customer_phone}
-                                                            </a>
-                                                        </div>
-                                                    )}
-                                                </td>
-                                                <td>
-                                                    <div className={styles.datePrimary}>
-                                                        {formatAdminDate(order.createdAt)}
-                                                    </div>
-                                                    <div className={styles.dateSecondary}>
-                                                        {order.pickupTime
-                                                            ? `Pickup: ${order.pickupTime}`
-                                                            : formatAdminTime(order.createdAt)}
-                                                    </div>
-                                                </td>
-                                                <td>{order.items?.length || 0} items</td>
-                                                <td>{formatCurrency((order.total || 0) / 100)}</td>
-                                                <td onClick={e => e.stopPropagation()}>
-                                                    <select
-                                                        aria-label={`Status for order ${order.orderNumber}`}
-                                                        value={order.status || 'pending'}
-                                                        onChange={e =>
-                                                            handleStatusChange(order._id, e.target.value, true)
-                                                        }
-                                                        className={`${styles.statusDropdown} ${styles[`status_${order.status || 'pending'}`]
-                                                            }`}
-                                                    >
-                                                        <option value="pending">Pending (Unpaid)</option>
-                                                        <option value="paid">Placed (Paid)</option>
-                                                        <option value="processing">On the Block (Cutting)</option>
-                                                        <option value="ready_paid">Ready (Paid)</option>
-                                                        <option value="ready_pending">Ready (Unpaid)</option>
-                                                        <option value="completed">Completed</option>
-                                                        <option value="cancelled">Cancelled</option>
-                                                    </select>
-                                                </td>
-                                            </tr>
-                                        );
-                                    })}
-                                </tbody>
-                            </table>
-                        </div>
-                        <Pagination
-                            currentPage={orderPage}
-                            totalPages={totalOrderPages}
-                            onPageChange={setOrderPage}
-                        />
-                    </>
-                ) : activeTab === 'users' ? (
-                    <div className={styles.tabPanelInner}>
-                        <div className={styles.filterContainer}>
-                            <div className={styles.searchInputWrapper}>
-                                <input
-                                    type="text"
-                                    placeholder="Search customers by name, email, or phone..."
-                                    value={customerSearchQuery}
-                                    onChange={e => {
-                                        setCustomerSearchQuery(e.target.value);
-                                        setCustomerSearchPage(1);
-                                    }}
-                                    className={styles.searchInput}
-                                />
+                            <div className={styles.filterContainer}>
+                                <div className={styles.searchInputWrapper}>
+                                    <input
+                                        type="text"
+                                        placeholder="Search order #, customer name, or email..."
+                                        value={orderSearchQuery}
+                                        onChange={e => {
+                                            setOrderSearchQuery(e.target.value);
+                                            setOrderPage(1);
+                                        }}
+                                        className={styles.searchInput}
+                                    />
+                                </div>
+                                <div className={styles.filterTabs}>
+                                    {[
+                                        {
+                                            key: 'all',
+                                            stageKey: 'all' as const,
+                                            label: `All Active & Recent (${activeBoardOrders.length})`,
+                                        },
+                                        {
+                                            key: 'behind',
+                                            stageKey: 'behind' as const,
+                                            label: `🚨 Running Behind (${runningBehindOrders.length})`,
+                                        },
+                                        {
+                                            key: 'placed',
+                                            stageKey: 'placed' as const,
+                                            label: `1 · Placed (${placedCount})`,
+                                        },
+                                        {
+                                            key: 'processing',
+                                            stageKey: 'cutting' as const,
+                                            label: `2 · Cutting / Block (${onTheBlockCount})`,
+                                        },
+                                        {
+                                            key: 'ready',
+                                            stageKey: 'ready' as const,
+                                            label: `3 · Ready (${readyForPickupCount})`,
+                                        },
+                                        {
+                                            key: 'completed',
+                                            stageKey: 'done' as const,
+                                            label: `4 · Picked Up <24h (${pickedUpCount})`,
+                                        },
+                                    ].map(f => (
+                                        <button
+                                            key={f.key}
+                                            type="button"
+                                            onClick={() => {
+                                                handleSelectProgressFilter(f.stageKey);
+                                            }}
+                                            className={`${styles.filterPillBtn} ${orderFilter === f.key
+                                                ? f.key === 'completed'
+                                                    ? styles.filterPillBtnActiveGreen
+                                                    : styles.filterPillBtnActive
+                                                : ''
+                                                }`}
+                                        >
+                                            {f.label}
+                                        </button>
+                                    ))}
+                                </div>
                             </div>
-                        </div>
-                        <div className={styles.tableScrollArea}>
-                            <table className={styles.table}>
-                                <thead>
-                                    <tr>
-                                        <th>Customer Info</th>
-                                        <th>Account Age</th>
-                                        <th>Spend to Date</th>
-                                        <th>Auth Status</th>
-                                        <th>Item History</th>
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    {paginatedCustomers.length > 0 ? (
-                                        paginatedCustomers.map(customer => {
-                                            const ageStr = customer.firstDate
-                                                ? customer.firstDate.slice(0, 10)
-                                                : '—';
+                            <div className={styles.tableScrollArea}>
+                                <table className={styles.table}>
+                                    <thead>
+                                        <tr>
+                                            {(
+                                                [
+                                                    ['orderNumber', 'Order #'],
+                                                    ['customer', 'Customer'],
+                                                    ['createdAt', 'Placed / Pickup'],
+                                                    ['items', 'Items'],
+                                                    ['total', 'Total'],
+                                                    ['status', 'Stage / Status'],
+                                                ] as const
+                                            ).map(([f, label]) => (
+                                                <th
+                                                    key={f}
+                                                    onClick={() => handleSort(f)}
+                                                    className={styles.sortableTh}
+                                                >
+                                                    {label} {sortField === f && (sortDirection === 'asc' ? '↑' : '↓')}
+                                                </th>
+                                            ))}
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        {paginatedOrders.map(order => {
+                                            const isBehind =
+                                                isOrderInProgress(order.status) && (order.minutesBehind || 0) > 0;
+                                            const rowBadge = getOrderCustomerBadge(order);
                                             return (
                                                 <tr
-                                                    key={customer._id}
-                                                    className={styles.rowClickable}
-                                                    onClick={() =>
-                                                        setSelectedCustomerMeta({
-                                                            user: customer,
-                                                            orders: customer.orders,
-                                                            lifetimeSpend: customer.lifetimeSpend,
-                                                            tierName: customer.tierName,
-                                                            points: customer.points,
-                                                        })
-                                                    }
+                                                    key={order._id}
+                                                    className={`${styles.rowClickable} ${isBehind ? styles.rowBehind : ''
+                                                        }`}
+                                                    onClick={() => handleOrderRowClick(order)}
                                                 >
                                                     <td>
+                                                        <strong>#{order.orderNumber}</strong>
+                                                        {isBehind && (
+                                                            <span className={styles.inlineOverdueTag}>
+                                                                +{order.minutesBehind}m Behind
+                                                            </span>
+                                                        )}
+                                                    </td>
+                                                    <td>
                                                         <div className={styles.tableCustomerRow}>
-                                                            <span className={styles.customerNameCell}>
-                                                                {customer.spendBadge?.hasGoldStar && (
+                                                            <span>
+                                                                {rowBadge.hasGoldStar && (
                                                                     <span className={styles.customerNameGoldStar}>
                                                                         ★{' '}
                                                                     </span>
                                                                 )}
-                                                                {customer.name}
+                                                                {order.customer?.name ||
+                                                                    order.metadata?.customer_name ||
+                                                                    'Guest'}
                                                             </span>
-                                                            {customer.spendBadge && (
-                                                                <span
-                                                                    className={`${styles.customerTierPillSm} ${styles[`customerTier_${customer.spendBadge.tierKey}`]
-                                                                        }`}
-                                                                >
-                                                                    {customer.spendBadge.shortLabel}
-                                                                </span>
-                                                            )}
+                                                            <span
+                                                                className={`${styles.customerTierPillSm} ${styles[`customerTier_${rowBadge.tierKey}`]
+                                                                    }`}
+                                                            >
+                                                                {rowBadge.shortLabel}
+                                                            </span>
                                                         </div>
                                                         <a
-                                                            href={`mailto:${customer.email}`}
+                                                            href={`mailto:${order.customer?.email || order.metadata?.customer_email}`}
                                                             className={styles.tableLink}
                                                             onClick={e => e.stopPropagation()}
                                                         >
-                                                            {customer.email}
+                                                            {order.customer?.email || order.metadata?.customer_email}
                                                         </a>
+                                                        {(order.customer?.phone || order.metadata?.customer_phone) && (
+                                                            <div>
+                                                                <a
+                                                                    href={`tel:${(order.customer?.phone || order.metadata?.customer_phone)?.replace(/\D/g, '')}`}
+                                                                    className={styles.tableLink}
+                                                                    onClick={e => e.stopPropagation()}
+                                                                >
+                                                                    📞{' '}
+                                                                    {order.customer?.phone ||
+                                                                        order.metadata?.customer_phone}
+                                                                </a>
+                                                            </div>
+                                                        )}
                                                     </td>
                                                     <td>
-                                                        <span className={styles.customerAgeText}>
-                                                            Since {ageStr}
-                                                        </span>
-                                                    </td>
-                                                    <td className={styles.customerSpendCell}>
-                                                        {formatCurrency(customer.lifetimeSpend)}
-                                                        <div className={styles.customerOrderCountSub}>
-                                                            {customer.orders.length} Orders
+                                                        <div className={styles.datePrimary}>
+                                                            {formatAdminDate(order.createdAt)}
+                                                        </div>
+                                                        <div className={styles.dateSecondary}>
+                                                            {order.pickupTime
+                                                                ? `Pickup: ${order.pickupTime}`
+                                                                : formatAdminTime(order.createdAt)}
                                                         </div>
                                                     </td>
-                                                    <td>
-                                                        {customer.isRegistered ? (
-                                                            <div className={styles.authStatusStack}>
-                                                                <span className={styles.memberBadge}>MEMBER</span>
-                                                                {customer.hasPassword ? (
-                                                                    <span className={styles.passwordOkText}>
-                                                                        ✓ Password Set
-                                                                    </span>
-                                                                ) : (
-                                                                    <span className={styles.passwordWarnText}>
-                                                                        ⚠ No Password
+                                                    <td>{order.items?.length || 0} items</td>
+                                                    <td>{formatCurrency((order.total || 0) / 100)}</td>
+                                                    <td onClick={e => e.stopPropagation()}>
+                                                        <select
+                                                            aria-label={`Status for order ${order.orderNumber}`}
+                                                            value={order.status || 'pending'}
+                                                            onChange={e =>
+                                                                handleStatusChange(order._id, e.target.value, true)
+                                                            }
+                                                            className={`${styles.statusDropdown} ${styles[`status_${order.status || 'pending'}`]
+                                                                }`}
+                                                        >
+                                                            <option value="pending">Pending (Unpaid)</option>
+                                                            <option value="paid">Placed (Paid)</option>
+                                                            <option value="processing">On the Block (Cutting)</option>
+                                                            <option value="ready_paid">Ready (Paid)</option>
+                                                            <option value="ready_pending">Ready (Unpaid)</option>
+                                                            <option value="completed">Completed</option>
+                                                            <option value="no_show">No-Show (Unclaimed)</option>
+                                                            <option value="cancelled">Cancelled</option>
+                                                        </select>
+                                                    </td>
+                                                </tr>
+                                            );
+                                        })}
+                                    </tbody>
+                                </table>
+                            </div>
+                            <Pagination
+                                currentPage={orderPage}
+                                totalPages={totalOrderPages}
+                                onPageChange={setOrderPage}
+                            />
+                        </>
+                    ) : activeTab === 'users' ? (
+                        <div className={styles.tabPanelInner}>
+                            <div className={styles.filterContainer}>
+                                <div className={styles.searchInputWrapper}>
+                                    <input
+                                        type="text"
+                                        placeholder="Search customers by name, email, or phone..."
+                                        value={customerSearchQuery}
+                                        onChange={e => {
+                                            setCustomerSearchQuery(e.target.value);
+                                            setCustomerSearchPage(1);
+                                        }}
+                                        className={styles.searchInput}
+                                    />
+                                </div>
+                            </div>
+                            <div className={styles.tableScrollArea}>
+                                <table className={styles.table}>
+                                    <thead>
+                                        <tr>
+                                            <th>Customer Info</th>
+                                            <th>Account Age</th>
+                                            <th>Spend to Date</th>
+                                            <th>Auth Status</th>
+                                            <th>Item History</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        {paginatedCustomers.length > 0 ? (
+                                            paginatedCustomers.map(customer => {
+                                                const ageStr = customer.firstDate
+                                                    ? customer.firstDate.slice(0, 10)
+                                                    : '—';
+                                                return (
+                                                    <tr
+                                                        key={customer._id}
+                                                        className={styles.rowClickable}
+                                                        onClick={() =>
+                                                            setSelectedCustomerMeta({
+                                                                user: customer,
+                                                                orders: customer.orders,
+                                                                lifetimeSpend: customer.lifetimeSpend,
+                                                                tierName: customer.tierName,
+                                                                points: customer.points,
+                                                            })
+                                                        }
+                                                    >
+                                                        <td>
+                                                            <div className={styles.tableCustomerRow}>
+                                                                <span className={styles.customerNameCell}>
+                                                                    {customer.spendBadge?.hasGoldStar && (
+                                                                        <span className={styles.customerNameGoldStar}>
+                                                                            ★{' '}
+                                                                        </span>
+                                                                    )}
+                                                                    {customer.name}
+                                                                </span>
+                                                                {customer.spendBadge && (
+                                                                    <span
+                                                                        className={`${styles.customerTierPillSm} ${styles[`customerTier_${customer.spendBadge.tierKey}`]
+                                                                            }`}
+                                                                    >
+                                                                        {customer.spendBadge.shortLabel}
                                                                     </span>
                                                                 )}
                                                             </div>
-                                                        ) : (
-                                                            <span className={styles.guestBadge}>GUEST</span>
-                                                        )}
-                                                    </td>
-                                                    <td className={styles.itemHistoryCell}>
-                                                        {customer.itemStrings?.slice(0, 3).join(', ')}
-                                                        {(customer.itemStrings?.length || 0) > 3 ? '...' : ''}
-                                                    </td>
-                                                </tr>
-                                            );
-                                        })
-                                    ) : (
-                                        <tr>
-                                            <td colSpan={5} className={styles.emptyTableCell}>
-                                                No customers found.
-                                            </td>
-                                        </tr>
-                                    )}
-                                </tbody>
-                            </table>
+                                                            <a
+                                                                href={`mailto:${customer.email}`}
+                                                                className={styles.tableLink}
+                                                                onClick={e => e.stopPropagation()}
+                                                            >
+                                                                {customer.email}
+                                                            </a>
+                                                        </td>
+                                                        <td>
+                                                            <span className={styles.customerAgeText}>
+                                                                Since {ageStr}
+                                                            </span>
+                                                        </td>
+                                                        <td className={styles.customerSpendCell}>
+                                                            {formatCurrency(customer.lifetimeSpend)}
+                                                            <div className={styles.customerOrderCountSub}>
+                                                                {customer.orders.length} Orders
+                                                            </div>
+                                                        </td>
+                                                        <td>
+                                                            {customer.isRegistered ? (
+                                                                <div className={styles.authStatusStack}>
+                                                                    <span className={styles.memberBadge}>MEMBER</span>
+                                                                    {customer.hasPassword ? (
+                                                                        <span className={styles.passwordOkText}>
+                                                                            ✓ Password Set
+                                                                        </span>
+                                                                    ) : (
+                                                                        <span className={styles.passwordWarnText}>
+                                                                            ⚠ No Password
+                                                                        </span>
+                                                                    )}
+                                                                </div>
+                                                            ) : (
+                                                                <span className={styles.guestBadge}>GUEST</span>
+                                                            )}
+                                                        </td>
+                                                        <td className={styles.itemHistoryCell}>
+                                                            {customer.itemStrings?.slice(0, 3).join(', ')}
+                                                            {(customer.itemStrings?.length || 0) > 3 ? '...' : ''}
+                                                        </td>
+                                                    </tr>
+                                                );
+                                            })
+                                        ) : (
+                                            <tr>
+                                                <td colSpan={5} className={styles.emptyTableCell}>
+                                                    No customers found.
+                                                </td>
+                                            </tr>
+                                        )}
+                                    </tbody>
+                                </table>
+                            </div>
+                            <Pagination
+                                currentPage={customerSearchPage}
+                                totalPages={totalPages}
+                                onPageChange={setCustomerSearchPage}
+                            />
                         </div>
-                        <Pagination
-                            currentPage={customerSearchPage}
-                            totalPages={totalPages}
-                            onPageChange={setCustomerSearchPage}
-                        />
-                    </div>
-                ) : (
-                    <div className={styles.tabPanelInner}>
-                        <div className={styles.tableScrollArea}>
-                            <table className={styles.table}>
-                                <thead>
-                                    <tr>
-                                        <th>Date Submitted</th>
-                                        <th>Requested Item</th>
-                                        <th>Qty</th>
-                                        <th>Store</th>
-                                        <th>Customer Contact</th>
-                                        <th>Status</th>
-                                        <th className={styles.alignRight}>Action</th>
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    {restocks.length > 0 ? (
-                                        restocks.map(r => {
-                                            const isNotified = r.status === 'notified';
-                                            return (
-                                                <tr key={r._id}>
-                                                    <td>{formatAdminDate(r.createdAt)}</td>
-                                                    <td>
-                                                        <strong>{r.item}</strong>
-                                                    </td>
-                                                    <td>{r.qty}</td>
-                                                    <td>
-                                                        <span
-                                                            className={
-                                                                r.store === 'depot'
-                                                                    ? styles.storePillDepot
-                                                                    : styles.storePillButcher
-                                                            }
-                                                        >
-                                                            {r.store}
-                                                        </span>
-                                                    </td>
-                                                    <td>
-                                                        <div className={styles.customerNameCell}>
-                                                            {r.customerName}
-                                                        </div>
-                                                        <div className={styles.dateSecondary}>
-                                                            {r.contactType}: {r.contactValue || 'N/A'}
-                                                            {r.customerEmail && r.customerEmail !== r.contactValue
-                                                                ? ` • ${r.customerEmail}`
-                                                                : ''}
-                                                        </div>
-                                                    </td>
-                                                    <td>
-                                                        <span
-                                                            className={
-                                                                isNotified
-                                                                    ? styles.restockStatusFilled
-                                                                    : styles.restockStatusPending
-                                                            }
-                                                        >
-                                                            {isNotified ? '✓ Filled & Emailed' : '⏳ Pending'}
-                                                        </span>
-                                                    </td>
-                                                    <td className={styles.alignRight}>
-                                                        <div className={styles.restockActionGroup}>
-                                                            {!isNotified && (
+                    ) : (
+                        <div className={styles.tabPanelInner}>
+                            <div className={styles.tableScrollArea}>
+                                <table className={styles.table}>
+                                    <thead>
+                                        <tr>
+                                            <th>Date Submitted</th>
+                                            <th>Requested Item</th>
+                                            <th>Qty</th>
+                                            <th>Store</th>
+                                            <th>Customer Contact</th>
+                                            <th>Status</th>
+                                            <th className={styles.alignRight}>Action</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        {restocks.length > 0 ? (
+                                            restocks.map(r => {
+                                                const isNotified = r.status === 'notified';
+                                                return (
+                                                    <tr key={r._id}>
+                                                        <td>{formatAdminDate(r.createdAt)}</td>
+                                                        <td>
+                                                            <strong>{r.item}</strong>
+                                                        </td>
+                                                        <td>{r.qty}</td>
+                                                        <td>
+                                                            <span
+                                                                className={
+                                                                    r.store === 'depot'
+                                                                        ? styles.storePillDepot
+                                                                        : styles.storePillButcher
+                                                                }
+                                                            >
+                                                                {r.store}
+                                                            </span>
+                                                        </td>
+                                                        <td>
+                                                            <div className={styles.customerNameCell}>
+                                                                {r.customerName}
+                                                            </div>
+                                                            <div className={styles.dateSecondary}>
+                                                                {r.contactType}: {r.contactValue || 'N/A'}
+                                                                {r.customerEmail && r.customerEmail !== r.contactValue
+                                                                    ? ` • ${r.customerEmail}`
+                                                                    : ''}
+                                                            </div>
+                                                        </td>
+                                                        <td>
+                                                            <span
+                                                                className={
+                                                                    isNotified
+                                                                        ? styles.restockStatusFilled
+                                                                        : styles.restockStatusPending
+                                                                }
+                                                            >
+                                                                {isNotified ? '✓ Filled & Emailed' : '⏳ Pending'}
+                                                            </span>
+                                                        </td>
+                                                        <td className={styles.alignRight}>
+                                                            <div className={styles.restockActionGroup}>
+                                                                {!isNotified && (
+                                                                    <button
+                                                                        type="button"
+                                                                        onClick={() => handleFillRestock(r)}
+                                                                        className={styles.fillRestockBtn}
+                                                                    >
+                                                                        ✓ Fill &amp; Notify
+                                                                    </button>
+                                                                )}
                                                                 <button
                                                                     type="button"
-                                                                    onClick={() => handleFillRestock(r)}
-                                                                    className={styles.fillRestockBtn}
+                                                                    onClick={() => handleDeleteRestock(r._id)}
+                                                                    className={styles.deleteRestockBtn}
                                                                 >
-                                                                    ✓ Fill &amp; Notify
+                                                                    ✕ Remove
                                                                 </button>
-                                                            )}
-                                                            <button
-                                                                type="button"
-                                                                onClick={() => handleDeleteRestock(r._id)}
-                                                                className={styles.deleteRestockBtn}
-                                                            >
-                                                                ✕ Remove
-                                                            </button>
-                                                        </div>
-                                                    </td>
-                                                </tr>
-                                            );
-                                        })
-                                    ) : (
-                                        <tr>
-                                            <td colSpan={7} className={styles.emptyTableCell}>
-                                                No restock requests yet.
-                                            </td>
-                                        </tr>
-                                    )}
-                                </tbody>
-                            </table>
+                                                            </div>
+                                                        </td>
+                                                    </tr>
+                                                );
+                                            })
+                                        ) : (
+                                            <tr>
+                                                <td colSpan={7} className={styles.emptyTableCell}>
+                                                    No restock requests yet.
+                                                </td>
+                                            </tr>
+                                        )}
+                                    </tbody>
+                                </table>
+                            </div>
                         </div>
-                    </div>
-                )}
-            </div>
+                    )}
+                </div>
             )}
+
+            {activeTab === 'orders' && expiredToInventoryOrders.length > 0 && (
+                <div className={styles.inventoryArchiveNotice}>
+                    <div className={styles.inventoryArchiveNoticeLeft}>
+                        <span className={styles.inventoryArchivePill}>
+                            📦 AUTO-ARCHIVED TO INVENTORY HISTORY (&gt;24H POST-PICKUP)
+                        </span>
+                        <p className={styles.inventoryArchiveText}>
+                            <strong>
+                                {expiredToInventoryOrders.length}{' '}
+                                {expiredToInventoryOrders.length === 1 ? 'picked-up order' : 'picked-up orders'}
+                            </strong>{' '}
+                            ({expiredToInventoryOrders.map(o => `#${o.orderNumber} ${o.customer?.name || o.metadata?.customer_name || 'Guest'}`).join(' • ')}) expired after 1 day and moved to Inventory History so they are no longer shown on this active board.
+                        </p>
+                    </div>
+                    <button
+                        type="button"
+                        className={styles.archiveGoInventoryBtn}
+                        onClick={() => navigateTo('/admin/inventory?tab=purchases')}
+                    >
+                        🧾 Open Inventory History ({expiredToInventoryOrders.length}) →
+                    </button>
+                </div>
+            )}
+
+            {/* ── No-Show / Unclaimed Order Modal ── */}
+            {noShowOrder && (() => {
+                const orderDollars = (noShowOrder.total || 0) / 100;
+                const depositInfo = getDepositSummary(orderDollars);
+                const customerName =
+                    noShowOrder.customer?.name || noShowOrder.metadata?.customer_name || 'Guest';
+                const customerEmail =
+                    noShowOrder.customer?.email || noShowOrder.metadata?.customer_email || '';
+                const customerPhone =
+                    noShowOrder.customer?.phone || noShowOrder.metadata?.customer_phone || '';
+                const priorStrikes = customerNoShowByEmail.get(customerEmail.toLowerCase()) || 0;
+                return (
+                    <dialog
+                        open
+                        className={styles.modalOverlay}
+                        aria-label={`Handle unclaimed order ${noShowOrder.orderNumber}`}
+                        onCancel={(e) => {
+                            e.preventDefault();
+                            setNoShowOrder(null);
+                        }}
+                    >
+                        <div className={styles.modalContent}>
+                            <div className={styles.modalHeader}>
+                                <div>
+                                    <h2 className={styles.modalTitle}>
+                                        Unclaimed / No-Show — #{noShowOrder.orderNumber}
+                                    </h2>
+                                    <p className={styles.noShowModalSub}>
+                                        {customerName}
+                                        {customerPhone ? ` · ${customerPhone}` : ''}
+                                        {priorStrikes > 0 ? ` · ⚠ ${priorStrikes} prior no-show` : ''}
+                                    </p>
+                                </div>
+                                <button
+                                    type="button"
+                                    className={styles.modalClose}
+                                    aria-label="Close modal"
+                                    onClick={() => setNoShowOrder(null)}
+                                >
+                                    &times;
+                                </button>
+                            </div>
+
+                            <div className={styles.noShowSection}>
+                                <div className={styles.noShowSectionTitle}>1. Ping Customer Before Closing</div>
+                                <p className={styles.noShowSectionDesc}>
+                                    Sends a final pickup reminder via SMS &amp; email letting them know the parcel is waiting in the cold case.
+                                </p>
+                                <button
+                                    type="button"
+                                    className={styles.noShowRemindBtn}
+                                    disabled={noShowBusy !== null || (!customerPhone && !customerEmail)}
+                                    onClick={handleSendNoShowReminder}
+                                >
+                                    {noShowBusy === 'remind'
+                                        ? 'Sending reminder…'
+                                        : '📱 Send Closing Reminder (SMS + Email)'}
+                                </button>
+                                {noShowOrder.noShow?.reminderSentAt && (
+                                    <div className={styles.noShowSentHint}>
+                                        Last reminder sent at {formatAdminTime(noShowOrder.noShow.reminderSentAt)}
+                                    </div>
+                                )}
+                                {noShowFeedback && (
+                                    <div className={styles.noShowFeedbackMsg}>{noShowFeedback}</div>
+                                )}
+                            </div>
+
+                            <div className={styles.noShowSection}>
+                                <div className={styles.noShowSectionTitle}>2. Butcher Counter Credit</div>
+                                <p className={styles.noShowSectionDesc}>
+                                    {depositInfo.deposit > 0
+                                        ? `Order total ~${formatCurrency(orderDollars)} — ${formatCurrency(depositInfo.deposit)} Butcher Counter Credit was collected upfront per Terms.`
+                                        : `Order under $50 (~${formatCurrency(orderDollars)}) — card vaulted on file ($0 collected upfront).`}
+                                </p>
+                                <div className={styles.noShowChoiceGrid}>
+                                    <button
+                                        type="button"
+                                        className={`${styles.noShowChoiceBtn} ${noShowFeeAction === 'credit_retained' ? styles.noShowChoiceBtnActive : ''}`}
+                                        onClick={() => setNoShowFeeAction('credit_retained')}
+                                    >
+                                        <strong>
+                                            {depositInfo.deposit > 0
+                                                ? `Retain ${formatCurrency(depositInfo.deposit)} Credit`
+                                                : 'Log Unclaimed Strike'}
+                                        </strong>
+                                        <span>Covers prep &amp; perishable loss</span>
+                                    </button>
+                                    <button
+                                        type="button"
+                                        className={`${styles.noShowChoiceBtn} ${noShowFeeAction === 'waived' ? styles.noShowChoiceBtnActive : ''}`}
+                                        onClick={() => setNoShowFeeAction('waived')}
+                                    >
+                                        <strong>Waive / Hold Next Day</strong>
+                                        <span>Goodwill exception (no forfeiture)</span>
+                                    </button>
+                                </div>
+                            </div>
+
+                            <div className={styles.noShowSection}>
+                                <div className={styles.noShowSectionTitle}>3. Inventory Disposition</div>
+                                <div className={styles.noShowChoiceGrid}>
+                                    <button
+                                        type="button"
+                                        className={`${styles.noShowChoiceBtn} ${noShowDisposition === 'restocked' ? styles.noShowChoiceBtnActive : ''}`}
+                                        onClick={() => setNoShowDisposition('restocked')}
+                                    >
+                                        <strong>Return to Cold Case (+Stock)</strong>
+                                        <span>Adds qty back to Sanity inventory</span>
+                                    </button>
+                                    <button
+                                        type="button"
+                                        className={`${styles.noShowChoiceBtn} ${noShowDisposition === 'spoilage' ? styles.noShowChoiceBtnActive : ''}`}
+                                        onClick={() => setNoShowDisposition('spoilage')}
+                                    >
+                                        <strong>Spoilage / Custom Cut Loss</strong>
+                                        <span>Cannot be returned to retail case</span>
+                                    </button>
+                                </div>
+                                <input
+                                    type="text"
+                                    className={styles.noShowNoteInput}
+                                    placeholder="Optional staff note (e.g. called twice, no answer)..."
+                                    value={noShowNote}
+                                    onChange={(e) => setNoShowNote(e.target.value)}
+                                />
+                            </div>
+
+                            <div className={styles.noShowFooter}>
+                                <button
+                                    type="button"
+                                    className={styles.actionBtnSecondary}
+                                    onClick={() => setNoShowOrder(null)}
+                                >
+                                    Cancel
+                                </button>
+                                <button
+                                    type="button"
+                                    className={styles.noShowConfirmBtn}
+                                    disabled={noShowBusy !== null}
+                                    onClick={handleConfirmNoShow}
+                                >
+                                    {noShowBusy === 'confirm' ? 'Saving…' : '🚫 Confirm No-Show'}
+                                </button>
+                            </div>
+                        </div>
+                    </dialog>
+                );
+            })()}
 
             {/* ── Customer Detail Modal ── */}
             {selectedCustomerMeta && (

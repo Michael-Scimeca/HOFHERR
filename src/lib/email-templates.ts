@@ -58,6 +58,15 @@ function wrapEditorial(params: {
     <meta name="color-scheme" content="dark only" />
     <meta name="supported-color-schemes" content="dark only" />
     <title>${safeEsc(params.title)}</title>
+    <style>
+        @keyframes hmcRedPulse {
+            0%, 100% { background-color: #cc0e1d; border-color: #cc0e1d; opacity: 1; }
+            50% { background-color: #7c0811; border-color: #7c0811; opacity: 0.72; }
+        }
+        .hmc-placed-pulse {
+            animation: hmcRedPulse 2.2s ease-in-out infinite;
+        }
+    </style>
 </head>
 <body style="margin:0;padding:0;background-color:#070707;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;-webkit-font-smoothing:antialiased;">
     <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background-color:#070707;padding:24px 12px;">
@@ -364,6 +373,65 @@ export interface OrderConfirmationEmailPayload {
     baseUrl?: string;
 }
 
+function buildOrderProgressTrackerHtml(activeStep: 1 | 2 | 3): string {
+    const steps: { num: number; code: string; label: string; sub: string }[] = [
+        { num: 1, code: '01', label: 'PLACED', sub: activeStep === 1 ? 'Ticket Confirmed' : 'Ticket Verified' },
+        {
+            num: 2,
+            code: '02',
+            label: activeStep === 1 ? 'PREPARING' : 'READY',
+            sub: activeStep === 1 ? '&nbsp;' : activeStep === 2 ? 'Waiting at Counter' : 'Weighed & Wrapped',
+        },
+        { num: 3, code: '03', label: 'PICKED UP', sub: activeStep === 3 ? 'Complete' : 'Pending' },
+    ];
+
+    const cells = steps
+        .map((step, idx) => {
+            const isDone = step.num < activeStep || (activeStep === 1 && step.num === 1);
+            const isNext = activeStep === 1 && step.num === 2;
+            const isActive = step.num === activeStep;
+            const shouldPulse = step.num === activeStep;
+            const bg = isActive || isDone ? '#cc0e1d' : '#181818';
+            const border = isActive || isDone ? '#cc0e1d' : isNext ? '#c9a96e' : '#2a2a2a';
+            const titleColor = isActive || isDone ? '#ffffff' : isNext ? '#c9a96e' : '#777068';
+            const subColor = isActive || isDone ? '#ffd7da' : '#5c5650';
+            const statusMark = isDone ? '✓ ' : isActive ? '● ' : '';
+            const padLeft = idx === 0 ? '0' : '4px';
+            const padRight = idx === steps.length - 1 ? '0' : '4px';
+            const pulseClass = shouldPulse ? ' class="hmc-placed-pulse"' : '';
+            return `
+                                <td width="33.33%" valign="top" style="padding-left:${padLeft};padding-right:${padRight};">
+                                    <table role="presentation" width="100%" cellpadding="0" cellspacing="0"${pulseClass} style="background-color:${bg};border:1px solid ${border};border-radius:6px;">
+                                        <tr>
+                                            <td style="padding:10px 10px 9px;">
+                                                <div style="font-size:10px;font-weight:900;letter-spacing:0.12em;text-transform:uppercase;color:${titleColor};white-space:nowrap;">
+                                                    ${statusMark}${step.code} · ${step.label}
+                                                </div>
+                                                <div style="font-size:11px;color:${subColor};margin-top:3px;line-height:1.25;">
+                                                    ${step.sub}
+                                                </div>
+                                            </td>
+                                        </tr>
+                                    </table>
+                                </td>`;
+        })
+        .join('');
+
+    return `
+                <!-- 3-Step Order Progress Tracker -->
+                <tr>
+                    <td style="padding:20px 34px 0;background-color:#111111;">
+                        <div style="font-size:10px;font-weight:800;letter-spacing:0.16em;text-transform:uppercase;color:#c9a96e;margin-bottom:8px;">
+                            ORDER PROGRESS · STEP ${activeStep} OF 3
+                        </div>
+                        <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
+                            <tr>${cells}
+                            </tr>
+                        </table>
+                    </td>
+                </tr>`;
+}
+
 export function buildOrderConfirmationEmail(payload: OrderConfirmationEmailPayload): {
     subject: string;
     html: string;
@@ -451,7 +519,7 @@ export function buildOrderConfirmationEmail(payload: OrderConfirmationEmailPaylo
 
     const subject = `Order Confirmed — ${storeName} #${orderNum}`;
 
-    const bodyRowsHtml = `
+    const bodyRowsHtml = `${buildOrderProgressTrackerHtml(1)}
                 <!-- Pickup & Order Number Strip -->
                 <tr>
                     <td style="padding:20px 34px 0;background-color:#111111;">
@@ -711,7 +779,7 @@ export function buildOrderReadyEmail(params: {
           ? `Payment: $${depositPaid.toFixed(2)} Butcher Counter Credit is waiting on your ticket — grab any extra rubs, sausages, or sides at the counter and we'll add them to your tab.`
           : `Payment: No upfront charge was taken — settle the exact scale-weighted total at the counter.`;
 
-    const bodyRowsHtml = buildNumberedStepsHtml([
+    const bodyRowsHtml = `${buildOrderProgressTrackerHtml(2)}${buildNumberedStepsHtml([
         {
             num: '01',
             title: `Pickup at ${safeEsc(storeName)}`,
@@ -727,7 +795,7 @@ export function buildOrderReadyEmail(params: {
             title: 'What’s in Your Bag',
             desc: itemSummary,
         },
-    ]);
+    ])}`;
 
     const html = wrapEditorial({
         title: subject,

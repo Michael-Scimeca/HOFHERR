@@ -3,7 +3,7 @@ import { getDepositSummary, round2 } from '@/app/online-orders/storefrontData';
 
 export interface SmsSendResult {
     success: boolean;
-    provider: 'bird' | 'dry-run';
+    provider: 'bird' | 'twilio' | 'dry-run';
     messageId?: string;
     error?: string;
 }
@@ -66,11 +66,90 @@ export async function sendOrderSms(toRaw: string | undefined | null, body: strin
         return { success: false, provider: 'dry-run', error: 'Invalid or missing phone number' };
     }
 
-    const apiKey = process.env.BIRD_API_KEY;
-    const workspaceId = process.env.BIRD_WORKSPACE_ID;
-    const channelId = process.env.BIRD_CHANNEL_ID;
+    const apiKey = process.env.BIRD_API_KEY?.trim();
+    const workspaceId = process.env.BIRD_WORKSPACE_ID?.trim();
+    const channelId = process.env.BIRD_CHANNEL_ID?.trim();
+    const fromNumber = process.env.BIRD_FROM_NUMBER?.trim() || (channelId && channelId !== '...' ? channelId : '');
 
-    if (!apiKey || !workspaceId || !channelId) {
+    // ── Bird Platform v1 regional API key (bk_us1_..., bk_eu1_...) ──
+    if (apiKey && apiKey.startsWith('bk_') && fromNumber) {
+        const regionMatch = apiKey.match(/^bk_([a-z0-9]+)_/i);
+        const region = regionMatch ? regionMatch[1].toLowerCase() : 'us1';
+        try {
+            const res = await fetch(`https://${region}.platform.bird.com/v1/sms/messages`, {
+                method: 'POST',
+                headers: {
+                    Authorization: `Bearer ${apiKey}`,
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify({
+                    to,
+                    from: fromNumber,
+                    text: body,
+                }),
+            });
+
+            if (!res.ok) {
+                const errText = await res.text().catch(() => '');
+                console.error(`[Bird SMS v1] HTTP ${res.status} sending to ${to}:`, errText);
+                return { success: false, provider: 'bird', error: `Bird API error (${res.status})` };
+            }
+
+            const data = (await res.json().catch(() => ({}))) as { id?: string };
+            console.log(`[Bird SMS v1] Sent (${data.id || 'ok'}) to ${to}`);
+            return { success: true, provider: 'bird', messageId: data.id };
+        } catch (err) {
+            const message = err instanceof Error ? err.message : 'Bird send failed';
+            console.error(`[Bird SMS v1] Failed to text ${to}:`, err);
+            return { success: false, provider: 'bird', error: message };
+        }
+    }
+
+    if (!apiKey || !workspaceId || !channelId || apiKey === '...' || channelId === '...') {
+        // ── Optional Twilio Trial fallback for instant local SMS testing ──
+        const twilioSid = process.env.TWILIO_ACCOUNT_SID?.trim();
+        const twilioToken = process.env.TWILIO_AUTH_TOKEN?.trim();
+        const twilioFrom = process.env.TWILIO_FROM_NUMBER?.trim();
+        if (twilioSid && twilioToken && twilioFrom) {
+            try {
+                const auth = Buffer.from(`${twilioSid}:${twilioToken}`).toString('base64');
+                const form = new URLSearchParams({
+                    To: to,
+                    From: twilioFrom,
+                    Body: body,
+                });
+                const res = await fetch(
+                    `https://api.twilio.com/2010-04-01/Accounts/${encodeURIComponent(twilioSid)}/Messages.json`,
+                    {
+                        method: 'POST',
+                        headers: {
+                            Authorization: `Basic ${auth}`,
+                            'Content-Type': 'application/x-www-form-urlencoded',
+                        },
+                        body: form.toString(),
+                    }
+                );
+                if (!res.ok) {
+                    const errText = await res.text().catch(() => '');
+                    console.error(`[Twilio SMS] HTTP ${res.status} sending to ${to}:`, errText);
+                    // Include Twilio's own error code + message (never credentials) so failures are diagnosable
+                    let detail = '';
+                    try {
+                        const parsed = JSON.parse(errText) as { code?: number; message?: string };
+                        if (parsed.code || parsed.message) detail = ` — ${parsed.code ?? ''} ${parsed.message ?? ''}`.trimEnd();
+                    } catch { /* non-JSON error body */ }
+                    return { success: false, provider: 'twilio', error: `Twilio API error (${res.status})${detail}` };
+                }
+                const data = (await res.json().catch(() => ({}))) as { sid?: string };
+                console.log(`[Twilio SMS] Sent (${data.sid || 'ok'}) to ${to}`);
+                return { success: true, provider: 'twilio', messageId: data.sid };
+            } catch (err) {
+                const message = err instanceof Error ? err.message : 'Twilio send failed';
+                console.error(`[Twilio SMS] Failed to text ${to}:`, err);
+                return { success: false, provider: 'twilio', error: message };
+            }
+        }
+
         console.log(`[Bird SMS Dry-Run] Would text ${to}: ${body}`);
         return { success: true, provider: 'dry-run' };
     }

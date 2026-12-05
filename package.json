@@ -30,6 +30,8 @@
     "@sanity/color-input": "^6.0.4",
     "@sanity/table": "^2.0.1",
     "@sanity/vision": "^5.14.1",
+    "@stripe/react-stripe-js": "^8.0.0",
+    "@stripe/stripe-js": "^10.5.0",
     "@types/bcryptjs": "^2.4.6",
     "bcryptjs": "^3.0.3",
     "dictionary-en": "^4.0.0",

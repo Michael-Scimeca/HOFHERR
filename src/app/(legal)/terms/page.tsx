@@ -72,7 +72,6 @@ export default function TermsPage() {
                                             className={`${styles.policyLink} ${styles.policyLinkActive}`}
                                         >
                                             <span>Terms of Service</span>
-                                            <span className={styles.policyBadge}>Current</span>
                                         </Link>
                                     </li>
                                     <li>

@@ -47,10 +47,43 @@ export default {
                     { title: 'Ready (Paid)', value: 'ready_paid' },
                     { title: 'Ready (Pay on Pickup)', value: 'ready_pending' },
                     { title: 'Completed', value: 'completed' },
+                    { title: 'No-Show (Unclaimed)', value: 'no_show' },
                     { title: 'Cancelled', value: 'cancelled' }
                 ]
             },
             initialValue: 'pending'
+        },
+        {
+            name: 'noShow',
+            title: 'No-Show Record',
+            type: 'object',
+            fields: [
+                { name: 'markedAt', title: 'Marked At', type: 'datetime' },
+                {
+                    name: 'disposition',
+                    title: 'Inventory Disposition',
+                    type: 'string',
+                    options: {
+                        list: [
+                            { title: 'Returned to Cold Case (+Stock)', value: 'restocked' },
+                            { title: 'Spoilage / Custom Cut Loss', value: 'spoilage' },
+                        ],
+                    },
+                },
+                {
+                    name: 'feeAction',
+                    title: 'Credit / Fee Action',
+                    type: 'string',
+                    options: {
+                        list: [
+                            { title: 'Butcher Counter Credit Retained', value: 'credit_retained' },
+                            { title: 'Waived (No Charge)', value: 'waived' },
+                        ],
+                    },
+                },
+                { name: 'reminderSentAt', title: 'Closing Reminder Sent At', type: 'datetime' },
+                { name: 'note', title: 'Staff Note', type: 'text' },
+            ],
         },
         {
             name: 'stripeSessionId',
@@ -68,6 +101,40 @@ export default {
                 { name: 'maxTotalCapped', title: 'Maximum Capped Total ($)', type: 'number' },
                 { name: 'estimatedTotal', title: 'Estimated Total ($)', type: 'number' },
                 { name: 'paymentMethod', title: 'Payment Method', type: 'string' },
+            ],
+        },
+        {
+            name: 'balancePayment',
+            title: 'Pickup Balance Payment',
+            description: 'What happened when the balance was settled at pickup (written by the admin dashboard).',
+            type: 'object',
+            readOnly: true,
+            fields: [
+                {
+                    name: 'status',
+                    title: 'Status',
+                    type: 'string',
+                    options: {
+                        list: [
+                            { title: 'Charged to saved card', value: 'succeeded' },
+                            { title: 'Card failed', value: 'failed' },
+                            { title: 'Refunded part of deposit', value: 'refunded' },
+                            { title: 'Paid at counter', value: 'counter' },
+                            { title: 'Nothing due', value: 'nothing_due' },
+                            { title: 'Needs counter payment', value: 'needs_counter' },
+                        ],
+                    },
+                },
+                { name: 'amountCents', title: 'Balance Amount (cents)', type: 'number' },
+                { name: 'finalTotalCents', title: 'Final Weighed Total (cents)', type: 'number' },
+                { name: 'paymentIntentId', title: 'Stripe Payment ID', type: 'string' },
+                { name: 'refundId', title: 'Stripe Refund ID', type: 'string' },
+                { name: 'failureKind', title: 'Card Failure Reason', type: 'string' },
+                { name: 'failureCode', title: 'Stripe Decline Code', type: 'string' },
+                { name: 'failureMessage', title: 'Failure Message Shown to Staff', type: 'text' },
+                { name: 'attempts', title: 'Charge Attempts', type: 'number' },
+                { name: 'lastAttemptAt', title: 'Last Attempt At', type: 'datetime' },
+                { name: 'settledAt', title: 'Settled At', type: 'datetime' },
             ],
         },
         {

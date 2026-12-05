@@ -34,11 +34,37 @@
 }
 
 .heroInner {
+    position: relative;
     display: flex;
     justify-content: space-between;
     align-items: flex-end;
     gap: var(--space-6);
     flex-wrap: wrap;
+}
+
+.dashboardBackBtn {
+    position: absolute;
+    top: -40px;
+    left: 0;
+    z-index: 2;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 0 0 12px;
+    background: transparent;
+    border: none;
+    color: var(--fg-3);
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    cursor: pointer;
+    font-family: inherit;
+    transition: color 0.16s ease;
+}
+
+.dashboardBackBtn:hover {
+    color: var(--fg);
 }
 
 .heroTitleGroup {
@@ -527,6 +553,39 @@
     border-radius: var(--radius-sm);
     white-space: nowrap;
     font-variant-numeric: tabular-nums;
+}
+
+.alertRequestBadge {
+    font-size: var(--text-xs);
+    font-weight: 800;
+    color: var(--gold-light);
+    background: rgba(var(--gold-rgb), 0.18);
+    border: 1px solid rgba(var(--gold-rgb), 0.55);
+    padding: var(--space-05) var(--space-2);
+    border-radius: var(--radius-sm);
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+}
+
+.alertDeleteBtn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 26px;
+    height: 24px;
+    padding: 0;
+    border-radius: var(--radius-sm);
+    border: 1px solid rgba(var(--red-rgb), 0.35);
+    background: rgba(var(--red-rgb), 0.1);
+    color: var(--fg-muted);
+    cursor: pointer;
+    transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.alertDeleteBtn:hover {
+    background: rgba(var(--red-rgb), 0.24);
+    border-color: var(--red);
+    color: var(--red-light);
 }
 
 .alertCritical {

@@ -1,0 +1,240 @@
+import type Stripe from 'stripe';
+
+/**
+ * Charging the pickup balance to the card a customer saved at checkout.
+ *
+ * The customer is at the counter and not on the website when this runs, so the charge is
+ * "off session". Four things can go wrong with the card, and each one gets its own plain
+ * message for staff:
+ *   - card_declined            the bank said no without a specific reason
+ *   - insufficient_funds       not enough money on the card
+ *   - expired_card             the saved card has expired since checkout
+ *   - authentication_required  the bank wants the customer to approve it (3D Secure),
+ *                              which can't happen from the admin screen
+ *
+ * This file imports nothing from the app (no `@/` paths) so the sandbox script in
+ * scripts/test-card-failures.ts can run it directly.
+ */
+
+export type CardFailureKind =
+    | 'card_declined'
+    | 'insufficient_funds'
+    | 'expired_card'
+    | 'authentication_required'
+    | 'processing_error';
+
+export interface CardFailure {
+    kind: CardFailureKind;
+    /** Stripe's own error code, kept for the order record */
+    code?: string;
+    declineCode?: string;
+    /** What the person at the counter should read */
+    staffMessage: string;
+    /** Whether pressing "Try card again" could reasonably work */
+    canRetry: boolean;
+}
+
+export type BalanceResult =
+    | { outcome: 'charged'; amountCents: number; paymentIntentId: string }
+    | { outcome: 'refunded'; amountCents: number; refundId: string }
+    | { outcome: 'nothing_due' }
+    | { outcome: 'below_minimum'; amountCents: number; message: string }
+    | { outcome: 'no_card'; message: string }
+    | { outcome: 'failed'; amountCents: number; failure: CardFailure; paymentIntentId?: string };
+
+/** Stripe will not charge a card less than 50 cents (USD). */
+export const STRIPE_MIN_CHARGE_CENTS = 50;
+
+/** Test cards from Stripe's docs, used only on localhost with sandbox keys. */
+export const TEST_CARD_PAYMENT_METHODS = {
+    success: 'pm_card_visa',
+    card_declined: 'pm_card_chargeDeclined',
+    insufficient_funds: 'pm_card_chargeDeclinedInsufficientFunds',
+    expired_card: 'pm_card_chargeDeclinedExpiredCard',
+    authentication_required: 'pm_card_authenticationRequired',
+} as const;
+
+export type TestCardKey = keyof typeof TEST_CARD_PAYMENT_METHODS;
+
+export function isTestCardKey(value: unknown): value is TestCardKey {
+    return typeof value === 'string' && Object.hasOwn(TEST_CARD_PAYMENT_METHODS, value);
+}
+
+const STAFF_MESSAGES: Record<CardFailureKind, string> = {
+    card_declined:
+        'The card on file was declined by the bank. Ask the customer for another way to pay at the counter.',
+    insufficient_funds:
+        'The card on file does not have enough funds for the balance. Ask the customer for another way to pay at the counter.',
+    expired_card:
+        'The card on file has expired. Ask the customer for another way to pay at the counter.',
+    authentication_required:
+        "The customer's bank needs them to approve this charge (3D Secure), which can't be done from this screen. Take payment at the counter instead.",
+    processing_error:
+        'The charge did not go through because of a processing problem. Try the card again, or take payment at the counter.',
+};
+
+interface StripeErrorLike {
+    code?: string;
+    decline_code?: string;
+    payment_intent?: { id?: string } | null;
+}
+
+function asStripeError(err: unknown): StripeErrorLike {
+    return typeof err === 'object' && err !== null ? (err as StripeErrorLike) : {};
+}
+
+/** Turn whatever Stripe threw into one of the five failure kinds. */
+export function classifyCardError(err: unknown): CardFailure {
+    const { code, decline_code: declineCode } = asStripeError(err);
+
+    let kind: CardFailureKind = 'processing_error';
+    if (code === 'authentication_required' || declineCode === 'authentication_required') {
+        kind = 'authentication_required';
+    } else if (code === 'expired_card' || declineCode === 'expired_card') {
+        kind = 'expired_card';
+    } else if (code === 'insufficient_funds' || declineCode === 'insufficient_funds') {
+        kind = 'insufficient_funds';
+    } else if (code === 'card_declined') {
+        kind = 'card_declined';
+    }
+
+    return {
+        kind,
+        code,
+        declineCode,
+        staffMessage: STAFF_MESSAGES[kind],
+        // Only a processing hiccup is worth an immediate retry; the others need a different card
+        canRetry: kind === 'processing_error' || kind === 'card_declined',
+    };
+}
+
+export interface OffSessionChargeInput {
+    amountCents: number;
+    paymentMethod: string;
+    /** Left out when charging one of Stripe's test cards, which belong to no customer */
+    customer?: string;
+    description?: string;
+    metadata?: Record<string, string>;
+    /** Stops a double-click from charging twice. Must change between real retries. */
+    idempotencyKey?: string;
+}
+
+/** One off-session charge. Never throws for a card problem: it returns a `failed` result. */
+export async function chargeOffSession(stripe: Stripe, input: OffSessionChargeInput): Promise<BalanceResult> {
+    const { amountCents } = input;
+    try {
+        const intent = await stripe.paymentIntents.create(
+            {
+                amount: amountCents,
+                currency: 'usd',
+                payment_method: input.paymentMethod,
+                ...(input.customer ? { customer: input.customer } : {}),
+                off_session: true,
+                confirm: true,
+                description: input.description,
+                metadata: input.metadata,
+            },
+            input.idempotencyKey ? { idempotencyKey: input.idempotencyKey } : undefined
+        );
+
+        if (intent.status === 'succeeded') {
+            return { outcome: 'charged', amountCents, paymentIntentId: intent.id };
+        }
+
+        // Anything else means the money has not moved. Cancel so nothing is left half-open.
+        await stripe.paymentIntents.cancel(intent.id).catch(() => undefined);
+        const failure =
+            intent.status === 'requires_action'
+                ? classifyCardError({ code: 'authentication_required' })
+                : classifyCardError({});
+        return { outcome: 'failed', amountCents, failure, paymentIntentId: intent.id };
+    } catch (err) {
+        const failure = classifyCardError(err);
+        const intentId = asStripeError(err).payment_intent?.id;
+        if (intentId) {
+            await stripe.paymentIntents.cancel(intentId).catch(() => undefined);
+        }
+        return { outcome: 'failed', amountCents, failure, paymentIntentId: intentId };
+    }
+}
+
+function idOf(value: string | { id: string } | null | undefined): string | undefined {
+    if (!value) return undefined;
+    return typeof value === 'string' ? value : value.id;
+}
+
+export interface SettleBalanceInput {
+    /** The Stripe Checkout session the order was placed with (it holds the saved card) */
+    sessionId: string;
+    orderId: string;
+    orderNumber?: string;
+    /** Final total minus the deposit already paid. Negative means the customer is owed money. */
+    balanceCents: number;
+    /** How many charges have already failed for this order (keeps retries from being de-duplicated) */
+    priorAttempts?: number;
+    /** Localhost + sandbox only: charge this Stripe test card instead of the saved one */
+    testCard?: TestCardKey;
+}
+
+/**
+ * Settle an order once it has been weighed: charge the saved card for what is still owed,
+ * or refund part of the deposit when the final weight came in under it.
+ */
+export async function settleOrderBalance(stripe: Stripe, input: SettleBalanceInput): Promise<BalanceResult> {
+    const { balanceCents, orderId } = input;
+    if (!Number.isInteger(balanceCents)) {
+        throw new Error('balanceCents must be a whole number of cents');
+    }
+    if (balanceCents === 0) return { outcome: 'nothing_due' };
+
+    const session = await stripe.checkout.sessions.retrieve(input.sessionId, {
+        expand: ['payment_intent', 'setup_intent'],
+    });
+    const depositIntent =
+        session.payment_intent && typeof session.payment_intent !== 'string' ? session.payment_intent : null;
+    const setupIntent =
+        session.setup_intent && typeof session.setup_intent !== 'string' ? session.setup_intent : null;
+
+    // ── Weighed under the deposit: give the difference back ────────────────────
+    if (balanceCents < 0) {
+        const refundCents = Math.abs(balanceCents);
+        if (!depositIntent) {
+            return { outcome: 'no_card', message: 'No deposit payment was found to refund. Refund the customer at the counter.' };
+        }
+        const refund = await stripe.refunds.create(
+            { payment_intent: depositIntent.id, amount: refundCents, metadata: { order_id: orderId, kind: 'pickup_refund' } },
+            { idempotencyKey: `pickup-refund-${orderId}-${refundCents}` }
+        );
+        return { outcome: 'refunded', amountCents: refundCents, refundId: refund.id };
+    }
+
+    if (balanceCents < STRIPE_MIN_CHARGE_CENTS) {
+        return {
+            outcome: 'below_minimum',
+            amountCents: balanceCents,
+            message: 'The balance is under $0.50, which is too small to charge to a card. Collect it at the counter or waive it.',
+        };
+    }
+
+    const description = `Hofherr Meat Co. pickup balance${input.orderNumber ? ` — order ${input.orderNumber}` : ''}`;
+    const metadata = { order_id: orderId, kind: 'pickup_balance', checkout_session: input.sessionId };
+    const idempotencyKey = `pickup-balance-${orderId}-${balanceCents}-${input.priorAttempts ?? 0}${input.testCard ? `-${input.testCard}` : ''}`;
+
+    if (input.testCard) {
+        return chargeOffSession(stripe, {
+            amountCents: balanceCents,
+            paymentMethod: TEST_CARD_PAYMENT_METHODS[input.testCard],
+            description: `${description} (test card: ${input.testCard})`,
+            metadata,
+            idempotencyKey,
+        });
+    }
+
+    const customer = idOf(session.customer);
+    const paymentMethod = idOf(depositIntent?.payment_method) ?? idOf(setupIntent?.payment_method);
+    if (!customer || !paymentMethod) {
+        return { outcome: 'no_card', message: 'No saved card was found for this order. Take payment at the counter.' };
+    }
+
+    return chargeOffSession(stripe, { amountCents: balanceCents, paymentMethod, customer, description, metadata, idempotencyKey });
+}

@@ -81,6 +81,8 @@ export async function POST(req: Request) {
         const giftCardCodeInput = sanitize(body?.giftCardCode, 40).toUpperCase();
         const storeId = sanitize(body?.storeId) || 'butcher'; // 'butcher' or 'depot'
         const paymentMethod = body?.paymentMethod || 'stripe';
+        const useEmbedded = body?.embedded === true;
+        const usePaymentElement = body?.paymentElement === true;
         const tipAmount = typeof body?.tipAmount === 'number' ? Math.max(0, Math.round(body.tipAmount * 100)) : 0; // in cents
 
         if (!Array.isArray(rawItems) || rawItems.length === 0) {
@@ -380,46 +382,141 @@ export async function POST(req: Request) {
             );
         }
         const stripe = new Stripe(stripeKey);
+        const redirectBase =
+            origin && origin.startsWith('http://localhost') ? origin : baseUrl;
 
-        // ── Create Stripe session (omit payment_method_types so Stripe enables Apple Pay, Google Pay & Link) ──
-        const session = await stripe.checkout.sessions.create({
-            mode: 'payment',
-            line_items: lineItems,
-            customer_email: email || undefined,
-            // Stripe auto-emails a receipt to the customer after payment
-            payment_intent_data: {
-                receipt_email: email || undefined,
-                description: `Hofherr Meat Co. Order — ${name}`,
-            },
-            phone_number_collection: { enabled: true },
-            custom_fields: [
-                {
-                    key: 'pickup_notes',
-                    label: { type: 'custom', custom: 'Pickup Notes / Special Instructions' },
-                    type: 'text',
-                    optional: true,
-                },
-            ],
-            metadata: {
-                customer_name: name,
-                customer_phone: phone,
-                pickup_time: pickup,
-                customer_id: customerId || '',
-                store_id: storeId,
-                tax_amount: (taxCents / 100).toFixed(2),
-                tip_amount: (tipAmount / 100).toFixed(2),
-                total_amount: (totalCents / 100).toFixed(2),
-                order_note: orderNote.slice(0, 500),
-                order_summary: orderSummary.slice(0, 500),
-                consent_agreed_at: consentRecord.agreedAt,
-                consent_text: consentRecord.checkboxText.slice(0, 500),
-                deposit_amount: consentRecord.depositAmount.toFixed(2),
-                max_total_capped: consentRecord.maxTotalCapped.toFixed(2),
-                estimated_total: consentRecord.estimatedTotal.toFixed(2),
-            },
-            success_url: `${baseUrl}/order/success?session_id={CHECKOUT_SESSION_ID}`,
-            cancel_url: `${baseUrl}/online-orders`,
-        });
+        const sessionMetadata: Record<string, string> = {
+            customer_name: name,
+            customer_email: email,
+            customer_phone: phone,
+            pickup_time: pickup,
+            customer_id: customerId || '',
+            store_id: storeId,
+            tax_amount: (taxCents / 100).toFixed(2),
+            tip_amount: (tipAmount / 100).toFixed(2),
+            total_amount: (totalCents / 100).toFixed(2),
+            order_note: orderNote.slice(0, 500),
+            order_summary: orderSummary.slice(0, 500),
+            consent_agreed_at: consentRecord.agreedAt,
+            consent_text: consentRecord.checkboxText.slice(0, 500),
+            deposit_amount: consentRecord.depositAmount.toFixed(2),
+            max_total_capped: consentRecord.maxTotalCapped.toFixed(2),
+            estimated_total: consentRecord.estimatedTotal.toFixed(2),
+        };
+
+        // ── Dark-themed in-page Stripe PaymentElement (PaymentIntent / SetupIntent) ──
+        if (usePaymentElement) {
+            const stripeCustomer = await stripe.customers.create({
+                name: name || undefined,
+                email: email || undefined,
+                phone: phone || undefined,
+                metadata: { customer_id: customerId || '', store_id: storeId },
+            });
+
+            if (depositSummary.hasDeposit) {
+                const pi = await stripe.paymentIntents.create({
+                    amount: Math.round(depositSummary.deposit * 100),
+                    currency: 'usd',
+                    customer: stripeCustomer.id,
+                    setup_future_usage: 'off_session',
+                    payment_method_types: ['card'],
+                    receipt_email: email || undefined,
+                    description: `Hofherr Butcher Counter Credit ($${depositSummary.deposit}) — ${name}`,
+                    metadata: sessionMetadata,
+                });
+                return NextResponse.json({
+                    clientSecret: pi.client_secret,
+                    intentId: pi.id,
+                    intentType: 'payment',
+                    depositAmount: depositSummary.deposit,
+                });
+            }
+
+            const si = await stripe.setupIntents.create({
+                customer: stripeCustomer.id,
+                usage: 'off_session',
+                payment_method_types: ['card'],
+                description: `Hofherr Meat Co. Card Save ($0 Today) — ${name}`,
+                metadata: sessionMetadata,
+            });
+            return NextResponse.json({
+                clientSecret: si.client_secret,
+                intentId: si.id,
+                intentType: 'setup',
+                depositAmount: 0,
+            });
+        }
+
+        // ── Create Stripe session: flat Butcher Counter Credit ($50+) or $0 card-save (<$50) ──
+        const redirectFields: Partial<Stripe.Checkout.SessionCreateParams> = useEmbedded
+            ? {
+                  ui_mode: 'embedded',
+                  return_url: `${redirectBase}/order/success?session_id={CHECKOUT_SESSION_ID}`,
+              }
+            : {
+                  success_url: `${redirectBase}/order/success?session_id={CHECKOUT_SESSION_ID}`,
+                  cancel_url: `${redirectBase}/checkout`,
+              };
+
+        const sessionParams: Stripe.Checkout.SessionCreateParams = depositSummary.hasDeposit
+            ? {
+                  mode: 'payment',
+                  line_items: [
+                      {
+                          price_data: {
+                              currency: 'usd',
+                              product_data: {
+                                  name: `Hofherr Butcher Counter Credit ($${depositSummary.deposit})`,
+                                  description: [
+                                      `100% applied to your pickup ticket (${depositSummary.tier.label})`,
+                                      `Est. total $${estimatedTotalDollars.toFixed(2)} (max $${maxTotalCappedDollars.toFixed(2)})`,
+                                      `Items: ${orderSummary.slice(0, 260)}`,
+                                  ].join(' · '),
+                              },
+                              unit_amount: Math.round(depositSummary.deposit * 100),
+                          },
+                          quantity: 1,
+                      },
+                  ],
+                  customer_email: email || undefined,
+                  customer_creation: 'always',
+                  payment_intent_data: {
+                      setup_future_usage: 'off_session',
+                      receipt_email: email || undefined,
+                      description: `Hofherr Meat Co. Butcher Counter Credit — ${name}`,
+                  },
+                  phone_number_collection: { enabled: true },
+                  custom_fields: [
+                      {
+                          key: 'pickup_notes',
+                          label: { type: 'custom', custom: 'Pickup Notes / Special Instructions' },
+                          type: 'text',
+                          optional: true,
+                      },
+                  ],
+                  metadata: sessionMetadata,
+                  ...redirectFields,
+              }
+            : {
+                  mode: 'setup',
+                  currency: 'usd',
+                  customer_email: email || undefined,
+                  customer_creation: 'always',
+                  // No phone_number_collection or custom_fields here: Stripe only allows them in
+                  // payment/subscription mode. The phone comes from the customer's account
+                  // (metadata.customer_phone) and pickup notes from metadata.order_note.
+                  metadata: sessionMetadata,
+                  ...redirectFields,
+              };
+
+        const session = await stripe.checkout.sessions.create(sessionParams);
+
+        if (useEmbedded) {
+            return NextResponse.json({
+                clientSecret: session.client_secret,
+                sessionId: session.id,
+            });
+        }
 
         return NextResponse.json({ url: session.url });
 

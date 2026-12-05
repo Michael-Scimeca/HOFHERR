@@ -42,7 +42,10 @@ export default async function AdminDashboardUserPage({ params }: Props) {
                     status,
                     createdAt,
                     pickupTime,
-                    metadata
+                    metadata,
+                    noShow,
+                    stripeSessionId,
+                    balancePayment
                 }`
             )
             .catch(() => []),

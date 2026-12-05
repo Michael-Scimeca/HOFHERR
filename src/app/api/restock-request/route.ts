@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { adminClient } from '@/sanity/adminClient';
 import { isRateLimited, getClientIp, escapeHtml } from '@/lib/security';
 import { buildRestockFilledEmail } from '@/lib/email-templates';
+import { sendEmail } from '@/lib/email';
 
 // ─── Restock Request API ─────────────────────────────────────────────────────
 // Supports:
@@ -40,37 +41,18 @@ export async function sendCustomerRestockFilledEmail(params: {
         store: params.store || 'butcher',
     });
 
-    const smtpHost = process.env.SMTP_HOST;
-    const smtpUser = process.env.SMTP_USER;
-    const smtpPass = process.env.SMTP_PASS;
-
-    if (smtpHost && smtpUser && smtpPass) {
-        try {
-            const nodemailer = await import('nodemailer');
-            const transporter = nodemailer.createTransport({
-                host: smtpHost,
-                port: Number(process.env.SMTP_PORT || 587),
-                secure: process.env.SMTP_SECURE === 'true',
-                auth: { user: smtpUser, pass: smtpPass },
-            });
-
-            await transporter.sendMail({
-                from: smtpUser,
-                to: cleanEmail,
-                subject,
-                text,
-                html,
-            });
-            console.log(`[Restock Filled] Sent customer email to ${cleanEmail} for "${params.item}"`);
-            return true;
-        } catch (err) {
-            console.error('[Restock Filled Email Error]', err);
-            return false;
-        }
-    } else {
-        console.log(`[Restock Filled — dev mode] Sent email to ${cleanEmail}: "${subject}"`);
+    const result = await sendEmail({
+        to: cleanEmail,
+        subject,
+        html,
+        text,
+    });
+    if (result.success) {
+        console.log(`[Restock Filled] Sent customer email via ${result.provider} to ${cleanEmail} for "${params.item}"`);
         return true;
     }
+    console.error(`[Restock Filled Email Error] ${cleanEmail}:`, result.error);
+    return false;
 }
 
 export async function GET(req: NextRequest) {

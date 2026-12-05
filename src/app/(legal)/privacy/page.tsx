@@ -91,7 +91,6 @@ export default function PrivacyPolicyPage() {
                                             className={`${styles.policyLink} ${styles.policyLinkActive}`}
                                         >
                                             <span>Privacy Policy</span>
-                                            <span className={styles.policyBadge}>Current</span>
                                         </Link>
                                     </li>
                                 </ul>

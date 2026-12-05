@@ -8,7 +8,6 @@ import { ANIMAL_IDS, CUT_MAP_DATA, type AnimalId } from '@/data/cutMap';
 import {
     calculateCutProgress,
     evaluateTangibleRewards,
-    resolveOrderCutPieces,
 } from '@/lib/cutCollector';
 import { useCartCount } from '@/context/CartContext';
 import { Toggle } from '@/components/Toggle';
@@ -211,8 +210,6 @@ const FAKE_ACTIVE_ORDER_ITEMS = [
     { name: 'House-Smoked Applewood Slab Bacon (1.5 lb)', qty: 1, note: 'Thick cut' },
     { name: 'Fresh Hot Italian Sausage (1 lb)', qty: 2 },
 ];
-
-const ACTIVE_TRACKER_CUT_PIECES = resolveOrderCutPieces(FAKE_ACTIVE_ORDER_ITEMS);
 
 function getTrackerStageIndex(status: TrackerStatus): number {
     return TRACKER_STAGES.findIndex(s => (s.statuses as readonly string[]).includes(status));
@@ -1863,68 +1860,6 @@ export default function DashboardClient({
                                     );
                                 })}
                             </div>
-
-                            {/* ── Butcher's Guide to Cuts — Pieces Unlocked in Active Order ── */}
-                            {ACTIVE_TRACKER_CUT_PIECES.length > 0 && (
-                                <div className={styles.trackerCutsShowcase}>
-                                    <div className={styles.trackerCutsHeader}>
-                                        <span className={styles.liveTrackerKicker}>
-                                            🥩 Butcher&apos;s Guide to Cuts — Primal Pieces in Order #HM-4892 ({ACTIVE_TRACKER_CUT_PIECES.length})
-                                        </span>
-                                    </div>
-                                    <div className={styles.trackerCutsGrid}>
-                                        {ACTIVE_TRACKER_CUT_PIECES.map(piece => (
-                                            <div key={piece.key} className={styles.trackerCutCard}>
-                                                <div className={styles.trackerCutStage}>
-                                                    <svg
-                                                        viewBox={piece.pieceViewBox}
-                                                        className={styles.trackerCutSvg}
-                                                        role="img"
-                                                        aria-label={`${piece.animalName} — ${piece.cutName} piece`}
-                                                    >
-                                                        <image
-                                                            href={piece.cleanChartImage}
-                                                            x="0"
-                                                            y="0"
-                                                            width="1200"
-                                                            height="896"
-                                                            preserveAspectRatio="xMidYMid meet"
-                                                        />
-                                                        <path
-                                                            d={piece.svgPath}
-                                                            className={styles.trackerCutHighlight}
-                                                        />
-                                                        {piece.woodcutPath && (
-                                                            <path
-                                                                d={piece.woodcutPath}
-                                                                className={styles.trackerCutWoodcut}
-                                                            />
-                                                        )}
-                                                        <text
-                                                            x={piece.labelX}
-                                                            y={piece.labelY}
-                                                            className={styles.trackerCutLabel}
-                                                        >
-                                                            {piece.cutName.toUpperCase()}
-                                                        </text>
-                                                    </svg>
-                                                </div>
-                                                <div className={styles.trackerCutMeta}>
-                                                    <span className={styles.trackerCutBadge}>
-                                                        ★ {piece.animalName} Guide · Cut #{piece.cutOrderIndex}/{piece.totalAnimalCuts}
-                                                    </span>
-                                                    <span className={styles.trackerCutTitle}>
-                                                        {piece.animalName}: {piece.cutName} Section
-                                                    </span>
-                                                    <span className={styles.trackerCutProduct}>
-                                                        {piece.matchedItems.map(m => `${m.orderedName} ×${m.qty}`).join(', ')}
-                                                    </span>
-                                                </div>
-                                            </div>
-                                        ))}
-                                    </div>
-                                </div>
-                            )}
 
                             <div className={styles.liveTrackerDetails}>
                                 <div>

@@ -3,7 +3,9 @@
 import { useState, useEffect, useCallback, useMemo, useRef, useTransition, useSyncExternalStore, type CSSProperties } from 'react';
 import { useSession, signIn } from 'next-auth/react';
 import Link from 'next/link';
+import { loadStripe } from '@stripe/stripe-js';
 import { usePageTransition } from '@/components/PageTransition';
+import StripePaymentElementBox from './StripePaymentElementBox';
 import {
     FREE_GIFT_NAME,
     FREE_GIFT_THRESHOLD,
@@ -20,6 +22,8 @@ import styles from './checkout.module.css';
 const TAX_RATE = 0.0225;
 const CUTOFF_BUFFER_HOURS = 2; // Stop same-day orders 2 hours before store closing
 const STORAGE_VERSION = 'v1';
+const STRIPE_PUBLISHABLE_KEY = process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY || '';
+const stripePromise = STRIPE_PUBLISHABLE_KEY ? loadStripe(STRIPE_PUBLISHABLE_KEY) : null;
 
 // ── Types ──────────────────────────────────────────────────────────────────
 type StoreId = 'butcher' | 'depot';
@@ -491,6 +495,11 @@ export default function CheckoutClient() {
     };
 
     // Auth state
+    const [paymentSession, setPaymentSession] = useState<{
+        clientSecret: string;
+        intentType: 'payment' | 'setup';
+        depositAmount: number;
+    } | null>(null);
     const [authMode, setAuthMode] = useState<'login' | 'register' | 'forgot'>('login');
     const [authLoading, setAuthLoading] = useState(false);
     const [authError, setAuthError] = useState('');
@@ -690,6 +699,7 @@ export default function CheckoutClient() {
                         giftCardCode: appliedGiftCard?.code ?? null,
                         storeId: activeStore,
                         paymentMethod,
+                        paymentElement: paymentMethod === 'stripe' && Boolean(stripePromise),
                         consent: {
                             agreedAt: savedConsent?.agreedAt || new Date().toISOString(),
                             checkboxText:
@@ -710,6 +720,19 @@ export default function CheckoutClient() {
                         'hofherr_recent_order_items_v1',
                         JSON.stringify(cart.slice(0, 10))
                     );
+                } catch {
+                    // ignore storage errors
+                }
+                if (data.clientSecret && stripePromise) {
+                    setPaymentSession({
+                        clientSecret: data.clientSecret,
+                        intentType: data.intentType === 'setup' ? 'setup' : 'payment',
+                        depositAmount: typeof data.depositAmount === 'number' ? data.depositAmount : depositInfo.deposit,
+                    });
+                    window.scrollTo({ top: 0, behavior: 'smooth' });
+                    return;
+                }
+                try {
                     const key = activeStore === 'butcher' ? 'hofherr_cart_butcher' : 'hofherr_cart_depot';
                     localStorage.removeItem(`${key}_${STORAGE_VERSION}`);
                     localStorage.removeItem(key);
@@ -922,8 +945,20 @@ export default function CheckoutClient() {
                         </div>
                     )}
 
+                    {/* ── DARK-THEMED IN-PAGE STRIPE PAYMENT ELEMENT ── */}
+                    {step === 'form' && paymentSession && stripePromise && (
+                        <StripePaymentElementBox
+                            stripePromise={stripePromise}
+                            clientSecret={paymentSession.clientSecret}
+                            intentType={paymentSession.intentType}
+                            depositAmount={paymentSession.depositAmount}
+                            estimatedTotalFormatted={fmtTotal(total)}
+                            onBack={() => setPaymentSession(null)}
+                        />
+                    )}
+
                     {/* ── FORM STEP ── */}
-                    {step === 'form' && (
+                    {step === 'form' && !paymentSession && (
                         <form onSubmit={handleSubmit} className={styles.checkoutForm}>
                             {/* Contact info (guests only — signed-in account card sits in Order Summary) */}
                             {!isAuthenticated && (

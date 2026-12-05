@@ -1,12 +1,20 @@
 import Stripe from 'stripe';
 import { NextResponse } from 'next/server';
+import { fulfillStripeOrder, isSessionConfirmed, type FulfillResult } from '@/lib/fulfillStripeOrder';
 
 export async function GET(req: Request) {
     const { searchParams } = new URL(req.url);
     const sessionId = searchParams.get('session_id');
+    const paymentIntentId = searchParams.get('payment_intent');
+    const setupIntentId = searchParams.get('setup_intent');
 
-    if (!sessionId || !sessionId.startsWith('cs_')) {
-        return NextResponse.json({ paid: false, error: 'Invalid session ID' }, { status: 400 });
+    const hasValidId =
+        Boolean(sessionId && sessionId.startsWith('cs_')) ||
+        Boolean(paymentIntentId && paymentIntentId.startsWith('pi_')) ||
+        Boolean(setupIntentId && setupIntentId.startsWith('seti_'));
+
+    if (!hasValidId) {
+        return NextResponse.json({ paid: false, error: 'Invalid Stripe verification ID' }, { status: 400 });
     }
 
     const stripeKey = process.env.STRIPE_SECRET_KEY;
@@ -16,15 +24,77 @@ export async function GET(req: Request) {
 
     try {
         const stripe = new Stripe(stripeKey);
-        const session = await stripe.checkout.sessions.retrieve(sessionId);
+        let sessionLike: Stripe.Checkout.Session;
+
+        if (sessionId && sessionId.startsWith('cs_')) {
+            sessionLike = await stripe.checkout.sessions.retrieve(sessionId);
+        } else if (paymentIntentId && paymentIntentId.startsWith('pi_')) {
+            const pi = await stripe.paymentIntents.retrieve(paymentIntentId);
+            const succeeded = pi.status === 'succeeded' || pi.status === 'processing';
+            sessionLike = {
+                id: pi.id,
+                mode: 'payment',
+                status: succeeded ? 'complete' : 'open',
+                payment_status: succeeded ? 'paid' : 'unpaid',
+                amount_total: pi.amount,
+                customer_email: pi.receipt_email ?? pi.metadata?.customer_email ?? null,
+                customer_details: {
+                    name: pi.metadata?.customer_name ?? null,
+                    email: pi.receipt_email ?? pi.metadata?.customer_email ?? null,
+                    phone: pi.metadata?.customer_phone ?? null,
+                },
+                metadata: pi.metadata ?? {},
+            } as unknown as Stripe.Checkout.Session;
+        } else {
+            const si = await stripe.setupIntents.retrieve(setupIntentId!);
+            const succeeded = si.status === 'succeeded';
+            sessionLike = {
+                id: si.id,
+                mode: 'setup',
+                status: succeeded ? 'complete' : 'open',
+                payment_status: 'no_payment_required',
+                amount_total: 0,
+                customer_email: si.metadata?.customer_email ?? null,
+                customer_details: {
+                    name: si.metadata?.customer_name ?? null,
+                    email: si.metadata?.customer_email ?? null,
+                    phone: si.metadata?.customer_phone ?? null,
+                },
+                metadata: si.metadata ?? {},
+            } as unknown as Stripe.Checkout.Session;
+        }
+
+        const isConfirmed = isSessionConfirmed(sessionLike);
+        const isDev = process.env.NODE_ENV === 'development';
+
+        let fulfillment: FulfillResult | null = null;
+        if (isConfirmed) {
+            try {
+                const resendNotifications = isDev && searchParams.get('resend') === '1';
+                fulfillment = await fulfillStripeOrder(stripe, sessionLike, { resendNotifications });
+            } catch (err) {
+                console.error('[Verify] Order fulfillment failed:', err);
+            }
+        }
+
         return NextResponse.json({
-            paid: session.payment_status === 'paid',
-            customerName: session.metadata?.customer_name ?? '',
-            orderSummary: session.metadata?.order_summary ?? '',
-            taxAmount: session.metadata?.tax_amount ?? '0.00',
-            totalAmount: session.metadata?.total_amount ?? '0.00',
-            storeId: session.metadata?.store_id ?? 'butcher',
-            pickupTime: session.metadata?.pickup_time ?? '',
+            paid: isConfirmed,
+            customerName: sessionLike.metadata?.customer_name ?? '',
+            orderSummary: sessionLike.metadata?.order_summary ?? '',
+            taxAmount: sessionLike.metadata?.tax_amount ?? '0.00',
+            totalAmount: sessionLike.metadata?.total_amount ?? '0.00',
+            storeId: sessionLike.metadata?.store_id ?? 'butcher',
+            pickupTime: sessionLike.metadata?.pickup_time ?? '',
+            emailSent: fulfillment?.emailSent ?? false,
+            smsSent: fulfillment?.smsSent ?? false,
+            alreadyFulfilled: fulfillment?.alreadyFulfilled ?? false,
+            ...(isDev
+                ? {
+                      emailError: fulfillment?.emailError,
+                      smsError: fulfillment?.smsError,
+                      orderSaved: fulfillment?.orderSaved,
+                  }
+                : {}),
         });
     } catch (err) {
         console.error('Stripe verify error:', err);

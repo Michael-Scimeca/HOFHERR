@@ -54,11 +54,11 @@ export default function GlobalCartDrawer() {
     const railRef = useRef<HTMLElement>(null);
 
     useEffect(() => {
-        if (!isCartOpen) return;
+        if (!isCartOpen || burningOut) return;
         const onKeyDown = (e: KeyboardEvent) => {
             if (e.key === 'Escape') {
                 setRailUpsellOpen(false);
-                closeCart();
+                setBurningOut(true);
             }
         };
         const onPointerDown = (e: PointerEvent) => {
@@ -67,7 +67,7 @@ export default function GlobalCartDrawer() {
             if (railRef.current?.contains(target)) return;
             if (target.closest('[data-cart-icon]')) return;
             setRailUpsellOpen(false);
-            closeCart();
+            setBurningOut(true);
         };
         window.addEventListener('keydown', onKeyDown);
         document.addEventListener('pointerdown', onPointerDown, true);
@@ -75,13 +75,19 @@ export default function GlobalCartDrawer() {
             window.removeEventListener('keydown', onKeyDown);
             document.removeEventListener('pointerdown', onPointerDown, true);
         };
-    }, [isCartOpen, closeCart]);
+    }, [isCartOpen, burningOut]);
 
     if (!mounted || !isCartOpen) return null;
 
     const handleClose = () => {
         setRailUpsellOpen(false);
         closeCart();
+    };
+
+    const requestClose = () => {
+        if (burningOut) return;
+        setRailUpsellOpen(false);
+        setBurningOut(true);
     };
 
     const handleQuickUpsellAdd = (upsell: MiniCartUpsell) => {
@@ -145,7 +151,7 @@ export default function GlobalCartDrawer() {
                     <button
                         type="button"
                         className={styles.cartRailCollapseBtn}
-                        onClick={handleClose}
+                        onClick={requestClose}
                         aria-label="Hide Your Order"
                     >
                         Hide

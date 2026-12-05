@@ -333,12 +333,31 @@
 .segActive .segFill {
     background: linear-gradient(90deg, var(--red-dark), var(--red), #ff3b47, var(--red));
     background-size: 220% 100%;
-    animation: trackerSweep 2.2s linear infinite;
+    animation: trackerSweep 2.2s linear infinite, placedRedDim 2.2s ease-in-out infinite;
 }
 
 .segActive {
     box-shadow: 0 0 24px rgba(204, 14, 29, 0.5);
     border-color: rgba(245, 155, 26, 0.55);
+    animation: placedGlowPulse 2.2s ease-in-out infinite;
+}
+
+@keyframes placedRedDim {
+    0%, 100% {
+        opacity: 1;
+    }
+    50% {
+        opacity: 0.62;
+    }
+}
+
+@keyframes placedGlowPulse {
+    0%, 100% {
+        box-shadow: 0 0 24px rgba(204, 14, 29, 0.52);
+    }
+    50% {
+        box-shadow: 0 0 10px rgba(204, 14, 29, 0.22);
+    }
 }
 
 @keyframes trackerSweep {

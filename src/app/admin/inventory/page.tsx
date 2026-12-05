@@ -31,6 +31,7 @@ type Product = {
     categoryName: string;
     categoryId: string;
     store?: string;
+    restockRequestCount?: number;
     sales: SalesData;
 };
 
@@ -487,6 +488,12 @@ export default function InventoryPage() {
             if (!res.ok) throw new Error('Update failed');
             const data = await res.json();
             setProducts(prev => prev.map(p => (p._id === productId ? { ...p, ...data } : p)));
+            if (typeof data.notifiedRestockCount === 'number' && data.notifiedRestockCount > 0) {
+                const count = data.notifiedRestockCount;
+                setToastMessage(
+                    `Restocked! Back-in-stock email sent to ${count} waiting customer${count === 1 ? '' : 's'}.`
+                );
+            }
             setSavingStates(prev => ({ ...prev, [productId]: 'saved' }));
             window.setTimeout(() => {
                 setSavingStates(prev => ({ ...prev, [productId]: 'idle' }));
@@ -749,8 +756,15 @@ export default function InventoryPage() {
         [products]
     );
     const outOfStockItems = useMemo(
-        () => products.filter(p => p.stockQuantity === 0 || p.stockStatus === 'out-of-stock'),
+        () =>
+            products
+                .filter(p => p.stockQuantity === 0 || p.stockStatus === 'out-of-stock')
+                .sort((a, b) => (b.restockRequestCount || 0) - (a.restockRequestCount || 0)),
         [products]
+    );
+    const totalPendingRestockRequests = useMemo(
+        () => outOfStockItems.reduce((sum, p) => sum + (p.restockRequestCount || 0), 0),
+        [outOfStockItems]
     );
     const criticalItems = useMemo(() => lowAlertItems.filter(p => p.stockQuantity <= 3), [lowAlertItems]);
     const nonCriticalLowItems = useMemo(
@@ -778,6 +792,25 @@ export default function InventoryPage() {
             <header className={styles.hero}>
                 <div className="container">
                     <div className={styles.heroInner}>
+                        <button
+                            type="button"
+                            className={styles.dashboardBackBtn}
+                            onClick={() => navigateTo('/admin-dashboard/admin')}
+                        >
+                            <svg
+                                className={styles.btnIcon}
+                                viewBox="0 0 24 24"
+                                fill="none"
+                                stroke="currentColor"
+                                strokeWidth="2"
+                                strokeLinecap="round"
+                                strokeLinejoin="round"
+                                aria-hidden="true"
+                            >
+                                <path d="M19 12H5M12 19l-7-7 7-7" />
+                            </svg>
+                            Dashboard
+                        </button>
                         <div className={styles.heroTitleGroup}>
                             <h1 className={styles.headline}>
                                 Inventory <em>Manager</em>
@@ -828,27 +861,6 @@ export default function InventoryPage() {
                                         <polyline points="21 3 21 9 15 9" />
                                     </svg>
                                     Refresh
-                                </span>
-                            </button>
-                            <button
-                                type="button"
-                                className="btn-hit"
-                                onClick={() => navigateTo('/admin-dashboard/admin')}
-                            >
-                                <span className="btn btn-secondary">
-                                    <svg
-                                        className={styles.btnIcon}
-                                        viewBox="0 0 24 24"
-                                        fill="none"
-                                        stroke="currentColor"
-                                        strokeWidth="2"
-                                        strokeLinecap="round"
-                                        strokeLinejoin="round"
-                                        aria-hidden="true"
-                                    >
-                                        <path d="M19 12H5M12 19l-7-7 7-7" />
-                                    </svg>
-                                    Dashboard
                                 </span>
                             </button>
                         </div>
@@ -1085,6 +1097,15 @@ export default function InventoryPage() {
                                             {outOfStockItems.length > 0 && (
                                                 <span>{outOfStockItems.length} Out of Stock</span>
                                             )}
+                                            {totalPendingRestockRequests > 0 && (
+                                                <>
+                                                    <span className={styles.alertTitleDivider}>·</span>
+                                                    <span className={styles.alertTitleGold}>
+                                                        🔔 {totalPendingRestockRequests} Restock{' '}
+                                                        {totalPendingRestockRequests === 1 ? 'Request' : 'Requests'}
+                                                    </span>
+                                                </>
+                                            )}
                                             {outOfStockItems.length > 0 && lowAlertItems.length > 0 && (
                                                 <span className={styles.alertTitleDivider}>·</span>
                                             )}
@@ -1190,6 +1211,14 @@ export default function InventoryPage() {
                                                         </span>
                                                     </button>
                                                     <div className={styles.alertItemActions}>
+                                                        {(p.restockRequestCount ?? 0) > 0 && (
+                                                            <span
+                                                                className={styles.alertRequestBadge}
+                                                                title={`${p.restockRequestCount} customer${p.restockRequestCount === 1 ? '' : 's'} requested restock — clicking +5 emails them automatically`}
+                                                            >
+                                                                🔔 {p.restockRequestCount}
+                                                            </span>
+                                                        )}
                                                         <span
                                                             className={`${styles.alertItemQty} ${styles.alertCritical}`}
                                                         >
@@ -1204,6 +1233,37 @@ export default function InventoryPage() {
                                                             title="Quick restock to 5 units"
                                                         >
                                                             +5
+                                                        </button>
+                                                        <button
+                                                            type="button"
+                                                            className={styles.alertDeleteBtn}
+                                                            onClick={() => {
+                                                                setDeleteModalClosing(false);
+                                                                setPendingDelete({
+                                                                    id: p._id,
+                                                                    name: p.name,
+                                                                });
+                                                            }}
+                                                            title={`Delete ${p.name}`}
+                                                            aria-label={`Delete ${p.name}`}
+                                                        >
+                                                            <svg
+                                                                width="13"
+                                                                height="13"
+                                                                viewBox="0 0 24 24"
+                                                                fill="none"
+                                                                stroke="currentColor"
+                                                                strokeWidth="2.1"
+                                                                strokeLinecap="round"
+                                                                strokeLinejoin="round"
+                                                                aria-hidden="true"
+                                                            >
+                                                                <polyline points="3 6 5 6 21 6" />
+                                                                <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6" />
+                                                                <path d="M10 11v6" />
+                                                                <path d="M14 11v6" />
+                                                                <path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2" />
+                                                            </svg>
                                                         </button>
                                                     </div>
                                                 </div>
