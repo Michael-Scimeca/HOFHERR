@@ -560,6 +560,8 @@ export default function CheckoutClient() {
     const resolvedName = nameInput || sessionUser?.name || (isAuthenticated ? 'Hofherr Customer' : '');
     const resolvedEmail = emailInput || sessionUser?.email || '';
     const resolvedPhone = phoneInput || (sessionUser?.phone ? formatPhoneNumber(sessionUser.phone) : '');
+    const hasValidPhone = resolvedPhone.replace(/\D/g, '').length >= 10;
+    const needsAccountPhone = isAuthenticated && !(sessionUser?.phone && sessionUser.phone.replace(/\D/g, '').length >= 10);
 
     // Custom scrollbar for date strip
     const updateDateThumb = useCallback(() => {
@@ -665,6 +667,10 @@ export default function CheckoutClient() {
     const handleSubmit = (e: React.FormEvent) => {
         e.preventDefault();
         setStripeError('');
+        if (!hasValidPhone) {
+            setStripeError('Please enter a valid 10-digit mobile number for pickup SMS updates.');
+            return;
+        }
         const contactPayload = {
             name: resolvedName,
             phone: resolvedPhone,
@@ -982,13 +988,13 @@ export default function CheckoutClient() {
                                             />
                                             <div className={styles.inputRow}>
                                                 <input
-                                                    required={contactPref === 'phone'}
+                                                    required
                                                     name="tel"
                                                     id="checkout-phone"
                                                     autoComplete="tel"
                                                     type="tel"
                                                     className={`${styles.input} ${contactPref === 'phone' ? styles.inputPreferred : ''}`}
-                                                    placeholder={contactPref === 'phone' ? '(847) 555-0100 (Required)' : '(847) 555-0100 (Optional)'}
+                                                    placeholder="(847) 555-0100 (Required)"
                                                     value={resolvedPhone}
                                                     onChange={e => setPhoneInput(formatPhoneNumber(e.target.value))}
                                                 />
@@ -1055,6 +1061,27 @@ export default function CheckoutClient() {
                                         </div>
                                     </div>
                             </div>
+                            )}
+
+                            {/* Signed-in users without a saved phone (e.g. Google/Apple OAuth) must add a mobile number for pickup SMS */}
+                            {needsAccountPhone && (
+                                <div className={styles.section}>
+                                    <h2 className={styles.sectionLabel}>MOBILE NUMBER FOR PICKUP SMS (REQUIRED)</h2>
+                                    <input
+                                        required
+                                        name="tel"
+                                        id="checkout-account-phone"
+                                        autoComplete="tel"
+                                        type="tel"
+                                        className={`${styles.input} ${styles.inputPreferred}`}
+                                        placeholder="(847) 555-0100"
+                                        value={resolvedPhone}
+                                        onChange={e => setPhoneInput(formatPhoneNumber(e.target.value))}
+                                    />
+                                    <p className={styles.prefHint}>
+                                        We&apos;ll text you the moment your cuts are weighed &amp; ready, and save this number to your account.
+                                    </p>
+                                </div>
                             )}
 
                             {/* Note: Curbside Trunk Drop-Off is paused because customers pay inside at the counter;
@@ -1259,7 +1286,7 @@ export default function CheckoutClient() {
                                 <button
                                     type="submit"
                                     className={styles.submitBtn}
-                                    disabled={isPending || !pickupString || (paymentMethod === 'stripe' && !weightConsentAgreed)}
+                                    disabled={isPending || !pickupString || !hasValidPhone || (paymentMethod === 'stripe' && !weightConsentAgreed)}
                                 >
                                     {isPending
                                         ? 'Processing…'

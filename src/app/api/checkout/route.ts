@@ -98,25 +98,29 @@ export async function POST(req: Request) {
         const email = sanitize(contact?.email, 254);
         const phone = sanitize(contact?.phone, 20);
         const pickup = sanitize(contact?.pickup);
-        if (!name || (!email && !phone)) {
-            return NextResponse.json({ error: 'Missing required contact fields' }, { status: 400 });
+        const phoneDigits = phone.replace(/\D/g, '');
+        if (!name || phoneDigits.length < 10) {
+            return NextResponse.json(
+                { error: 'A valid 10-digit mobile number is required for pickup updates.' },
+                { status: 400 }
+            );
         }
 
         // Auto-save phone number to signed-in OAuth/customer profile if not yet saved
-        if (phone && phone.replace(/\D/g, '').length >= 10) {
-            auth()
-                .then(async (session) => {
-                    const sessionEmail = session?.user?.email?.toLowerCase().trim();
-                    if (!sessionEmail) return;
-                    const existingCustomer = await adminClient.fetch(
-                        `*[_type == "customer" && lower(email) == $email][0]{ _id, phone }`,
-                        { email: sessionEmail }
-                    );
-                    if (existingCustomer?._id && !existingCustomer.phone) {
-                        await adminClient.patch(existingCustomer._id).set({ phone }).commit();
-                    }
-                })
-                .catch((err) => console.error('[checkout] Auto-save phone failed:', err));
+        try {
+            const session = await auth();
+            const sessionEmail = session?.user?.email?.toLowerCase().trim();
+            if (sessionEmail) {
+                const existingCustomer = await adminClient.fetch(
+                    `*[_type == "customer" && lower(email) == $email][0]{ _id, phone }`,
+                    { email: sessionEmail }
+                );
+                if (existingCustomer?._id && !existingCustomer.phone) {
+                    await adminClient.patch(existingCustomer._id).set({ phone }).commit();
+                }
+            }
+        } catch (err) {
+            console.error('[checkout] Auto-save phone failed:', err);
         }
 
         // ── Server-side price validation ──────────────────────────────────────

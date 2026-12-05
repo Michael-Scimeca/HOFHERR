@@ -364,12 +364,13 @@
 }
 
 .sectionLabel {
-    font-size: 13px;
+    font-family: var(--font-body, 'Inter', sans-serif);
+    font-size: 12px;
     font-weight: 700;
     color: #a49f90;
     text-transform: uppercase;
     letter-spacing: 0.1em;
-    margin-bottom: 6px;
+    margin-bottom: 8px;
 }
 
 .prepNote {
@@ -501,6 +502,7 @@
     border: 1px solid #1e1e1e;
     border-radius: 10px;
     color: #f0ece4;
+    font-family: var(--font-body, 'Inter', sans-serif);
     font-size: 14px;
     outline: none;
     transition: border-color 0.2s;
