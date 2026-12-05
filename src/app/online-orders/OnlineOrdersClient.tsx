@@ -1878,31 +1878,73 @@ export default function CustomOrdersPage({
         setTimeout(() => { isScrollingTo.current = false; }, 1000);
     };
 
-    const handleBulkAddItems = useCallback((incoming: ReorderItem[]) => {
-        setCart((prev) => {
-            const next = [...prev];
-            for (const item of incoming) {
-                const idx = next.findIndex((i) => i.name === item.name);
-                if (idx >= 0) {
-                    const updatedItem = {
-                        ...next[idx],
-                        qty: Math.min(ITEM_MAX_QTY, next[idx].qty + item.qty),
-                        note: item.note || next[idx].note,
-                    };
-                    next.splice(idx, 1);
-                    next.unshift(updatedItem);
-                } else {
-                    next.unshift({
-                        name: item.name,
-                        price: item.price,
-                        qty: Math.min(ITEM_MAX_QTY, item.qty),
-                        note: item.note,
-                    });
+    const handleBulkAddItems = useCallback(
+        (incoming: ReorderItem[], sourceEl?: HTMLElement | null) => {
+            setCart((prev) => {
+                const next = [...prev];
+                for (const item of incoming) {
+                    const idx = next.findIndex((i) => i.name === item.name);
+                    if (idx >= 0) {
+                        const updatedItem = {
+                            ...next[idx],
+                            qty: Math.min(ITEM_MAX_QTY, next[idx].qty + item.qty),
+                            note: item.note || next[idx].note,
+                        };
+                        next.splice(idx, 1);
+                        next.unshift(updatedItem);
+                    } else {
+                        next.unshift({
+                            name: item.name,
+                            price: item.price,
+                            qty: Math.min(ITEM_MAX_QTY, item.qty),
+                            note: item.note,
+                        });
+                    }
                 }
+                return next;
+            });
+
+            if (sourceEl && incoming.length > 0) {
+                const rect = sourceEl.getBoundingClientRect();
+                const arrivingQty = incoming.reduce((sum, it) => sum + it.qty, 0);
+                triggerFlyAnimation({
+                    x: rect.left + rect.width / 2,
+                    y: rect.top + rect.height / 2,
+                    itemName: incoming[0].name,
+                    categoryIcon: categoryIconByItemName.get(incoming[0].name),
+                    arrivingQty,
+                });
             }
-            return next;
-        });
-    }, []);
+        },
+        [triggerFlyAnimation, categoryIconByItemName]
+    );
+
+    const autoAddedKeyRef = useRef<string | null>(null);
+    useEffect(() => {
+        if (!mounted) return;
+        const addName = searchParams.get('add')?.trim();
+        if (!addName) return;
+        const storeKey = searchParams.get('store') === 'depot' ? 'depot' : activeStore;
+        const dedupeKey = `${storeKey}:${addName}`;
+        if (autoAddedKeyRef.current === dedupeKey) return;
+        autoAddedKeyRef.current = dedupeKey;
+
+        const itemPrice = searchParams.get('price')?.trim() || '$14.99';
+        const timer = window.setTimeout(() => {
+            handleBulkAddItems([{ name: addName, price: itemPrice, qty: 1, note: '' }]);
+            setRailExpanded(true);
+            try {
+                const nextParams = new URLSearchParams(window.location.search);
+                nextParams.delete('add');
+                nextParams.delete('price');
+                const qs = nextParams.toString();
+                window.history.replaceState(null, '', `${window.location.pathname}${qs ? `?${qs}` : ''}${window.location.hash}`);
+            } catch {
+                /* ignore */
+            }
+        }, 120);
+        return () => window.clearTimeout(timer);
+    }, [mounted, searchParams, activeStore, handleBulkAddItems]);
 
     const [expandedNoteItem, setExpandedNoteItem] = useState<string | null>(null);
 
@@ -3292,7 +3334,17 @@ export default function CustomOrdersPage({
                                                     <button
                                                         type="button"
                                                         className={styles.cartRailQtyBtn}
-                                                        onClick={() => changeQty(item.name, 1)}
+                                                        onClick={(e) => {
+                                                            changeQty(item.name, 1);
+                                                            const rect = e.currentTarget.getBoundingClientRect();
+                                                            triggerFlyAnimation({
+                                                                x: rect.left + rect.width / 2,
+                                                                y: rect.top + rect.height / 2,
+                                                                itemName: item.name,
+                                                                categoryIcon: categoryIconByItemName.get(item.name),
+                                                                arrivingQty: 1,
+                                                            });
+                                                        }}
                                                         aria-label={`Increase ${item.name} quantity`}
                                                     >
                                                         +

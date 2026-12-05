@@ -28,7 +28,7 @@ export interface CatalogItemMeta {
 interface StorefrontEnhancementsProps {
     activeStore: 'butcher' | 'depot';
     isLoggedIn: boolean;
-    onAddItems: (items: ReorderItem[]) => void;
+    onAddItems: (items: ReorderItem[], sourceEl?: HTMLElement | null) => void;
     catalogLookup?: Record<string, CatalogItemMeta>;
 }
 
@@ -254,14 +254,14 @@ export default function StorefrontEnhancements({
         };
     }, [isLoggedIn]);
 
-    const handleReorderAdd = (item: ReorderItem) => {
-        onAddItems([item]);
+    const handleReorderAdd = (item: ReorderItem, sourceEl?: HTMLElement | null) => {
+        onAddItems([item], sourceEl);
         setAddedReorderName(item.name);
         setTimeout(() => setAddedReorderName((prev) => (prev === item.name ? null : prev)), 1600);
     };
 
-    const handleBundleAdd = (bundle: CuratedBundle) => {
-        onAddItems(bundle.items);
+    const handleBundleAdd = (bundle: CuratedBundle, sourceEl?: HTMLElement | null) => {
+        onAddItems(bundle.items, sourceEl);
         setAddedBundleId(bundle.id);
         setTimeout(() => setAddedBundleId((prev) => (prev === bundle.id ? null : prev)), 1800);
     };
@@ -364,7 +364,7 @@ export default function StorefrontEnhancements({
                                               type="button"
                                               data-keep-cart-open
                                               className={`${styles.reorderBtn} ${isDepot ? styles.reorderBtnDepot : ''}`}
-                                              onClick={() => handleReorderAdd(item)}
+                                              onClick={(e) => handleReorderAdd(item, e.currentTarget)}
                                           >
                                               {addedReorderName === item.name
                                                   ? '✓ Added to Order'
@@ -410,13 +410,16 @@ export default function StorefrontEnhancements({
                                     type="button"
                                     data-keep-cart-open
                                     className={`${styles.reorderBtn} ${styles.reorderBtnDepot}`}
-                                    onClick={() =>
-                                        handleReorderAdd({
-                                            name: item.name,
-                                            price: item.price,
-                                            qty: item.qty,
-                                            note: item.note,
-                                        })
+                                    onClick={(e) =>
+                                        handleReorderAdd(
+                                            {
+                                                name: item.name,
+                                                price: item.price,
+                                                qty: item.qty,
+                                                note: item.note,
+                                            },
+                                            e.currentTarget
+                                        )
                                     }
                                 >
                                     {addedReorderName === item.name
@@ -460,13 +463,16 @@ export default function StorefrontEnhancements({
                                     type="button"
                                     data-keep-cart-open
                                     className={styles.reorderBtn}
-                                    onClick={() =>
-                                        handleReorderAdd({
-                                            name: item.name,
-                                            price: item.price,
-                                            qty: item.qty,
-                                            note: item.note,
-                                        })
+                                    onClick={(e) =>
+                                        handleReorderAdd(
+                                            {
+                                                name: item.name,
+                                                price: item.price,
+                                                qty: item.qty,
+                                                note: item.note,
+                                            },
+                                            e.currentTarget
+                                        )
                                     }
                                 >
                                     {addedReorderName === item.name
@@ -509,7 +515,7 @@ export default function StorefrontEnhancements({
                                         type="button"
                                         data-keep-cart-open
                                         className={`${styles.bundleBtn} ${added ? styles.bundleBtnDone : ''}`}
-                                        onClick={() => handleBundleAdd(bundle)}
+                                        onClick={(e) => handleBundleAdd(bundle, e.currentTarget)}
                                     >
                                         {added ? '✓ Bundle Added to Order' : '+ Add Full Bundle'}
                                     </button>

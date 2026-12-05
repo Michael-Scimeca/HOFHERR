@@ -260,7 +260,11 @@ export default async function SignatureDishesSection({
                         </h2>
                         {product.description &&
                             product.description.split('\n\n').map((para) => {
-                                let content: React.ReactNode = para;
+                                const normalizedPara =
+                                    para.startsWith('🏪') && para.includes('Winnetka')
+                                        ? '🏪 The Depot: Mon–Fri from 10:30am until sold out · Winnetka Metra Station'
+                                        : para;
+                                let content: React.ReactNode = normalizedPara;
 
                                 for (const target of HIGHLIGHT_TARGETS) {
                                     if (typeof content === 'string' && content.includes(target)) {
@@ -327,58 +331,63 @@ export default async function SignatureDishesSection({
                         )}
                         {(product.links || []).length > 0 && (
                             <div className={styles.btnRow}>
-                                {[
-                                    ...(product.links || []),
-                                    {
-                                        label: '💬 Order via Chatbox',
-                                        url: `#chat?subject=${encodeURIComponent(product.title)}`,
-                                        isPrimary: false,
-                                    },
-                                ]
-                                    .filter((link) => {
-                                        const lower = link.label.toLowerCase().trim();
-                                        return !(
-                                            lower.includes('order online') ||
-                                            lower.includes('order beef by the pound')
-                                        );
-                                    })
-                                    .concat(
-                                        product.title.toLowerCase().includes('beef')
-                                            ? [
-                                                  {
-                                                      label: '📞 CALL (847) 441-MEAT',
-                                                      url: 'tel:8474416328',
-                                                      isPrimary: true,
-                                                  },
-                                              ]
-                                            : [],
-                                    )
-                                    .map((link) => {
-                                        let primaryStatus = link.isPrimary;
+                                {(() => {
+                                    const lowerTitle = product.title.toLowerCase();
+                                    const isDepotDish = lowerTitle.includes('beef');
+                                    const isChickenDish = lowerTitle.includes('rotisserie') || lowerTitle.includes('chicken');
+                                    const orderUrl = isDepotDish
+                                        ? '/online-orders?store=depot&add=Italian+Beef+Sandwich&price=%2414.99'
+                                        : isChickenDish
+                                          ? '/online-orders?store=butcher&add=Rotisserie+Chicken&price=%2422.99'
+                                          : '/online-orders';
+                                    const otherLinks = (product.links || []).filter((link) => {
                                         const lower = link.label.toLowerCase();
-                                        if (lower.includes('podcast')) primaryStatus = false;
-                                        if (lower.includes('order') || lower.includes('reserve')) {
-                                            primaryStatus = true;
-                                        }
-                                        return { ...link, isPrimary: primaryStatus };
-                                    })
-                                    .sort((a, b) => (b.isPrimary ? 1 : 0) - (a.isPrimary ? 1 : 0))
-                                    .map((link) => (
-                                        <a
-                                            key={link.url}
-                                            href={link.url}
-                                            target={link.url.startsWith('http') ? '_blank' : undefined}
-                                            rel={link.url.startsWith('http') ? 'noopener noreferrer' : undefined}
-                                            className="btn-hit"
-                                        >
-                                            <span className={`btn ${link.isPrimary ? 'btn-primary' : 'btn-secondary'}`}>
-                                                {link.label.toLowerCase().includes('podcast') ? ' ' : ''}
-                                                {link.label
-                                                    .replace(/[\u2190-\u21FF]|[\u2700-\u27BF]|[\u2B00-\u2BFF]|\uFE0F/g, '')
-                                                    .trim()}
-                                            </span>
-                                        </a>
-                                    ))}
+                                        return !(
+                                            lower.includes('chatbox') ||
+                                            lower.includes('order online') ||
+                                            lower.includes('order beef') ||
+                                            link.url.startsWith('/online-orders')
+                                        );
+                                    });
+                                    return [
+                                        {
+                                            label: 'Order Online',
+                                            url: orderUrl,
+                                            isPrimary: true,
+                                        },
+                                        ...otherLinks.map((link) => ({
+                                            ...link,
+                                            isPrimary: false,
+                                        })),
+                                    ];
+                                })()
+                                    .map((link) => {
+                                        const isPodcast = link.label.toLowerCase().includes('podcast');
+                                        return (
+                                            <a
+                                                key={link.url}
+                                                href={link.url}
+                                                target={link.url.startsWith('http') ? '_blank' : undefined}
+                                                rel={link.url.startsWith('http') ? 'noopener noreferrer' : undefined}
+                                                className="btn-hit"
+                                            >
+                                                <span
+                                                    className={`btn ${
+                                                        link.isPrimary
+                                                            ? 'btn-primary'
+                                                            : isPodcast
+                                                              ? styles.podcastBtn
+                                                              : 'btn-secondary'
+                                                    }`}
+                                                >
+                                                    {isPodcast ? ' ' : ''}
+                                                    {link.label
+                                                        .replace(/[\u2190-\u21FF]|[\u2700-\u27BF]|[\u2B00-\u2BFF]|\uFE0F/g, '')
+                                                        .trim()}
+                                                </span>
+                                            </a>
+                                        );
+                                    })}
                             </div>
                         )}
                     </div>

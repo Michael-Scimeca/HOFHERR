@@ -1,5 +1,6 @@
 'use client';
 import { useState } from 'react';
+import Link from 'next/link';
 import styles from './QuotesSection.module.css';
 
 export default function QuotesSection() {
@@ -68,13 +69,13 @@ export default function QuotesSection() {
                                 <div className={styles.contactValue}>butcher@hofherrmeatco.com</div>
                             </div>
                         </a>
-                        <a href="#chat" className={styles.contactBox}>
-                            <div className={styles.contactIcon}>💬</div>
+                        <Link href="/online-orders" className={styles.contactBox}>
+                            <div className={styles.contactIcon}>🥩</div>
                             <div className={styles.contactInfo}>
-                                <h4>Live Chat</h4>
-                                <div className={styles.contactValue}>Order via Chatbox</div>
+                                <h4>Order Online</h4>
+                                <div className={styles.contactValue}>Browse the Butcher Case</div>
                             </div>
-                        </a>
+                        </Link>
                     </div>
                 </div>
 
