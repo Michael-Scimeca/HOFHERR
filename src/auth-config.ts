@@ -4,6 +4,7 @@ import Google from "next-auth/providers/google"
 import Apple from "next-auth/providers/apple"
 import Facebook from "next-auth/providers/facebook"
 import { adminClient } from '@/sanity/adminClient'
+import { getRandomButcherAvatar } from '@/lib/avatars'
 import bcrypt from 'bcryptjs'
 
 declare module "next-auth" {
@@ -162,8 +163,8 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
 
         if (account?.provider && account.provider !== 'credentials') {
           const oauthEmail = user.email?.toLowerCase().trim();
-          const defaultAvatar = user.image || '/assets/avatars/avatar-angus-bull.jpg';
-          token.avatar = defaultAvatar;
+          const randomButcherAvatar = getRandomButcherAvatar();
+          token.avatar = randomButcherAvatar;
 
           if (oauthEmail) {
             try {
@@ -188,7 +189,7 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
                   email: oauthEmail,
                   name: user.name || baseUsername,
                   username,
-                  avatar: defaultAvatar,
+                  avatar: randomButcherAvatar,
                   isAdmin: false,
                   emailVerified: true,
                   createdAt: new Date().toISOString(),
@@ -196,10 +197,17 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
               }
 
               if (existing) {
+                const savedAvatar =
+                  existing.avatar && !String(existing.avatar).startsWith('http')
+                    ? existing.avatar
+                    : randomButcherAvatar;
+                if (savedAvatar !== existing.avatar) {
+                  await adminClient.patch(existing._id).set({ avatar: savedAvatar }).commit().catch(() => {});
+                }
                 token.id = existing._id;
                 token.isAdmin = Boolean(existing.isAdmin);
                 token.phone = existing.phone;
-                token.avatar = existing.avatar || defaultAvatar;
+                token.avatar = savedAvatar;
               }
             } catch (err) {
               console.error('[auth] OAuth customer sync failed:', err);

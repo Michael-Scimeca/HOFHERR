@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { adminClient } from '@/sanity/adminClient';
+import { getRandomButcherAvatar } from '@/lib/avatars';
 import { normalizePhone } from '@/lib/phone';
 import bcrypt from 'bcryptjs';
 import crypto from 'crypto';
@@ -95,22 +96,8 @@ export async function POST(req: Request) {
         // 2. Hash password with bcrypt
         const hashedPassword = await bcrypt.hash(password, 10);
 
-        // 3. Assign a random default avatar
-        const avatarOptions = [
-            '/assets/avatars/avatar-angus-bull.jpg',
-            '/assets/avatars/avatar-berkshire-boar.jpg',
-            '/assets/avatars/avatar-suffolk-ram.jpg',
-            '/assets/avatars/avatar-heritage-rooster.jpg',
-            '/assets/avatars/avatar-mallard-drake.jpg',
-            '/assets/avatars/avatar-bronze-turkey.jpg',
-            '/assets/avatars/avatar-red-stag.jpg',
-            '/assets/avatars/avatar-alpine-goat.jpg',
-            '/avatars/avator-cow.png',
-            '/avatars/avator-pig.png',
-            '/avatars/avator-chickin.png',
-            '/avatars/avator-sheep.png',
-        ];
-        const randomAvatar = avatarOptions[Math.floor(Math.random() * avatarOptions.length)];
+        // 3. Assign a random default butcher avatar
+        const randomAvatar = getRandomButcherAvatar();
 
         // 4. Generate email verification token (24-hour expiry)
         const verifyToken = crypto.randomBytes(32).toString('hex');

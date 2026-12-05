@@ -8,6 +8,7 @@ import { client } from '@/sanity/client';
 import { adminClient } from '@/sanity/adminClient';
 import { CUSTOMER_BY_EMAIL_QUERY, CUSTOMER_BY_USERNAME_QUERY, ORDER_HISTORY_QUERY } from '@/sanity/queries';
 import DashboardClient from '../DashboardClient';
+import { getRandomButcherAvatar } from '@/lib/avatars';
 import styles from '../dashboard.module.css';
 
 interface Props {
@@ -76,7 +77,10 @@ export default async function CustomerDashboardPage({ params }: Props) {
         email: sessionEmail,
         phone: session.user.phone || '',
         address: '',
-        avatar: session.user.avatar || session.user.image || '/assets/avatars/avatar-angus-bull.jpg',
+        avatar:
+            session.user.avatar && !session.user.avatar.startsWith('http')
+                ? session.user.avatar
+                : getRandomButcherAvatar(),
         birthday: '',
         newsletter: true,
         preferredPickupTime: '2:00 PM',
@@ -160,7 +164,10 @@ export default async function CustomerDashboardPage({ params }: Props) {
 
     const address = customerRecord.address || '';
     const phone = customerRecord.phone || '';
-    const avatar = customerRecord.avatar || '/assets/avatars/avatar-angus-bull.jpg';
+    const avatar =
+        customerRecord.avatar && !String(customerRecord.avatar).startsWith('http')
+            ? customerRecord.avatar
+            : getRandomButcherAvatar();
     const birthday = customerRecord.birthday || '1984-10-14';
     const newsletter = customerRecord.newsletter ?? true;
     const preferredPickupTime = customerRecord.preferredPickupTime || '2:00 PM';
