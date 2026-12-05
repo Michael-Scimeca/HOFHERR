@@ -344,10 +344,11 @@ h1 {
 .site-shell {
   flex: 1 0 auto;
   width: 100%;
+  min-height: 100vh;
 }
 
 .route-loading {
-  min-height: calc(100vh - 88px);
+  min-height: 100vh;
 }
 
 /* Shared hero media fade — solid until --mask-start, transparent at --mask-end */

@@ -813,11 +813,6 @@
     border: 1px solid var(--border);
     border-radius: 16px;
     padding: 24px 24px 32px;
-    max-height: calc(100vh - 136px);
-    overflow-y: auto;
-    overscroll-behavior: contain;
-    scrollbar-width: thin;
-    scrollbar-color: rgba(255, 255, 255, 0.18) transparent;
 }
 
 .summaryTitle {
@@ -1348,4 +1343,111 @@
     color: #fca5a5;
     font-size: 13px;
     font-weight: 600;
+}
+
+/* ── Deposit Tier Schedule, Weight Consent & Butcher Trust Badge on /checkout ── */
+.summaryTierList {
+    list-style: none;
+    margin: 12px 0 10px;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    font-size: 0.8rem;
+    color: var(--fg-muted);
+}
+
+.summaryTierList li {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+.summaryTierActive {
+    color: #ffffff;
+    font-weight: 700;
+}
+
+.summaryTierActive span:last-child {
+    color: var(--red);
+}
+
+.summaryHeadroom {
+    margin: 10px 0 0;
+    padding-top: 10px;
+    border-top: 1px dashed rgba(var(--gold-rgb), 0.3);
+    font-size: 0.78rem;
+    line-height: 1.45;
+    color: var(--gold-light);
+}
+
+.consentCheck {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 12px 14px;
+    border-radius: var(--radius-sm);
+    background: rgba(255, 255, 255, 0.03);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    font-size: 0.82rem;
+    line-height: 1.45;
+    color: var(--fg-2);
+    cursor: pointer;
+    margin-bottom: 14px;
+}
+
+.consentCheck input {
+    margin-top: 3px;
+    width: 16px;
+    height: 16px;
+    accent-color: var(--red);
+    flex-shrink: 0;
+    cursor: pointer;
+}
+
+.summaryAssure {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-top: 14px;
+    padding: 12px 14px;
+    border-radius: var(--radius-sm);
+    background: rgba(255, 255, 255, 0.03);
+    border: 1px solid rgba(255, 255, 255, 0.09);
+}
+
+.summaryAssureAvatar {
+    width: 44px;
+    height: 44px;
+    border-radius: 999px;
+    overflow: hidden;
+    flex-shrink: 0;
+    border: 1px solid rgba(var(--gold-rgb), 0.45);
+}
+
+.summaryAssureAvatar img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: top center;
+}
+
+.summaryAssureText {
+    margin: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    font-size: 0.82rem;
+    line-height: 1.35;
+}
+
+.summaryAssureText strong {
+    color: #ffffff;
+    font-weight: 700;
+}
+
+.summaryAssureText span {
+    color: var(--fg-muted);
+    font-size: 0.76rem;
 }

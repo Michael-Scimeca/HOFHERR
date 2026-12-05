@@ -1155,19 +1155,15 @@ export default function CustomOrdersPage({
         if (checkoutCheerTimerRef.current) clearTimeout(checkoutCheerTimerRef.current);
     }, []);
     const handleRailCheckout = useCallback(() => {
-        if (checkoutCheering || railBurningOut || !weightConsentAgreed) return;
-        setCheckoutCheering(true);
-        checkoutCheerTimerRef.current = setTimeout(() => {
-            setCheckoutCheering(false);
-            if (testRunMode) {
-                setTestRunOpen(true);
-            } else {
-                try { localStorage.setItem('hofherr_active_store', activeStore); } catch { }
-                setRailBurningOut(true);
-                navigateTo('/checkout');
-            }
-        }, 700);
-    }, [checkoutCheering, railBurningOut, weightConsentAgreed, testRunMode, activeStore, navigateTo]);
+        if (checkoutCheering || railBurningOut) return;
+        if (testRunMode) {
+            setTestRunOpen(true);
+        } else {
+            try { localStorage.setItem('hofherr_active_store', activeStore); } catch { }
+            setRailBurningOut(true);
+            navigateTo('/checkout');
+        }
+    }, [checkoutCheering, railBurningOut, testRunMode, activeStore, navigateTo]);
     const [checkoutOpen, setCheckoutOpen] = useState(false);
     const [checkoutClosing, setCheckoutClosing] = useState(false);
     const [form, setForm] = useState({ name: '', phone: '', email: '', pickup: '' });
@@ -3169,6 +3165,8 @@ export default function CustomOrdersPage({
                             ref={cartRailRef}
                             className={styles.cartRailInner}
                             aria-label="Live cart summary"
+                            data-lenis-prevent
+                            onWheel={(e) => e.stopPropagation()}
                         >
                             <div className={styles.cartRailHeader}>
                                 <div className={styles.cartRailTitleRow}>
@@ -3206,96 +3204,6 @@ export default function CustomOrdersPage({
                                     />
                                 </div>
                             </div>
-
-                            {/* Smart Gap-Closing "Goes With Your Order" Cross-Sell (collapsible dropdown) */}
-                            {availableUpsells.length > 0 && (
-                                <div className={styles.cartRailUpsell}>
-                                    <button
-                                        type="button"
-                                        className={styles.cartRailUpsellToggle}
-                                        aria-expanded={railUpsellOpen}
-                                        onClick={() => setRailUpsellOpen(o => !o)}
-                                    >
-                                        <span className={styles.cartRailUpsellLabel}>
-                                            Goes With Your Order ({availableUpsells.length})
-                                        </span>
-                                        <span className={styles.cartRailUpsellChevron}>
-                                            {railUpsellOpen ? '▲' : '▼'}
-                                        </span>
-                                    </button>
-                                    {railUpsellOpen && (
-                                        <div className={styles.cartRailUpsellList} data-lenis-prevent>
-                                            {availableUpsells.map(upsell => {
-                                                const upPrice = parseItemPrice(upsell.price);
-                                                const unlocksFree = !freeUnlocked && upPrice >= freeGap;
-                                                const toGoAfter = round2(Math.max(0, freeGap - upPrice));
-                                                return (
-                                                    <div key={upsell.name} className={styles.cartRailUpsellRow}>
-                                                        <div className={styles.cartRailUpsellInfo}>
-                                                            <span className={styles.cartRailUpsellName}>{upsell.name}</span>
-                                                            <span className={styles.cartRailUpsellPrice}>
-                                                                {formatDisplayPrice(upsell.price)} · {upsell.tag}
-                                                                {!freeUnlocked && (
-                                                                    unlocksFree ? (
-                                                                        <span className={styles.cartRailUpsellUnlock}> · unlocks free gift</span>
-                                                                    ) : (
-                                                                        <span> · ${toGoAfter.toFixed(0)} to go</span>
-                                                                    )
-                                                                )}
-                                                            </span>
-                                                        </div>
-                                                        <button
-                                                            type="button"
-                                                            className={styles.cartRailUpsellBtn}
-                                                            onClick={() => handleQuickUpsellAdd(upsell)}
-                                                            aria-label={`Add ${upsell.name} to cart`}
-                                                        >
-                                                            + {formatDisplayPrice(upsell.price)}
-                                                        </button>
-                                                    </div>
-                                                );
-                                            })}
-                                        </div>
-                                    )}
-                                </div>
-                            )}
-
-                            {availableUpsells.length === 0 && cartRailUpsells.length > 0 && (
-                                <div className={styles.cartRailUpsell}>
-                                    <button
-                                        type="button"
-                                        className={styles.cartRailUpsellToggle}
-                                        aria-expanded={railUpsellOpen}
-                                        onClick={() => setRailUpsellOpen(o => !o)}
-                                    >
-                                        <span className={styles.cartRailUpsellLabel}>
-                                            Goes With Your Order ({cartRailUpsells.length})
-                                        </span>
-                                        <span className={styles.cartRailUpsellChevron}>
-                                            {railUpsellOpen ? '▲' : '▼'}
-                                        </span>
-                                    </button>
-                                    {railUpsellOpen && (
-                                        <div className={styles.cartRailUpsellList} data-lenis-prevent>
-                                            {cartRailUpsells.map(up => (
-                                                <div key={up.name} className={styles.cartRailUpsellRow}>
-                                                    <div className={styles.cartRailUpsellInfo}>
-                                                        <span className={styles.cartRailUpsellName}>{up.name}</span>
-                                                        <span className={styles.cartRailUpsellPrice}>{up.price}</span>
-                                                    </div>
-                                                    <button
-                                                        type="button"
-                                                        className={styles.cartRailUpsellBtn}
-                                                        onClick={(e) => handleRowAddClick(up, e)}
-                                                    >
-                                                        + Add
-                                                    </button>
-                                                </div>
-                                            ))}
-                                        </div>
-                                    )}
-                                </div>
-                            )}
 
                             <div className={styles.cartRailListHeader}>
                                 <span className={styles.cartRailListTitle}>Items in Your Order</span>
@@ -3372,169 +3280,27 @@ export default function CustomOrdersPage({
                             </ul>
 
                             <div className={styles.cartRailFooter}>
-                                <div className={styles.cartRailExtrasWrap}>
-                                    <button
-                                        type="button"
-                                        className={styles.cartRailExtrasToggle}
-                                        aria-expanded={railExtrasOpen}
-                                        onClick={() => setRailExtrasOpen(o => !o)}
-                                    >
-                                        <span>
-                                            📝 Order Note
-                                            {orderNote.trim() ? ' ✓' : ''}
-                                        </span>
-                                        <span>{railExtrasOpen ? '▲' : '▼'}</span>
-                                    </button>
-                                    {railExtrasOpen && (
-                                        <div className={styles.cartRailExtrasBody}>
-                                            <textarea
-                                                className={styles.drawerNote_input}
-                                                placeholder="Whole-order instructions (e.g. call before cutting, vacuum seal)…"
-                                                value={orderNote}
-                                                onChange={e => setOrderNote(e.target.value)}
-                                                rows={2}
-                                                maxLength={300}
-                                            />
-                                        </div>
-                                    )}
-                                </div>
-
                                 <div className={styles.cartRailTotals}>
-                                    <div className={styles.cartRailCapRow}>
-                                        <span>Subtotal</span>
-                                        <span>${railSubtotal.toFixed(2)}</span>
-                                    </div>
-                                    <div className={styles.cartRailCapRow}>
-                                        <span>Est. Tax (2.25%)</span>
-                                        <span>${railTax.toFixed(2)}</span>
-                                    </div>
                                     <div className={styles.cartRailTotalRow}>
-                                        <span className={styles.cartRailTotalLabel}>Estimated Total</span>
+                                        <span className={styles.cartRailTotalLabel}>Est. Subtotal</span>
                                         <span className={styles.cartRailTotalVal}>
-                                            {formatDisplayPrice(`$${railEstTotal.toFixed(2)}`)}
+                                            {formatDisplayPrice(`$${railSubtotal.toFixed(2)}`)}
                                         </span>
                                     </div>
-                                    {hasWeightedInCart && (
-                                        <div className={styles.cartRailCapRow}>
-                                            <span>Most you could pay</span>
-                                            <span>${railMaxTotal.toFixed(2)}</span>
-                                        </div>
-                                    )}
-                                    <ul className={styles.cartRailTierList} aria-label="Butcher Counter Credit schedule">
-                                        {DEPOSIT_TIERS.map(t => (
-                                            <li
-                                                key={t.label}
-                                                className={t.label === depositInfo.tier.label ? styles.cartRailTierActive : ''}
-                                            >
-                                                <span>{t.label}</span>
-                                                <span>{t.deposit > 0 ? `$${t.deposit} credit` : 'None, card saved'}</span>
-                                            </li>
-                                        ))}
-                                    </ul>
-                                    <div className={styles.cartRailDepositBox}>
-                                        <div className={styles.cartRailDepositMain}>
-                                            <span>
-                                                <strong>
-                                                    {depositInfo.hasDeposit
-                                                        ? 'Butcher Counter Credit'
-                                                        : 'No upfront credit needed'}
-                                                </strong>
-                                                <span className={styles.cartRailDepositRule}>{depositInfo.rule}</span>
-                                            </span>
-                                            <span className={styles.cartRailDepositVal}>
-                                                ${depositInfo.deposit.toFixed(2)}
-                                            </span>
-                                        </div>
-                                        <div className={styles.cartRailDepositSub}>
-                                            <span>
-                                                {depositInfo.hasDeposit
-                                                    ? 'Est. balance after credit & weighing'
-                                                    : 'Est. balance after we weigh it'}
-                                            </span>
-                                            <span>${railEstBalance.toFixed(2)}</span>
-                                        </div>
-                                        {depositInfo.hasDeposit &&
-                                            (depositInfo.isTopTier || (depositInfo.tierHeadroom !== null && depositInfo.tierHeadroom >= 5)) && (
-                                                <p className={styles.cartRailHeadroom}>
-                                                    {depositInfo.isTopTier
-                                                        ? `✨ $${depositInfo.deposit} max credit locked in — add anything else with $0 extra due today.`
-                                                        : `✨ $${depositInfo.deposit} credit locked in — add up to $${depositInfo.tierHeadroom} more with $0 extra due today.`}
-                                                </p>
-                                            )}
-                                    </div>
-                                </div>
-
-                                <label className={styles.cartRailConsent}>
-                                    <input
-                                        type="checkbox"
-                                        checked={weightConsentAgreed}
-                                        onChange={e => {
-                                            const checked = e.target.checked;
-                                            setWeightConsentAgreed(checked);
-                                            if (checked) {
-                                                try {
-                                                    const checkboxText = `I agree to ${depositInfo.hasDeposit ? `load $${depositInfo.deposit} in Butcher Counter Credit now (refundable deposit) and ` : ''}have my card charged the balance once my order is weighed, never more than $${railMaxTotal.toFixed(2)} in total.`;
-                                                    localStorage.setItem(
-                                                        'hofherr_checkout_consent_v1',
-                                                        JSON.stringify({
-                                                            agreedAt: new Date().toISOString(),
-                                                            checkboxText,
-                                                        })
-                                                    );
-                                                } catch {
-                                                    /* ignore */
-                                                }
-                                            }
-                                        }}
-                                    />
-                                    <span>
-                                        I agree to{' '}
-                                        {depositInfo.hasDeposit
-                                            ? `load $${depositInfo.deposit} in Butcher Counter Credit now (refundable deposit) and `
-                                            : ''}
-                                        have my card charged the balance once my order is weighed, never more than $
-                                        {railMaxTotal.toFixed(2)} in total.
-                                    </span>
-                                </label>
-
-                                <div className={styles.cartRailAssure}>
-                                    <span className={styles.cartRailAssureAvatar}>
-                                        <Image
-                                            src="/assets/team/sean-hofherr-safety-seal.webp"
-                                            alt="Sean Hofherr, owner and butcher at Hofherr Meat Co."
-                                            width={80}
-                                            height={106}
-                                        />
-                                    </span>
-                                    {checkoutCheering && (
-                                        <span className={styles.cartRailCheer} role="status">
-                                            Ooo yeah!
-                                        </span>
-                                    )}
-                                    <p className={styles.cartRailAssureText}>
-                                        <strong>Sean Hofherr &amp; his butchers cut this fresh.</strong>
-                                        <span>
-                                            {activeStore === 'butcher' ? 'Northfield Butcher Shop' : 'Winnetka Depot'}
-                                        </span>
-                                    </p>
                                 </div>
 
                                 <div className={styles.cartRailActions}>
                                     <button
                                         type="button"
                                         className={styles.cartRailCheckoutBtn}
-                                        disabled={!weightConsentAgreed || checkoutCheering}
+                                        disabled={checkoutCheering}
                                         onClick={handleRailCheckout}
                                     >
-                                        {depositInfo.hasDeposit
-                                            ? `Load $${depositInfo.deposit} Counter Credit · Checkout →`
-                                            : 'Checkout · Pay After Weighing →'}
+                                        Proceed to Checkout →
                                     </button>
                                 </div>
                                 <p className={styles.cartRailGuarantee}>
-                                    {depositInfo.hasDeposit
-                                        ? '100% applied to your ticket · refundable until we start cutting.'
-                                        : 'Nothing is charged until your order is weighed.'}
+                                    Tax, deposit credit &amp; exact weights calculated at checkout.
                                 </p>
                             </div>
                         </aside>

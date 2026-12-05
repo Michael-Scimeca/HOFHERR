@@ -3,10 +3,12 @@
 import { useState, useEffect, useCallback, useMemo, useRef, useTransition, useSyncExternalStore, type CSSProperties } from 'react';
 import { useSession, signIn } from 'next-auth/react';
 import Link from 'next/link';
+import Image from 'next/image';
 import { loadStripe } from '@stripe/stripe-js';
 import { usePageTransition } from '@/components/PageTransition';
 import StripePaymentElementBox from './StripePaymentElementBox';
 import {
+    DEPOSIT_TIERS,
     FREE_GIFT_NAME,
     FREE_GIFT_THRESHOLD,
     WEIGHT_TOLERANCE,
@@ -434,6 +436,7 @@ export default function CheckoutClient() {
     const [selectedSlotValue, setSelectedSlotValue] = useState('');
     const [contactPref, setContactPref] = useState<'phone' | 'email'>('phone');
     const [paymentMethod, setPaymentMethod] = useState<'stripe' | 'instore'>('stripe');
+    const [weightConsentAgreed, setWeightConsentAgreed] = useState(false);
     const [orderNote, setOrderNote] = useState('');
     const [stripeError, setStripeError] = useState('');
     const [giftCardInput, setGiftCardInput] = useState('');
@@ -546,11 +549,10 @@ export default function CheckoutClient() {
         [activeStore, now, availableDates]
     );
 
-    const firstEnabledSlot = availableSlots.find(s => !s.disabled);
     const effectiveSlotValue =
         selectedSlotValue && availableSlots.some(s => !s.disabled && s.value === selectedSlotValue)
             ? selectedSlotValue
-            : (firstEnabledSlot?.value ?? '');
+            : '';
 
     const activeDateLabel = activeDate ? formatShortDate(activeDate) : '';
     const pickupString = activeDateLabel && effectiveSlotValue ? `${activeDateLabel} at ${effectiveSlotValue}` : '';
@@ -1210,13 +1212,52 @@ export default function CheckoutClient() {
                                 </div>
                             </div>
 
+                            {paymentMethod === 'stripe' && (
+                                <label className={styles.consentCheck}>
+                                    <input
+                                        type="checkbox"
+                                        checked={weightConsentAgreed}
+                                        onChange={(e) => {
+                                            const checked = e.target.checked;
+                                            setWeightConsentAgreed(checked);
+                                            if (checked) {
+                                                try {
+                                                    const checkboxText = `I agree to ${depositInfo.hasDeposit ? `load $${depositInfo.deposit} in Butcher Counter Credit now (refundable deposit) and ` : ''}have my card charged the balance once my order is weighed, never more than ${fmtTotal(maxTotalCapped)} in total.`;
+                                                    localStorage.setItem(
+                                                        'hofherr_checkout_consent_v1',
+                                                        JSON.stringify({
+                                                            agreedAt: new Date().toISOString(),
+                                                            checkboxText,
+                                                        })
+                                                    );
+                                                } catch {
+                                                    /* ignore */
+                                                }
+                                            }
+                                        }}
+                                    />
+                                    <span>
+                                        I agree to{' '}
+                                        {depositInfo.hasDeposit
+                                            ? `load $${depositInfo.deposit} in Butcher Counter Credit now (refundable deposit) and `
+                                            : ''}
+                                        have my card charged the balance once my order is weighed, never more than{' '}
+                                        {fmtTotal(maxTotalCapped)} in total.
+                                    </span>
+                                </label>
+                            )}
+
                             {stripeError && <p className={styles.stripeError}>⚠️ {stripeError}</p>}
 
                             <div className={styles.formActions}>
                                 {!isAuthenticated && (
                                     <button type="button" className={styles.backBtn} onClick={() => setGuestProceeded(false)}>← Back</button>
                                 )}
-                                <button type="submit" className={styles.submitBtn} disabled={isPending || !pickupString}>
+                                <button
+                                    type="submit"
+                                    className={styles.submitBtn}
+                                    disabled={isPending || !pickupString || (paymentMethod === 'stripe' && !weightConsentAgreed)}
+                                >
                                     {isPending
                                         ? 'Processing…'
                                         : paymentMethod === 'instore'
@@ -1268,6 +1309,19 @@ export default function CheckoutClient() {
                                 <span>{fmtTotal(maxTotalCapped)}</span>
                             </div>
                         )}
+                        {paymentMethod !== 'instore' && (
+                            <ul className={styles.summaryTierList} aria-label="Butcher Counter Credit schedule">
+                                {DEPOSIT_TIERS.map((t) => (
+                                    <li
+                                        key={t.label}
+                                        className={t.label === depositInfo.tier.label ? styles.summaryTierActive : ''}
+                                    >
+                                        <span>{t.label}</span>
+                                        <span>{t.deposit > 0 ? `$${t.deposit} credit` : 'None, card saved'}</span>
+                                    </li>
+                                ))}
+                            </ul>
+                        )}
                         <div className={styles.summaryDepositBox}>
                             <div className={styles.summaryDepositMain}>
                                 <span>
@@ -1300,6 +1354,15 @@ export default function CheckoutClient() {
                                     {paymentMethod === 'instore' ? fmtTotal(total) : fmtTotal(estBalanceWithTax)}
                                 </span>
                             </div>
+                            {paymentMethod !== 'instore' &&
+                                depositInfo.hasDeposit &&
+                                (depositInfo.isTopTier || (depositInfo.tierHeadroom !== null && depositInfo.tierHeadroom >= 5)) && (
+                                    <p className={styles.summaryHeadroom}>
+                                        {depositInfo.isTopTier
+                                            ? `✨ $${depositInfo.deposit} max credit locked in — add anything else with $0 extra due today.`
+                                            : `✨ $${depositInfo.deposit} credit locked in — add up to $${depositInfo.tierHeadroom} more with $0 extra due today.`}
+                                    </p>
+                                )}
                         </div>
                         <p className={styles.summaryNote}>
                             {paymentMethod === 'instore'
@@ -1371,6 +1434,22 @@ export default function CheckoutClient() {
                                 </div>
                             </div>
                         )}
+                        <div className={styles.summaryAssure}>
+                            <span className={styles.summaryAssureAvatar}>
+                                <Image
+                                    src="/assets/team/sean-hofherr-safety-seal.webp"
+                                    alt="Sean Hofherr, owner and butcher at Hofherr Meat Co."
+                                    width={80}
+                                    height={106}
+                                />
+                            </span>
+                            <p className={styles.summaryAssureText}>
+                                <strong>Sean Hofherr &amp; his butchers cut this fresh.</strong>
+                                <span>
+                                    {activeStore === 'butcher' ? 'Northfield Butcher Shop' : 'Winnetka Depot'}
+                                </span>
+                            </p>
+                        </div>
                     </div>
                 </aside>
             </div>
