@@ -529,7 +529,7 @@ export default function Navbar() {
                                 </TransitionLink>
                                 <button
                                     type="button"
-                                    onClick={() => signOut()}
+                                    onClick={() => signOut({ callbackUrl: '/' })}
                                     className={styles.signOutInlineBtn}
                                 >
                                     Sign Out
@@ -653,7 +653,7 @@ export default function Navbar() {
                                         className={`btn btn-primary ${styles.authGridBtn}`}
                                         onClick={() => {
                                             setMobileOpen(false);
-                                            signOut();
+                                            signOut({ callbackUrl: '/' });
                                         }}
                                     >
                                         Sign Out
