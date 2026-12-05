@@ -5,7 +5,8 @@ import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { auth } from '@/auth';
 import { client } from '@/sanity/client';
-import { CUSTOMER_BY_USERNAME_QUERY, ORDER_HISTORY_QUERY, SPECIALS_QUERY } from '@/sanity/queries';
+import { adminClient } from '@/sanity/adminClient';
+import { CUSTOMER_BY_EMAIL_QUERY, CUSTOMER_BY_USERNAME_QUERY, ORDER_HISTORY_QUERY, SPECIALS_QUERY } from '@/sanity/queries';
 import DashboardClient from '../DashboardClient';
 import { DEMO_ORDERS, DEMO_SPECIALS } from '../demoData';
 import styles from '../dashboard.module.css';
@@ -39,15 +40,53 @@ export default async function CustomerDashboardPage({ params }: Props) {
         process.env.NODE_ENV !== 'production' &&
         cookieStore.get('hofherr_god_mode')?.value === 'true';
 
-    // Fetch customer by username
-    const fetchedCustomer = await client.fetch(CUSTOMER_BY_USERNAME_QUERY, { username: cleanUsername }).catch(() => null);
+    // Fetch customer by username (non-CDN so newly created OAuth profiles resolve immediately)
+    let fetchedCustomer = await adminClient
+        .fetch(CUSTOMER_BY_USERNAME_QUERY, { username: cleanUsername })
+        .catch(() => null);
+
+    const sessionEmail = session?.user?.email?.toLowerCase().trim() || '';
+    const sessionHandle = sessionEmail
+        ? sessionEmail.split('@')[0].toLowerCase().replace(/[^a-z0-9_-]/g, '')
+        : '';
+    const isOwnSessionHandle = Boolean(sessionEmail && sessionHandle === cleanUsername.toLowerCase());
+
+    if (!fetchedCustomer && sessionEmail) {
+        const byEmail = await adminClient
+            .fetch(CUSTOMER_BY_EMAIL_QUERY, { email: sessionEmail })
+            .catch(() => null);
+        if (
+            byEmail &&
+            (byEmail.username?.toLowerCase() === cleanUsername.toLowerCase() || isOwnSessionHandle)
+        ) {
+            fetchedCustomer = byEmail;
+        }
+    }
+
     const isAdminOrPreview =
         process.env.NODE_ENV !== 'production' ||
         isGodMode ||
         !!session?.user?.isAdmin ||
         cleanUsername.toLowerCase() === 'mikeyscimeca' ||
         cleanUsername.toLowerCase() === 'michaelscimeca';
-    const customerRecord = fetchedCustomer || (isAdminOrPreview ? {
+
+    const sessionFallback = isOwnSessionHandle && session?.user ? {
+        _id: session.user.id || '',
+        name: session.user.name || cleanUsername,
+        username: cleanUsername,
+        email: sessionEmail,
+        phone: session.user.phone || '',
+        address: '',
+        avatar: session.user.avatar || session.user.image || '/assets/avatars/avatar-angus-bull.jpg',
+        birthday: '',
+        newsletter: true,
+        preferredPickupTime: '2:00 PM',
+        bio: '',
+        favoriteCut: 'USDA Prime Dry-Aged Ribeye',
+        createdAt: new Date().toISOString(),
+    } : null;
+
+    const customerRecord = fetchedCustomer || sessionFallback || (isAdminOrPreview ? {
         _id: '',
         name: 'Michael Scimeca',
         username: cleanUsername,
@@ -90,7 +129,7 @@ export default async function CustomerDashboardPage({ params }: Props) {
 
     let orderHistory: typeof DEMO_ORDERS = [];
     if (customerRecord._id) {
-        orderHistory = await client.fetch(ORDER_HISTORY_QUERY, { customerId: customerRecord._id }).catch(() => []);
+        orderHistory = await adminClient.fetch(ORDER_HISTORY_QUERY, { customerId: customerRecord._id }).catch(() => []);
     }
 
     const cmsSpecials = await client.fetch(SPECIALS_QUERY).catch(() => []);

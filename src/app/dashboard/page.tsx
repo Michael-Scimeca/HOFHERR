@@ -1,7 +1,7 @@
 import { cookies } from 'next/headers';
 import { auth } from '@/auth';
 import { redirect } from 'next/navigation';
-import { client } from '@/sanity/client';
+import { adminClient } from '@/sanity/adminClient';
 import { CUSTOMER_BY_EMAIL_QUERY } from '@/sanity/queries';
 
 export default async function DashboardIndexRedirectPage() {
@@ -13,8 +13,8 @@ export default async function DashboardIndexRedirectPage() {
 
     // If an admin navigates to /dashboard, redirect them to their admin dashboard
     if (session?.user?.isAdmin) {
-        const adminEmail = session.user.email || 'admin@hofherrmeats.com';
-        const adminCustomer = await client.fetch(CUSTOMER_BY_EMAIL_QUERY, { email: adminEmail }).catch(() => null);
+        const adminEmail = (session.user.email || 'admin@hofherrmeats.com').toLowerCase().trim();
+        const adminCustomer = await adminClient.fetch(CUSTOMER_BY_EMAIL_QUERY, { email: adminEmail }).catch(() => null);
         const adminUsername = adminCustomer?.username || 'admin';
         redirect(`/admin-dashboard/${encodeURIComponent(adminUsername)}`);
     }
@@ -23,8 +23,8 @@ export default async function DashboardIndexRedirectPage() {
         redirect('/login');
     }
 
-    const email = session?.user?.email || 'mikeyscimeca@gmail.com';
-    const customerRecord = await client.fetch(CUSTOMER_BY_EMAIL_QUERY, { email }).catch(() => null);
+    const email = (session?.user?.email || 'mikeyscimeca@gmail.com').toLowerCase().trim();
+    const customerRecord = await adminClient.fetch(CUSTOMER_BY_EMAIL_QUERY, { email }).catch(() => null);
 
     const username = customerRecord?.username || (email ? email.split('@')[0].toLowerCase().replace(/[^a-z0-9_-]/g, '') : 'michaelscimeca');
 

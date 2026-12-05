@@ -161,7 +161,50 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
         token.avatar = user.avatar;
 
         if (account?.provider && account.provider !== 'credentials') {
-          // OAuth provider handling
+          const oauthEmail = user.email?.toLowerCase().trim();
+          const defaultAvatar = user.image || '/assets/avatars/avatar-angus-bull.jpg';
+          token.avatar = defaultAvatar;
+
+          if (oauthEmail) {
+            try {
+              let existing = await adminClient.fetch(
+                `*[_type == "customer" && lower(email) == $email][0]`,
+                { email: oauthEmail }
+              );
+
+              if (!existing) {
+                const baseUsername =
+                  oauthEmail.split('@')[0].toLowerCase().replace(/[^a-z0-9_-]/g, '') || 'member';
+                const usernameTaken = await adminClient.fetch(
+                  `*[_type == "customer" && lower(username) == $u][0]{ _id }`,
+                  { u: baseUsername }
+                );
+                const username = usernameTaken
+                  ? `${baseUsername}${Math.floor(1000 + Math.random() * 9000)}`
+                  : baseUsername;
+
+                existing = await adminClient.create({
+                  _type: 'customer',
+                  email: oauthEmail,
+                  name: user.name || baseUsername,
+                  username,
+                  avatar: defaultAvatar,
+                  isAdmin: false,
+                  emailVerified: true,
+                  createdAt: new Date().toISOString(),
+                });
+              }
+
+              if (existing) {
+                token.id = existing._id;
+                token.isAdmin = Boolean(existing.isAdmin);
+                token.phone = existing.phone;
+                token.avatar = existing.avatar || defaultAvatar;
+              }
+            } catch (err) {
+              console.error('[auth] OAuth customer sync failed:', err);
+            }
+          }
         }
       }
       return token;
