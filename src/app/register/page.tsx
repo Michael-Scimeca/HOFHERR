@@ -108,11 +108,6 @@ export default function RegisterPage() {
         clearErrorIfFixed('phone', formatted);
     };
 
-    const handleUsernameChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-        const clean = e.target.value.toLowerCase().replace(/[^a-z0-9_-]/g, '').slice(0, 30);
-        setForm(prev => ({ ...prev, username: clean }));
-    };
-
     const handleBlur = (e: React.FocusEvent<HTMLInputElement>) => {
         const { name, value } = e.target;
         if (!value && !touched[name]) return;
@@ -324,68 +319,36 @@ export default function RegisterPage() {
                                     <fieldset className={styles.fieldset}>
                                         <legend className={styles.legend}>01 · Account &amp; Sign-In</legend>
                                         <div className={styles.fieldsetBody}>
-                                            <div className={styles.formRow}>
-                                                <div className={styles.field}>
-                                                    <label htmlFor="reg-name" className={styles.label}>
-                                                        <span>
-                                                            Full Name{' '}
-                                                            <span className={styles.reqMark} aria-hidden="true">
-                                                                *
-                                                            </span>
+                                            <div className={styles.field}>
+                                                <label htmlFor="reg-name" className={styles.label}>
+                                                    <span>
+                                                        Full Name{' '}
+                                                        <span className={styles.reqMark} aria-hidden="true">
+                                                            *
                                                         </span>
-                                                    </label>
-                                                    <input
-                                                        id="reg-name"
-                                                        name="name"
-                                                        type="text"
-                                                        required
-                                                        maxLength={100}
-                                                        autoComplete="name"
-                                                        enterKeyHint="next"
-                                                        placeholder="Sean Hofherr"
-                                                        value={form.name}
-                                                        onChange={handleChange}
-                                                        onBlur={handleBlur}
-                                                        aria-invalid={Boolean(fieldErrors.name)}
-                                                        aria-describedby={fieldErrors.name ? 'err-name' : undefined}
-                                                        className={styles.input}
-                                                    />
-                                                    {fieldErrors.name && (
-                                                        <span id="err-name" className={styles.fieldError}>
-                                                            {fieldErrors.name}
-                                                        </span>
-                                                    )}
-                                                </div>
-
-                                                <div className={styles.field}>
-                                                    <label htmlFor="reg-username" className={styles.label}>
-                                                        <span>Guild Handle</span>
-                                                        <span className={styles.optionalTag}>Optional</span>
-                                                    </label>
-                                                    <div className={styles.usernameWrap}>
-                                                        <span className={styles.usernamePrefix} aria-hidden="true">
-                                                            @
-                                                        </span>
-                                                        <input
-                                                            id="reg-username"
-                                                            name="username"
-                                                            type="text"
-                                                            autoComplete="off"
-                                                            autoCorrect="off"
-                                                            autoCapitalize="none"
-                                                            spellCheck={false}
-                                                            enterKeyHint="next"
-                                                            placeholder="northshoregriller"
-                                                            value={form.username}
-                                                            onChange={handleUsernameChange}
-                                                            aria-describedby="reg-username-hint"
-                                                            className={styles.usernameInput}
-                                                        />
-                                                    </div>
-                                                    <span id="reg-username-hint" className={styles.helpText}>
-                                                        Profile URL: /dashboard/{form.username || 'your-handle'}
                                                     </span>
-                                                </div>
+                                                </label>
+                                                <input
+                                                    id="reg-name"
+                                                    name="name"
+                                                    type="text"
+                                                    required
+                                                    maxLength={100}
+                                                    autoComplete="name"
+                                                    enterKeyHint="next"
+                                                    placeholder="Sean Hofherr"
+                                                    value={form.name}
+                                                    onChange={handleChange}
+                                                    onBlur={handleBlur}
+                                                    aria-invalid={Boolean(fieldErrors.name)}
+                                                    aria-describedby={fieldErrors.name ? 'err-name' : undefined}
+                                                    className={styles.input}
+                                                />
+                                                {fieldErrors.name && (
+                                                    <span id="err-name" className={styles.fieldError}>
+                                                        {fieldErrors.name}
+                                                    </span>
+                                                )}
                                             </div>
 
                                             <div className={styles.formRow}>
@@ -559,48 +522,6 @@ export default function RegisterPage() {
                                                         {fieldErrors.password}
                                                     </span>
                                                 )}
-                                            </div>
-                                        </div>
-                                    </fieldset>
-
-                                    <fieldset className={styles.fieldset}>
-                                        <legend className={styles.legend}>02 · Butcher Counter Preferences</legend>
-                                        <div className={styles.fieldsetBody}>
-                                            <div className={styles.formRow}>
-                                                <div className={styles.field}>
-                                                    <label htmlFor="reg-address" className={styles.label}>
-                                                        <span>Saved Address</span>
-                                                        <span className={styles.optionalTag}>Optional</span>
-                                                    </label>
-                                                    <input
-                                                        id="reg-address"
-                                                        name="address"
-                                                        type="text"
-                                                        autoComplete="street-address"
-                                                        enterKeyHint="next"
-                                                        placeholder="300 Happ Rd, Northfield, IL"
-                                                        value={form.address}
-                                                        onChange={handleChange}
-                                                        className={styles.input}
-                                                    />
-                                                </div>
-
-                                                <div className={styles.field}>
-                                                    <label htmlFor="reg-favcut" className={styles.label}>
-                                                        <span>Favorite Cut</span>
-                                                        <span className={styles.optionalTag}>Optional</span>
-                                                    </label>
-                                                    <input
-                                                        id="reg-favcut"
-                                                        name="favoriteCut"
-                                                        type="text"
-                                                        enterKeyHint="done"
-                                                        placeholder="Dry-Aged Bone-In Ribeye"
-                                                        value={form.favoriteCut}
-                                                        onChange={handleChange}
-                                                        className={styles.input}
-                                                    />
-                                                </div>
                                             </div>
                                         </div>
                                     </fieldset>
