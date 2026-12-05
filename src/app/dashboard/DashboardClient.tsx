@@ -452,14 +452,7 @@ export default function DashboardClient({
 
     useEffect(() => {
         try {
-            const savedAvatar = window.localStorage.getItem('hofherr_user_avatar_v1');
-            if (savedAvatar) {
-                setAvatarUrl(savedAvatar);
-                setEditAvatar(savedAvatar);
-                window.dispatchEvent(
-                    new CustomEvent('avatar-updated', { detail: { avatar: savedAvatar } })
-                );
-            } else if (avatar) {
+            if (avatar) {
                 window.localStorage.setItem('hofherr_user_avatar_v1', avatar);
                 window.dispatchEvent(
                     new CustomEvent('avatar-updated', { detail: { avatar } })

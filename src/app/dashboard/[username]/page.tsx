@@ -8,7 +8,6 @@ import { client } from '@/sanity/client';
 import { adminClient } from '@/sanity/adminClient';
 import { CUSTOMER_BY_EMAIL_QUERY, CUSTOMER_BY_USERNAME_QUERY, ORDER_HISTORY_QUERY } from '@/sanity/queries';
 import DashboardClient from '../DashboardClient';
-import { DEMO_ORDERS } from '../demoData';
 import styles from '../dashboard.module.css';
 
 interface Props {
@@ -131,14 +130,13 @@ export default async function CustomerDashboardPage({ params }: Props) {
         customerRecord._id
             ? adminClient
                   .fetch(ORDER_HISTORY_QUERY, { customerId: customerRecord._id })
-                  .catch(() => [] as typeof DEMO_ORDERS)
-            : Promise.resolve([] as typeof DEMO_ORDERS),
+                  .catch(() => [])
+            : Promise.resolve([]),
         client
             .fetch(
                 `*[_type == "restockRequest" && (
                     (defined(customerEmail) && lower(customerEmail) == lower($email)) ||
-                    (contactType == "email" && lower(contactValue) == lower($email)) ||
-                    (defined(customerName) && lower(customerName) == lower($name))
+                    (contactType == "email" && lower(contactValue) == lower($email))
                 )] | order(createdAt desc) {
                     _id,
                     customerName,
@@ -152,13 +150,12 @@ export default async function CustomerDashboardPage({ params }: Props) {
                     createdAt,
                     notifiedAt
                 }`,
-                { email, name: userName }
+                { email }
             )
             .catch(() => []),
     ]);
 
-    const hasRealOrders = Array.isArray(orderHistory) && orderHistory.length > 0;
-    const finalOrders = hasRealOrders ? orderHistory : DEMO_ORDERS;
+    const finalOrders = Array.isArray(orderHistory) ? orderHistory : [];
     const finalSpecials: never[] = [];
 
     const address = customerRecord.address || '';
