@@ -1,0 +1,4 @@
+[build.environment]
+  # Public browser-inlined keys & non-secret config values that Next.js
+  # intentionally embeds in client bundles (or that match common words like "production").
+  SECRETS_SCAN_OMIT_KEYS = "NEXT_PUBLIC_SANITY_DATASET,NEXT_PUBLIC_SANITY_PROJECT_ID,NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY,NEXT_PUBLIC_GOOGLE_MAPS_API_KEY,NEXT_PUBLIC_SITE_URL,NEXT_PUBLIC_APP_URL,EMAIL_FROM,TWILIO_FROM_NUMBER,ADMIN_EMAIL,AUTH_URL,NEXTAUTH_URL"
