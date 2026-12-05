@@ -1077,8 +1077,22 @@ export default function DashboardClient({
 
                             <div className={styles.dashHandleRow}>
                                 <span className={styles.dashHandleBadge}>{currentEmail}</span>
-                                {displayPhone && (
+                                {displayPhone ? (
                                     <span className={styles.dashHandleBadge}>{formatPhone(displayPhone)}</span>
+                                ) : (
+                                    <button
+                                        type="button"
+                                        className={styles.dashAddPhoneBtn}
+                                        onClick={() => {
+                                            setIsEditing(true);
+                                            window.setTimeout(
+                                                () => document.getElementById('dash-edit-phone')?.focus(),
+                                                60
+                                            );
+                                        }}
+                                    >
+                                        + Add mobile for pickup SMS
+                                    </button>
                                 )}
                                 {isAdmin && <span className={styles.dashAdminBadge}>👑 Master Admin</span>}
                             </div>

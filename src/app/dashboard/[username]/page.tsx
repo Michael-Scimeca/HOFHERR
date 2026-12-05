@@ -161,8 +161,8 @@ export default async function CustomerDashboardPage({ params }: Props) {
     const finalOrders = hasRealOrders ? orderHistory : DEMO_ORDERS;
     const finalSpecials: never[] = [];
 
-    const address = customerRecord.address || '300 Happ Rd, Northfield, IL 60093';
-    const phone = customerRecord.phone || '847-441-6328';
+    const address = customerRecord.address || '';
+    const phone = customerRecord.phone || '';
     const avatar = customerRecord.avatar || '/assets/avatars/avatar-angus-bull.jpg';
     const birthday = customerRecord.birthday || '1984-10-14';
     const newsletter = customerRecord.newsletter ?? true;

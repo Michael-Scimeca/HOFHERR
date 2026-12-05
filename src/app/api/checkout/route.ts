@@ -1,6 +1,7 @@
 import Stripe from 'stripe';
 import { NextResponse } from 'next/server';
 import { adminClient } from '@/sanity/adminClient';
+import { auth } from '@/auth';
 import { decrementStock } from '@/lib/decrementStock';
 import { sendEmail } from '@/lib/email';
 import { buildOrderConfirmationEmail } from '@/lib/email-templates';
@@ -99,6 +100,23 @@ export async function POST(req: Request) {
         const pickup = sanitize(contact?.pickup);
         if (!name || (!email && !phone)) {
             return NextResponse.json({ error: 'Missing required contact fields' }, { status: 400 });
+        }
+
+        // Auto-save phone number to signed-in OAuth/customer profile if not yet saved
+        if (phone && phone.replace(/\D/g, '').length >= 10) {
+            auth()
+                .then(async (session) => {
+                    const sessionEmail = session?.user?.email?.toLowerCase().trim();
+                    if (!sessionEmail) return;
+                    const existingCustomer = await adminClient.fetch(
+                        `*[_type == "customer" && lower(email) == $email][0]{ _id, phone }`,
+                        { email: sessionEmail }
+                    );
+                    if (existingCustomer?._id && !existingCustomer.phone) {
+                        await adminClient.patch(existingCustomer._id).set({ phone }).commit();
+                    }
+                })
+                .catch((err) => console.error('[checkout] Auto-save phone failed:', err));
         }
 
         // ── Server-side price validation ──────────────────────────────────────

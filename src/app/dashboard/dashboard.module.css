@@ -4297,3 +4297,27 @@
     border: 1px solid rgba(255, 255, 255, 0.07);
     animation: dashSkeletonPulse 1.6s ease-in-out infinite;
 }
+
+/* ── Inline Add Mobile Prompt Pill (when OAuth user has no phone saved) ── */
+.dashAddPhoneBtn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 14px;
+    border-radius: 999px;
+    background: rgba(var(--gold-rgb), 0.08);
+    border: 1px dashed rgba(var(--gold-rgb), 0.45);
+    color: var(--gold-light);
+    font-family: var(--font-body);
+    font-size: 0.8rem;
+    font-weight: 600;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: background 0.16s ease, border-color 0.16s ease, color 0.16s ease;
+}
+
+.dashAddPhoneBtn:hover {
+    background: rgba(var(--gold-rgb), 0.16);
+    border-color: var(--gold);
+    color: #ffffff;
+}
