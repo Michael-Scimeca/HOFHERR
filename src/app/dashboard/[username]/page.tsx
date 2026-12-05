@@ -6,9 +6,9 @@ import { redirect } from 'next/navigation';
 import { auth } from '@/auth';
 import { client } from '@/sanity/client';
 import { adminClient } from '@/sanity/adminClient';
-import { CUSTOMER_BY_EMAIL_QUERY, CUSTOMER_BY_USERNAME_QUERY, ORDER_HISTORY_QUERY, SPECIALS_QUERY } from '@/sanity/queries';
+import { CUSTOMER_BY_EMAIL_QUERY, CUSTOMER_BY_USERNAME_QUERY, ORDER_HISTORY_QUERY } from '@/sanity/queries';
 import DashboardClient from '../DashboardClient';
-import { DEMO_ORDERS, DEMO_SPECIALS } from '../demoData';
+import { DEMO_ORDERS } from '../demoData';
 import styles from '../dashboard.module.css';
 
 interface Props {
@@ -34,16 +34,16 @@ export default async function CustomerDashboardPage({ params }: Props) {
         redirect('/admin-dashboard/admin');
     }
 
-    const session = await auth();
-    const cookieStore = await cookies();
+    const [session, cookieStore, initialCustomer] = await Promise.all([
+        auth(),
+        cookies(),
+        adminClient.fetch(CUSTOMER_BY_USERNAME_QUERY, { username: cleanUsername }).catch(() => null),
+    ]);
     const isGodMode =
         process.env.NODE_ENV !== 'production' &&
         cookieStore.get('hofherr_god_mode')?.value === 'true';
 
-    // Fetch customer by username (non-CDN so newly created OAuth profiles resolve immediately)
-    let fetchedCustomer = await adminClient
-        .fetch(CUSTOMER_BY_USERNAME_QUERY, { username: cleanUsername })
-        .catch(() => null);
+    let fetchedCustomer = initialCustomer;
 
     const sessionEmail = session?.user?.email?.toLowerCase().trim() || '';
     const sessionHandle = sessionEmail
@@ -127,38 +127,39 @@ export default async function CustomerDashboardPage({ params }: Props) {
     const userName = customerRecord.name || cleanUsername;
     const initial = userName.charAt(0).toUpperCase();
 
-    let orderHistory: typeof DEMO_ORDERS = [];
-    if (customerRecord._id) {
-        orderHistory = await adminClient.fetch(ORDER_HISTORY_QUERY, { customerId: customerRecord._id }).catch(() => []);
-    }
+    const [orderHistory, restockRequests] = await Promise.all([
+        customerRecord._id
+            ? adminClient
+                  .fetch(ORDER_HISTORY_QUERY, { customerId: customerRecord._id })
+                  .catch(() => [] as typeof DEMO_ORDERS)
+            : Promise.resolve([] as typeof DEMO_ORDERS),
+        client
+            .fetch(
+                `*[_type == "restockRequest" && (
+                    (defined(customerEmail) && lower(customerEmail) == lower($email)) ||
+                    (contactType == "email" && lower(contactValue) == lower($email)) ||
+                    (defined(customerName) && lower(customerName) == lower($name))
+                )] | order(createdAt desc) {
+                    _id,
+                    customerName,
+                    customerEmail,
+                    contactType,
+                    contactValue,
+                    item,
+                    qty,
+                    store,
+                    status,
+                    createdAt,
+                    notifiedAt
+                }`,
+                { email, name: userName }
+            )
+            .catch(() => []),
+    ]);
 
-    const cmsSpecials = await client.fetch(SPECIALS_QUERY).catch(() => []);
     const hasRealOrders = Array.isArray(orderHistory) && orderHistory.length > 0;
     const finalOrders = hasRealOrders ? orderHistory : DEMO_ORDERS;
-    const finalSpecials = Array.isArray(cmsSpecials) && cmsSpecials.length > 0 ? cmsSpecials : DEMO_SPECIALS;
-
-    const restockRequests = await client
-        .fetch(
-            `*[_type == "restockRequest" && (
-                (defined(customerEmail) && lower(customerEmail) == lower($email)) ||
-                (contactType == "email" && lower(contactValue) == lower($email)) ||
-                (defined(customerName) && lower(customerName) == lower($name))
-            )] | order(createdAt desc) {
-                _id,
-                customerName,
-                customerEmail,
-                contactType,
-                contactValue,
-                item,
-                qty,
-                store,
-                status,
-                createdAt,
-                notifiedAt
-            }`,
-            { email, name: userName }
-        )
-        .catch(() => []);
+    const finalSpecials: never[] = [];
 
     const address = customerRecord.address || '300 Happ Rd, Northfield, IL 60093';
     const phone = customerRecord.phone || '847-441-6328';

@@ -15,8 +15,10 @@ export async function PATCH(request: Request) {
 
         const body = await request.json();
 
-        // Find the customer by email
-        const customer = await client.fetch(CUSTOMER_BY_EMAIL_QUERY, { email: session.user.email });
+        // Find the customer by email (non-CDN so newly created OAuth accounts resolve immediately)
+        const customer = await adminClient.fetch(CUSTOMER_BY_EMAIL_QUERY, {
+            email: session.user.email.toLowerCase().trim(),
+        });
 
         if (!customer?._id) {
             return NextResponse.json({ error: 'Customer not found' }, { status: 404 });
@@ -28,6 +30,27 @@ export async function PATCH(request: Request) {
         for (const key of ALLOWED_STRING_FIELDS) {
             if (body[key] !== undefined) {
                 patch[key] = String(body[key]).slice(0, 300);
+            }
+        }
+
+        // Handle email update with basic format validation & collision check
+        if (body.email !== undefined) {
+            const cleanEmail = String(body.email).toLowerCase().trim().slice(0, 200);
+            if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+                return NextResponse.json({ error: 'Please enter a valid email address.' }, { status: 400 });
+            }
+            if (cleanEmail !== session.user.email.toLowerCase().trim()) {
+                const emailDuplicate = await adminClient.fetch(
+                    `*[_type == "customer" && lower(email) == $email && _id != $customerId][0]{ _id }`,
+                    { email: cleanEmail, customerId: customer._id }
+                );
+                if (emailDuplicate) {
+                    return NextResponse.json(
+                        { error: 'That email address is already in use by another account.' },
+                        { status: 400 }
+                    );
+                }
+                patch.email = cleanEmail;
             }
         }
 

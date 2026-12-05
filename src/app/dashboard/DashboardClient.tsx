@@ -425,6 +425,9 @@ export default function DashboardClient({
     const [isSaving, setIsSaving] = useState(false);
     const [saveMessage, setSaveMessage] = useState('');
     const [editName, setEditName] = useState(userName);
+    const [editEmail, setEditEmail] = useState(() => email);
+    const [savedEmailOverride, setSavedEmailOverride] = useState<string | null>(null);
+    const currentEmail = savedEmailOverride ?? email;
     const [editUsername, setEditUsername] = useState(username || '');
     const [displayUsername, setDisplayUsername] = useState(username || '');
     const [editBio, setEditBio] = useState(bio || '');
@@ -767,6 +770,7 @@ export default function DashboardClient({
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
                     name: editName,
+                    email: editEmail,
                     username: editUsername,
                     bio: editBio,
                     favoriteCut: editFavoriteCut,
@@ -781,6 +785,7 @@ export default function DashboardClient({
             const data = await res.json();
             if (res.ok) {
                 setDisplayName(editName);
+                setSavedEmailOverride(editEmail.toLowerCase().trim());
                 if (data.updated?.username) {
                     setDisplayUsername(data.updated.username);
                     setEditUsername(data.updated.username);
@@ -793,7 +798,9 @@ export default function DashboardClient({
                 setDisplayBirthday(editBirthday);
                 setDisplayNewsletter(editNewsletter);
                 setDisplayPickupTime(editPickupTime);
-                await updateSession({ user: { name: editName, phone: editPhone, avatar: editAvatar } });
+                await updateSession({
+                    user: { name: editName, email: editEmail.toLowerCase().trim(), phone: editPhone, avatar: editAvatar },
+                });
                 window.dispatchEvent(new CustomEvent('avatar-updated', { detail: { avatar: editAvatar } }));
                 setIsEditing(false);
                 setSaveMessage('Profile saved successfully');
@@ -828,6 +835,7 @@ export default function DashboardClient({
 
     const handleCancelEdit = () => {
         setEditName(displayName);
+        setEditEmail(currentEmail);
         setEditUsername(displayUsername);
         setEditBio(displayBio);
         setEditFavoriteCut(displayFavoriteCut);
@@ -1068,7 +1076,7 @@ export default function DashboardClient({
                             </div>
 
                             <div className={styles.dashHandleRow}>
-                                <span className={styles.dashHandleBadge}>@{displayUsername}</span>
+                                <span className={styles.dashHandleBadge}>{currentEmail}</span>
                                 {displayPhone && (
                                     <span className={styles.dashHandleBadge}>{formatPhone(displayPhone)}</span>
                                 )}
@@ -1093,23 +1101,17 @@ export default function DashboardClient({
                                                 />
                                             </div>
                                             <div className={styles.infoItem}>
-                                                <label htmlFor="dash-edit-username" className={styles.infoLabel}>
-                                                    Public Username / Handle
+                                                <label htmlFor="dash-edit-email" className={styles.infoLabel}>
+                                                    Email Address
                                                 </label>
-                                                <div className={styles.usernameInputWrap}>
-                                                    <span className={styles.usernamePrefix}>@</span>
-                                                    <input
-                                                        id="dash-edit-username"
-                                                        className={`${styles.editInput} ${styles.usernameInput}`}
-                                                        value={editUsername}
-                                                        onChange={e => setEditUsername(e.target.value.toLowerCase().replace(/[^a-z0-9_-]/g, ''))}
-                                                        placeholder="yourhandle"
-                                                        maxLength={30}
-                                                    />
-                                                </div>
-                                                <span className={styles.fieldHelpText}>
-                                                    Your profile link: /dashboard/{editUsername || 'yourhandle'}
-                                                </span>
+                                                <input
+                                                    id="dash-edit-email"
+                                                    type="email"
+                                                    className={styles.editInput}
+                                                    value={editEmail}
+                                                    onChange={e => setEditEmail(e.target.value)}
+                                                    placeholder="you@example.com"
+                                                />
                                             </div>
                                             <div className={styles.infoItem}>
                                                 <label htmlFor="dash-edit-phone" className={styles.infoLabel}>
