@@ -78,19 +78,24 @@ function InnerPaymentForm({
 
         const returnUrl = `${window.location.origin}/order/success`;
 
-        const result =
-            intentType === 'payment'
-                ? await stripe.confirmPayment({
-                      elements,
-                      confirmParams: { return_url: returnUrl },
-                  })
-                : await stripe.confirmSetup({
-                      elements,
-                      confirmParams: { return_url: returnUrl },
-                  });
+        try {
+            const result =
+                intentType === 'payment'
+                    ? await stripe.confirmPayment({
+                          elements,
+                          confirmParams: { return_url: returnUrl },
+                      })
+                    : await stripe.confirmSetup({
+                          elements,
+                          confirmParams: { return_url: returnUrl },
+                      });
 
-        if (result.error) {
-            setErrorMessage(result.error.message || 'Your card could not be processed. Please check your details.');
+            if (result.error) {
+                setErrorMessage(result.error.message || 'Your card could not be processed. Please check your details.');
+            }
+        } catch (err) {
+            setErrorMessage(err instanceof Error ? err.message : 'Your card could not be processed.');
+        } finally {
             setSubmitting(false);
         }
     };
