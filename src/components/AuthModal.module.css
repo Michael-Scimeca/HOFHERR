@@ -1,6 +1,5 @@
 /* Site-wide sign in / sign up modal (src/components/AuthModal.tsx).
-   These rules are copied from the auth modal in src/app/online-orders/page.module.css so the two
-   look identical. If you restyle one, restyle the other. */
+   Segmented Tabbed Obsidian Card with ambient crimson/gold gradient background. */
 
 @keyframes authOverlayIn {
     from {
@@ -9,17 +8,17 @@
         -webkit-backdrop-filter: blur(0px);
     }
     to {
-        background-color: rgba(0, 0, 0, 0.5);
-        backdrop-filter: blur(2px);
-        -webkit-backdrop-filter: blur(2px);
+        background-color: rgba(0, 0, 0, 0.62);
+        backdrop-filter: blur(4px);
+        -webkit-backdrop-filter: blur(4px);
     }
 }
 
 @keyframes authOverlayOut {
     from {
-        background-color: rgba(0, 0, 0, 0.5);
-        backdrop-filter: blur(2px);
-        -webkit-backdrop-filter: blur(2px);
+        background-color: rgba(0, 0, 0, 0.62);
+        backdrop-filter: blur(4px);
+        -webkit-backdrop-filter: blur(4px);
     }
     to {
         background-color: rgba(0, 0, 0, 0);
@@ -31,15 +30,15 @@
 .overlay {
     position: fixed;
     inset: 0;
-    background-color: rgba(0, 0, 0, 0.5);
+    background-color: rgba(0, 0, 0, 0.62);
     z-index: 1100;
     display: flex;
-    align-items: flex-start;
+    align-items: center;
     justify-content: center;
     padding: 24px;
     overflow-y: auto;
-    backdrop-filter: blur(2px);
-    -webkit-backdrop-filter: blur(2px);
+    backdrop-filter: blur(4px);
+    -webkit-backdrop-filter: blur(4px);
     animation: authOverlayIn var(--burn-ms, 780ms) cubic-bezier(0.42, 0, 0.58, 1) both;
 }
 
@@ -50,25 +49,25 @@
 
 .modal {
     position: relative;
-    background: #000;
-    border-radius: 16px;
-    border: 2px solid var(--red);
-    padding: 20px 22px;
+    background: #111111;
+    border-radius: var(--radius-lg, 16px);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    padding: 0;
     width: 100%;
-    max-width: 480px;
+    max-width: 432px;
     margin: auto;
-    box-shadow: 0 24px 64px rgba(0, 0, 0, 0.22), 0 0 0 1px rgba(0,0,0,0.04);
+    box-shadow: 0 28px 72px rgba(0, 0, 0, 0.78);
     display: flex;
     flex-direction: column;
-    gap: 2px;
-    overflow: visible;
+    overflow: hidden;
 }
 
 .choiceView {
     position: relative;
     inset: auto;
-    display: block;
-    padding: 2px 0;
+    display: flex;
+    flex-direction: column;
+    padding: 0;
     border: none;
     background: transparent;
     color: inherit;
@@ -77,294 +76,248 @@
     box-sizing: border-box;
 }
 
-.choiceLayout {
-    display: flex;
-    gap: 0;
-    position: relative;
-    min-height: auto;
+/* ── Segmented Top Tab Bar ── */
+.tabBar {
+    display: grid;
+    grid-template-columns: 1fr 1fr auto;
     align-items: stretch;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    background: rgba(8, 8, 8, 0.65);
 }
 
-.choiceColGuest, .choiceColLogin {
-    flex: 1;
-    padding: 0 20px;
+.tabBtn {
+    appearance: none;
+    background: transparent;
+    border: none;
+    border-bottom: 2px solid transparent;
+    padding: 16px 12px;
+    font-family: var(--font-body, 'Inter', sans-serif);
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--fg-3, #8a857a);
+    cursor: pointer;
+    transition: color 0.18s ease, border-color 0.18s ease, background 0.18s ease;
+}
+
+.tabBtn:hover {
+    color: var(--fg, #f4f1ea);
+}
+
+.tabBtnActive {
+    color: var(--fg, #ffffff);
+    border-bottom-color: var(--red, #cc0e1d);
+    background: rgba(204, 14, 29, 0.06);
+}
+
+.closeBtn {
+    width: 44px;
+    display: grid;
+    place-items: center;
+    background: transparent;
+    border: none;
+    border-left: 1px solid rgba(255, 255, 255, 0.06);
+    color: var(--fg-3, #8a857a);
+    font-size: 20px;
+    line-height: 1;
+    cursor: pointer;
+    transition: color 0.15s ease, background 0.15s ease;
+}
+
+.closeBtn:hover,
+.closeBtn:focus-visible {
+    color: #fff;
+    background: rgba(255, 255, 255, 0.06);
+}
+
+/* ── Body & Form ── */
+.body {
+    padding: 24px;
     display: flex;
     flex-direction: column;
+    gap: 16px;
 }
 
-.choiceColGuest {
-    justify-content: center;
-    align-items: center;
-    text-align: center;
-}
-
-.choiceFocused .choiceColGuest, .choiceFocused .choiceColLogin {
-    padding: 0 10px; 
-    align-items: stretch;
-    text-align: left;
-}
-
-.guestContent h3 {
-    font-size: 24px;
-    font-weight: 700;
-    margin-bottom: 8px;
-    color: var(--red); 
-    font-family: var(--font-heading), serif;
-}
-
-.guestContent p {
-    font-size: 16px;
-    color: var(--text);
-    margin-bottom: 25px;
-}
-
-.loginBtn {
-    width: 100%;
-    max-width: 320px; 
-    margin: 0 auto;
-    padding: 14px;
-    background: var(--red);
-    color: #fff;
-    border: none;
-    border-radius: var(--radius-sm);
-    font-size: 14px;
-    font-weight: 700;
-    text-transform: uppercase;
-    letter-spacing: 1px;
-    cursor: pointer;
-    transition: all 0.2s;
-}
-
-.choiceFocused .loginBtn {
-    max-width: 100%;
-    margin: 0;
-}
-
-.loginBtn:hover {
-    background: var(--red-dark);
-    transform: translateY(-2px);
-}
-
-.dividerOr {
-    margin: 8px 0;
+.form {
     display: flex;
-    align-items: center;
-    width: 100%;
+    flex-direction: column;
+    gap: 16px;
 }
 
-.dividerOr::before, .dividerOr::after {
-    content: "";
-    flex: 1;
-    height: 1px;
-    background: #ccc;
-}
-
-.dividerOr span {
-    padding: 0 15px;
-    color: #666;
-    font-size: 14px;
-}
-
-.loginFields {
-    margin-bottom: 8px;
-}
-
-.authRow {
+.fieldRow {
     display: grid;
     grid-template-columns: 1fr 1fr;
     gap: 12px;
 }
 
 @media (max-width: 480px) {
-    .authRow {
+    .fieldRow {
         grid-template-columns: 1fr;
-        gap: 0;
     }
 }
 
-.authField {
-    margin-bottom: 10px;
+.field {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
 }
 
-.authField label {
-    display: block;
-    font-size: 13px;
+.labelRow {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+.label {
+    font-family: var(--font-body, 'Inter', sans-serif);
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--fg-3, #8a857a);
+}
+
+.forgotInlineBtn {
+    background: none;
+    border: none;
+    padding: 0;
+    font-family: var(--font-body, 'Inter', sans-serif);
+    font-size: 12px;
     font-weight: 500;
-    margin-bottom: 2px;
-    color: var(--fg);
+    color: var(--gold, #c8a47e);
+    cursor: pointer;
+    transition: color 0.15s ease;
 }
 
-.authInput {
+.forgotInlineBtn:hover {
+    color: var(--fg, #ffffff);
+    text-decoration: underline;
+}
+
+.input {
     width: 100%;
-    height: 36px;
-    padding: 0 10px;
-    border: 1px solid var(--border);
-    border-radius: var(--radius-sm);
+    height: 44px;
+    padding: 0 14px;
+    background: rgba(10, 10, 10, 0.85);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    border-radius: var(--radius-sm, 10px);
+    color: var(--fg, #f4f1ea);
+    font-family: var(--font-body, 'Inter', sans-serif);
     font-size: 14px;
-    background: #fff;
-    color: #1a1a1a;
-    transition: border-color 0.2s;
+    outline: none;
+    box-sizing: border-box;
+    transition: border-color 0.18s ease, box-shadow 0.18s ease;
 }
 
-.authInput::placeholder { color: #aaa;
+.input::placeholder {
+    color: #5c5850;
 }
 
-.authInput:focus { outline: none; border-color: var(--red);
+.input:focus {
+    border-color: var(--red, #cc0e1d);
+    box-shadow: 0 0 0 3px rgba(204, 14, 29, 0.16);
+}
+
+/* Prevent Chrome/Safari autofill from flashing bright white/blue over dark inputs */
+.input:-webkit-autofill,
+.input:-webkit-autofill:hover,
+.input:-webkit-autofill:focus {
+    -webkit-text-fill-color: #f4f1ea;
+    -webkit-box-shadow: 0 0 0 1000px #0c0c0c inset;
+    transition: background-color 5000s ease-in-out 0s;
+}
+
+/* ── Primary Submit CTA ── */
+.submitBtn {
+    width: 100%;
+    height: 44px;
+    padding: 0 16px;
+    background: var(--red, #cc0e1d);
+    color: #fff;
+    border: none;
+    border-radius: var(--radius-sm, 10px);
+    font-family: var(--font-body, 'Inter', sans-serif);
+    font-size: 13px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    cursor: pointer;
+    transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+
+.submitBtn:hover:not(:disabled) {
+    background: var(--red, #cc0e1d);
+    transform: translateY(-1px);
+    box-shadow: 0 8px 24px rgba(204, 14, 29, 0.35);
+}
+
+.submitBtn:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+}
+
+/* ── Dark OAuth Row ── */
+.socialGrid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+}
+
+.socialBtnDark {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    height: 42px;
+    padding: 0 12px;
+    background: rgba(22, 22, 22, 0.9);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    border-radius: var(--radius-sm, 10px);
+    font-family: var(--font-body, 'Inter', sans-serif);
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--fg, #f4f1ea);
+    cursor: pointer;
+    transition: border-color 0.16s ease, background 0.16s ease, transform 0.15s ease;
+}
+
+.socialBtnDark:hover {
+    border-color: var(--gold, #c8a47e);
+    background: rgba(200, 164, 126, 0.08);
+    transform: translateY(-1px);
+}
+
+.socialBtnDark svg {
+    flex-shrink: 0;
 }
 
 .dividerOr {
     display: flex;
     align-items: center;
-    text-align: center;
-    color: var(--text-muted);
-    font-size: 13px;
-    margin-bottom: 24px;
+    gap: 12px;
+    font-family: var(--font-body, 'Inter', sans-serif);
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: #6e6a61;
 }
 
-.dividerOr::before, .dividerOr::after {
+.dividerOr::before,
+.dividerOr::after {
     content: '';
     flex: 1;
-    border-bottom: 1px solid var(--page-stem);
-}
-
-.dividerOr::before {
-    margin-right: 12px;
-}
-
-.dividerOr::after {
-    margin-left: 12px;
-}
-
-.forgotPass {
-    text-align: right;
-    margin-top: -15px; 
-    margin-bottom: 12px;
-}
-
-.forgotPass a {
-    color: var(--red);
-    font-size: 14px;
-    text-decoration: none;
-    font-weight: 500;
-}
-
-.forgotPass a:hover {
-    color: var(--red-dark);
-    text-decoration: underline;
-}
-
-.authErrorLine {
-    color: var(--red);
-    font-size: 13px;
-    margin: 10px 0;
-    text-align: center;
-}
-
-.switchAuth {
-    margin-top: 8px;
-    font-size: 14px;
-    color: var(--text-muted);
-}
-
-.switchAuth a {
-    color: var(--red);
-    text-decoration: none;
-    font-weight: 500;
-}
-
-.switchAuth a:hover {
-    text-decoration: underline;
-}
-
-@media (max-width: 768px) {
-    .choiceLayout {
-        flex-direction: column;
-        min-height: auto;
-    }
-}
-
-.choiceFocused {
-    justify-content: center !important;
-}
-
-.choiceFocused .choiceColGuest, .choiceFocused .choiceColLogin {
-    padding: 20px 0;
-    width: 100%;
-    max-width: 440px;
-    margin: 0 auto;
-}
-
-.socialGrid {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 8px;
-    margin-bottom: 10px;
-}
-
-.socialBtnFlat {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 6px;
-    height: 36px; 
-    padding: 0 12px;
-    border: 1px solid rgba(10, 10, 10, 0.1);
-    background: #fff;
-    border-radius: 8px;
-    font-size: 14px;
-    font-weight: 600;
-    color: #444;
-    cursor: pointer;
-    transition: all 0.2s ease;
-}
-
-.socialBtnFlat:hover {
-    background: #f8f8f8;
-    border-color: rgba(10, 10, 10, 0.2);
-    transform: translateY(-1px);
-    box-shadow: 0 4px 12px rgba(0,0,0,0.05);
-}
-
-.socialBtnFlat svg {
-    flex-shrink: 0;
-}
-
-/* ── Additions for the standalone modal ── */
-.closeBtn {
-    position: absolute;
-    top: 8px;
-    right: 10px;
-    width: 32px;
-    height: 32px;
-    display: grid;
-    place-items: center;
-    background: none;
-    border: 0;
-    border-radius: 50%;
-    color: var(--text-3);
-    font-size: 22px;
-    line-height: 1;
-    cursor: pointer;
-}
-
-.closeBtn:hover,
-.closeBtn:focus-visible {
-    color: #fff;
+    height: 1px;
     background: rgba(255, 255, 255, 0.08);
 }
 
-.title {
-    font-family: var(--font-heading);
-    color: var(--red);
-    font-size: 20px;
-    margin: 0;
-    text-align: center;
-}
-
-.subtitle {
+/* ── Status / Error / Forgot States ── */
+.authErrorLine {
+    color: #f87171;
     font-size: 13px;
-    color: var(--text-muted);
-    margin: 2px 0 6px;
+    margin: 0;
     text-align: center;
 }
 
@@ -372,45 +325,57 @@
     font-size: 13px;
     color: #6ee7a0;
     text-align: center;
-    margin: 0 0 8px;
+    margin: 0;
+    padding: 10px 12px;
+    border-radius: var(--radius-sm, 10px);
+    background: rgba(34, 197, 94, 0.1);
+    border: 1px solid rgba(34, 197, 94, 0.28);
 }
 
-.linkBtn {
+.forgotHint {
+    margin: 0;
+    font-size: 13px;
+    color: var(--fg-3, #9a9588);
+    line-height: 1.5;
+}
+
+.backLinkBtn {
     background: none;
     border: none;
-    padding: 0;
-    color: inherit;
-    text-decoration: underline;
+    padding: 4px 0 0;
+    font-family: var(--font-body, 'Inter', sans-serif);
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--gold, #c8a47e);
     cursor: pointer;
-    font: inherit;
-}
-
-.centered {
     text-align: center;
 }
 
-.registerSubmitBtn {
-    margin-top: 4px;
-    padding: 12px;
+.backLinkBtn:hover {
+    color: var(--fg, #ffffff);
 }
 
 .forgotSentWrap {
-    padding: 20px 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    gap: 12px;
+    padding: 8px 0;
 }
 
 .forgotSentTitle {
-    color: var(--red);
-    margin-bottom: 8px;
+    margin: 0;
+    font-family: var(--font-heading);
+    font-size: 22px;
+    color: var(--fg, #ffffff);
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
 }
 
 .forgotSentDesc {
-    color: var(--text-muted);
-}
-
-.forgotBackBtn {
-    margin-top: 24px;
-}
-
-.forgotRememberWrap {
-    margin-top: 12px;
+    margin: 0 0 4px;
+    font-size: 13px;
+    color: var(--fg-3, #9a9588);
+    line-height: 1.5;
 }
