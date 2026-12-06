@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { cateringTaxNote } from '@/lib/tax';
 
 /* ── Copy of the email builder from the parent route (for preview only) ── */
 
@@ -181,7 +182,7 @@ function buildCustomerReceipt(data: typeof SAMPLE): string {
           <tr><td style="background:${BRAND.dark};padding:20px 24px;text-align:center;">
             <p style="color:rgba(255,255,255,0.5);font-family:${BRAND.font};font-size:12px;margin:0;line-height:1.6;">
               Hofherr Meat Co. · 807 Happ Rd, Northfield, IL 60093 · (847) 441-MEAT<br/>
-              <span style="color:rgba(255,255,255,0.3);">* Pricing does not include sales tax. Your date is not reserved until confirmed by Sean.</span>
+              <span style="color:rgba(255,255,255,0.3);">* ${cateringTaxNote('butcher')} Your date is not reserved until confirmed by Sean.</span>
             </p>
           </td></tr>
         </table>`,

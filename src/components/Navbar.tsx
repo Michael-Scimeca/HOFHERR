@@ -564,7 +564,7 @@ export default function Navbar() {
                     </div>
 
                     <div className={styles.storeStatusOuter}>
-                        <a href={SITE_CONTACT.phoneHref} className={styles.phone} aria-label="Call Hofherr Meat Co. at (847) 441-6328">
+                        <a href={SITE_CONTACT.phoneHref} className={styles.phone} aria-label={`Call Hofherr Meat Co. at ${SITE_CONTACT.phoneDisplay}`}>
                             📞 {SITE_CONTACT.phoneDisplay}
                         </a>
                         <div className={styles.marqueeTrack}>

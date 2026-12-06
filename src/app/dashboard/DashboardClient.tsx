@@ -3,7 +3,6 @@ import React, { useState, useMemo, useEffect } from 'react';
 import Image from 'next/image';
 import { signOut, useSession } from 'next-auth/react';
 import FireBorder from '@/components/TestimonialWall/FireBorder';
-import { Toggle } from '@/components/Toggle';
 import styles from './dashboard.module.css';
 import { usePageTransition } from '@/components/PageTransition';
 import CutCollector from '@/components/dashboard/CutCollector';
@@ -13,6 +12,8 @@ import {
 } from '@/lib/cutCollector';
 import { useCartCount } from '@/context/CartContext';
 import RestockAlertsShowcase from './RestockAlertsShowcase';
+import { computeOrderTax } from '@/lib/tax';
+import { getDepositSummary } from '@/app/online-orders/storefrontData';
 
 const ANIMAL_REWARD_META: Record<AnimalId, { emoji: string; short: string }> = {
     beef: { emoji: '🐄', short: 'Beef' },
@@ -23,100 +24,6 @@ const ANIMAL_REWARD_META: Record<AnimalId, { emoji: string; short: string }> = {
     turkey: { emoji: '🦃', short: 'Turkey' },
     duck: { emoji: '🦆', short: 'Duck' },
 };
-
-const FULL_PROFILE_PREVIEW_ORDERS: OrderData[] = [
-    {
-        _id: 'preview-order-1',
-        orderNumber: 'HM-4892',
-        total: 13290,
-        status: 'processing',
-        createdAt: new Date(Date.now() - 45 * 60 * 1000).toISOString(),
-        metadata: {
-            store_id: 'butcher',
-            pickup: 'Today · 2:00 PM',
-        },
-        items: [
-            { name: 'USDA Prime Dry-Aged Bone-In Ribeye', qty: 2, price: '$42.00/lb', note: 'Cut 1.75" thick, extra marbled' },
-            { name: 'Berkshire Bone-In Pork Chop', qty: 2, price: '$12.99/lb', note: 'Cut 1.25" thick' },
-            { name: 'Andouille Sausage', qty: 2, price: '$11.99/lb', note: 'House-smoked links' },
-        ],
-    },
-    {
-        _id: 'preview-order-2',
-        orderNumber: 'HM-4741',
-        total: 16840,
-        status: 'completed',
-        createdAt: new Date(Date.now() - 8 * 24 * 60 * 60 * 1000).toISOString(),
-        metadata: {
-            store_id: 'butcher',
-            pickup: 'Sat · 11:30 AM',
-        },
-        items: [
-            { name: 'Prime NY Strip Steak', qty: 2, price: '$38.99/lb' },
-            { name: 'Whole Brisket', qty: 1, price: '$10.99/lb' },
-            { name: 'St. Louis Style Ribs', qty: 2, price: '$10.99/lb' },
-            { name: 'Pasture-Raised Whole Chicken', qty: 1, price: '$5.99/lb' },
-            { name: 'Colorado Rack of Lamb', qty: 1, price: '$32.99/lb' },
-        ],
-    },
-    {
-        _id: 'preview-order-3',
-        orderNumber: 'HM-4618',
-        total: 9420,
-        status: 'completed',
-        createdAt: new Date(Date.now() - 21 * 24 * 60 * 60 * 1000).toISOString(),
-        metadata: {
-            store_id: 'depot',
-            pickup: 'Fri · 12:15 PM',
-        },
-        items: [
-            { name: 'Filet Mignon Center Cut', qty: 2, price: '$46.99/lb' },
-            { name: 'Heritage Duck Breast', qty: 2, price: '$24.99/lb' },
-            { name: 'Organic Turkey Breast', qty: 1, price: '$11.99/lb' },
-            { name: 'Veal Osso Buco', qty: 2, price: '$22.99/lb' },
-        ],
-    },
-];
-
-const FULL_PROFILE_PREVIEW_RESTOCKS: RestockRequestData[] = [
-    {
-        _id: 'preview-restock-1',
-        customerName: 'Member Preview',
-        customerEmail: 'preview@hofherrmeatco.com',
-        contactType: 'email',
-        contactValue: 'preview@hofherrmeatco.com',
-        item: 'Marinated Center Cut Skirt Steak',
-        qty: 5,
-        store: 'butcher',
-        status: 'notified',
-        createdAt: new Date(Date.now() - 2 * 24 * 60 * 60 * 1000).toISOString(),
-        notifiedAt: new Date(Date.now() - 2 * 60 * 60 * 1000).toISOString(),
-    },
-    {
-        _id: 'preview-restock-2',
-        customerName: 'Member Preview',
-        customerEmail: 'preview@hofherrmeatco.com',
-        contactType: 'email',
-        contactValue: 'preview@hofherrmeatco.com',
-        item: 'New York Strip',
-        qty: 2,
-        store: 'butcher',
-        status: 'pending',
-        createdAt: new Date(Date.now() - 1 * 24 * 60 * 60 * 1000).toISOString(),
-    },
-    {
-        _id: 'preview-restock-3',
-        customerName: 'Member Preview',
-        customerEmail: 'preview@hofherrmeatco.com',
-        contactType: 'email',
-        contactValue: 'preview@hofherrmeatco.com',
-        item: 'Choice Tenderloin',
-        qty: 3,
-        store: 'butcher',
-        status: 'pending',
-        createdAt: new Date(Date.now() - 12 * 60 * 60 * 1000).toISOString(),
-    },
-];
 
 const ORDER_REWARD_MILESTONES = [1, 3, 5, 10, 25] as const;
 
@@ -283,8 +190,6 @@ const TRACKER_STAGES = [
     },
 ] as const;
 
-const TRACKER_DEMO_SEQUENCE: TrackerStatus[] = ['paid', 'processing', 'ready_paid', 'completed'];
-
 const TRACKER_STORES: Record<TrackerStoreId, { name: string; address: string; mapsUrl: string }> = {
     butcher: {
         name: 'The Butcher Shop',
@@ -301,32 +206,16 @@ const TRACKER_STORES: Record<TrackerStoreId, { name: string; address: string; ma
 // Shop line customers call to change or cancel once an order is on the block.
 const TRACKER_SHOP_PHONE = { label: '(847) 441-6328', href: 'tel:+18474416328' };
 
-const FAKE_ACTIVE_ORDER_ITEMS = [
-    {
-        name: 'USDA Prime Dry-Aged Bone-In Ribeye (16 oz)',
-        qty: 2,
-        note: 'Cut 1.75" thick, extra marbled',
-        isWeighed: true,
-        weighedLb: '2.14 lb',
-        price: 84.0,
-    },
-    {
-        name: 'House-Smoked Applewood Slab Bacon (1.5 lb)',
-        qty: 1,
-        note: 'Thick cut',
-        isWeighed: false,
-        weighedLb: null,
-        price: 24.0,
-    },
-    {
-        name: 'Fresh Hot Italian Sausage (1 lb)',
-        qty: 2,
-        note: undefined,
-        isWeighed: false,
-        weighedLb: null,
-        price: 21.98,
-    },
-];
+function parseItemPriceDollars(price?: number | string): number {
+    if (typeof price === 'number' && Number.isFinite(price)) {
+        return price >= 100 && Number.isInteger(price) ? price / 100 : price;
+    }
+    if (typeof price === 'string') {
+        const cleaned = parseFloat(price.replace(/[^0-9.]/g, ''));
+        return Number.isFinite(cleaned) ? cleaned : 0;
+    }
+    return 0;
+}
 
 function getTrackerStageIndex(status: TrackerStatus): number {
     return TRACKER_STAGES.findIndex(s => (s.statuses as readonly string[]).includes(status));
@@ -563,7 +452,6 @@ export default function DashboardClient({
     // ── Interaction state ──
     const [storeFilter, setStoreFilter] = useState<'all' | 'butcher' | 'depot'>('all');
     const [copiedOrderId, setCopiedOrderId] = useState<string | null>(null);
-    const [previewFullProfile, setPreviewFullProfile] = useState<boolean>(() => initialOrders.length > 0);
     const [verifiedOverlayState, setVerifiedOverlayState] = useState<'hidden' | 'showing' | 'fading'>('hidden');
 
     useEffect(() => {
@@ -669,7 +557,6 @@ export default function DashboardClient({
     const [trackerStore] = useState<TrackerStoreId>(
         latestOrder?.metadata?.store_id === 'depot' ? 'depot' : 'butcher'
     );
-    const [trackerAutoPlay, setTrackerAutoPlay] = useState(false);
     // Holds the status the customer was at when they asked to cancel, so the
     // confirm prompt closes by itself if the order moves on to another step.
     const [trackerCancelConfirmFor, setTrackerCancelConfirmFor] = useState<TrackerStatus | null>(null);
@@ -714,20 +601,6 @@ export default function DashboardClient({
         };
     }, [latestOrderNumber, trackerStatus]);
 
-    useEffect(() => {
-        if (!trackerAutoPlay) return;
-        const idx = TRACKER_DEMO_SEQUENCE.indexOf(trackerStatus);
-        const nextStatus = idx >= 0 ? TRACKER_DEMO_SEQUENCE[idx + 1] : undefined;
-        if (!nextStatus) {
-            const stopId = window.setTimeout(() => setTrackerAutoPlay(false), 0);
-            return () => window.clearTimeout(stopId);
-        }
-        const timerId = window.setTimeout(() => {
-            setTrackerStatus(nextStatus);
-        }, 3000);
-        return () => window.clearTimeout(timerId);
-    }, [trackerAutoPlay, trackerStatus]);
-
     const trackerCancelled = trackerStatus === 'cancelled';
     const trackerActiveIndex = getTrackerStageIndex(trackerStatus);
     const trackerActiveStage = trackerActiveIndex >= 0 ? TRACKER_STAGES[trackerActiveIndex] : null;
@@ -736,7 +609,7 @@ export default function DashboardClient({
     const pickupTimePart = /[·•]/.test(rawPickup)
         ? rawPickup.split(/[·•]/).pop()?.replace(/\s*window$/i, '').trim()
         : rawPickup.replace(/\s*window$/i, '').trim();
-    const activePickupWindow = pickupTimePart ? `Today · ${pickupTimePart}` : 'Today · 2:00 PM';
+    const activePickupWindow = pickupTimePart || 'At counter';
     const trackerEtaLabel =
         trackerCancelled
             ? 'Status'
@@ -753,38 +626,13 @@ export default function DashboardClient({
     const trackerCancelConfirmOpen = trackerCanSelfCancel && trackerCancelConfirmFor === trackerStatus;
 
     const handleCancelTrackerOrder = () => {
-        setTrackerAutoPlay(false);
         setTrackerCancelConfirmFor(null);
         setTrackerStatus('cancelled');
     };
 
-    const handleStartTrackerDemo = () => {
-        setTrackerCancelConfirmFor(null);
-        setTrackerStatus(TRACKER_DEMO_SEQUENCE[0]);
-        setTrackerAutoPlay(true);
-    };
-
-    const effectiveOrders = useMemo(
-        () =>
-            previewFullProfile
-                ? initialOrders.length > 0
-                    ? initialOrders
-                    : FULL_PROFILE_PREVIEW_ORDERS
-                : [],
-        [previewFullProfile, initialOrders]
-    );
-    const effectiveRestocks = useMemo(
-        () =>
-            previewFullProfile
-                ? restockRequests.length > 0
-                    ? restockRequests
-                    : FULL_PROFILE_PREVIEW_RESTOCKS
-                : [],
-        [previewFullProfile, restockRequests]
-    );
-    const effectiveDisplayPhone = previewFullProfile
-        ? displayPhone || '(847) 555-0192'
-        : '';
+    const effectiveOrders = initialOrders;
+    const effectiveRestocks = restockRequests;
+    const effectiveDisplayPhone = displayPhone;
 
     // ── Computed stats & Previous Purchases catalog ──
     const totalCutsOrdered = effectiveOrders.reduce(
@@ -1061,35 +909,6 @@ export default function DashboardClient({
                 </div>
             )}
             <main className={`container ${styles.mainCanvas}`}>
-                {/* ── Temporary Empty vs. Full Profile Preview Switcher ── */}
-                <div className={styles.previewToggleBar}>
-                    <span className={styles.previewToggleMeta}>
-                        <strong>Profile View:</strong>{' '}
-                        {previewFullProfile ? 'Full Profile (Orders, Tracker, Alerts & Cuts)' : 'Empty Profile (Brand-New Member)'}
-                    </span>
-                    <div className={styles.previewToggleControl}>
-                        <span className={!previewFullProfile ? styles.previewLabelActive : styles.previewLabel}>
-                            Empty
-                        </span>
-                        <Toggle
-                            checked={previewFullProfile}
-                            onChange={(next) => {
-                                setPreviewFullProfile(next);
-                                if (next && initialOrders.length === 0) {
-                                    setTrackerStatus('processing');
-                                }
-                            }}
-                            label="Toggle between empty and full profile preview"
-                            hideLabel
-                            size="sm"
-                            variant="gold"
-                        />
-                        <span className={previewFullProfile ? styles.previewLabelActive : styles.previewLabel}>
-                            Full
-                        </span>
-                    </div>
-                </div>
-
                 {/* ── Profile & Order History (At the Top of the Page) ── */}
                 <div className={styles.contentGrid}>
                     {/* ── Left Column ── */}
@@ -1475,8 +1294,8 @@ export default function DashboardClient({
                                         />
                                         <span className={styles.liveTrackerKicker}>
                                             {trackerCancelled
-                                                ? 'Active Order #HM-4892 • Order Update'
-                                                : `Active Order #HM-4892 • Step ${trackerActiveIndex + 1} of ${TRACKER_STAGES.length}`}
+                                                ? `Active Order #${latestOrder?.orderNumber ?? ''} • Order Update`
+                                                : `Active Order #${latestOrder?.orderNumber ?? ''} • Step ${trackerActiveIndex + 1} of ${TRACKER_STAGES.length}`}
                                         </span>
                                     </div>
                                     <h2 id="live-tracker-heading" className={styles.liveTrackerStageTitle}>
@@ -1575,25 +1394,46 @@ export default function DashboardClient({
                                 })}
                             </div>
 
-                            {(() => {
+                            {latestOrder && (() => {
                                 const isFinalWeighed =
                                     trackerStatus === 'ready_paid' ||
                                     trackerStatus === 'ready_pending' ||
                                     trackerStatus === 'completed';
-                                const subtotal = FAKE_ACTIVE_ORDER_ITEMS.reduce((sum, i) => sum + i.price, 0);
-                                const tax = Number((subtotal * 0.0225).toFixed(2));
-                                const total = Number((subtotal + tax).toFixed(2));
-                                const credit = 50.0;
+                                const realItems = (latestOrder.items || []).map((item, idx) => {
+                                    const qty = item.qty || item.quantity || 1;
+                                    const unitPrice = parseItemPriceDollars(item.price);
+                                    const linePrice = Number((unitPrice * qty).toFixed(2));
+                                    const isWeighed = typeof item.price === 'string' && /\/lb/i.test(item.price);
+                                    return {
+                                        key: `${item.name}-${idx}`,
+                                        name: item.name,
+                                        qty,
+                                        note: item.note,
+                                        isWeighed,
+                                        price: linePrice,
+                                    };
+                                });
+                                const computedSubtotal = realItems.reduce((sum, i) => sum + i.price, 0);
+                                const tax = computeOrderTax(
+                                    realItems.map(i => ({ name: i.name, amount: i.price })),
+                                    trackerStore
+                                ).tax;
+                                const total =
+                                    typeof latestOrder.total === 'number' && latestOrder.total > 0
+                                        ? Number((latestOrder.total / 100).toFixed(2))
+                                        : Number((computedSubtotal + tax).toFixed(2));
+                                const subtotal = computedSubtotal > 0 ? computedSubtotal : Number(Math.max(0, total - tax).toFixed(2));
+                                const credit = getDepositSummary(subtotal).deposit;
                                 const balance = Math.max(0, Number((total - credit).toFixed(2)));
                                 const approxPrefix = isFinalWeighed ? '' : '≈ ';
 
                                 return (
                                     <div className={styles.trackerBreakdownGrid}>
-                                        {/* Left Card: Structured Items Table + Butcher Note */}
+                                        {/* Left Card: Structured Items Table + Pickup Info */}
                                         <div className={styles.trackerPanelCard}>
                                             <div className={styles.trackerPanelHead}>
                                                 <span>
-                                                    <strong>Order #HM-4892</strong>{' '}
+                                                    <strong>Order #{latestOrder.orderNumber}</strong>{' '}
                                                     <span className={styles.trackerPanelStore}>
                                                         · {trackerStoreInfo.name}
                                                     </span>
@@ -1615,13 +1455,13 @@ export default function DashboardClient({
                                                         <tr>
                                                             <th>Item</th>
                                                             <th>Ordered</th>
-                                                            <th>Actual Weight (LB)</th>
+                                                            <th>Weight</th>
                                                             <th>Price</th>
                                                         </tr>
                                                     </thead>
                                                     <tbody>
-                                                        {FAKE_ACTIVE_ORDER_ITEMS.map(item => (
-                                                            <tr key={item.name}>
+                                                        {realItems.map(item => (
+                                                            <tr key={item.key}>
                                                                 <td>
                                                                     <span className={styles.trackerItemTitle}>
                                                                         {item.qty} × {item.name}
@@ -1635,15 +1475,9 @@ export default function DashboardClient({
                                                                 <td>{item.qty}</td>
                                                                 <td>
                                                                     {item.isWeighed ? (
-                                                                        isFinalWeighed ? (
-                                                                            <span className={styles.trackerWeightFinal}>
-                                                                                {item.weighedLb}
-                                                                            </span>
-                                                                        ) : (
-                                                                            <span className={styles.trackerWeightMuted}>
-                                                                                on scale at block
-                                                                            </span>
-                                                                        )
+                                                                        <span className={styles.trackerWeightMuted}>
+                                                                            {isFinalWeighed ? 'weighed at block' : 'on scale at block'}
+                                                                        </span>
                                                                     ) : (
                                                                         <span className={styles.trackerWeightMuted}>
                                                                             fixed · no weighing
@@ -1675,8 +1509,8 @@ export default function DashboardClient({
                                             </div>
 
                                             <div className={styles.trackerButcherNoteBox}>
-                                                <strong>Butcher Note:</strong> Ribeyes hand-cut to 1.75&quot; thick and
-                                                wrapped in kraft butcher paper. Pickup at{' '}
+                                                <strong>Pickup:</strong>{' '}
+                                                {latestOrder.metadata?.pickup ? `${latestOrder.metadata.pickup} · ` : ''}
                                                 <a
                                                     className={styles.liveTrackerDetailLink}
                                                     href={trackerStoreInfo.mapsUrl}
@@ -1705,7 +1539,7 @@ export default function DashboardClient({
                                                     </span>
                                                 </div>
                                                 <div className={styles.trackerPayRow}>
-                                                    <span>Tax (2.25%)</span>
+                                                    <span>Sales tax</span>
                                                     <span className={styles.trackerPayVal}>
                                                         {approxPrefix}${tax.toFixed(2)}
                                                     </span>
@@ -1775,7 +1609,7 @@ export default function DashboardClient({
                                         aria-label="Confirm order cancellation"
                                     >
                                         <p className={styles.liveTrackerHelpText}>
-                                            <strong>Cancel order #HM-4892?</strong> This can&apos;t be undone.
+                                            <strong>Cancel order #{latestOrder?.orderNumber ?? ''}?</strong> This can&apos;t be undone.
                                         </p>
                                         <div className={styles.liveTrackerHelpActions}>
                                             <button

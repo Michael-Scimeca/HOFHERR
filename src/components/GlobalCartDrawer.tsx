@@ -23,8 +23,8 @@ import {
     round2,
     type MiniCartUpsell,
 } from '@/app/online-orders/storefrontData';
+import { computeMaxTax, computeOrderTax } from '@/lib/tax';
 
-const TAX_RATE = 0.0225;
 const emptySubscribe = () => () => {};
 
 function parseItemPrice(price: string | number): number {
@@ -107,11 +107,28 @@ export default function GlobalCartDrawer() {
     });
 
     const railSubtotal = round2(railLineMeta.reduce((s, m) => s + m.estimate, 0));
-    const railTax = round2(railSubtotal * TAX_RATE);
+    const railTaxBreakdown = computeOrderTax(
+        railLineMeta.map((m) => ({
+            name: m.item.name,
+            desc: m.item.desc,
+            amount: m.estimate,
+            taxCategory: m.item.taxCategory,
+        })),
+        activeStore
+    );
+    const railTax = railTaxBreakdown.tax;
     const railEstTotal = round2(railSubtotal + railTax);
     const railRawMax = round2(railLineMeta.reduce((s, m) => s + m.maxPrice, 0));
     const railMaxSubtotal = capOrderMaxTotal(railSubtotal, railRawMax);
-    const railMaxTotal = round2(railMaxSubtotal + round2(railMaxSubtotal * TAX_RATE));
+    const railMaxTotal = round2(
+        railMaxSubtotal +
+            computeMaxTax(
+                railTaxBreakdown,
+                railSubtotal,
+                railMaxSubtotal,
+                railLineMeta.filter((m) => m.weighted).map((m) => m.item)
+            )
+    );
     const hasWeightedInCart = railLineMeta.some((m) => m.weighted);
     const depositInfo = getDepositSummary(railSubtotal);
     const railEstBalance = round2(Math.max(0, railEstTotal - depositInfo.deposit));
@@ -290,7 +307,8 @@ export default function GlobalCartDrawer() {
                             Proceed to Checkout →
                         </button>
                         <p className={styles.cartRailGuarantee}>
-                            Tax, deposit credit &amp; exact weights calculated at checkout.
+                            Tax, deposit credit &amp; exact weights calculated at checkout. Food allergy? Call
+                            (847) 441-MEAT before ordering.
                         </p>
                     </div>
                 </>

@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
-import { syncMailchimpSubscription } from '@/lib/mailchimp';
+import { adminClient } from '@/sanity/adminClient';
+import { normalizeEmail, subscriberDocId, suppressionDocId } from '@/lib/unsubscribe';
 import { isRateLimited, getClientIp } from '@/lib/security';
 
 /**
@@ -7,7 +8,7 @@ import { isRateLimited, getClientIp } from '@/lib/security';
  * Body: { email: string, name?: string }
  *
  * Called from the homepage Newsletter component's Email List tab.
- * Subscribes the address to the Mailchimp audience and optionally
+ * Saves the address to the site's own email list (Sanity) and optionally
  * sets the FNAME merge field.
  */
 export async function POST(request: Request) {
@@ -24,16 +25,46 @@ export async function POST(request: Request) {
             return NextResponse.json({ error: 'A valid email address is required.' }, { status: 400 });
         }
 
-        // Use the shared Mailchimp helper — it gracefully warns if creds aren't set yet
-        await syncMailchimpSubscription(email.trim().toLowerCase(), true, name?.trim() || undefined);
+        // The email list lives on the site itself (Sanity); emails are sent through Resend.
+        const cleanEmail = normalizeEmail(email);
+        const cleanName = typeof name === 'string' ? name.trim().slice(0, 80) : '';
+        try {
+            await adminClient.createOrReplace({
+                _id: subscriberDocId(cleanEmail),
+                _type: 'newsletterSubscriber',
+                email: cleanEmail,
+                ...(cleanName ? { name: cleanName } : {}),
+                subscribedAt: new Date().toISOString(),
+                source: 'website-newsletter-signup',
+                ip,
+            });
+            // A fresh signup is a fresh opt-in: clear any earlier unsubscribe for this address.
+            await adminClient.delete(suppressionDocId(cleanEmail)).catch(() => undefined);
+        } catch (saveErr) {
+            console.error('[newsletter-signup] Could not save subscriber:', saveErr);
+            return NextResponse.json(
+                { error: 'We could not save your signup just now. Please try again.' },
+                { status: 500 }
+            );
+        }
 
         // Send confirmation email (awaited so Netlify serverless doesn't terminate mid-send)
         try {
-            const [{ sendEmail }, { buildNewsletterWelcomeEmail }] = await Promise.all([
+            const [
+                { sendEmail },
+                { buildNewsletterWelcomeEmail },
+                { buildUnsubscribeUrl, marketingFooterText },
+                { getBaseUrl },
+            ] = await Promise.all([
                 import('@/lib/email'),
                 import('@/lib/email-templates'),
+                import('@/lib/unsubscribe'),
+                import('@/lib/getBaseUrl'),
             ]);
-            const { subject, html, text } = buildNewsletterWelcomeEmail(email, name);
+            const unsubscribeUrl = buildUnsubscribeUrl(getBaseUrl(request), email);
+            const welcome = buildNewsletterWelcomeEmail(email, name, unsubscribeUrl);
+            const { subject, html } = welcome;
+            const text = welcome.text + marketingFooterText(unsubscribeUrl);
             const emailResult = await sendEmail({ to: email.trim().toLowerCase(), subject, html, text });
             console.log(
                 '[Newsletter] Confirmation email:',

@@ -8,6 +8,7 @@ import { loadStripe } from '@stripe/stripe-js';
 import { usePageTransition } from '@/components/PageTransition';
 import StripePaymentElementBox from './StripePaymentElementBox';
 import {
+    buildCardConsentText,
     DEPOSIT_TIERS,
     FREE_GIFT_NAME,
     FREE_GIFT_THRESHOLD,
@@ -19,9 +20,9 @@ import {
     round2,
 } from '@/app/online-orders/storefrontData';
 import styles from './checkout.module.css';
+import { computeMaxTax, computeOrderTax } from '@/lib/tax';
 
 // ── Constants ──────────────────────────────────────────────────────────────
-const TAX_RATE = 0.0225;
 const CUTOFF_BUFFER_HOURS = 2; // Stop same-day orders 2 hours before store closing
 const STORAGE_VERSION = 'v1';
 const STRIPE_PUBLISHABLE_KEY = process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY || '';
@@ -36,7 +37,7 @@ type CartItem = {
     qty: number;
     note?: string;
     desc?: string;
-};
+    taxCategory?: 'grocery' | 'general' };
 
 type DaySchedule = {
     isClosed: boolean;
@@ -692,7 +693,7 @@ export default function CheckoutClient() {
         const defaultConsentText =
             paymentMethod === 'instore'
                 ? `Pay at Store · Final total based on exact scale weight at pickup (est. ${fmtTotal(total)}, max ${fmtTotal(maxTotalCapped)}).`
-                : `I agree to ${depositInfo.hasDeposit ? `load $${depositInfo.deposit} in Butcher Counter Credit now (refundable deposit) and ` : ''}have my card charged the balance once my order is weighed, never more than ${fmtTotal(maxTotalCapped)} in total.`;
+                : buildCardConsentText(depositInfo.deposit, fmtTotal(maxTotalCapped));
 
         startTransition(async () => {
             try {
@@ -721,6 +722,23 @@ export default function CheckoutClient() {
                     }),
                 });
                 const data = await res.json();
+                // The server looked up every price itself. If one changed since it went in the cart,
+                // update the cart so the totals on screen are the real ones, then ask to confirm again.
+                if (res.status === 409 && Array.isArray(data.priceUpdates)) {
+                    const updates = new Map<string, string>(
+                        (data.priceUpdates as { name: string; price: string }[]).map(u => [u.name, u.price])
+                    );
+                    const nextCart = cart.map(i => (updates.has(i.name) ? { ...i, price: updates.get(i.name) as string } : i));
+                    setCart(nextCart);
+                    setWeightConsentAgreed(false);
+                    try {
+                        const key = activeStore === 'butcher' ? 'hofherr_cart_butcher' : 'hofherr_cart_depot';
+                        localStorage.setItem(`${key}_${STORAGE_VERSION}`, JSON.stringify(nextCart));
+                        localStorage.removeItem('hofherr_checkout_consent_v1');
+                    } catch {
+                        // ignore storage errors
+                    }
+                }
                 if (!res.ok) throw new Error(data.error ?? 'Checkout failed');
                 try {
                     // Save recent items for 1-click "Buy Again" on /online-orders
@@ -766,7 +784,17 @@ export default function CheckoutClient() {
 
     // ── Derived ────────────────────────────────────────────────────────────
     const subtotal = round2(cart.reduce((s, i) => s + parseItemPrice(i.price) * i.qty, 0));
-    const tax = round2(subtotal * TAX_RATE);
+    // Per-item, per-location Illinois sales tax (groceries vs prepared food & other items).
+    const taxBreakdown = computeOrderTax(
+        cart.map((i) => ({
+            name: i.name,
+            desc: i.desc,
+            amount: parseItemPrice(i.price) * i.qty,
+            taxCategory: i.taxCategory,
+        })),
+        activeStore
+    );
+    const tax = taxBreakdown.tax;
     const total = round2(subtotal + tax);
     const hasWeightedItems = cart.some((i) => isWeightedPrice(String(i.price ?? '')));
     const rawMaxSubtotal = round2(
@@ -779,7 +807,15 @@ export default function CheckoutClient() {
         }, 0)
     );
     const maxSubtotalCapped = capOrderMaxTotal(subtotal, rawMaxSubtotal);
-    const maxTotalCapped = round2(maxSubtotalCapped + round2(maxSubtotalCapped * TAX_RATE));
+    const maxTotalCapped = round2(
+        maxSubtotalCapped +
+            computeMaxTax(
+                taxBreakdown,
+                subtotal,
+                maxSubtotalCapped,
+                cart.filter((i) => isWeightedPrice(String(i.price ?? '')))
+            )
+    );
     const depositInfo = getDepositSummary(subtotal);
     const estBalanceWithTax = round2(Math.max(0, total - depositInfo.deposit));
     const freeGiftUnlocked = subtotal >= FREE_GIFT_THRESHOLD;
@@ -907,7 +943,7 @@ export default function CheckoutClient() {
                                         <p className={styles.successMsg}>✅ Reset link sent! Check your inbox.</p>
                                     ) : (
                                         <>
-                                            <input className={styles.authInput} type="email" placeholder="Your email" value={forgotEmail} onChange={e => setForgotEmail(e.target.value)} required autoComplete="email" />
+                                            <input className={styles.authInput} type="email" aria-label="Email address for password reset" placeholder="Your email" value={forgotEmail} onChange={e => setForgotEmail(e.target.value)} required autoComplete="email" />
                                             {authError && <p className={styles.authError}>⚠️ {authError}</p>}
                                             <button type="submit" className={styles.authBtn} disabled={authLoading}>{authLoading ? 'Sending…' : 'Send Reset Link'}</button>
                                         </>
@@ -920,14 +956,14 @@ export default function CheckoutClient() {
                             {authMode === 'register' && (
                                 <form onSubmit={handleRegister} className={styles.authForm}>
                                     <div className={styles.authGrid}>
-                                        <input className={styles.authInput} type="text" placeholder="Full Name" value={registerData.name} onChange={e => setRegisterData(d => ({ ...d, name: e.target.value }))} required autoComplete="name" />
-                                        <input className={styles.authInput} type="tel" placeholder="Phone" value={registerData.phone} onChange={e => setRegisterData(d => ({ ...d, phone: formatPhoneNumber(e.target.value) }))} required autoComplete="tel" />
-                                        <input className={styles.authInput} type="email" placeholder="Email" value={registerData.email} onChange={e => setRegisterData(d => ({ ...d, email: e.target.value }))} required autoComplete="email" />
-                                        <input className={styles.authInput} type="password" placeholder="Password" value={registerData.password} onChange={e => setRegisterData(d => ({ ...d, password: e.target.value }))} required autoComplete="new-password" />
+                                        <input className={styles.authInput} type="text" aria-label="Full Name" placeholder="Full Name" value={registerData.name} onChange={e => setRegisterData(d => ({ ...d, name: e.target.value }))} required autoComplete="name" />
+                                        <input className={styles.authInput} type="tel" aria-label="Phone" placeholder="Phone" value={registerData.phone} onChange={e => setRegisterData(d => ({ ...d, phone: formatPhoneNumber(e.target.value) }))} required autoComplete="tel" />
+                                        <input className={styles.authInput} type="email" aria-label="Email" placeholder="Email" value={registerData.email} onChange={e => setRegisterData(d => ({ ...d, email: e.target.value }))} required autoComplete="email" />
+                                        <input className={styles.authInput} type="password" aria-label="Password" placeholder="Password" value={registerData.password} onChange={e => setRegisterData(d => ({ ...d, password: e.target.value }))} required autoComplete="new-password" />
                                     </div>
                                     <div className={styles.authGrid}>
-                                        <input className={styles.authInput} type="text" placeholder="Street Address" value={registerData.address} onChange={e => setRegisterData(d => ({ ...d, address: e.target.value }))} required autoComplete="address-line1" />
-                                        <input className={styles.authInput} type="text" placeholder="ZIP / Postal Code" value={registerData.postalCode} onChange={e => setRegisterData(d => ({ ...d, postalCode: e.target.value }))} autoComplete="postal-code" />
+                                        <input className={styles.authInput} type="text" aria-label="Street Address" placeholder="Street Address" value={registerData.address} onChange={e => setRegisterData(d => ({ ...d, address: e.target.value }))} required autoComplete="address-line1" />
+                                        <input className={styles.authInput} type="text" aria-label="ZIP or Postal Code" placeholder="ZIP / Postal Code" value={registerData.postalCode} onChange={e => setRegisterData(d => ({ ...d, postalCode: e.target.value }))} autoComplete="postal-code" />
                                     </div>
                                     {authError && <p className={styles.authError}>⚠️ {authError}</p>}
                                     <button type="submit" className={styles.authBtn} disabled={authLoading}>{authLoading ? 'Creating…' : 'Create Account'}</button>
@@ -941,8 +977,8 @@ export default function CheckoutClient() {
                             {/* Login */}
                             {authMode === 'login' && (
                                 <form onSubmit={handleLogin} className={styles.authForm}>
-                                    <input className={styles.authInput} type="email" placeholder="Email" value={loginData.email} onChange={e => setLoginData(d => ({ ...d, email: e.target.value }))} required autoComplete="email" />
-                                    <input className={styles.authInput} type="password" placeholder="Password" value={loginData.password} onChange={e => setLoginData(d => ({ ...d, password: e.target.value }))} required autoComplete="current-password" />
+                                    <input className={styles.authInput} type="email" aria-label="Email" placeholder="Email" value={loginData.email} onChange={e => setLoginData(d => ({ ...d, email: e.target.value }))} required autoComplete="email" />
+                                    <input className={styles.authInput} type="password" aria-label="Password" placeholder="Password" value={loginData.password} onChange={e => setLoginData(d => ({ ...d, password: e.target.value }))} required autoComplete="current-password" />
                                     {authError && <p className={styles.authError}>⚠️ {authError}</p>}
                                     <button type="submit" className={styles.authBtn} disabled={authLoading}>{authLoading ? 'Signing in…' : 'Sign In'}</button>
                                     <div className={styles.switchRow}>
@@ -980,6 +1016,7 @@ export default function CheckoutClient() {
                                                 required
                                                 name="name"
                                                 id="checkout-name"
+                                                aria-label="Full Name"
                                                 autoComplete="name"
                                                 className={styles.input}
                                                 placeholder="Full Name"
@@ -991,6 +1028,7 @@ export default function CheckoutClient() {
                                                     required
                                                     name="tel"
                                                     id="checkout-phone"
+                                                    aria-label="Mobile phone number (required)"
                                                     autoComplete="tel"
                                                     type="tel"
                                                     className={`${styles.input} ${contactPref === 'phone' ? styles.inputPreferred : ''}`}
@@ -1002,6 +1040,7 @@ export default function CheckoutClient() {
                                                     required={contactPref === 'email'}
                                                     name="email"
                                                     id="checkout-email"
+                                                    aria-label={contactPref === 'email' ? 'Email Address (required)' : 'Email Address (optional)'}
                                                     autoComplete="email"
                                                     type="email"
                                                     className={`${styles.input} ${contactPref === 'email' ? styles.inputPreferred : ''}`}
@@ -1014,6 +1053,7 @@ export default function CheckoutClient() {
                                                 <input
                                                     name="address"
                                                     id="checkout-address"
+                                                    aria-label="Street Address (optional)"
                                                     autoComplete="address-line1"
                                                     type="text"
                                                     className={styles.input}
@@ -1024,6 +1064,7 @@ export default function CheckoutClient() {
                                                 <input
                                                     name="postalCode"
                                                     id="checkout-postal"
+                                                    aria-label="ZIP or Postal Code"
                                                     autoComplete="postal-code"
                                                     type="text"
                                                     className={styles.input}
@@ -1071,6 +1112,7 @@ export default function CheckoutClient() {
                                         required
                                         name="tel"
                                         id="checkout-account-phone"
+                                        aria-label="Mobile number for pickup SMS (required)"
                                         autoComplete="tel"
                                         type="tel"
                                         className={`${styles.input} ${styles.inputPreferred}`}
@@ -1079,7 +1121,7 @@ export default function CheckoutClient() {
                                         onChange={e => setPhoneInput(formatPhoneNumber(e.target.value))}
                                     />
                                     <p className={styles.prefHint}>
-                                        We&apos;ll text you the moment your cuts are weighed &amp; ready, and save this number to your account.
+                                        We&apos;ll text you about this order only (confirmation and the moment your cuts are weighed &amp; ready), and save this number to your account. Msg &amp; data rates may apply. Reply STOP to opt out.
                                     </p>
                                 </div>
                             )}
@@ -1124,14 +1166,16 @@ export default function CheckoutClient() {
                                         onScroll={updateDateThumb}
                                         className={styles.dateScrollViewport}
                                     >
-                                        <div className={styles.dateScrollRow}>
+                                        <div className={styles.dateScrollRow} role="group" aria-label="Select pickup day">
                                             {availableDates.map((date, idx) => {
                                                 const isDateToday = date.toDateString() === now.toDateString();
+                                                const isSelectedDay = selectedDateIdx === idx;
                                                 return (
                                                     <button
                                                         key={date.toISOString()}
                                                         type="button"
-                                                        className={`${styles.dateBtn} ${selectedDateIdx === idx ? styles.dateBtnActive : ''}`}
+                                                        aria-pressed={isSelectedDay}
+                                                        className={`${styles.dateBtn} ${isSelectedDay ? styles.dateBtnActive : ''}`}
                                                         onClick={() => {
                                                             setSelectedDateIdx(idx);
                                                             setSelectedSlotValue('');
@@ -1152,7 +1196,7 @@ export default function CheckoutClient() {
                                 </div>
 
                                 {/* Time slots */}
-                                <div className={styles.timeGrid}>
+                                <div className={styles.timeGrid} role="group" aria-label="Select pickup time">
                                     {availableSlots.length > 0 ? (
                                         availableSlots.map((slot, slotIdx) => {
                                             const isActive = effectiveSlotValue === slot.value;
@@ -1179,6 +1223,7 @@ export default function CheckoutClient() {
                                                 <button
                                                     key={slot.value}
                                                     type="button"
+                                                    aria-pressed={isActive}
                                                     className={`${styles.timeSlotBtn} ${isActive ? styles.timeSlotBtnActive : ''}`}
                                                     onClick={() => setSelectedSlotValue(slot.value)}
                                                 >
@@ -1197,7 +1242,7 @@ export default function CheckoutClient() {
 
                             {/* Order note */}
                             <div className={styles.section}>
-                                <textarea className={styles.noteArea} placeholder="Special instructions (optional)…" value={orderNote} onChange={e => setOrderNote(e.target.value)} rows={2} />
+                                <textarea className={styles.noteArea} aria-label="Special instructions (optional)" placeholder="Special instructions (optional)…" value={orderNote} onChange={e => setOrderNote(e.target.value)} rows={2} />
                             </div>
 
                             {/* Gift Card Redemption */}
@@ -1252,7 +1297,7 @@ export default function CheckoutClient() {
                                             setWeightConsentAgreed(checked);
                                             if (checked) {
                                                 try {
-                                                    const checkboxText = `I agree to ${depositInfo.hasDeposit ? `load $${depositInfo.deposit} in Butcher Counter Credit now (refundable deposit) and ` : ''}have my card charged the balance once my order is weighed, never more than ${fmtTotal(maxTotalCapped)} in total.`;
+                                                    const checkboxText = buildCardConsentText(depositInfo.deposit, fmtTotal(maxTotalCapped));
                                                     localStorage.setItem(
                                                         'hofherr_checkout_consent_v1',
                                                         JSON.stringify({
@@ -1267,12 +1312,10 @@ export default function CheckoutClient() {
                                         }}
                                     />
                                     <span>
-                                        I agree to{' '}
-                                        {depositInfo.hasDeposit
-                                            ? `load $${depositInfo.deposit} in Butcher Counter Credit now (refundable deposit) and `
-                                            : ''}
-                                        have my card charged the balance once my order is weighed, never more than{' '}
-                                        {fmtTotal(maxTotalCapped)} in total.
+                                        {buildCardConsentText(depositInfo.deposit, fmtTotal(maxTotalCapped))}{' '}
+                                        <Link href="/terms#payment" target="_blank" rel="noopener noreferrer">
+                                            Read the terms
+                                        </Link>
                                     </span>
                                 </label>
                             )}
@@ -1331,7 +1374,16 @@ export default function CheckoutClient() {
                             </div>
                         )}
                         <div className={styles.summaryRow}><span>Subtotal</span><span>{fmtTotal(subtotal)}</span></div>
-                        <div className={styles.summaryRow}><span>Tax (2.25%)</span><span>{fmtTotal(tax)}</span></div>
+                        {taxBreakdown.buckets.length === 0 ? (
+                            <div className={styles.summaryRow}><span>Est. sales tax</span><span>{fmtTotal(0)}</span></div>
+                        ) : (
+                            taxBreakdown.buckets.map((b) => (
+                                <div key={b.category} className={styles.summaryRow}>
+                                    <span>Est. {b.label.charAt(0).toLowerCase() + b.label.slice(1)}</span>
+                                    <span>{fmtTotal(b.tax)}</span>
+                                </div>
+                            ))
+                        )}
                         <div className={styles.summaryTotal}><span>Est. Total</span><span>{fmtTotal(total)}</span></div>
                         {hasWeightedItems && (
                             <div className={styles.summaryCapRow}>

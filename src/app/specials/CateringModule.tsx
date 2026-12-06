@@ -4,6 +4,7 @@ import { useState } from 'react';
 import CateringCalendar from '@/components/CateringCalendar';
 import PigRoastCalculator from './PigRoastCalculator';
 import styles from './CateringHub.module.css';
+import { cateringTaxNote } from '@/lib/tax';
 
 interface Props {
     events: any[];
@@ -328,7 +329,7 @@ export default function CateringModule({ events, calendarPricing }: Props) {
                         
                         {!isSuccess && (
                             <p style={{ fontSize: '11px', color: 'rgba(255, 255, 255, 0.4)', lineHeight: '1.5', margin: '24px 0 0', fontStyle: 'italic' }}>
-                                * Pricing does not include sales tax. Submitting this form does not reserve your date until confirmed by Sean.
+                                * {cateringTaxNote('butcher')} Submitting this form does not reserve your date until confirmed by Sean.
                             </p>
                         )}
                     </div>

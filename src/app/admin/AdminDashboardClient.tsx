@@ -119,243 +119,6 @@ export interface AdminInitialData {
     users: User[];
 }
 
-const SEED_ADMIN_ORDERS: Order[] = [
-    {
-        _id: 'demo-behind-1',
-        orderNumber: 'HM-4887',
-        customer: {
-            name: 'Marcus Vance',
-            email: 'mvance@northshore.io',
-            phone: '847-555-0142',
-        },
-        total: 18400,
-        status: 'processing',
-        createdAt: '2026-11-10T19:05:00.000Z',
-        pickupTime: '1:45 PM',
-        minutesBehind: 22,
-        behindReason: 'Promised 1:45 PM pickup • On the block for 38 mins (custom Frenching)',
-        metadata: {
-            store_id: 'butcher',
-            customer_name: 'Marcus Vance',
-            customer_email: 'mvance@northshore.io',
-            customer_phone: '847-555-0142',
-            order_note: 'French the rib bones clean and wrap each steak individually in heavy butcher paper.',
-        },
-        items: [
-            { name: '45-Day Dry-Aged Tomahawk Ribeye (36 oz)', qty: 2, price: 78, note: '2.25" thick cut' },
-            { name: 'Split Roasted Bone Marrow Canoe Cut', qty: 2, price: 14 },
-        ],
-    },
-    {
-        _id: 'demo-behind-2',
-        orderNumber: 'HM-4889',
-        customer: {
-            name: 'Eleanor Sterling',
-            email: 'eleanor.sterling@winnetka.org',
-            phone: '847-555-0198',
-        },
-        total: 21800,
-        status: 'paid',
-        createdAt: '2026-11-10T19:18:00.000Z',
-        pickupTime: '2:00 PM',
-        minutesBehind: 15,
-        behindReason: 'Promised 2:00 PM pickup • Ticket still in Placed queue, not yet on the block',
-        metadata: {
-            store_id: 'butcher',
-            customer_name: 'Eleanor Sterling',
-            customer_email: 'eleanor.sterling@winnetka.org',
-            customer_phone: '847-555-0198',
-            order_note: 'Silver skin fully removed and tied with butcher twine at 1.5-inch intervals.',
-        },
-        items: [
-            { name: 'Whole Trimmed USDA Prime Beef Tenderloin (5 lb)', qty: 1, price: 194, note: 'Chateaubriand center cut' },
-            { name: 'Black Truffle & Roasted Garlic Butter', qty: 2, price: 12 },
-        ],
-    },
-    {
-        _id: 'demo-behind-3',
-        orderNumber: 'HM-4890',
-        customer: {
-            name: 'David Kovacs',
-            email: 'dkovacs@kovacspartners.com',
-            phone: '847-555-0274',
-        },
-        total: 9650,
-        status: 'processing',
-        createdAt: '2026-11-10T19:26:00.000Z',
-        pickupTime: '2:05 PM',
-        minutesBehind: 9,
-        behindReason: 'Promised 2:05 PM pickup • Large hot lunch order running behind at The Depot',
-        metadata: {
-            store_id: 'depot',
-            customer_name: 'David Kovacs',
-            customer_email: 'dkovacs@kovacspartners.com',
-            customer_phone: '847-555-0274',
-            order_note: 'Pack hot au jus and giardiniera in separate side containers.',
-        },
-        items: [
-            { name: 'Smoked Prime Brisket French Dip', qty: 3, price: 22, note: 'Extra provolone' },
-            { name: 'Tallow-Fried Crispy Potatoes', qty: 2, price: 9.5 },
-            { name: 'House Hot Giardiniera Pint', qty: 1, price: 11.5 },
-        ],
-    },
-    {
-        _id: 'demo-active-1',
-        orderNumber: 'HM-4892',
-        customer: {
-            name: 'Hofherr Master Admin',
-            email: 'admin@hofherrmeats.com',
-            phone: '847-441-6328',
-        },
-        total: 12450,
-        status: 'processing',
-        createdAt: '2026-11-10T19:42:00.000Z',
-        pickupTime: '2:15 PM',
-        metadata: {
-            store_id: 'butcher',
-            customer_name: 'Hofherr Master Admin',
-            customer_email: 'admin@hofherrmeats.com',
-            customer_phone: '847-441-6328',
-            order_note: 'Cut 1.75" thick, extra marbled.',
-        },
-        items: [
-            { name: 'USDA Prime Dry-Aged Bone-In Ribeye (16 oz)', qty: 2, price: 42, note: 'Cut 1.75" thick' },
-            { name: 'House-Smoked Applewood Slab Bacon (1.5 lb)', qty: 1, price: 18.5, note: 'Thick cut' },
-            { name: 'Fresh Hot Italian Sausage (1 lb)', qty: 2, price: 11 },
-        ],
-    },
-    {
-        _id: 'demo-active-2',
-        orderNumber: 'HM-4893',
-        customer: {
-            name: 'Claire Bennett',
-            email: 'claire.bennett@glencoe.net',
-            phone: '847-555-0319',
-        },
-        total: 14200,
-        status: 'paid',
-        createdAt: '2026-11-10T19:50:00.000Z',
-        pickupTime: '2:30 PM',
-        metadata: {
-            store_id: 'butcher',
-            customer_name: 'Claire Bennett',
-            customer_email: 'claire.bennett@glencoe.net',
-            customer_phone: '847-555-0319',
-        },
-        items: [
-            { name: 'Heritage Berkshire Pork Crown Roast', qty: 1, price: 98 },
-            { name: 'Sage & Roasted Chestnut Stuffing Mix', qty: 2, price: 22 },
-        ],
-    },
-    {
-        _id: 'demo-active-3',
-        orderNumber: 'HM-4891',
-        customer: {
-            name: 'Robert Halstead',
-            email: 'rhalstead@halsteadlaw.com',
-            phone: '847-555-0411',
-        },
-        total: 8800,
-        status: 'ready_paid',
-        createdAt: '2026-11-10T19:30:00.000Z',
-        pickupTime: '2:10 PM',
-        metadata: {
-            store_id: 'butcher',
-            customer_name: 'Robert Halstead',
-            customer_email: 'rhalstead@halsteadlaw.com',
-            customer_phone: '847-555-0411',
-        },
-        items: [
-            { name: 'USDA Prime New York Strip Steak (14 oz)', qty: 2, price: 34 },
-            { name: 'House Chimichurri Sauce (8 oz)', qty: 1, price: 10 },
-            { name: 'Smoked Cheddar Bratwurst (4-Pack)', qty: 1, price: 10 },
-        ],
-    },
-    {
-        _id: 'demo-active-4',
-        orderNumber: 'HM-4894',
-        customer: {
-            name: 'Hannah Lindqvist',
-            email: 'hannah@lindqvistdesign.com',
-            phone: '847-555-0582',
-        },
-        total: 6400,
-        status: 'ready_pending',
-        createdAt: '2026-11-10T19:35:00.000Z',
-        pickupTime: '2:15 PM',
-        metadata: {
-            store_id: 'depot',
-            customer_name: 'Hannah Lindqvist',
-            customer_email: 'hannah@lindqvistdesign.com',
-            customer_phone: '847-555-0582',
-        },
-        items: [
-            { name: 'Rotisserie Chicken', qty: 2, price: 24 },
-            { name: 'Charred Broccolini with Chili & Lemon', qty: 2, price: 8 },
-        ],
-    },
-    {
-        _id: 'demo-picked-up-fresh',
-        orderNumber: 'HM-4895',
-        customer: {
-            name: 'Michael Scimeca',
-            email: 'mikeyscimeca@gmail.com',
-            phone: '847-441-6328',
-        },
-        total: 18600,
-        status: 'completed',
-        createdAt: '2026-11-11T18:10:00.000Z',
-        pickedUpAt: new Date(Date.now() - 2 * 60 * 60 * 1000).toISOString(), // Picked up 2 hours ago (22h left before 24h auto-archive)
-        pickupTime: '1:30 PM',
-        metadata: {
-            store_id: 'butcher',
-            customer_name: 'Michael Scimeca',
-            customer_email: 'mikeyscimeca@gmail.com',
-            customer_phone: '847-441-6328',
-            order_note: 'Picked up at Northfield counter • Auto-archives to Inventory History in 24h.',
-        },
-        items: [
-            { name: 'USDA Prime Dry-Aged Bone-In Ribeye', qty: 2, price: 44, note: '1.75" thick cut' },
-            { name: 'Whole Brisket', qty: 1, price: 98, note: 'Full packer brisket' },
-        ],
-    },
-    {
-        _id: 'demo-completed-1',
-        orderNumber: 'HM-4829',
-        customer: {
-            name: 'Hofherr Master Admin',
-            email: 'admin@hofherrmeats.com',
-            phone: '847-441-6328',
-        },
-        total: 16850,
-        status: 'completed',
-        createdAt: '2026-11-06T18:30:00.000Z',
-        pickedUpAt: new Date(Date.now() - 5 * 24 * 60 * 60 * 1000).toISOString(), // Picked up 5 days ago (Expired > 24h -> Archived to Inventory History)
-        pickupTime: '4:00 PM',
-        metadata: {
-            store_id: 'butcher',
-            customer_name: 'Hofherr Master Admin',
-            customer_email: 'admin@hofherrmeats.com',
-            customer_phone: '847-441-6328',
-        },
-        items: [
-            { name: 'USDA Prime Dry-Aged Bone-In Ribeye', qty: 2, price: 42 },
-            { name: 'House-Smoked Applewood Thick-Cut Bacon', qty: 2, price: 16.5 },
-            { name: 'Hofherr Signature Steakhouse Rub', qty: 1, price: 12.5 },
-        ],
-    },
-];
-
-const SEED_HISTORICAL_SPEND_CENTS: Record<string, { spendCents: number; extraOrders: number }> = {
-    'mvance@northshore.io': { spendCents: 112500, extraOrders: 8 },
-    'eleanor.sterling@winnetka.org': { spendCents: 148000, extraOrders: 11 },
-    'dkovacs@kovacspartners.com': { spendCents: 46500, extraOrders: 5 },
-    'admin@hofherrmeats.com': { spendCents: 185000, extraOrders: 14 },
-    'mikeyscimeca@gmail.com': { spendCents: 142000, extraOrders: 9 },
-    'claire.bennett@glencoe.net': { spendCents: 62000, extraOrders: 4 },
-    'rhalstead@halsteadlaw.com': { spendCents: 24500, extraOrders: 2 },
-};
-
 export interface CustomerSpendBadge {
     tierKey: 'vip' | 'gold' | 'regular' | 'first';
     stars: string;
@@ -567,14 +330,6 @@ const ADMIN_STORE_INFO: Record<string, { name: string; address: string; mapsUrl:
     },
 };
 
-function mergeWithSeedOrders(apiOrders: Order[]): Order[] {
-    const existingNums = new Set(apiOrders.map(o => o.orderNumber));
-    return [
-        ...SEED_ADMIN_ORDERS.filter(seed => !existingNums.has(seed.orderNumber)),
-        ...apiOrders,
-    ];
-}
-
 interface PendingStageMove {
     targetStatus: string;
     targetLabel: string;
@@ -600,10 +355,30 @@ export default function AdminDashboard({
 } = {}) {
     const hasInitialData = Boolean(initialData);
     const [loading, setLoading] = useState(!hasInitialData);
-    const [rawOrders, setRawOrders] = useState<Order[]>(() =>
-        initialData ? mergeWithSeedOrders(initialData.orders) : SEED_ADMIN_ORDERS
-    );
+    const [rawOrders, setRawOrders] = useState<Order[]>(() => initialData?.orders ?? []);
     const [users, setUsers] = useState<User[]>(() => initialData?.users ?? []);
+    // People who joined the email list on the website without creating an account
+    const [listSignups, setListSignups] = useState<{ _id: string; name?: string; email: string; createdAt?: string }[]>([]);
+    useEffect(() => {
+        const controller = new AbortController();
+        let cancelled = false;
+        async function loadSubscribers() {
+            try {
+                const res = await fetch('/api/admin/newsletter/subscribers', { signal: controller.signal });
+                const data = res.ok ? await res.json() : { subscribers: [] };
+                if (!cancelled) {
+                    setListSignups(Array.isArray(data.subscribers) ? data.subscribers : []);
+                }
+            } catch {
+                // Ignore abort or transient fetch failures
+            }
+        }
+        void loadSubscribers();
+        return () => {
+            cancelled = true;
+            controller.abort();
+        };
+    }, []);
     const [products, setProducts] = useState<ProductItem[]>(() => initialData?.products ?? []);
     const [restocks, setRestocks] = useState<RestockRequestItem[]>(() => initialData?.restocks ?? []);
     const [packedByOrder, setPackedByOrder] = useState<Record<string, Record<number, boolean>>>({});
@@ -726,7 +501,7 @@ export default function AdminDashboard({
                 const data = await res.json();
                 if (cancelled) return;
                 const apiOrders: Order[] = Array.isArray(data.orders) ? data.orders : [];
-                setRawOrders(mergeWithSeedOrders(apiOrders));
+                setRawOrders(apiOrders);
                 setProducts(data.products || []);
                 setRestocks(data.restocks || []);
             } catch (err) {
@@ -1012,18 +787,6 @@ export default function AdminDashboard({
             // ignore storage write failures
         }
         setRawOrders(nextOrders);
-    };
-
-    const handleResetDemoQueue = () => {
-        try {
-            window.localStorage.removeItem(ARCHIVED_INVENTORY_ORDERS_STORAGE_KEY);
-        } catch {
-            // ignore
-        }
-        setRawOrders(prev => {
-            const nonDemo = prev.filter(o => !o._id.startsWith('demo-'));
-            return [...SEED_ADMIN_ORDERS, ...nonDemo];
-        });
     };
 
     const handleFillRestock = async (reqItem: RestockRequestItem) => {
@@ -1383,9 +1146,8 @@ export default function AdminDashboard({
             }
         });
         const result = Array.from(customerMap.values()).map(c => {
-            const hist = SEED_HISTORICAL_SPEND_CENTS[c.email] || { spendCents: 0, extraOrders: 0 };
-            const totalLifetimeSpend = c.lifetimeSpend + hist.spendCents / 100;
-            const totalOrderCount = c.orders.length + hist.extraOrders;
+            const totalLifetimeSpend = c.lifetimeSpend;
+            const totalOrderCount = c.orders.length;
             const spendBadge = getCustomerSpendBadge(totalLifetimeSpend, totalOrderCount);
             const points = totalLifetimeSpend + 50;
             let tierName = 'Sausage';
@@ -1456,9 +1218,8 @@ export default function AdminDashboard({
             agg.set(em, prev);
         });
         agg.forEach((val, em) => {
-            const hist = SEED_HISTORICAL_SPEND_CENTS[em] || { spendCents: 0, extraOrders: 0 };
-            const lifetimeDollars = (val.spendCents + hist.spendCents) / 100;
-            const orderCount = val.count + hist.extraOrders;
+            const lifetimeDollars = val.spendCents / 100;
+            const orderCount = val.count;
             map.set(em, getCustomerSpendBadge(lifetimeDollars, orderCount));
         });
         return map;
@@ -1752,6 +1513,7 @@ export default function AdminDashboard({
                 <WeighAtPickupPanel
                     orderNumber={order.orderNumber || order._id.slice(-6).toUpperCase()}
                     storeName={storeInfo.name}
+                    storeId={order.metadata?.store_id}
                     status={effectiveStatus}
                     items={order.items || []}
                     orderNote={order.metadata?.order_note}
@@ -1927,7 +1689,7 @@ export default function AdminDashboard({
                         onClick={() => setActiveTab('subscribers')}
                         className={`${styles.headerBtn} ${activeTab === 'subscribers' ? styles.headerBtnGold : ''}`}
                     >
-                        📬 Subscribers &amp; Outreach ({users.filter(u => u.newsletter).length})
+                        📬 Subscribers &amp; Outreach ({users.filter(u => u.newsletter).length + listSignups.filter(sub => !users.some(u => u.newsletter && u.email?.toLowerCase() === sub.email.toLowerCase())).length})
                     </button>
                     <button
                         type="button"
@@ -2241,13 +2003,6 @@ export default function AdminDashboard({
                                     >
                                         📦 View Archived Orders in Inventory History →
                                     </button>
-                                    <button
-                                        type="button"
-                                        className={styles.actionBtnSecondary}
-                                        onClick={handleResetDemoQueue}
-                                    >
-                                        ↺ Restore Demo Picked-Up Orders
-                                    </button>
                                 </div>
                             </div>
                         )}
@@ -2259,17 +2014,34 @@ export default function AdminDashboard({
             {activeTab === 'subscribers' ? (
                 <div className={styles.tabPanelInner}>
                     <SubscribersPanel
-                        subscribers={users
-                            .filter(u => u.newsletter)
-                            .map(u => ({
-                                _id: u._id,
-                                name: u.name,
-                                email: u.email,
-                                phone: u.phone,
-                                favoriteCut: u.favoriteCut,
-                                createdAt: u.createdAt,
-                                orderCount: u.orderCount ?? 0,
-                            }))}
+                        subscribers={[
+                            ...users
+                                .filter(u => u.newsletter)
+                                .map(u => ({
+                                    _id: u._id,
+                                    name: u.name,
+                                    email: u.email,
+                                    phone: u.phone,
+                                    favoriteCut: u.favoriteCut,
+                                    createdAt: u.createdAt,
+                                    orderCount: u.orderCount ?? 0,
+                                })),
+                            // Website signups without an account (skipping anyone already listed above)
+                            ...listSignups
+                                .filter(
+                                    sub =>
+                                        !users.some(
+                                            u => u.newsletter && u.email?.toLowerCase() === sub.email.toLowerCase()
+                                        )
+                                )
+                                .map(sub => ({
+                                    _id: sub._id,
+                                    name: sub.name || sub.email,
+                                    email: sub.email,
+                                    createdAt: sub.createdAt,
+                                    orderCount: 0,
+                                })),
+                        ]}
                         totalCustomers={users.length}
                         products={products}
                     />

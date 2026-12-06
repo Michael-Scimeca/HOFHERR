@@ -9,7 +9,15 @@ import {
     resolveProductFlyImage,
 } from '@/lib/addToOrderAnimConfig';
 
-export type CartItem = { name: string; price: string; qty: number; note: string; desc?: string };
+export type CartItem = {
+    name: string;
+    price: string;
+    qty: number;
+    note: string;
+    desc?: string;
+    /** Optional CMS override for the Illinois sales tax category (see src/lib/tax.ts). */
+    taxCategory?: 'grocery' | 'general';
+};
 
 type FlyAnimationSource = {
     x: number;

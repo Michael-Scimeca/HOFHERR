@@ -1061,7 +1061,7 @@ export default function SubscribersPanel({
                     <p className={styles.emptyTitle}>No matching newsletter subscribers found.</p>
                     <p className={styles.emptySub}>
                         Customers who toggle &ldquo;Weekly Specials&rdquo; in their profile or sign up on{' '}
-                        <Link href="/newsletter">/newsletter</Link> appear here automatically and sync to Mailchimp.
+                        <Link href="/newsletter">/newsletter</Link> appear here automatically.
                     </p>
                     <div className={styles.emptyTestRow}>
                         <input

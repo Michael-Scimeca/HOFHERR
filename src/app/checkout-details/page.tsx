@@ -2,6 +2,8 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import DepositCompareSimulator from './DepositCompareSimulator';
 import styles from './page.module.css';
+import { computeOrderTax, formatTaxRate, getTaxRate } from '@/lib/tax';
+import { buildCardConsentText, MAX_OVERAGE_CAP, WEIGHT_TOLERANCE } from '@/app/online-orders/storefrontData';
 
 export const metadata: Metadata = {
     title: 'Online Ordering & Checkout Details | Hofherr Meat Co.',
@@ -48,7 +50,7 @@ const DISCLOSURES: Point[] = [
     },
     {
         title: 'Clear consent to the later charge',
-        body: 'The checkbox starts unticked and names all three things: the deposit now, the balance charged after weighing, and the maximum total. The order cannot be placed without it.',
+        body: 'The checkbox starts unticked and spells out everything the card networks ask for: the card is saved with Stripe, the deposit charged today, the balance charged at pickup for the weighed price plus sales tax, the maximum total, the emailed receipt, and where the refund terms are. The order cannot be placed without it, and the exact wording is stored with the order.',
     },
     {
         title: 'The deposit schedule in full',
@@ -63,8 +65,109 @@ const DISCLOSURES: Point[] = [
         body: 'Pickup hours, the same-day cutoff (two hours before close at the shop, 1:30pm at the Depot) and the next-business-day rule are shown before the customer shops.',
     },
     {
+        title: 'Sales tax shown by rate',
+        body: 'Tax is its own line, split by rate: groceries on one line, hot or prepared food and other items on another. It is labelled an estimate until the order is weighed.',
+    },
+    {
+        title: 'What the phone number is for',
+        body: 'Next to the mobile number field: texts are about this order only, message and data rates may apply, reply STOP to opt out. Every order text ends with the STOP line.',
+    },
+    {
         title: 'A record for the customer',
-        body: 'The confirmation page and the confirmation email give the customer the order, the pickup window and a receipt.',
+        body: 'The confirmation page and email give the customer the order, the pickup window and the estimate. Stripe emails a receipt for the deposit and a second one when the balance is charged, and the counter prints a scale receipt at pickup.',
+    },
+];
+
+const CHECKOUT_STEPS: Point[] = [
+    {
+        title: 'Cart and store',
+        body: 'The customer shops one store at a time (Northfield Butcher Shop or the Winnetka Depot). The cart shows each line’s estimate, the free-butter progress bar, the deposit tier they are in, and the most they could pay.',
+    },
+    {
+        title: 'Sign in or continue as guest',
+        body: 'A signed-in customer’s name, email and phone are filled in. A guest enters name and a 10-digit mobile number; email is optional but needed for emailed receipts.',
+    },
+    {
+        title: 'Pick a pickup window',
+        body: '15-minute windows on the next available days. Same-day ordering closes two hours before the shop closes (1:30pm at the Depot); after that the first window offered is the next business day.',
+    },
+    {
+        title: 'Choose how to pay',
+        body: 'Pay Online (card, Apple Pay or Google Pay) is the default. Pay at Store charges nothing online and the whole weighed total is paid at the counter. A Hofherr gift card code can be applied.',
+    },
+    {
+        title: 'Review the order summary',
+        body: 'Subtotal, sales tax by rate, estimated total, "Most you could pay", the five deposit tiers with theirs highlighted, the Butcher Counter Credit due today and the estimated balance at pickup.',
+    },
+    {
+        title: 'Tick the consent box',
+        body: 'Pay Online orders cannot be placed until the unticked box is ticked. If any price changed since the item went in the cart, the box is cleared and the customer sees the new total before agreeing again.',
+    },
+    {
+        title: 'Pay the credit or save the card',
+        body: 'Orders of $50 or more pay the flat Butcher Counter Credit now and the card is saved for the balance. Orders under $50 only save the card; nothing is charged. Card details are typed into Stripe’s own secure fields.',
+    },
+    {
+        title: 'Order received',
+        body: 'The confirmation page shows the order number, pickup window and estimate. A confirmation email and text go out, the order appears on the admin board, and stock is reduced.',
+    },
+    {
+        title: 'Ready, weighed and paid',
+        body: 'The customer gets a "weighed and ready" text. At pickup the order is weighed, the credit is subtracted, the balance is charged to the saved card (or paid at the counter), and a scale receipt is printed.',
+    },
+];
+
+const PRICE_PROTECTIONS: Point[] = [
+    {
+        title: 'The server sets the price',
+        body: 'For every item the checkout looks the price up itself: the product database first (sale price, then regular price), then the site’s built-in catalog. Whatever price the browser sends is ignored.',
+    },
+    {
+        title: 'Changed prices stop the order',
+        body: 'If a price is different from the one in the customer’s cart, nothing is charged. The cart updates, a message names the new price, and the customer confirms the new total.',
+    },
+    {
+        title: 'Unknown and quote-only items are refused',
+        body: 'An item that is not in the database or the catalog, or one priced "Call for Quote" or "From $16/person", cannot be checked out online. The customer is asked to remove it or call the shop.',
+    },
+    {
+        title: 'The cap is enforced twice',
+        body: 'The maximum is calculated on the server and stored with the consent. When staff charge the balance, the charge is clamped to that stored maximum even if the scale reads higher.',
+    },
+];
+
+const STAFF_STEPS: Point[] = [
+    {
+        title: 'Order arrives',
+        body: 'It shows on the admin board for its store with the pickup window, items, cut notes and whether a card is on file. Nothing needs to be entered.',
+    },
+    {
+        title: 'Start cutting',
+        body: 'Moving the order to "On the Block" is the point the customer’s deposit stops being refundable. Before that, a cancellation refunds the deposit in full.',
+    },
+    {
+        title: 'Mark ready',
+        body: 'One tap sends the "weighed and ready" text and email. Weights do not have to be entered ahead of time.',
+    },
+    {
+        title: 'Weigh at pickup',
+        body: 'When the customer arrives, staff type the net weight for each by-the-pound item into the Weigh-at-Pickup panel. Anything over the 5% allowance is billed at the allowance, not the scale.',
+    },
+    {
+        title: 'Charge the balance',
+        body: 'One button charges the saved card for the weighed total plus tax, minus the credit. If the order weighs in under the credit, the difference is refunded to the card. A balance under $0.50 is collected at the counter or waived.',
+    },
+    {
+        title: 'If the card fails',
+        body: 'Staff see a plain reason (declined, not enough funds, expired, or the bank wants the customer to approve it) and can try again or take payment at the counter.',
+    },
+    {
+        title: 'Print the scale receipt',
+        body: 'The Counter Scale Receipt lists net weight, price per pound, sales tax by rate, credit applied and the final balance.',
+    },
+    {
+        title: 'No-shows',
+        body: 'If an order is not picked up, staff can send a reminder, then record whether the meat was restocked or lost and whether the credit was kept or waived.',
     },
 ];
 
@@ -73,7 +176,10 @@ const TO_CONFIRM: string[] = [
     '[Done] Card numbers are held only by Stripe and never stored on the site or in the Sanity order database.',
     '[Done] Proof of consent is stored with every order (agreed timestamp, exact checkbox text shown, Butcher Counter Credit / deposit, and maximum capped total).',
     '[Done] Deposit / Butcher Counter Credit, refund, cancellation, no-show, and catering deposit rules are written into the Terms page.',
-    '[Before Live Cards] Check with an accountant how Illinois food sales tax applies to these items and whether tax is collected with the counter credit or with the final charge.',
+    '[Before Live Cards] Sales tax is now charged per item and per store (groceries vs hot/prepared food, drinks, catering and merchandise) on the final weighed total. Have an accountant confirm the rates for both addresses and which period the counter credit deposit is reported in.',
+    '[Done] Checkout looks up every price on the server (product database first, then the built-in catalog). A price sent by the browser is never charged; unknown and quote-only items are refused.',
+    '[Done] The saved-card consent wording is one shared text used by the checkbox, the stored order record and the server.',
+    '[Done] The pickup balance charge emails a Stripe receipt, and every order text ends with "Reply STOP to opt out."',
     '[Done] Privacy page updated to cover Stripe saved payment methods, Resend order emails, and Bird SMS updates.',
     '[Done in Admin · Keep Shop Scale Certified] The Admin Weigh-at-Pickup panel prints a Counter Scale Receipt showing actual weight, price/lb, Butcher Counter Credit applied, tax, final balance, and NTEP scale certification — keep the physical shop scale certification current.',
 ];
@@ -158,6 +264,28 @@ const PRINCIPLES: Principle[] = [
 ];
 
 export default function CheckoutDetailsPage() {
+    // Live figures from the same code the checkout uses, so this page can never drift from it.
+    const TAX_ROWS = [
+        { store: 'Butcher Shop · 300 Happ Rd, Northfield', id: 'butcher' },
+        { store: 'The Depot · 754 Elm St, Winnetka', id: 'depot' },
+    ].map(row => ({
+        ...row,
+        grocery: formatTaxRate(getTaxRate(row.id, 'grocery')),
+        general: formatTaxRate(getTaxRate(row.id, 'general')),
+    }));
+    const taxExample = computeOrderTax(
+        [
+            { name: 'New York Strip', amount: 85.98 },
+            { name: 'House Bratwurst', amount: 17.98 },
+            { name: 'Italian Beef Sandwich', amount: 12 },
+            { name: 'Hofherr Meat Co. Hat', amount: 30 },
+        ],
+        'butcher'
+    );
+    const taxExampleSubtotal = 85.98 + 17.98 + 12 + 30;
+    const consentExample = buildCardConsentText(40, '$130.16');
+    const consentExampleNoDeposit = buildCardConsentText(0, '$46.20');
+    const money = (n: number) => `$${n.toFixed(2)}`;
     return (
         <main className={styles.page}>
             <header className={styles.hero}>
@@ -343,6 +471,171 @@ export default function CheckoutDetailsPage() {
                 </div>
             </section>
 
+            <section id="steps" aria-labelledby="steps-heading" className="section">
+                <div className={`container ${styles.stack}`}>
+                    <div className={styles.sectionHead}>
+                        <h2 id="steps-heading" className={styles.sectionTitle}>
+                            Checkout, step by step
+                        </h2>
+                        <p className={styles.sectionSub}>
+                            What the customer sees and does from the cart to walking out with the order.
+                        </p>
+                    </div>
+                    <div className={styles.disclosureGrid}>
+                        {CHECKOUT_STEPS.map((point, idx) => (
+                            <article key={point.title} className={styles.card}>
+                                <div className={styles.disclosureHead}>
+                                    <span className={styles.disclosureNum}>{String(idx + 1).padStart(2, '0')}</span>
+                                    <h3 className={styles.cardTitle}>{point.title}</h3>
+                                </div>
+                                <p className={styles.body}>{point.body}</p>
+                            </article>
+                        ))}
+                    </div>
+                </div>
+            </section>
+
+            <section id="tax" aria-labelledby="tax-heading" className="section">
+                <div className={`container ${styles.stack}`}>
+                    <div className={styles.sectionHead}>
+                        <h2 id="tax-heading" className={styles.sectionTitle}>
+                            How sales tax is added
+                        </h2>
+                        <p className={styles.sectionSub}>
+                            Illinois taxes groceries and prepared food at very different rates, so the checkout
+                            taxes each item by what it is and which store it is picked up from. The rates below are
+                            read live from the checkout’s own tax table.
+                        </p>
+                    </div>
+                    <div className={styles.depositGrid}>
+                        <div className={styles.tableWrap}>
+                            <table className={styles.table}>
+                                <thead>
+                                    <tr>
+                                        <th scope="col">Pickup store</th>
+                                        <th scope="col">Groceries</th>
+                                        <th scope="col">Hot / prepared food &amp; other items</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {TAX_ROWS.map(row => (
+                                        <tr key={row.id}>
+                                            <th scope="row">{row.store}</th>
+                                            <td className={styles.amount}>{row.grocery}</td>
+                                            <td className={styles.amount}>{row.general}</td>
+                                        </tr>
+                                    ))}
+                                </tbody>
+                            </table>
+                        </div>
+                        <aside className={styles.card} aria-labelledby="tax-example-heading">
+                            <h3 id="tax-example-heading" className={styles.cardTitle}>
+                                Example: a mixed order in Northfield
+                            </h3>
+                            <dl className={styles.example}>
+                                <div>
+                                    <dt>Steaks and bratwurst (groceries)</dt>
+                                    <dd>{money(taxExample.groceryBase)}</dd>
+                                </div>
+                                <div>
+                                    <dt>Italian beef sandwich and a hat</dt>
+                                    <dd>{money(taxExample.generalBase)}</dd>
+                                </div>
+                                <div>
+                                    <dt>Tax on groceries ({formatTaxRate(taxExample.groceryRate)})</dt>
+                                    <dd>{money(taxExample.groceryTax)}</dd>
+                                </div>
+                                <div>
+                                    <dt>Tax on prepared food &amp; other ({formatTaxRate(taxExample.generalRate)})</dt>
+                                    <dd>{money(taxExample.generalTax)}</dd>
+                                </div>
+                                <div>
+                                    <dt>Estimated total</dt>
+                                    <dd className={styles.amount}>{money(taxExampleSubtotal + taxExample.tax)}</dd>
+                                </div>
+                            </dl>
+                        </aside>
+                    </div>
+                    <ul className={styles.list}>
+                        <li>
+                            <strong>Groceries:</strong> raw meat, poultry, seafood and sausages, deli items by the
+                            pound, cold or frozen prepared foods, take-home bakery, produce, dairy and pantry items.
+                        </li>
+                        <li>
+                            <strong>Hot / prepared food &amp; other items:</strong> anything sold hot, made-to-order
+                            sandwiches, coffee and other prepared drinks, soft drinks, candy, catering, and merchandise
+                            such as hats and charcoal.
+                        </li>
+                        <li>
+                            The site decides from the product name unless the product’s <strong>Sales Tax Category</strong>{' '}
+                            is set in Sanity. Set it on anything sold both hot and cold.
+                        </li>
+                        <li>
+                            Tax at checkout is an estimate. The tax the customer pays is worked out on the final
+                            weighed total at pickup, at the rates in effect that day.
+                        </li>
+                        <li>
+                            The Butcher Counter Credit is a prepayment and is not taxed on its own. Buying a gift card is
+                            not taxed; a gift card is applied after tax, like any other payment.
+                        </li>
+                    </ul>
+                </div>
+            </section>
+
+            <section id="prices" aria-labelledby="prices-heading" className="section">
+                <div className={`container ${styles.stack}`}>
+                    <div className={styles.sectionHead}>
+                        <h2 id="prices-heading" className={styles.sectionTitle}>
+                            How prices are protected
+                        </h2>
+                        <p className={styles.sectionSub}>
+                            A shopping cart lives in the customer’s browser, where it can be out of date or altered. The
+                            checkout never relies on it for money.
+                        </p>
+                    </div>
+                    <div className={styles.disclosureGrid}>
+                        {PRICE_PROTECTIONS.map((point, idx) => (
+                            <article key={point.title} className={styles.card}>
+                                <div className={styles.disclosureHead}>
+                                    <span className={styles.disclosureNum}>{String(idx + 1).padStart(2, '0')}</span>
+                                    <h3 className={styles.cardTitle}>{point.title}</h3>
+                                </div>
+                                <p className={styles.body}>{point.body}</p>
+                            </article>
+                        ))}
+                    </div>
+                    <p className={styles.note}>
+                        The weight allowance is {Math.round(WEIGHT_TOLERANCE * 100)}% per cut-to-order item, and the
+                        whole order can never be more than ${MAX_OVERAGE_CAP} over the estimated subtotal, plus tax.
+                    </p>
+                </div>
+            </section>
+
+            <section id="staff" aria-labelledby="staff-heading" className="section">
+                <div className={`container ${styles.stack}`}>
+                    <div className={styles.sectionHead}>
+                        <h2 id="staff-heading" className={styles.sectionTitle}>
+                            What staff do
+                        </h2>
+                        <p className={styles.sectionSub}>
+                            The flow is built to add as little counter work as possible: nothing is entered until the
+                            customer is standing there.
+                        </p>
+                    </div>
+                    <div className={styles.disclosureGrid}>
+                        {STAFF_STEPS.map((point, idx) => (
+                            <article key={point.title} className={styles.card}>
+                                <div className={styles.disclosureHead}>
+                                    <span className={styles.disclosureNum}>{String(idx + 1).padStart(2, '0')}</span>
+                                    <h3 className={styles.cardTitle}>{point.title}</h3>
+                                </div>
+                                <p className={styles.body}>{point.body}</p>
+                            </article>
+                        ))}
+                    </div>
+                </div>
+            </section>
+
             <section id="legal" aria-labelledby="legal-heading" className="section">
                 <div className={`container ${styles.stack}`}>
                     <div className={styles.sectionHead}>
@@ -371,6 +664,21 @@ export default function CheckoutDetailsPage() {
                                 </article>
                             );
                         })}
+                    </div>
+                    <div className={styles.card}>
+                        <h3 className={styles.cardTitle}>The exact words next to the checkbox</h3>
+                        <p className={styles.body}>
+                            <strong>Order of $50 or more (example: $40 credit, $130.16 maximum):</strong> &ldquo;
+                            {consentExample}&rdquo;
+                        </p>
+                        <p className={styles.body}>
+                            <strong>Order under $50 (example: $46.20 maximum):</strong> &ldquo;{consentExampleNoDeposit}
+                            &rdquo;
+                        </p>
+                        <p className={styles.note}>
+                            The same wording is saved with the order, along with the time it was agreed to, the credit
+                            amount and the maximum total.
+                        </p>
                     </div>
                     <div className={styles.callout}>
                         <h3 className={styles.cardTitle}>To confirm before launch</h3>

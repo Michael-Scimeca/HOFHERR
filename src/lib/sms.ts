@@ -15,9 +15,9 @@ export interface SmsTemplates {
 
 export const DEFAULT_SMS_TEMPLATES: SmsTemplates = {
     orderConfirmed:
-        "Hofherr Meat Co.: Thanks, {name}! Order {orderNumber} is confirmed for {storeName} ({storeAddress}). Pickup: {pickupTime}. Est. {total} · {paymentNote}. Final total set by exact scale weight. We'll text you when it's weighed & ready! (847) 441-6328",
+        "Hofherr Meat Co.: Thanks, {name}! Order {orderNumber} is confirmed for {storeName} ({storeAddress}). Pickup: {pickupTime}. Est. {total} · {paymentNote}. Final total set by exact scale weight. We'll text you when it's weighed & ready! (847) 441-6328. Reply STOP to opt out.",
     orderReady:
-        'Hofherr Meat Co.: Hey {name}, your order {orderNumber} is weighed, wrapped & READY for pickup at {storeName} ({storeAddress})! {paymentNote} Questions? (847) 441-6328',
+        'Hofherr Meat Co.: Hey {name}, your order {orderNumber} is weighed, wrapped & READY for pickup at {storeName} ({storeAddress})! {paymentNote} Questions? (847) 441-6328. Reply STOP to opt out.',
 };
 
 export const SMS_TEMPLATE_DOC_ID = 'smsTemplates';
@@ -60,7 +60,9 @@ export function renderSmsTemplate(template: string, vars: Record<string, string>
  * Send a transactional SMS via Bird (formerly MessageBird) Channels API.
  * Safely falls back to a dry-run console log if Bird env vars are not configured yet.
  */
-export async function sendOrderSms(toRaw: string | undefined | null, body: string): Promise<SmsSendResult> {
+export async function sendOrderSms(toRaw: string | undefined | null, rawBody: string): Promise<SmsSendResult> {
+    // Every text tells the customer how to opt out, even if a custom template saved in the admin left it off.
+    const body = /\bSTOP\b/.test(rawBody) ? rawBody : `${rawBody.trimEnd()} Reply STOP to opt out.`;
     const to = normalizeUsPhone(toRaw);
     if (!to) {
         return { success: false, provider: 'dry-run', error: 'Invalid or missing phone number' };

@@ -3,7 +3,6 @@ import { adminClient } from '@/sanity/adminClient';
 import { auth } from '@/auth';
 import { client } from '@/sanity/client';
 import { CUSTOMER_BY_EMAIL_QUERY } from '@/sanity/queries';
-import { syncMailchimpSubscription } from '@/lib/mailchimp';
 
 export async function PATCH(request: Request) {
     try {
@@ -82,11 +81,6 @@ export async function PATCH(request: Request) {
         // Update customer in Sanity
         await adminClient.patch(customer._id).set(patch).commit();
 
-        // Sync newsletter preference to Mailchimp (fire-and-forget — won't break profile save)
-        if (patch.newsletter !== undefined) {
-            syncMailchimpSubscription(session.user.email, patch.newsletter as boolean)
-                .catch(err => console.error('[Mailchimp] Unexpected error:', err));
-        }
 
         return NextResponse.json({ success: true, updated: patch });
 

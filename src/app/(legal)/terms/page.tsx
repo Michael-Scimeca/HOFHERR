@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import ContactLink from '@/components/ContactLink';
 import PageHero from '@/components/PageHero';
+import { formatTaxRate, getTaxRate } from '@/lib/tax';
 import styles from '../legal.module.css';
 
 export const metadata = {
@@ -24,11 +25,20 @@ const TOC_ITEMS = [
     { id: 'payment', index: '3.', label: 'Deposits, Saved Cards & Payment' },
     { id: 'refunds-cancellations', index: '4.', label: 'Refunds, Cancellations & Catering' },
     { id: 'food-safety', index: '5.', label: 'Food Safety & Handling' },
-    { id: 'legal-fine-print', index: '6.', label: 'The Legal Fine Print' },
-    { id: 'questions-contact', index: '7.', label: 'Questions & Contact' },
+    { id: 'gift-cards', index: '6.', label: 'Gift Cards' },
+    { id: 'messages', index: '7.', label: 'Texts & Emails' },
+    { id: 'accessibility', index: '8.', label: 'Accessibility' },
+    { id: 'legal-fine-print', index: '9.', label: 'The Legal Fine Print' },
+    { id: 'questions-contact', index: '10.', label: 'Questions & Contact' },
 ];
 
 export default function TermsPage() {
+    // Always print the rates the checkout is actually charging (see src/lib/tax.ts).
+    const groceryRate = formatTaxRate(getTaxRate('butcher', 'grocery'));
+    const preparedRate = formatTaxRate(getTaxRate('butcher', 'general'));
+    const depotGroceryRate = formatTaxRate(getTaxRate('depot', 'grocery'));
+    const depotPreparedRate = formatTaxRate(getTaxRate('depot', 'general'));
+    const sameRates = groceryRate === depotGroceryRate && preparedRate === depotPreparedRate;
     return (
         <main className={styles.pageWrap}>
             <PageHero
@@ -40,7 +50,7 @@ export default function TermsPage() {
                 lead="Welcome to Hofherr Meat Co. — where the steaks are high and the terms are fair. By using our website or placing an order, you agree to these Terms. They're straightforward, we promise."
             >
                 <p className={styles.effective}>
-                    Effective: <time dateTime="2026-12-04">December 4, 2026</time>
+                    Effective: <time dateTime="2026-12-06">December 6, 2026</time>
                 </p>
             </PageHero>
 
@@ -190,10 +200,35 @@ export default function TermsPage() {
                                             settle the exact scale-weighted total at the counter when you pick up.
                                         </li>
                                         <li className={styles.clauseItem}>
-                                            <strong>Accepted Methods &amp; Tax:</strong> We accept major credit/debit
-                                            cards, Apple Pay, Google Pay, and Hofherr Gift Cards. Applicable Illinois
-                                            sales tax (estimated at 2.25% on qualifying food items) is calculated on
-                                            your final weighed total.
+                                            <strong>Accepted Methods:</strong> We accept major credit/debit cards,
+                                            Apple Pay, Google Pay, and Hofherr Gift Cards. We do not add a surcharge
+                                            for paying by card.
+                                        </li>
+                                        <li className={styles.clauseItem}>
+                                            <strong>Sales Tax:</strong> Illinois and local sales tax is added to every
+                                            order and shown as its own line before you pay. The rate depends on the
+                                            item and the store you pick up from. Today that is{' '}
+                                            <strong>{groceryRate}</strong> on groceries (raw meat, poultry, seafood,
+                                            sausages, deli items sold by weight, cold or frozen prepared foods,
+                                            take-home bakery, produce, dairy and pantry items) and{' '}
+                                            <strong>{preparedRate}</strong> on hot or made-to-order food, coffee and
+                                            other prepared drinks, soft drinks, candy, catering and merchandise
+                                            {sameRates
+                                                ? ' at both the Northfield Butcher Shop and The Depot in Winnetka'
+                                                : ` at the Northfield Butcher Shop (${depotGroceryRate} and ${depotPreparedRate} at The Depot in Winnetka)`}
+                                            . The tax shown at checkout is an estimate; the tax you pay is calculated
+                                            on your <strong>final weighed total</strong> at pickup, at the rates in
+                                            effect that day. Your Butcher Counter Credit is a prepayment, not a
+                                            separate taxed sale. Voluntary tips and gift card purchases are not taxed;
+                                            items you buy with a gift card are taxed like any other purchase.
+                                        </li>
+                                        <li className={styles.clauseItem}>
+                                            <strong>Receipts:</strong> You&apos;ll get an email receipt for any deposit
+                                            charged at checkout and a second itemized receipt when the final balance
+                                            is charged, plus a printed Counter Scale Receipt at pickup showing net
+                                            weight, price per pound, tax, credit applied and balance. Card charges
+                                            appear as <strong>Hofherr Meat Co.</strong> If a charge looks wrong, call{' '}
+                                            <strong>(847) 441-MEAT</strong> first — we&apos;ll fix it on the spot.
                                         </li>
                                     </ul>
                                 </div>
@@ -209,9 +244,11 @@ export default function TermsPage() {
                                             <strong>(847) 441-MEAT</strong> to modify or cancel an order.
                                         </li>
                                         <li className={styles.clauseItem}>
-                                            <strong>Custom Cuts &amp; No-Shows:</strong> Once custom cutting begins,
-                                            deposits are non-refundable because hand-cut perishable items cannot be
-                                            returned to the case. Orders not picked up by closing on your scheduled
+                                            <strong>Custom Cuts &amp; No-Shows:</strong> Cutting begins when your order
+                                            status changes to <strong>&ldquo;On the Block&rdquo;</strong> (being cut) in
+                                            your order tracker. From that point your deposit is{' '}
+                                            <strong>non-refundable</strong>, because hand-cut perishable items cannot
+                                            be returned to the case. Orders not picked up by closing on your scheduled
                                             pickup day (unless you call ahead to arrange a next-day hold) may be
                                             restocked and the deposit retained to cover prep and perishable loss.
                                         </li>
@@ -222,9 +259,17 @@ export default function TermsPage() {
                                             <strong>$150</strong> for $300–$750; <strong>$300</strong> for $750–$1,500;{' '}
                                             <strong>25% / $400 min</strong> over $1,500). Final guest counts are due{' '}
                                             <strong>4 days prior</strong> (<strong>14 days</strong> for whole-hog Pig
-                                            Roasts). Catering deposits are refundable up to{' '}
+                                            Roasts). Catering deposits are fully refundable until{' '}
                                             <strong>7 days before your event</strong> (<strong>14 days</strong> for Pig
-                                            Roasts).
+                                            Roasts) and <strong>non-refundable after that</strong>. Catering quotes do
+                                            not include sales tax: prepared and catered food is taxed at{' '}
+                                            <strong>{preparedRate}</strong>, added to your final invoice. Any delivery
+                                            or service charge is listed separately on your quote.
+                                        </li>
+                                        <li className={styles.clauseItem}>
+                                            <strong>If Something Isn&apos;t Right:</strong> If a product we sold you is
+                                            not what you ordered or not up to standard, tell us within 48 hours and
+                                            we will replace it or refund it.
                                         </li>
                                     </ul>
                                 </div>
@@ -246,15 +291,91 @@ export default function TermsPage() {
                                             Once it leaves our shop, proper handling is on you. We trust you.
                                         </li>
                                         <li className={styles.clauseItem}>
-                                            Got allergies? Our facility processes products with common allergens.{' '}
-                                            <strong>Please call us</strong> before ordering if you have severe allergies
-                                            — we&apos;d rather be safe.
+                                            <strong>Raw meat and poultry</strong> must be cooked before eating. Keep
+                                            raw meat separate from other foods, wash hands and surfaces after handling
+                                            it, and cook to a safe internal temperature (145°F for whole cuts of beef,
+                                            pork, lamb and veal with a 3-minute rest; 160°F for ground meats; 165°F for
+                                            poultry).
+                                        </li>
+                                        <li className={styles.clauseItem}>
+                                            <strong>Allergens:</strong> Our kitchens and counters handle milk, eggs,
+                                            wheat, soy, sesame, fish, shellfish, tree nuts and peanuts, and
+                                            cross-contact is possible on any item — including sausages, marinades,
+                                            prepared foods and bakery. Ingredient and allergen information is
+                                            available for every house-made item. <strong>Please call us</strong>{' '}
+                                            before ordering if you have a food allergy — we&apos;d rather be safe.
+                                        </li>
+                                        <li className={styles.clauseItem}>
+                                            <strong>Consumer advisory:</strong> Consuming raw or undercooked meats,
+                                            poultry, seafood, shellfish or eggs may increase your risk of foodborne
+                                            illness, especially if you have certain medical conditions.
                                         </li>
                                     </ul>
                                 </div>
 
+                                <div id="gift-cards" className={styles.clause}>
+                                    <h3 className={styles.clauseHeading}>6. Gift Cards</h3>
+                                    <ul className={styles.clauseItems}>
+                                        <li className={styles.clauseItem}>
+                                            Hofherr gift cards and eGift cards <strong>never expire</strong> and have{' '}
+                                            <strong>no fees</strong> of any kind.
+                                        </li>
+                                        <li className={styles.clauseItem}>
+                                            Gift cards are redeemable for merchandise and food only. They are{' '}
+                                            <strong>not redeemable for cash</strong> except where required by law, and
+                                            cannot be reloaded, resold or used to buy other gift cards.
+                                        </li>
+                                        <li className={styles.clauseItem}>
+                                            No sales tax is charged when you buy a gift card; tax applies to the items
+                                            purchased with it. Mailed cards are sent by USPS and usually arrive in 3–5
+                                            business days. Treat a gift card like cash — we can replace a lost card only
+                                            with proof of purchase and only for the remaining balance.
+                                        </li>
+                                    </ul>
+                                </div>
+
+                                <div id="messages" className={styles.clause}>
+                                    <h3 className={styles.clauseHeading}>7. Texts &amp; Emails</h3>
+                                    <ul className={styles.clauseItems}>
+                                        <li className={styles.clauseItem}>
+                                            <strong>Order Texts:</strong> When you give us a mobile number with an
+                                            order, we text that number about that order only (confirmation, ready for
+                                            pickup, receipt). Msg &amp; data rates may apply. Reply{' '}
+                                            <strong>STOP</strong> to opt out or <strong>HELP</strong> for help.
+                                        </li>
+                                        <li className={styles.clauseItem}>
+                                            <strong>Hofherr Meat Co. Text Alerts (marketing):</strong> Only if you
+                                            separately opt in by checking the box on a signup form. Recurring
+                                            automated marketing texts, up to 4 messages per month. Consent is{' '}
+                                            <strong>not a condition of any purchase</strong>. Msg &amp; data rates may
+                                            apply. Reply <strong>STOP</strong> to cancel at any time or{' '}
+                                            <strong>HELP</strong> for help, or call (847) 441-MEAT. Carriers are not
+                                            liable for delayed or undelivered messages.
+                                        </li>
+                                        <li className={styles.clauseItem}>
+                                            <strong>Emails:</strong> Every marketing email, including cart reminders,
+                                            has an unsubscribe link that works immediately. Order emails
+                                            (confirmations and receipts) are sent regardless, because you need them.
+                                        </li>
+                                    </ul>
+                                </div>
+
+                                <div id="accessibility" className={styles.clause}>
+                                    <h3 className={styles.clauseHeading}>8. Accessibility</h3>
+                                    <p className={styles.clauseProse}>
+                                        We want everyone to be able to order from us. We work toward the Web Content
+                                        Accessibility Guidelines (WCAG) 2.1 Level AA. If any part of this site is hard
+                                        to use with a keyboard, screen reader or other assistive technology, call{' '}
+                                        <strong>(847) 441-MEAT</strong> or email{' '}
+                                        <a href="mailto:info@hofherrmeatco.com?subject=Accessibility" className={styles.contactLink}>
+                                            info@hofherrmeatco.com
+                                        </a>{' '}
+                                        — we will take your order by phone at the same prices and fix the problem.
+                                    </p>
+                                </div>
+
                                 <div id="legal-fine-print" className={styles.clause}>
-                                    <h3 className={styles.clauseHeading}>6. The Legal Fine Print</h3>
+                                    <h3 className={styles.clauseHeading}>9. The Legal Fine Print</h3>
                                     <p className={styles.clauseProse}>
                                         Our website is provided &quot;as is.&quot; To the maximum extent permitted by
                                         Illinois law, we&apos;re not liable for indirect or consequential damages. Any

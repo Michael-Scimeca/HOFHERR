@@ -9,45 +9,15 @@ import { getBaseUrl } from '@/lib/getBaseUrl';
 import { buildOrderConfirmedSmsLive, sendOrderSms } from '@/lib/sms';
 import {
     WEIGHT_TOLERANCE,
+    buildCardConsentText,
     capOrderMaxTotal,
     estimateStandardLb,
     getDepositSummary,
     isWeightedPrice,
     round2,
 } from '@/app/online-orders/storefrontData';
-
-// ── Server-side canonical product catalog ─────────────────────────────────────
-// Prices here are authoritative — client-submitted prices are IGNORED
-const PRODUCT_CATALOG: Record<string, string> = {
-    'New York Strip': '$42.99/lb', 'Boneless Ribeye': '$40.99/lb',
-    'Bone-In Ribeye': '$38.99/lb', 'Filet Mignon': '$46.99/lb',
-    'T-Bone': '$36.99/lb', 'Porterhouse': '$40.99/lb',
-    'Prime Rib': '$38.99/lb', 'Prime Beef Tenderloin': '$44.99/lb',
-    'Flat Iron Steak': '$20.99/lb', 'Kilgus Flat Iron': '$34.99',
-    'Hanger Steak': '$19.99/lb', 'Skirt Steak': '$28.99/lb',
-    'Marinated Skirt Steak': '$30.99/lb', 'Marinated Flank Steak': '$22.99/lb',
-    'Kalbi': '$16.99/lb', 'Steak Kabob': '$19.99/lb',
-    'Bone In Short Ribs': '$14.99/lb', 'Beef Stew Meat': '$13.99/lb',
-    'Beef Cheek': '$14.99/lb', 'Whole Brisket': '$10.99/lb',
-    'Brisket Deckle': '$10.99/lb', 'First Cut Brisket': '$13.99/lb',
-    'Rump Roast': '$8.99/lb', 'Beef Knuckle Bones': '$5.99/lb',
-    'Ground Sirloin': '$10.99/lb', 'Ground Chuck': '$9.99/lb',
-    'Sirloin Burger': '$11.99/lb', 'Hatch Chile Cheeseburger': '$15.99/lb',
-    'Beef Stock': '$10.99', 'Ox Tails': '$14.99/lb',
-    'Baby Back Ribs': '$11.99/lb', 'Spare Ribs': '$9.99/lb',
-    'St. Louis Style Ribs': '$10.99/lb', 'Berkshire Pork Chop': '$14.99/lb',
-    'Berkshire Bone-In Pork Chop': '$12.99/lb', 'Berkshire Pork Tenderloin': '$14.99/lb',
-    'Berkshire Pork Belly': '$9.99/lb', 'Berkshire Ground Pork': '$10.99/lb',
-    'House Bratwurst': '$8.99/lb', 'Sweet Italian Sausage': '$8.99/lb',
-    'Hot Italian Sausage': '$8.99/lb', 'Andouille Sausage': '$9.99/lb',
-    'Kielbasa': '$8.99/lb', 'Breakfast Sausage Links': '$8.99/lb',
-    'Breakfast Sausage Patties': '$8.99/lb', 'Chorizo': '$9.99/lb',
-    'Pork Belly': '$9.99/lb', 'Beef Tallow': '$6.99/lb',
-    'Wagyu Beef Patties': '$18.99/lb', 'Dry-Aged Ribeye': '$44.99/lb',
-    'Dry Aged NY Strip': '$45.99/lb', 'Lamb Rack': '$34.99/lb',
-    'Lamb Chops': '$29.99/lb', 'Ground Lamb': '$14.99/lb',
-    'Leg of Lamb': '$19.99/lb', 'Lamb Shanks': '$18.99/lb',
-};
+import { computeMaxTax, computeOrderTax, formatTaxRate, type TaxCategory } from '@/lib/tax';
+import { isOrderableOnline, priceKey, resolveServerPrices, samePrice } from '@/lib/serverPrices';
 
 type CartItem = { name: string; price: string; qty: number; note?: string };
 
@@ -125,23 +95,55 @@ export async function POST(req: Request) {
         }
 
         // ── Server-side price validation ──────────────────────────────────────
-        // We look up the canonical price from our catalog; client-submitted
-        // prices are IGNORED to prevent tampering.
-        const items: CartItem[] = [];
+        // Every price is looked up on the server (product database first, then the site's built-in
+        // lists). A price sent by the browser is NEVER used to charge anyone.
+        const cleaned: { name: string; qty: number; note: string; clientPrice: string }[] = [];
         for (const raw of rawItems) {
             const itemName = sanitize(raw?.name);
             if (!itemName) continue;
-            const canonicalPrice = PRODUCT_CATALOG[itemName];
-            const qty = Math.max(1, Math.min(99, parseInt(raw?.qty) || 1));
-            const note = sanitize(raw?.note, 200);
-            items.push({
+            cleaned.push({
                 name: itemName,
-                // Use canonical server price; fall back to client price only for
-                // items not in our catalog (edge case — still warns in Stripe).
-                price: canonicalPrice ?? sanitize(raw?.price, 30),
-                qty,
-                note,
+                qty: Math.max(1, Math.min(99, parseInt(raw?.qty) || 1)),
+                note: sanitize(raw?.note, 200),
+                clientPrice: sanitize(raw?.price, 30),
             });
+        }
+        const serverPrices = await resolveServerPrices(cleaned.map(c => c.name));
+
+        const items: CartItem[] = [];
+        const unavailable: string[] = [];
+        const priceUpdates: { name: string; price: string }[] = [];
+        for (const c of cleaned) {
+            const found = serverPrices.get(priceKey(c.name));
+            if (!found || !isOrderableOnline(found.price)) {
+                unavailable.push(c.name);
+                continue;
+            }
+            if (!samePrice(found.price, c.clientPrice)) {
+                priceUpdates.push({ name: c.name, price: found.price });
+            }
+            items.push({ name: c.name, price: found.price, qty: c.qty, note: c.note });
+        }
+
+        if (unavailable.length > 0) {
+            return NextResponse.json(
+                {
+                    error: `${unavailable.join(', ')} can’t be ordered online right now. Please remove ${unavailable.length === 1 ? 'it' : 'them'} from your cart, or call (847) 441-MEAT and we’ll take care of you.`,
+                    unavailable,
+                },
+                { status: 400 }
+            );
+        }
+        // The customer agreed to totals built from the prices on their screen. If any price has
+        // changed since they added it, stop and show them the current price before charging anything.
+        if (priceUpdates.length > 0) {
+            return NextResponse.json(
+                {
+                    error: `A price changed since you added ${priceUpdates.length === 1 ? 'an item' : 'some items'} to your cart: ${priceUpdates.map(u => `${u.name} is now ${u.price}`).join('; ')}. We’ve updated your cart — please review the new total and place your order again.`,
+                    priceUpdates,
+                },
+                { status: 409 }
+            );
         }
 
         if (items.length === 0) {
@@ -175,8 +177,36 @@ export async function POST(req: Request) {
         // ── Totals & Tax Logic ───────────────────────────────────────────────
         const subtotalCents = items.reduce((s, i) => s + (parsePriceCents(i.price) || 0) * i.qty, 0);
         const discountedSubtotal = subtotalCents;
-        const TAX_RATE = 0.0225;
-        const taxCents = Math.round(discountedSubtotal * TAX_RATE);
+        // Illinois sales tax is per item and per pickup location: qualifying groceries vs
+        // prepared/hot food, drinks, catering and merchandise (see src/lib/tax.ts). The server
+        // classifies every line itself — nothing tax-related is trusted from the client.
+        // This is an ESTIMATE shown at checkout; the tax actually charged is recalculated on the
+        // final weighed total at pickup.
+        // A product's tax category can be set explicitly in the CMS (e.g. a rotisserie chicken sold hot
+        // vs cold); otherwise it is decided from the product name.
+        const cmsTaxCategories: Record<string, TaxCategory> = {};
+        try {
+            const rows = await adminClient.fetch<{ name: string; taxCategory?: string }[]>(
+                `*[_type == "product" && name in $names && defined(taxCategory)]{ name, taxCategory }`,
+                { names: items.map(i => i.name) }
+            );
+            for (const row of rows ?? []) {
+                if (row.taxCategory === 'grocery' || row.taxCategory === 'general') {
+                    cmsTaxCategories[row.name] = row.taxCategory;
+                }
+            }
+        } catch (err) {
+            console.error('[checkout] Tax category lookup failed (falling back to name rules):', err);
+        }
+        const taxBreakdown = computeOrderTax(
+            items.map(i => ({
+                name: i.name,
+                amount: ((parsePriceCents(i.price) || 0) * i.qty) / 100,
+                taxCategory: cmsTaxCategories[i.name],
+            })),
+            storeId
+        );
+        const taxCents = Math.round(taxBreakdown.tax * 100);
 
         // ── Optional Server-Validated Gift Card Redemption ──
         let validatedGiftCardCode: string | null = null;
@@ -196,7 +226,8 @@ export async function POST(req: Request) {
                 { code: giftCardCodeInput }
             );
             // Paid gift cards never expire under Federal CARD Act & Illinois 815 ILCS 505/2SS.
-            // Sales tax is computed on discountedSubtotal above (taxed at redemption, not at gift card purchase).
+            // Sales tax is computed on the item subtotal above, BEFORE the gift card is applied: a gift card is a
+            // form of payment, not a discount (taxed at redemption, not at gift card purchase).
             if (gc && gc.active !== false) {
                 const availCents =
                     typeof gc.balanceCents === 'number'
@@ -240,7 +271,15 @@ export async function POST(req: Request) {
         );
         const maxSubtotalCappedDollars = capOrderMaxTotal(subtotalDollars, rawMaxSubtotalDollars);
         const maxTotalCappedDollars = round2(
-            maxSubtotalCappedDollars + round2(maxSubtotalCappedDollars * TAX_RATE)
+            maxSubtotalCappedDollars +
+                computeMaxTax(
+                    taxBreakdown,
+                    subtotalDollars,
+                    maxSubtotalCappedDollars,
+                    items
+                        .filter(i => isWeightedPrice(i.price))
+                        .map(i => ({ name: i.name, taxCategory: cmsTaxCategories[i.name] }))
+                )
         );
         const depositSummary = getDepositSummary(subtotalDollars);
         const rawConsent = body?.consent && typeof body.consent === 'object' ? body.consent : null;
@@ -251,7 +290,7 @@ export async function POST(req: Request) {
         const fallbackConsentText =
             paymentMethod === 'instore'
                 ? `Pay at Store · Final total based on exact scale weight at pickup (est. $${estimatedTotalDollars.toFixed(2)}, max $${maxTotalCappedDollars.toFixed(2)}).`
-                : `I agree to ${depositSummary.hasDeposit ? `load $${depositSummary.deposit} in Butcher Counter Credit now (refundable deposit) and ` : ''}have my card charged the balance once my order is weighed, never more than $${maxTotalCappedDollars.toFixed(2)} in total.`;
+                : buildCardConsentText(depositSummary.deposit, `$${maxTotalCappedDollars.toFixed(2)}`);
         const consentRecord = {
             agreedAt: parsedAgreedAt,
             checkboxText: sanitize(rawConsent?.checkboxText, 480) || fallbackConsentText,
@@ -272,14 +311,16 @@ export async function POST(req: Request) {
                 .catch((err) => console.error('[Checkout] Gift card balance patch failed:', err));
         }
 
-        if (taxCents > 0) {
+        for (const bucket of taxBreakdown.buckets) {
+            const bucketCents = Math.round(bucket.tax * 100);
+            if (bucketCents <= 0) continue;
             lineItems.push({
                 price_data: {
                     currency: 'usd',
                     product_data: {
-                        name: 'Estimated Sales Tax (2.25%)',
+                        name: `Estimated ${bucket.label}`,
                     },
-                    unit_amount: taxCents,
+                    unit_amount: bucketCents,
                 },
                 quantity: 1,
             });
@@ -323,6 +364,12 @@ export async function POST(req: Request) {
                     store_id: storeId,
                     order_note: orderNote.slice(0, 500),
                     tip_amount: (tipAmount / 100).toFixed(2),
+                    tax_amount: (taxCents / 100).toFixed(2),
+                    tax_grocery_amount: taxBreakdown.groceryTax.toFixed(2),
+                    tax_grocery_rate: formatTaxRate(taxBreakdown.groceryRate),
+                    tax_general_amount: taxBreakdown.generalTax.toFixed(2),
+                    tax_general_rate: formatTaxRate(taxBreakdown.generalRate),
+                    tax_store: taxBreakdown.store,
                 }
             };
 
@@ -412,6 +459,11 @@ export async function POST(req: Request) {
             customer_id: customerId || '',
             store_id: storeId,
             tax_amount: (taxCents / 100).toFixed(2),
+            tax_grocery_amount: taxBreakdown.groceryTax.toFixed(2),
+            tax_grocery_rate: formatTaxRate(taxBreakdown.groceryRate),
+            tax_general_amount: taxBreakdown.generalTax.toFixed(2),
+            tax_general_rate: formatTaxRate(taxBreakdown.generalRate),
+            tax_store: taxBreakdown.store,
             tip_amount: (tipAmount / 100).toFixed(2),
             total_amount: (totalCents / 100).toFixed(2),
             order_note: orderNote.slice(0, 500),
@@ -419,7 +471,10 @@ export async function POST(req: Request) {
             consent_agreed_at: consentRecord.agreedAt,
             consent_text: consentRecord.checkboxText.slice(0, 500),
             deposit_amount: consentRecord.depositAmount.toFixed(2),
-            deposit_taxable_on_receipt: depositSummary.hasDeposit ? 'true' : 'false',
+            // Matches the Terms: the Butcher Counter Credit is an untaxed prepayment and sales tax is
+            // calculated and collected on the final weighed total at pickup. (Have the shop's accountant
+            // confirm in which period the deposit is reported — 86 Ill. Adm. Code 130.430.)
+            tax_timing: 'at_pickup_on_final_weight',
             max_total_capped: consentRecord.maxTotalCapped.toFixed(2),
             estimated_total: consentRecord.estimatedTotal.toFixed(2),
         };

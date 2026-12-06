@@ -458,7 +458,7 @@
 }
 
 .hoursTime.closed {
-    color: var(--red);
+    color: var(--red-text);
 }
 
 .curbside {
@@ -583,7 +583,7 @@
     font-weight: 700;
     letter-spacing: 0.14em;
     text-transform: uppercase;
-    color: var(--red);
+    color: var(--red-text);
     margin-bottom: 10px;
 }
 
@@ -777,7 +777,7 @@
 }
 
 .storyLink a {
-  color: var(--red);
+  color: var(--red-text);
   font-weight: 600;
 }
 
@@ -932,7 +932,7 @@
 }
 
 .compareTagButcher {
-    color: var(--red-light);
+    color: var(--red-text);
 }
 
 .compareTagDepot {

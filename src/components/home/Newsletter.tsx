@@ -107,7 +107,7 @@ export default function Newsletter() {
                         )}
 
                         <p className={styles.note}>
-                            Join 1,200+ North Shore meat lovers · No spam · Unsubscribe anytime · Sent every Friday.
+                            Join your North Shore neighbors · No spam · Unsubscribe anytime · Sent every Friday.
                         </p>
                     </form>
                 )}

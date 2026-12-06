@@ -485,7 +485,7 @@ function SuccessContent() {
                                         <div className={styles.financials}>
                                             {orderDetails.taxAmount && (
                                                 <div className={styles.taxRow}>
-                                                    <span>Estimated Tax (2.25%)</span>
+                                                    <span>Estimated Sales Tax</span>
                                                     <span>${orderDetails.taxAmount}</span>
                                                 </div>
                                             )}

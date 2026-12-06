@@ -106,7 +106,12 @@ export default function TransactionalEmailsSection() {
                 label: '07 · Newsletter Welcome',
                 badge: 'BUTCHER DISPATCH',
                 description: 'Sent immediately when a visitor joins the weekly Butcher Dispatch.',
-                ...buildNewsletterWelcomeEmail(sampleEmail, 'Sean'),
+                ...buildNewsletterWelcomeEmail(
+                    sampleEmail,
+                    'Sean',
+                    // Preview only: real emails carry a signed link unique to each subscriber.
+                    `https://hofherrmeatco.com/api/unsubscribe?e=${encodeURIComponent(sampleEmail)}&t=preview`
+                ),
             },
         ];
     }, []);

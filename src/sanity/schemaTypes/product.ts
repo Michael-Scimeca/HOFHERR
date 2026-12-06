@@ -53,6 +53,21 @@ export const productType = defineType({
             description: 'Optional promotional price. Leave blank for no sale.',
         }),
         defineField({
+            name: 'taxCategory',
+            title: 'Sales Tax Category',
+            type: 'string',
+            group: 'pricing',
+            description:
+                'Illinois taxes groceries and prepared food at very different rates. GROCERY (low rate): raw meat, deli by weight, cold/frozen prepared food, take-home bakery, produce, dairy, pantry. PREPARED / OTHER (high rate): anything sold hot, made-to-order sandwiches, coffee and prepared drinks, soft drinks, candy, catering, merchandise. Leave blank to let the website decide from the product name.',
+            options: {
+                list: [
+                    { title: 'Grocery (low rate)', value: 'grocery' },
+                    { title: 'Prepared / hot food, drinks, candy, catering, merchandise (high rate)', value: 'general' },
+                ],
+                layout: 'radio',
+            },
+        }),
+        defineField({
             name: 'unit',
             title: 'Pricing Unit',
             type: 'string',
@@ -224,15 +239,19 @@ export const productType = defineType({
             title: 'Allergens',
             type: 'array',
             group: 'details',
+            description: 'The nine major U.S. food allergens this product contains. Shown on the product card as "Contains: …".',
             of: [{ type: 'string' }],
             options: {
                 list: [
-                    { title: 'Dairy', value: 'dairy' },
-                    { title: 'Gluten', value: 'gluten' },
-                    { title: 'Soy', value: 'soy' },
-                    { title: 'Nuts', value: 'nuts' },
+                    { title: 'Milk / Dairy', value: 'dairy' },
                     { title: 'Eggs', value: 'eggs' },
+                    { title: 'Wheat / Gluten', value: 'gluten' },
+                    { title: 'Soy', value: 'soy' },
+                    { title: 'Peanuts', value: 'peanuts' },
+                    { title: 'Tree Nuts', value: 'nuts' },
+                    { title: 'Fish', value: 'fish' },
                     { title: 'Shellfish', value: 'shellfish' },
+                    { title: 'Sesame', value: 'sesame' },
                 ],
             },
         }),

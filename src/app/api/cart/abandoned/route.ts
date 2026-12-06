@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { auth } from '@/auth';
 import { adminClient } from '@/sanity/adminClient';
 import { sendEmail } from '@/lib/email';
+import { buildUnsubscribeUrl, marketingFooterHtml, marketingFooterText, suppressionDocId } from '@/lib/unsubscribe';
 
 /**
  * POST /api/cart/abandoned
@@ -37,6 +38,7 @@ export async function POST(req: Request) {
             `*[_type == "customer"
                 && defined(email)
                 && count(savedCart) > 0
+                && marketingEmailOptOut != true
                 && savedCartUpdatedAt < $twoHoursAgo
                 && (!defined(abandonedReminderSentAt) || abandonedReminderSentAt < $oneDayAgo)
             ][0...25]{
@@ -51,6 +53,13 @@ export async function POST(req: Request) {
 
         for (const c of candidates) {
             if (!c.email || !c.savedCart?.length) continue;
+            // CAN-SPAM: abandoned-cart reminders are commercial email — never send to an address that
+            // has unsubscribed, and always include the opt-out link + postal address.
+            const suppressed = await adminClient
+                .fetch<string | null>(`*[_id == $id][0]._id`, { id: suppressionDocId(c.email) })
+                .catch(() => null);
+            if (suppressed) continue;
+            const unsubscribeUrl = buildUnsubscribeUrl(baseUrl, c.email);
             const itemRows = c.savedCart
                 .map((it) => `<li style="margin:4px 0;color:#e5e5e5;"><strong>${it.qty}× ${it.name}</strong> (${it.price})</li>`)
                 .join('');
@@ -62,14 +71,14 @@ export async function POST(req: Request) {
             const result = await sendEmail({
                 to: c.email,
                 subject: 'Your Hofherr Meat Co. cuts are still waiting in your cart',
-                text: `We saved your Hofherr Meat Co. cart:\n${textItems}\n\nFinish your order: ${baseUrl}/online-orders?cart=open`,
+                text: `We saved your Hofherr Meat Co. cart:\n${textItems}\n\nFinish your order: ${baseUrl}/online-orders?cart=open${marketingFooterText(unsubscribeUrl)}`,
                 html: `
                     <div style="background:#0a0a0a;color:#f2f2f2;padding:32px;font-family:Inter,Arial,sans-serif;max-width:560px;margin:0 auto;border:1px solid #262626;border-radius:12px;">
                         <h1 style="margin:0 0 12px;font-size:24px;color:#ffffff;">Still thinking about dinner${c.name ? `, ${c.name.split(' ')[0]}` : ''}?</h1>
                         <p style="color:#a3a3a3;line-height:1.6;">We saved the cuts you picked out so you can finish your order before cutoff:</p>
                         <ul style="padding-left:20px;margin:16px 0;">${itemRows}</ul>
                         <a href="${baseUrl}/online-orders?cart=open" style="display:inline-block;margin-top:12px;padding:12px 22px;background:#cc0e1d;color:#ffffff;text-decoration:none;border-radius:8px;font-weight:700;">Return to Your Cart →</a>
-                        <p style="margin-top:24px;font-size:12px;color:#737373;">Hofherr Meat Co. · 300 Happ Rd, Northfield &amp; 754 Elm St, Winnetka · (847) 441-MEAT</p>
+                        ${marketingFooterHtml(unsubscribeUrl)}
                     </div>
                 `,
             });

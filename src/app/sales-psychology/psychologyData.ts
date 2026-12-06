@@ -254,7 +254,7 @@ export const PSYCH_STUDIES: PsychStudy[] = [
         hofherrPlay:
             'Always display 3 tiers on Catering & Steak Boxes with the high-margin middle option highlighted as "Most Popular" so undecided hosts gravitate straight to it.',
         siteStatus: 'live',
-        siteNote: '3-tier structure is active on /catering and subscription boxes.',
+        siteNote: '3-tier structure is active on /catering.',
     },
     {
         id: 'williams-sonoma-anchor',

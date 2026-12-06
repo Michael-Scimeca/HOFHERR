@@ -660,7 +660,7 @@
 }
 .dateBtnActive .dateDay, .dateBtnActive .dateNum { color: #fff !important; }
 
-.dateDay { font-size: 11px; font-weight: 700; color: #888; text-transform: uppercase; letter-spacing: 0.05em; }
+.dateDay { font-size: 11px; font-weight: 700; color: #555; text-transform: uppercase; letter-spacing: 0.05em; }
 .dateNum { font-size: 24px; font-weight: 800; color: #1a1a1a; line-height: 1.1; }
 
 /* ── Time grid ────────────────────────────────────────────────────────── */
@@ -852,7 +852,7 @@
     justify-content: space-between;
     font-size: 16px;
     font-weight: 800;
-    color: var(--red, #800020);
+    color: var(--red-text, #f04854);
     margin-top: 10px;
     padding-top: 10px;
     border-top: 1px solid #1e1e1e;
@@ -1373,7 +1373,7 @@
 }
 
 .summaryTierActive span:last-child {
-    color: var(--red);
+    color: var(--red-text, #f04854);
 }
 
 .summaryHeadroom {

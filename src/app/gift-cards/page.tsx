@@ -243,7 +243,8 @@ export default function GiftCardsPage() {
                             <h2 className={styles.faqTitle}>Common Questions</h2>
                             <div className={styles.faqs}>
                                 {[
-                                    { q: 'Do gift cards expire?', a: 'Nope. Physical and eGift cards never expire — use them whenever.' },
+                                    { q: 'Do gift cards expire?', a: 'Nope. Physical and eGift cards never expire and never have fees — use them whenever.' },
+                                    { q: 'Is there sales tax on a gift card? Can I cash it out?', a: 'There is no sales tax when you buy a gift card; tax applies to what you buy with it. Gift cards are good for food and merchandise and are not redeemable for cash except where required by law.' },
                                     { q: 'Can I use a gift card for online orders?', a: 'Physical cards are redeemable in-store. eGift cards through Square can be applied at checkout online.' },
                                     { q: 'How long does mailing take?', a: 'Usually 3–5 business days via USPS. If you need it faster, let us know and we\'ll arrange curbside pickup.' },
                                 ].map(({ q, a }) => (

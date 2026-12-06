@@ -114,6 +114,8 @@ export interface OffSessionChargeInput {
     /** Left out when charging one of Stripe's test cards, which belong to no customer */
     customer?: string;
     description?: string;
+    /** Stripe emails an itemized receipt for the later (merchant-initiated) charge to this address. */
+    receiptEmail?: string;
     metadata?: Record<string, string>;
     /** Stops a double-click from charging twice. Must change between real retries. */
     idempotencyKey?: string;
@@ -132,6 +134,7 @@ export async function chargeOffSession(stripe: Stripe, input: OffSessionChargeIn
                 off_session: true,
                 confirm: true,
                 description: input.description,
+                ...(input.receiptEmail ? { receipt_email: input.receiptEmail } : {}),
                 metadata: input.metadata,
             },
             input.idempotencyKey ? { idempotencyKey: input.idempotencyKey } : undefined
@@ -236,5 +239,18 @@ export async function settleOrderBalance(stripe: Stripe, input: SettleBalanceInp
         return { outcome: 'no_card', message: 'No saved card was found for this order. Take payment at the counter.' };
     }
 
-    return chargeOffSession(stripe, { amountCents: balanceCents, paymentMethod, customer, description, metadata, idempotencyKey });
+    // Card-network rules for a saved-card charge made while the customer is not on the site:
+    // always send a receipt for it.
+    const receiptEmail =
+        session.customer_details?.email || session.customer_email || session.metadata?.customer_email || undefined;
+
+    return chargeOffSession(stripe, {
+        amountCents: balanceCents,
+        paymentMethod,
+        customer,
+        description,
+        receiptEmail,
+        metadata,
+        idempotencyKey,
+    });
 }

@@ -242,11 +242,14 @@ export default async function RootLayout({
               <JsonLd settings={settings} />
               <SmoothScroll />
               <ScrollToTop />
+              <a href="#main-content" className="skip-link">
+                Skip to main content
+              </a>
               <Navbar />
               <LazyAuthModal />
               <LazyGlobalCartDrawer />
               <PageTransition>
-                <div className="site-shell">
+                <div id="main-content" className="site-shell">
                   {children}
                 </div>
                 <Footer />

@@ -22,6 +22,8 @@ import {
     isWeightedPrice,
     round2,
 } from '@/app/online-orders/storefrontData';
+import { computeMaxTax, computeOrderTax } from '@/lib/tax';
+import { getBaseUrl } from '@/lib/getBaseUrl';
 
 function safeEsc(raw: string): string {
     return String(raw)
@@ -104,7 +106,7 @@ function wrapEditorial(params: {
                 <tr>
                     <td style="padding:18px 34px;background-color:#0c0c0c;border-top:1px solid #222222;text-align:center;">
                         <div style="font-size:11px;font-weight:700;color:#8e877e;">
-                            Hofherr Meat Co. · 300 Happ Rd, Northfield · 754 Elm St, Winnetka
+                            Hofherr Meat Co. · 300 Happ Road, Northfield, IL 60093 · 754 Elm St, Winnetka, IL 60093
                         </div>
                         <div style="font-size:11px;color:#666058;margin-top:4px;">
                             (847) 441-MEAT · <a href="https://hofherrmeatco.com" style="color:#c9a96e;text-decoration:none;font-weight:700;">hofherrmeatco.com</a>
@@ -301,7 +303,7 @@ export function buildPasswordResetEmail(email: string, resetUrl: string) {
    4. NEWSLETTER WELCOME EMAIL — sent after newsletter signup
    ═══════════════════════════════════════════════════════════════════════ */
 
-export function buildNewsletterWelcomeEmail(email: string, name?: string) {
+export function buildNewsletterWelcomeEmail(email: string, name?: string, unsubscribeUrl?: string) {
     const firstName = name ? safeEsc(name.split(' ')[0]) : 'Neighbor';
     const safeEmail = safeEsc(email);
     const subject = `You're on the List — Hofherr Meat Co. Butcher Dispatch`;
@@ -333,7 +335,9 @@ export function buildNewsletterWelcomeEmail(email: string, name?: string) {
         bodyRowsHtml,
         ctaLabel: 'SEE THIS WEEK&apos;S SPECIALS →',
         ctaUrl: 'https://hofherrmeatco.com/specials',
-        secondaryNoteHtml: `Unsubscribe anytime from any dispatch — zero spam, just great meat.`,
+        // CAN-SPAM: always a clickable opt-out. Real sends pass a signed one-click link; the mailto is
+        // only a safety net so this email can never go out without a working way to unsubscribe.
+        secondaryNoteHtml: `Zero spam, just great meat. <a href="${unsubscribeUrl || 'mailto:butcher@hofherrmeatco.com?subject=Unsubscribe'}" style="color:#c9a96e;text-decoration:underline;font-weight:700;">Unsubscribe</a> anytime.<br/>Hofherr Meat Co. · 300 Happ Road, Northfield, IL 60093 · (847) 441-MEAT`,
     });
 
     const text = [
@@ -462,11 +466,37 @@ export function buildOrderConfirmationEmail(payload: OrderConfirmationEmailPaylo
     const subtotal = round2(lineMeta.reduce((s, m) => s + m.lineTotal, 0));
     const rawMaxSubtotal = round2(lineMeta.reduce((s, m) => s + m.maxLineTotal, 0));
     const hasWeightedItems = lineMeta.some((m) => m.weighted);
-    const tax = round2(subtotal * 0.0225);
+    // Per-item, per-location Illinois sales tax (estimate; final tax is calculated on the weighed total).
+    const taxBreakdown = computeOrderTax(
+        lineMeta.map((m) => ({ name: m.item.name, amount: m.lineTotal })),
+        storeId
+    );
+    const tax = taxBreakdown.tax;
+    const taxRowsHtml =
+        taxBreakdown.buckets.length > 0
+            ? taxBreakdown.buckets
+                  .map(
+                      (b) => `<tr>
+                                <td style="padding:4px 0;font-size:13px;color:#999289;">Estimated ${b.label}</td>
+                                <td style="padding:4px 0;font-size:13px;color:#ffffff;text-align:right;">$${b.tax.toFixed(2)}</td>
+                            </tr>`
+                  )
+                  .join('')
+            : '';
+    const taxRowsText = taxBreakdown.buckets.map((b) => `Estimated ${b.label}: $${b.tax.toFixed(2)}`);
     const tip = round2(tipAmount || 0);
     const total = round2(subtotal + tax + tip);
     const maxSubtotalCapped = capOrderMaxTotal(subtotal, rawMaxSubtotal);
-    const maxTotalCapped = round2(maxSubtotalCapped + round2(maxSubtotalCapped * 0.0225) + tip);
+    const maxTotalCapped = round2(
+        maxSubtotalCapped +
+            computeMaxTax(
+                taxBreakdown,
+                subtotal,
+                maxSubtotalCapped,
+                lineMeta.filter((m) => m.weighted).map((m) => m.item)
+            ) +
+            tip
+    );
     const depositInfo = getDepositSummary(subtotal);
     const estBalanceWithTax = round2(Math.max(0, total - depositInfo.deposit));
     const freeGiftUnlocked = subtotal >= FREE_GIFT_THRESHOLD;
@@ -563,10 +593,7 @@ export function buildOrderConfirmationEmail(payload: OrderConfirmationEmailPaylo
                                 <td style="padding:4px 0;font-size:13px;color:#999289;">Estimated Subtotal</td>
                                 <td style="padding:4px 0;font-size:13px;color:#ffffff;text-align:right;">$${subtotal.toFixed(2)}</td>
                             </tr>
-                            <tr>
-                                <td style="padding:4px 0;font-size:13px;color:#999289;">Estimated Tax (2.25%)</td>
-                                <td style="padding:4px 0;font-size:13px;color:#ffffff;text-align:right;">$${tax.toFixed(2)}</td>
-                            </tr>
+                            ${taxRowsHtml}
                             ${tip > 0 ? `<tr><td style="padding:4px 0;font-size:13px;color:#999289;">Butcher Team Tip</td><td style="padding:4px 0;font-size:13px;color:#c9a96e;text-align:right;">$${tip.toFixed(2)}</td></tr>` : ''}
                             <tr>
                                 <td style="padding:12px 0 4px;font-size:16px;font-weight:900;color:#ffffff;border-top:1px solid #242424;">Estimated Total</td>
@@ -633,7 +660,7 @@ export function buildOrderConfirmationEmail(payload: OrderConfirmationEmailPaylo
         ...(freeGiftUnlocked ? [``, `✓ ${FREE_GIFT_NAME} included, on us.`] : []),
         ``,
         `Estimated Subtotal: $${subtotal.toFixed(2)}`,
-        `Estimated Tax (2.25%): $${tax.toFixed(2)}`,
+        ...taxRowsText,
         ...(tip > 0 ? [`Tip: $${tip.toFixed(2)}`] : []),
         `Estimated Total: $${total.toFixed(2)}`,
         ...(hasWeightedItems ? [`Most you could pay: $${maxTotalCapped.toFixed(2)}`] : []),
@@ -729,7 +756,7 @@ export function buildOrderReadyEmail(params: {
     const storeName = isDepot ? 'The Depot (Winnetka)' : 'The Butcher Shop (Northfield)';
     const storeAddr = isDepot ? '754 Elm St, Winnetka, IL' : '300 Happ Rd, Northfield, IL';
     const orderTag = params.orderNumber ? ` #${params.orderNumber}` : '';
-    const baseUrl = (params.baseUrl || process.env.NEXT_PUBLIC_SITE_URL || 'https://hofherrmeatco.com').replace(/\/$/, '');
+    const baseUrl = (params.baseUrl || getBaseUrl()).replace(/\/$/, '');
     const dashboardUrl = `${baseUrl}/dashboard`;
 
     const inferredSubtotal =

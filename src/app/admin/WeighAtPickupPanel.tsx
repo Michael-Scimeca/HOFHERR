@@ -9,6 +9,7 @@ import {
     isWeightedPrice,
     round2,
 } from '@/app/online-orders/storefrontData';
+import { computeOrderTax } from '@/lib/tax';
 import styles from './weigh-panel.module.css';
 
 interface OrderItemInput {
@@ -22,6 +23,8 @@ interface OrderItemInput {
 interface WeighAtPickupPanelProps {
     orderNumber: string;
     storeName: string;
+    /** 'butcher' | 'depot' — decides which location's sales tax rates apply. Falls back to storeName. */
+    storeId?: string;
     status: string;
     items: OrderItemInput[];
     orderNote?: string;
@@ -57,7 +60,6 @@ function parsePriceNumber(raw?: string | number): number {
 }
 
 const money = (n: number) => `$${n.toFixed(2)}`;
-const TAX_RATE = 0.0225;
 
 function escHtml(raw: string): string {
     return raw
@@ -71,6 +73,7 @@ function escHtml(raw: string): string {
 export default function WeighAtPickupPanel({
     orderNumber,
     storeName,
+    storeId,
     status,
     items,
     orderNote,
@@ -166,9 +169,24 @@ export default function WeighAtPickupPanel({
             weightedLines.reduce((s, w) => s + (w.actual !== null ? w.finalPrice : w.estimate), 0) +
                 fixedTotal
         );
-        const finalTax = round2(finalTotal * TAX_RATE);
+        // Illinois sales tax is per item and per pickup location (groceries vs prepared food & other items),
+        // calculated on the final weighed amounts.
+        const taxStore = storeId || (/depot|winnetka/i.test(storeName) ? 'depot' : 'butcher');
+        const fixedTaxLines = fixedLines.map(f => ({ name: f.name, amount: f.price }));
+        const finalTaxBreakdown = computeOrderTax(
+            [
+                ...weightedLines.map(w => ({ name: w.name, amount: w.actual !== null ? w.finalPrice : w.estimate })),
+                ...fixedTaxLines,
+            ],
+            taxStore
+        );
+        const estTaxBreakdown = computeOrderTax(
+            [...weightedLines.map(w => ({ name: w.name, amount: w.estimate })), ...fixedTaxLines],
+            taxStore
+        );
+        const finalTax = finalTaxBreakdown.tax;
         const finalTotalWithTax = round2(finalTotal + finalTax);
-        const estTax = round2(estTotal * TAX_RATE);
+        const estTax = estTaxBreakdown.tax;
         const estTotalWithTax = round2(estTotal + estTax);
         const finalBalance = round2(finalTotalWithTax - depositInfo.deposit);
         const estBalanceWithTax = round2(Math.max(0, estTotalWithTax - depositInfo.deposit));
@@ -185,12 +203,14 @@ export default function WeighAtPickupPanel({
             allWeighed,
             finalTotal,
             finalTax,
+            finalTaxBreakdown,
+            estTaxBreakdown,
             finalTotalWithTax,
             finalBalance,
             estBalanceWithTax,
             anyOver,
         };
-    }, [items, weights]);
+    }, [items, weights, storeId, storeName]);
 
     if (items.length === 0) return null;
 
@@ -269,7 +289,16 @@ export default function WeighAtPickupPanel({
         });
         const isFinal = weighed || completed;
         const sub = isFinal ? summary.finalTotal : summary.estTotal;
-        const tax = isFinal ? summary.finalTax : summary.estTax;
+        const taxBuckets = (isFinal ? summary.finalTaxBreakdown : summary.estTaxBreakdown).buckets;
+        const taxRows =
+            taxBuckets.length > 0
+                ? taxBuckets
+                      .map(
+                          b =>
+                              `<tr><td>${escHtml(b.label)}<div class="sub">on ${money(b.base)}</div></td><td class="num">${money(b.tax)}</td></tr>`
+                      )
+                      .join('')
+                : `<tr><td>Sales tax</td><td class="num">${money(0)}</td></tr>`;
         const grand = isFinal ? summary.finalTotalWithTax : summary.estTotalWithTax;
         const bal = isFinal ? summary.finalBalance : summary.estBalanceWithTax;
 
@@ -277,7 +306,7 @@ export default function WeighAtPickupPanel({
             .map(line => {
                 const wtText =
                     line.actual !== null
-                        ? `${line.billedLb.toFixed(2)} lb @ ${money(line.pricePerLb)}/lb${
+                        ? `Net wt ${line.billedLb.toFixed(2)} lb @ ${money(line.pricePerLb)}/lb${
                               line.over ? ` (actual ${line.actual.toFixed(2)} lb · capped at +5% max)` : ''
                           }`
                         : `Est. ${line.orderedLb.toFixed(2)} lb @ ${money(line.pricePerLb)}/lb`;
@@ -342,7 +371,7 @@ export default function WeighAtPickupPanel({
   <table>
     <tbody>
       <tr><td>${isFinal ? 'Weighed Subtotal' : 'Estimated Subtotal'}</td><td class="num">${money(sub)}</td></tr>
-      <tr><td>IL Food Tax (2.25%)</td><td class="num">${money(tax)}</td></tr>
+      ${taxRows}
       <tr class="totRow"><td>${isFinal ? 'Final Total' : 'Estimated Total'}</td><td class="num">${money(grand)}</td></tr>
       <tr><td>Butcher Counter Credit / Deposit Applied</td><td class="num">−${money(summary.depositInfo.deposit)}</td></tr>
       <tr class="totRow"><td>${bal < 0 ? 'Refund Due' : isFinal ? 'Final Balance Charged' : 'Est. Balance Due'}</td><td class="num">${money(Math.abs(bal))}</td></tr>
@@ -350,7 +379,7 @@ export default function WeighAtPickupPanel({
   </table>
   <div class="cert">
     <strong>CERTIFIED SCALE WEIGHT RECEIPT</strong><br />
-    All by-the-pound items weighed on an Illinois Dept. of Agriculture NTEP Legal-for-Trade certified counter scale. Weight, price/lb, counter credit applied, and final charge shown above.
+    All by-the-pound items weighed on an Illinois Dept. of Agriculture NTEP Legal-for-Trade certified counter scale. Net weight (packaging tare deducted), price/lb, sales tax by rate, counter credit applied, and final charge shown above.
   </div>
   <script>window.onload = function(){ window.print(); };</script>
 </body>
@@ -475,10 +504,12 @@ export default function WeighAtPickupPanel({
                         <span>{weighed || completed ? 'Weighed subtotal' : 'Estimated subtotal'}</span>
                         <span>{weighed || completed ? money(summary.finalTotal) : `≈ ${money(summary.estTotal)}`}</span>
                     </div>
-                    <div className={styles.row}>
-                        <span>Tax (2.25%)</span>
-                        <span>{weighed || completed ? money(summary.finalTax) : `≈ ${money(summary.estTax)}`}</span>
-                    </div>
+                    {(weighed || completed ? summary.finalTaxBreakdown : summary.estTaxBreakdown).buckets.map(b => (
+                        <div className={styles.row} key={b.category}>
+                            <span>{b.label}</span>
+                            <span>{weighed || completed ? money(b.tax) : `≈ ${money(b.tax)}`}</span>
+                        </div>
+                    ))}
                     <div className={styles.row}>
                         <span>{weighed || completed ? 'Final total' : 'Estimated total'}</span>
                         <span>

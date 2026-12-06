@@ -4,6 +4,7 @@ import { useState, useEffect, useRef } from 'react';
 import Image from 'next/image';
 import CateringCalendar from '@/components/CateringCalendar';
 import styles from '../specials/CateringHub.module.css';
+import { cateringTaxNote } from '@/lib/tax';
 
 const CATERING_DEPOSIT_PERCENT = 0.5;
 const BALANCE_AUTO_CHARGE_DAYS = 7;
@@ -312,7 +313,7 @@ export default function CateringHub({ events, calendarPricing }: Props) {
                                     >
                                         <div style={{ fontSize: '18px', marginBottom: '4px' }}>{opt.emoji}</div>
                                         <div style={{ fontWeight: 700, fontSize: '13px' }}>{opt.label}</div>
-                                        <div style={{ fontSize: '10px', opacity: 0.6, marginTop: '2px' }}>{opt.sub}</div>
+                                        <div style={{ fontSize: '10px', opacity: 0.85, marginTop: '2px' }}>{opt.sub}</div>
                                     </button>
                                 );
                             })}
@@ -875,7 +876,7 @@ export default function CateringHub({ events, calendarPricing }: Props) {
                                             )}
 
                                             <p className={styles.guaranteeNote}>
-                                                Nothing is charged today. Deposit is refundable up to {refundDays} days before your event · excludes sales tax.
+                                                Nothing is charged today. Your deposit is fully refundable until {refundDays} days before your event and non-refundable after that. {cateringTaxNote('butcher')}
                                             </p>
                                         </>
                                     );

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import twilio from 'twilio';
 import { isRateLimited, getClientIp } from '@/lib/security';
+import { SMS_MARKETING_CONSENT_TEXT, SMS_PROGRAM_NAME, SMS_WELCOME_MESSAGE } from '@/lib/smsConsent';
 
 // ─── Twilio client (lazy — only created when route is hit) ───────────────────
 function getClient() {
@@ -27,18 +28,6 @@ function isValidPhone(phone: string): boolean {
     return /^\+1\d{10}$/.test(phone);
 }
 
-// ─── Welcome message ─────────────────────────────────────────────────────────
-const WELCOME_MSG = `🥩 Welcome to Hofherr Meat Co. text alerts!
-
-You'll be the first to know about:
-• Weekly cut specials
-• Holiday pre-orders
-• Butcher's picks & limited deals
-
-Reply STOP anytime to unsubscribe.
-— Sean & the Hofherr team
-📍 300 Happ Rd, Northfield, IL`;
-
 // ─── Route handler ────────────────────────────────────────────────────────────
 export async function POST(req: NextRequest) {
     try {
@@ -51,6 +40,18 @@ export async function POST(req: NextRequest) {
         const body = await req.json();
         const { phone, name } = body;
 
+        // TCPA / CTIA: marketing texts need prior express written consent — an unchecked box the
+        // customer ticked next to SMS_MARKETING_CONSENT_TEXT. No consent, no texts.
+        if (body?.consent !== true) {
+            return NextResponse.json(
+                {
+                    error: 'Please check the box to agree to receive text messages.',
+                    consentText: SMS_MARKETING_CONSENT_TEXT,
+                },
+                { status: 400 }
+            );
+        }
+
         // Validate
         if (!phone) {
             return NextResponse.json({ error: 'Phone number is required.' }, { status: 400 });
@@ -61,6 +62,27 @@ export async function POST(req: NextRequest) {
             return NextResponse.json(
                 { error: 'Please enter a valid US phone number.' },
                 { status: 400 }
+            );
+        }
+
+        // Keep proof of consent: number, exact wording shown, time and IP.
+        try {
+            const { adminClient } = await import('@/sanity/adminClient');
+            await adminClient.create({
+                _type: 'smsConsent',
+                phone: normalized,
+                name: typeof name === 'string' ? name.trim().slice(0, 80) : undefined,
+                program: SMS_PROGRAM_NAME,
+                consentText: SMS_MARKETING_CONSENT_TEXT,
+                consentedAt: new Date().toISOString(),
+                ip,
+                source: 'website-sms-signup',
+            });
+        } catch (logErr) {
+            console.error('[SMS Signup] Could not store consent record:', logErr);
+            return NextResponse.json(
+                { error: 'We could not save your signup just now. Please try again.' },
+                { status: 500 }
             );
         }
 
@@ -81,14 +103,12 @@ export async function POST(req: NextRequest) {
         const from =
             process.env.TWILIO_MESSAGING_SERVICE_SID
                 ? undefined
-                : process.env.TWILIO_PHONE_NUMBER;
+                : process.env.TWILIO_PHONE_NUMBER || process.env.TWILIO_FROM_NUMBER;
 
         const messagingServiceSid = process.env.TWILIO_MESSAGING_SERVICE_SID;
 
         await client.messages.create({
-            body: name
-                ? `Hi ${name.trim()}! ${WELCOME_MSG}`
-                : WELCOME_MSG,
+            body: SMS_WELCOME_MESSAGE,
             to: normalized,
             ...(messagingServiceSid
                 ? { messagingServiceSid }

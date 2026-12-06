@@ -15,23 +15,6 @@ import { getGoogleReviews } from '@/lib/googleReviews';
 
 import styles from './page.module.css';
 
-/** 5-star Yelp reviews supplied by the owner, shown in the moving wall at the bottom of the page. */
-const REVIEWS = [
-    { quote: "Meat is high quality. The staff is top notch. The shop is small, so phone in orders make your stop quick and easy.", name: "Bobblehead B.", meta: "Yelp \u00b7 Chicago, IL \u00b7 Dec 2025", rating: 5 },
-    { quote: "This is my go to place for anything meat related. Great staff here, and the meat has always been fresh. Every time I host friends they always ask me where I source the food from. Look no further!", name: "Jack S.", meta: "Yelp \u00b7 Wilmette, IL \u00b7 Aug 2024", rating: 5 },
-    { quote: "We ordered a BBQ dinner for a post-wedding party. Everything was delicious - especially the brisket and the delicious baked beans. The food was packaged well and was easy to heat. Glad to have this local business!", name: "Liz K.", meta: "Yelp \u00b7 Winnetka, IL \u00b7 Oct 2024", rating: 5 },
-    { quote: "Highest quality great tasting products from wonderful and wildly talented people. Avoid this place at your own peril, i.e. go as soon as it opens.", name: "Joe D.", meta: "Yelp \u00b7 San Francisco, CA \u00b7 Nov 2023", rating: 5 },
-    { quote: "The staff are amazing and their meat are even better. Our family loves dry aged beef, Hofherr always has a variety of cuts to choose from. The owner and his wife run their business like a family and treat every customer as if they were providing for their family bbq or special meal.", name: "Yelp reviewer", meta: "Yelp \u00b7 Feb 2023", rating: 5 },
-    { quote: "Tonight we ate Hofherr's best in show sausages, they were 10/10 delicious, you must try them! Recently we ate the smoked lamb curry and the chicken pot pie all of which were sooooo good. We love this store and all the staff who are so helpful and friendly.", name: "Kath H.", meta: "Yelp \u00b7 Chicago, IL \u00b7 Feb 2024", rating: 5 },
-    { quote: "Don't miss going to this fabulous butcher and gourmet store. Staff is local and very knowledgeable. Not just their excellent meat but other specialties. Try their soups and weekly meal specials. We have had them prepare everything from roasted pig to fresh oysters parties. Be sure to get on the email list to be tempted. Call them to find out what's special. They will bring your order to the car.", name: "Barbara S.", meta: "Yelp \u00b7 Winnetka, IL \u00b7 Feb 2021", rating: 5 },
-    { quote: "Proprietors Sean and Arielle Hofherr present a spectacular array of exquisitely delicious prime meats, soups and chili, jerky, as well as other prepared dishes. They were tremendous in barbecuing for the VIP Tent at the Winnetka Music Festival, and have provided phenomenal catering for friends at other venues. A plus, pigs ears for dogs.", name: "Dave C.", meta: "Yelp \u00b7 Winnetka, IL \u00b7 May 2023", rating: 5 },
-    { quote: "I love this butcher always the best service and high quality meat and the best house marinated skirt steaks I've had so far.", name: "Matt G.", meta: "Yelp \u00b7 Chicago, IL \u00b7 Jan 2023", rating: 5 },
-    { quote: "I am sorry that I have not supported them for my butcher needs but I will now. The NTRFC (New Trier rugby) had a fundraiser for the fried chicken dinner! OMG. So good. Biscuits were amazing. Pickles!! I am looking forward to trying other items in their shop.", name: "Marjorie B.", meta: "Yelp \u00b7 Glenview, IL \u00b7 Feb 2020", rating: 5 },
-    { quote: "Love this place. Emily gave me great advice on smoking my first brisket. She was very friendly and patient in explaining the process to me and took time to write down directions, which proved very helpful!", name: "Jonathan W.", meta: "Yelp \u00b7 Glencoe, IL \u00b7 Sep 2019", rating: 5 },
-    { quote: "This place is the best!!! Skirt steak - AMAZING - bone-in pork chop - BEYOND AMAZING! Chi vops (sausages) wow, apple bratwurst, you won't forget them EVER. And the owners, beyond nice and accommodating through COVID too! You must pay a visit!", name: "Marianne V.", meta: "Yelp \u00b7 Riverwoods, IL \u00b7 Nov 2021", rating: 5 },
-    { quote: "We catered some hot dogs and other appetizers for a Chicago themed birthday party and they were excellent! Everyone commented on how great they tasted and how cool it was to have gotten them from a local butcher shop. We've gotten other meat from here too that has been wonderful.", name: "Jen V.", meta: "Yelp \u00b7 Chicago, IL \u00b7 Jun 2019", rating: 5 },
-];
-
 export const metadata: Metadata = {
     title: 'Our Story & Team | Hofherr Meat Co. — 120+ Years of Craft Butchery',
     description: 'Meet the team behind Hofherr Meat Co.: Sean Hofherr (owner, head chef, 2009 North Shore Chili Cookoff winner), and a crew of dedicated butchers and chefs carrying 120+ years of family heritage. From a village butcher in Germany to Chicago\'s South Side to Northfield & Winnetka, IL.',
@@ -181,7 +164,9 @@ export default async function OurStoryPage() {
         // fallback to hardcoded
     }
 
-    const wallReviews = [...(google?.reviews ?? []), ...REVIEWS];
+    // Only display live Google Places API reviews (with Google attribution & links).
+    // Yelp review text is never copied/republished outside Yelp's official widgets per Yelp ToS.
+    const wallReviews = google?.reviews ?? [];
 
     return (
         <main className={styles.page}>
@@ -346,11 +331,13 @@ export default async function OurStoryPage() {
                             <PressSection />
 
 
-                            {/* ── Reviews wall — live 5-star Google reviews + Yelp reviews supplied by the owner (REVIEWS above). ── */}
-                            <TestimonialWall
-                                reviews={wallReviews}
-                                summary={google ? { rating: google.rating, count: google.count, url: google.url, source: 'Google' } : null}
-                            />
+                            {/* ── Reviews wall — live Google Places API reviews only (with Google attribution). ── */}
+                            {wallReviews.length > 0 && (
+                                <TestimonialWall
+                                    reviews={wallReviews}
+                                    summary={google ? { rating: google.rating, count: google.count, url: google.url, source: 'Google' } : null}
+                                />
+                            )}
 
                             {/* ── CTA ── */}
                             <section id="visit-cta" aria-labelledby="visit-cta-heading" className={styles.cta}>

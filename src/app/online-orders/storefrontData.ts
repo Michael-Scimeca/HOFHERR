@@ -270,6 +270,26 @@ export const DEPOSIT_TIERS: DepositTier[] = [
     { under: Infinity, deposit: 100, label: 'Over $400' },
 ];
 
+/**
+ * Card-on-file consent shown beside the checkout checkbox and stored with every order.
+ * Card networks require the customer to agree, at the first charge, to: how the saved card will
+ * be used, how the later amount is calculated, the most it can be, and where the refund terms are.
+ * Keep the checkbox, the stored record and the server fallback on this one wording.
+ */
+export function buildCardConsentText(deposit: number, maxTotalFormatted: string): string {
+    const hasDeposit = deposit > 0;
+    return (
+        `I authorize Hofherr Meat Co. to securely save my card with Stripe` +
+        (hasDeposit
+            ? `, charge $${deposit} today as Butcher Counter Credit (a deposit, refundable until we start cutting),`
+            : ` ($0 charged today)`) +
+        ` and charge it at pickup for the final weighed price of my order plus sales tax` +
+        (hasDeposit ? `, minus that credit` : ``) +
+        `. My total will never be more than ${maxTotalFormatted}. I'll get an itemized receipt by email. ` +
+        `Cancellation, no-show and refund terms are in the Terms of Service. Questions: (847) 441-MEAT.`
+    );
+}
+
 export function round2(n: number): number {
     return Math.round(n * 100) / 100;
 }
@@ -330,4 +350,132 @@ export function getDepositSummary(estimate: number): {
     };
 }
 
+/**
+ * Featured quick-add rows on the storefront (holiday roasts, Depot grab & go). Kept in this plain
+ * data file so the checkout server can read their prices too (see src/lib/serverPrices.ts).
+ */
+export interface StorefrontQuickItem {
+    name: string;
+    price: string;
+    qty: number;
+    note: string;
+    subtitle: string;
+}
 
+export const HOLIDAY_CHRISTMAS_ITEMS: StorefrontQuickItem[] = [
+    {
+        name: 'Cooked & Sliced Prime Beef Tenderloin',
+        price: '$90.00/lb',
+        qty: 1,
+        note: 'Holiday order · Medium-rare (48hr notice)',
+        subtitle: 'Medium-rare, serve room temp or reheated · Order by the lb (48hr notice)',
+    },
+    {
+        name: 'Prime Standing Rib Roast',
+        price: '$39.99/lb',
+        qty: 1,
+        note: 'Christmas roast · Trimmed & tied',
+        subtitle: 'Bone-in Christmas centerpiece, trimmed & tied · Specify rib count in notes',
+    },
+    {
+        name: 'Prime Beef Tenderloin',
+        price: '$44.99/lb',
+        qty: 1,
+        note: 'Trimmed & tied whole roast',
+        subtitle: '3.5–5 lb whole prime tenderloin, trimmed & tied ready for the oven',
+    },
+    {
+        name: 'Crown Roast of Pork',
+        price: '$13.99/lb',
+        qty: 1,
+        note: 'Heritage Berkshire crown roast (48hr notice)',
+        subtitle: 'Heritage Berkshire center-cut crown roast · Pre-order (48hr notice)',
+    },
+    {
+        name: 'Frenched Rack of Lamb',
+        price: '$34.99/lb',
+        qty: 1,
+        note: '8-rib frenched rack for roasting',
+        subtitle: '8-rib domestic rack, frenched & ready for herbs and the oven',
+    },
+    {
+        name: 'Heritage Glazed Holiday Ham',
+        price: '$9.99/lb',
+        qty: 1,
+        note: 'Holiday ham · Bone-in',
+        subtitle: 'Bone-in heritage ham ready to glaze and warm for Christmas dinner',
+    },
+    {
+        name: 'Large Charcuterie Tray',
+        price: '$150.00',
+        qty: 1,
+        note: 'Holiday entertaining (24hr notice)',
+        subtitle: 'Serves 15–20 · artisanal meats, cheeses, olives & crackers (24hr notice)',
+    },
+    {
+        name: 'Duck Breast (Holiday Roast)',
+        price: '$26.99/lb',
+        qty: 2,
+        note: 'Scored skin-on duck breasts',
+        subtitle: 'Rich, crispy-skin holiday alternative · Order by the piece',
+    },
+];
+
+export const DEPOT_GRAB_AND_GO_ITEMS: StorefrontQuickItem[] = [
+    {
+        name: 'Italian Beef Sandwich',
+        price: '$14.99',
+        qty: 1,
+        note: 'Grab & go · Dipped with giardiniera',
+        subtitle: 'House-roasted thin-sliced beef, au jus & giardiniera on a crusty roll',
+    },
+    {
+        name: 'Smoked Turkey & Bacon Sandwich',
+        price: '$13.99',
+        qty: 1,
+        note: 'Grab & go · House bacon & dijonnaise',
+        subtitle: 'House-smoked turkey, crispy Hofherr bacon & bacon-fat dijonnaise',
+    },
+    {
+        name: 'Rotisserie Chicken',
+        price: '$22.99',
+        qty: 1,
+        note: 'Hot & ready for dinner',
+        subtitle: 'Hot & carved-ready whole rotisserie chicken straight to the dinner table',
+    },
+    {
+        name: 'Sparrow Coffee 16oz',
+        price: '$3.91',
+        qty: 1,
+        note: 'Regular (specify decaf in notes)',
+        subtitle: 'Fresh-brewed Sparrow Coffee · Regular or Decaf',
+    },
+    {
+        name: 'Joe Tea Peach Glass Bottle',
+        price: '$4.00',
+        qty: 1,
+        note: 'Ice cold',
+        subtitle: 'Chilled grab-and-go craft iced tea',
+    },
+    {
+        name: 'Pulled Pork',
+        price: '$14.99',
+        qty: 1,
+        note: 'Ready to heat & serve',
+        subtitle: 'Slow-smoked pulled pork — easy weeknight dinner off the train',
+    },
+    {
+        name: "Filbert's Regular Root Beer",
+        price: '$1.99',
+        qty: 1,
+        note: 'Ice cold',
+        subtitle: 'Classic Chicago craft root beer, chilled & ready',
+    },
+    {
+        name: 'Joe Tea Strawberry Lemonade Glass Bottle',
+        price: '$4.00',
+        qty: 1,
+        note: 'Ice cold',
+        subtitle: 'Chilled glass bottle, ready to grab on your walk home',
+    },
+];

@@ -26,7 +26,9 @@ const TOC_ITEMS = [
     { id: 'data-retention', index: '5.', label: 'Data Retention' },
     { id: 'your-rights', index: '6.', label: 'Your Rights' },
     { id: 'security', index: '7.', label: 'Security' },
-    { id: 'questions-contact', index: '8.', label: 'Questions & Contact' },
+    { id: 'text-messaging', index: '8.', label: 'Text Messaging' },
+    { id: 'children', index: '9.', label: 'Children' },
+    { id: 'questions-contact', index: '10.', label: 'Questions & Contact' },
 ];
 
 export default function PrivacyPolicyPage() {
@@ -41,7 +43,7 @@ export default function PrivacyPolicyPage() {
                 lead='We take your privacy as seriously as we take our dry-aging process. Hofherr Meat Co. ("we," "us," or "the folks behind the counter") operates hofherrmeatco.com. This Privacy Policy explains how we handle your information — no funny business.'
             >
                 <p className={styles.effective}>
-                    Effective: <time dateTime="2026-12-04">December 4, 2026</time>
+                    Effective: <time dateTime="2026-12-06">December 6, 2026</time>
                 </p>
             </PageHero>
 
@@ -152,6 +154,18 @@ export default function PrivacyPolicyPage() {
                                             <strong>Usage Data:</strong> Standard server logs (IP address, browser type,
                                             pages visited). The boring technical stuff.
                                         </li>
+                                        <li className={styles.clauseItem}>
+                                            <strong>Analytics &amp; Maps:</strong> We use Google Analytics to see which
+                                            pages are useful, and Google Maps to show our locations. These Google
+                                            services may set cookies and receive your IP address. We do not run
+                                            advertising trackers or sell data for targeted ads. You can block
+                                            analytics cookies in your browser or with Google&apos;s opt-out add-on.
+                                        </li>
+                                        <li className={styles.clauseItem}>
+                                            <strong>Consent Records:</strong> When you agree to a saved-card charge or to
+                                            text messages, we store the exact wording you
+                                            agreed to, the time and your IP address as proof of your consent.
+                                        </li>
                                     </ul>
                                 </div>
 
@@ -213,9 +227,20 @@ export default function PrivacyPolicyPage() {
                                             <strong>Stripe:</strong> For payment processing
                                         </li>
                                         <li className={styles.clauseItem}>
-                                            <strong>Email &amp; SMS service providers (Resend / Bird):</strong> To send
-                                            transactional order confirmations, ready-for-pickup texts, and opted-in
-                                            newsletters
+                                            <strong>Email provider (Resend):</strong> To
+                                            send order confirmations and receipts, and the newsletter if you signed up
+                                        </li>
+                                        <li className={styles.clauseItem}>
+                                            <strong>Text message providers (Bird and Twilio):</strong> To deliver
+                                            ready-for-pickup texts and, only if you opted in, text alerts
+                                        </li>
+                                        <li className={styles.clauseItem}>
+                                            <strong>Website &amp; data hosting (Sanity, Netlify):</strong> Where your
+                                            account, order history and this website are stored and served
+                                        </li>
+                                        <li className={styles.clauseItem}>
+                                            <strong>Google:</strong> Analytics, maps, and sign-in if you choose
+                                            &ldquo;Continue with Google&rdquo;
                                         </li>
                                         <li className={styles.clauseItem}>
                                             <strong>Legal authorities:</strong> Only when required by law
@@ -225,6 +250,14 @@ export default function PrivacyPolicyPage() {
 
                                 <div id="data-retention" className={styles.clause}>
                                     <h3 className={styles.clauseHeading}>5. Data Retention</h3>
+                                    <p className={styles.clauseProse}>
+                                        Order, tax and consent records are kept for up to seven years. Account
+                                        details, saved favorites and saved carts are kept until you delete your
+                                        account. Your saved card lives only at Stripe; ask us and we will remove it,
+                                        or it is removed when you delete your account. Marketing lists keep your
+                                        address until you unsubscribe, after which we keep only a do-not-contact
+                                        record.
+                                    </p>
                                     <p className={styles.clauseProse}>
                                         We keep order records for accounting and tax purposes as required by Illinois
                                         law. Unlike our steaks, your data doesn&apos;t need to age. You can request
@@ -260,7 +293,16 @@ export default function PrivacyPolicyPage() {
                                     </p>
                                     <p className={styles.clauseProse}>
                                         <strong>Illinois Residents:</strong> We comply with the Illinois Personal
-                                        Information Protection Act (PIPA). We do not collect biometric data.
+                                        Information Protection Act (PIPA), including notifying you without
+                                        unreasonable delay if a security breach exposes your personal information. We
+                                        do not collect biometric data.
+                                    </p>
+                                    <p className={styles.clauseProse}>
+                                        To use any of these rights, email{' '}
+                                        <a href="mailto:info@hofherrmeatco.com?subject=Privacy%20Request" className={styles.contactLink}>
+                                            info@hofherrmeatco.com
+                                        </a>{' '}
+                                        or call (847) 441-MEAT. We answer within 30 days and never charge for it.
                                     </p>
                                 </div>
 
@@ -271,6 +313,56 @@ export default function PrivacyPolicyPage() {
                                         page, Stripe&apos;s 256-bit encryption for payments, and commercially reasonable
                                         security measures across the board.
                                     </p>
+                                </div>
+
+
+                                <div id="text-messaging" className={styles.clause}>
+
+                                    <h3 className={styles.clauseHeading}>8. Text Messaging</h3>
+
+                                    <p className={styles.clauseProse}>
+
+                                        If you give us a mobile number with an order, we text you about that order only. Marketing
+
+                                        texts (&ldquo;Hofherr Meat Co. Text Alerts&rdquo;) are sent only if you separately opt in.
+
+                                        Reply <strong>STOP</strong> to any text to opt out and <strong>HELP</strong> for help; msg
+
+                                        &amp; data rates may apply.
+
+                                    </p>
+
+                                    <p className={styles.clauseProse}>
+
+                                        <strong>
+
+                                            We do not sell, rent or share your mobile number or your text-message opt-in consent with
+
+                                            any third party or affiliate for their marketing purposes.
+
+                                        </strong>{' '}
+
+                                        Your number is shared only with the messaging providers that deliver our texts on our behalf.
+
+                                    </p>
+
+                                </div>
+
+
+                                <div id="children" className={styles.clause}>
+
+                                    <h3 className={styles.clauseHeading}>9. Children</h3>
+
+                                    <p className={styles.clauseProse}>
+
+                                        This website is for adults placing orders. It is not directed to children under 13 and we do
+
+                                        not knowingly collect personal information from them. If you believe a child has given us
+
+                                        information, contact us and we will delete it.
+
+                                    </p>
+
                                 </div>
                             </div>
 

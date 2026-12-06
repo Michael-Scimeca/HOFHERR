@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { sendEmail } from '@/lib/email';
+import { getBaseUrl } from '@/lib/getBaseUrl';
+import { buildUnsubscribeUrl } from '@/lib/unsubscribe';
 import {
     buildWelcomeEmail,
     buildVerifyEmail,
@@ -64,7 +66,7 @@ function buildAllSampleTemplates(recipientEmail: string) {
             store: 'butcher',
             baseUrl: 'https://hofherrmeatco.com',
         }),
-        newsletter: buildNewsletterWelcomeEmail(recipientEmail, 'Sean'),
+        newsletter: buildNewsletterWelcomeEmail(recipientEmail, 'Sean', buildUnsubscribeUrl(getBaseUrl(), recipientEmail)),
     };
 }
 

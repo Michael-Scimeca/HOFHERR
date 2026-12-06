@@ -24,8 +24,8 @@
 }
 
 .butcherTheme .hoursNoticeBadge {
-    background: rgba(204, 14, 29, 0.22);
-    color: color-mix(in srgb, var(--red-light) 35%, #ffffff);
+    background: rgba(204, 14, 29, 0.28);
+    color: #ffd6d9;
     border-color: var(--red);
 }
 
@@ -263,7 +263,7 @@
     font-weight: 700;
     text-transform: uppercase;
     letter-spacing: 0.08em;
-    color: rgba(255, 255, 255, 0.5);
+    color: var(--fg-2);
     margin-bottom: 1px;
 }
 
@@ -302,7 +302,7 @@
 
 .hoursNoticeSchedule {
     font-size: 11px;
-    color: rgba(255, 255, 255, 0.45);
+    color: var(--fg-3);
     padding-left: 2px;
 }
 

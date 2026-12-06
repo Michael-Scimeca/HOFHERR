@@ -20,6 +20,7 @@ export const CATEGORIES_QUERY = defineQuery(`
       grade,
       preparation,
       allergens,
+      taxCategory,
       servingSize,
       cookingTip,
       isNew,

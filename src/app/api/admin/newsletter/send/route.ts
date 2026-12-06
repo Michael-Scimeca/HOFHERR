@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { cookies } from 'next/headers';
 import { auth } from '@/auth';
 import { sendEmail } from '@/lib/email';
+import { buildUnsubscribeUrl, marketingFooterText, suppressionDocId } from '@/lib/unsubscribe';
 
 type EmailTheme = 'butcher' | 'depot' | 'gold';
 
@@ -196,7 +197,8 @@ function buildBrandedHtml(params: {
           </tr>
           <tr>
             <td class="hm-footer" bgcolor="#0c0c0e" style="padding:20px 32px;background-color:#0c0c0e;background-image:linear-gradient(#0c0c0e,#0c0c0e);border-top:1px solid #27272a;font-size:12px;line-height:1.6;color:#a1a1aa !important;">
-              <strong style="color:#f4f4f5 !important;">Hofherr Meat Co.</strong> · 300 Happ Rd, Northfield · 754 Elm St, Winnetka · (847) 441-MEAT
+              <strong style="color:#f4f4f5 !important;">Hofherr Meat Co.</strong> · 300 Happ Road, Northfield, IL 60093 · 754 Elm St, Winnetka · (847) 441-MEAT
+              <br />You are receiving this because you joined the Hofherr Meat Co. email list. <a href="{{UNSUBSCRIBE_URL}}" style="color:#d4d4d8 !important;text-decoration:underline;">Unsubscribe</a> at any time.
             </td>
           </tr>
         </table>
@@ -341,13 +343,26 @@ export async function POST(req: NextRequest) {
         let provider: string | undefined;
         let lastError: string | undefined;
 
+        // CAN-SPAM: drop anyone who has unsubscribed, and give every recipient their own opt-out link.
+        const { getBaseUrl } = await import('@/lib/getBaseUrl');
+        const baseUrl = getBaseUrl(req);
+        let suppressedIds: string[] = [];
+        if (mode !== 'test') {
+            const { adminClient } = await import('@/sanity/adminClient');
+            suppressedIds = await adminClient
+                .fetch<string[]>(`*[_type == "emailSuppression"]._id`)
+                .catch(() => []);
+        }
+        const suppressedSet = new Set(suppressedIds);
+        const sendable = targets.filter(to => !suppressedSet.has(suppressionDocId(to)));
+
         const results = await Promise.all(
-            targets.map(to =>
+            sendable.map(to =>
                 sendEmail({
                     to,
                     subject: finalSubject,
-                    html,
-                    text,
+                    html: html.split('{{UNSUBSCRIBE_URL}}').join(buildUnsubscribeUrl(baseUrl, to)),
+                    text: text + marketingFooterText(buildUnsubscribeUrl(baseUrl, to)),
                     replyTo: 'butcher@hofherrmeatco.com',
                     scheduledAt: optimalWindow?.iso,
                 })
