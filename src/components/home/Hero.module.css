@@ -119,7 +119,8 @@
 
     .floatingMedia {
         position: absolute;
-        right: 590px;
+        left: clamp(888px, calc(100% - 200px), 960px);
+        right: auto;
         top: auto;
         bottom: 26px;
         margin: 0;

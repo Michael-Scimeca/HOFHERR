@@ -1,7 +1,8 @@
 'use client';
 
 import { useSearchParams } from 'next/navigation';
-import { Suspense, useEffect } from 'react';
+import { Suspense, useEffect, useRef } from 'react';
+import { signIn, useSession } from 'next-auth/react';
 import Link from 'next/link';
 import Image from 'next/image';
 import FireBorder from '@/components/TestimonialWall/FireBorder';
@@ -15,7 +16,7 @@ interface VerifyStateConfig {
     tag: string;
     desc: string;
     isSuccess?: boolean;
-    cta: { label: string; authMode: AuthMode };
+    cta: { label: string; href?: string; authMode?: AuthMode };
     secondaryCta?: { label: string; href: string };
 }
 
@@ -23,11 +24,11 @@ const VERIFY_STATES: Record<string, VerifyStateConfig> = {
     success: {
         titleFirst: 'Email',
         titleAccent: 'Verified!',
-        tag: 'ACCOUNT ACTIVE',
-        desc: 'Your Hofherr Meat Co. account is now active. Sign in to place custom butcher orders, reserve holiday roasts, and track pickups.',
+        tag: 'SIGNED IN · ACCOUNT ACTIVE',
+        desc: "You're signed in now! Your Hofherr Meat Co. account is active — head to your profile or start placing custom butcher orders.",
         isSuccess: true,
-        cta: { label: 'Sign In to Account', authMode: 'login' },
-        secondaryCta: { label: 'Browse Online Orders', href: '/online-orders' },
+        cta: { label: 'Go to Profile', href: '/dashboard' },
+        secondaryCta: { label: 'Go to Online Store', href: '/online-orders' },
     },
     already: {
         titleFirst: 'Already',
@@ -35,8 +36,8 @@ const VERIFY_STATES: Record<string, VerifyStateConfig> = {
         tag: 'VERIFIED MEMBER',
         desc: 'This email address has already been verified. Your account is ready whenever you are.',
         isSuccess: true,
-        cta: { label: 'Sign In to Account', authMode: 'login' },
-        secondaryCta: { label: 'Back to Home', href: '/' },
+        cta: { label: 'Go to Profile', href: '/dashboard' },
+        secondaryCta: { label: 'Go to Online Store', href: '/online-orders' },
     },
     expired: {
         titleFirst: 'Link',
@@ -99,9 +100,12 @@ function StatusIcon({ status }: { status: string | null }) {
 
 function VerifyEmailContent() {
     const searchParams = useSearchParams();
+    const { update: updateSession } = useSession();
     const status = searchParams.get('status');
     const token = searchParams.get('token');
+    const autoToken = searchParams.get('auto');
     const emailParam = searchParams.get('email') ?? '';
+    const autoSignInAttemptedRef = useRef(false);
     const helpEmailBody = `Hi Hofherr Meat Co.,\n\nI'm having trouble verifying my account.\n\nAccount Email Address: ${emailParam || '[Enter your email address here]'}\n`;
     const helpMailtoHref = `${SITE_CONTACT.emailHref}?subject=${encodeURIComponent('Email Verification Help')}&body=${encodeURIComponent(helpEmailBody)}`;
 
@@ -110,6 +114,17 @@ function VerifyEmailContent() {
             window.location.href = `/api/auth/verify-email?token=${encodeURIComponent(token)}`;
         }
     }, [token, status]);
+
+    // Automatically sign the user in when arriving from the email verification redirect
+    useEffect(() => {
+        if (!autoToken || status !== 'success' || autoSignInAttemptedRef.current) return;
+        autoSignInAttemptedRef.current = true;
+        // Strip the one-time token from the URL bar immediately
+        window.history.replaceState(null, '', '/verify-email?status=success');
+        void signIn('credentials', { autoSignInToken: autoToken, redirect: false }).then(() => {
+            void updateSession();
+        });
+    }, [autoToken, status, updateSession]);
 
     if (token && !status) {
         return (
@@ -246,13 +261,19 @@ function VerifyEmailContent() {
                 </div>
 
                 <div className={styles.actionsRow}>
-                    <button
-                        type="button"
-                        onClick={() => openAuthModal(state.cta.authMode)}
-                        className={`btn btn-primary ${styles.primaryBtn}`}
-                    >
-                        {state.cta.label}
-                    </button>
+                    {state.cta.href ? (
+                        <Link href={state.cta.href} className={`btn btn-primary ${styles.primaryBtn}`}>
+                            {state.cta.label}
+                        </Link>
+                    ) : (
+                        <button
+                            type="button"
+                            onClick={() => openAuthModal(state.cta.authMode ?? 'login')}
+                            className={`btn btn-primary ${styles.primaryBtn}`}
+                        >
+                            {state.cta.label}
+                        </button>
+                    )}
                     {state.secondaryCta && (
                         <Link href={state.secondaryCta.href} className={`btn btn-secondary ${styles.secondaryBtn}`}>
                             {state.secondaryCta.label}

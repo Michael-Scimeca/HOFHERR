@@ -38,9 +38,37 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
     Credentials({
       credentials: {
         email: { label: "Email", type: "email" },
-        password: { label: "Password", type: "password" }
+        password: { label: "Password", type: "password" },
+        autoSignInToken: { label: "Auto Sign In Token", type: "text" },
       },
       async authorize(credentials) {
+        // One-time auto sign-in right after clicking the email verification link
+        const rawAutoToken = typeof credentials?.autoSignInToken === 'string' ? credentials.autoSignInToken.trim() : '';
+        if (rawAutoToken) {
+          const verifiedUser = await adminClient.fetch(
+            `*[_type == "customer" && autoSignInToken == $autoToken && emailVerified == true][0]`,
+            { autoToken: rawAutoToken }
+          );
+          if (!verifiedUser) return null;
+          if (verifiedUser.autoSignInExpiry && new Date(verifiedUser.autoSignInExpiry) < new Date()) {
+            return null;
+          }
+          // Consume single-use token immediately
+          await adminClient
+            .patch(verifiedUser._id)
+            .unset(['autoSignInToken', 'autoSignInExpiry'])
+            .commit()
+            .catch(() => {});
+          return {
+            id: verifiedUser._id,
+            email: verifiedUser.email,
+            name: verifiedUser.name,
+            phone: verifiedUser.phone,
+            isAdmin: Boolean(verifiedUser.isAdmin),
+            avatar: verifiedUser.avatar || getRandomButcherAvatar(),
+          };
+        }
+
         if (!credentials?.email || !credentials?.password) return null;
         const enteredEmail = (credentials.email as string).toLowerCase().trim();
         const enteredPassword = (credentials.password as string);

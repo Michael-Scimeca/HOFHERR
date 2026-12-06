@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import crypto from 'crypto';
 import { adminClient } from '@/sanity/adminClient';
 import { getBaseUrl } from '@/lib/getBaseUrl';
 
@@ -39,13 +40,17 @@ export async function GET(req: Request) {
             return NextResponse.redirect(new URL('/verify-email?status=expired', baseUrl));
         }
 
-        // Mark as verified & clear token
+        // Mark as verified, clear verify token, and mint a single-use 2-min auto-sign-in token
+        const autoSignInToken = crypto.randomBytes(32).toString('hex');
+        const autoSignInExpiry = new Date(Date.now() + 2 * 60 * 1000).toISOString();
         await adminClient
             .patch(customer._id)
             .set({
                 emailVerified: true,
                 verifyToken: '',
                 verifyTokenExpiry: '',
+                autoSignInToken,
+                autoSignInExpiry,
             })
             .commit();
 
@@ -67,7 +72,9 @@ export async function GET(req: Request) {
             console.error('[Verify Email] Could not send welcome email:', emailErr);
         }
 
-        return NextResponse.redirect(new URL('/verify-email?status=success', baseUrl));
+        return NextResponse.redirect(
+            new URL(`/verify-email?status=success&auto=${encodeURIComponent(autoSignInToken)}`, baseUrl)
+        );
 
     } catch (err) {
         console.error('[Verify Email] Error:', err);
