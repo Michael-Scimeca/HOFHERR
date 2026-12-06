@@ -285,23 +285,6 @@ export default function SelectionsClient({ cutGuide }: { cutGuide?: React.ReactN
                             <span className="btn btn-primary">This Week&apos;s Specials</span>
                         </Link>
                     </div>
-                    <nav className={styles.jumpNav} aria-label="Selections page sections">
-                        <a href="#sourcing-standards" className={styles.jumpLink}>
-                            Farm Traceability
-                        </a>
-                        <a href="#butcher-boards" className={styles.jumpLink}>
-                            Quality Meats &amp; Game
-                        </a>
-                        <a href="#charcuterie-counter" className={styles.jumpLink}>
-                            Charcuterie, Sausages &amp; Deli
-                        </a>
-                        <a href="#signature-sandwiches" className={styles.jumpLink}>
-                            Soups &amp; Sandwiches
-                        </a>
-                        <a href="#prepared-and-bbq" className={styles.jumpLink}>
-                            Wild Game &amp; Ready-to-Eat
-                        </a>
-                    </nav>
                 </div>
             </header>
 

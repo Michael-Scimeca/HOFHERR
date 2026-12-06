@@ -34,7 +34,7 @@
     border-radius: 6px;
     text-decoration: none;
     background: #111;
-    cursor: pointer;
+    cursor: default;
 }
 
 .card:first-child {

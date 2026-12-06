@@ -1,6 +1,5 @@
 import type { Metadata } from 'next';
 import Image from 'next/image';
-import ViewportVideo from '@/components/ViewportVideo';
 import Link from 'next/link';
 import ActionButton from '@/components/ActionButton';
 import { draftMode } from 'next/headers';
@@ -189,8 +188,13 @@ export default async function OurStoryPage() {
 
             {/* ── Hero ── */}
                 <section id="our-story-hero" aria-labelledby="our-story-hero-heading" className={styles.hero}>
-                    <ViewportVideo
-                        src="/video-clips/meat-truck.mp4"
+                    <Image
+                        src="/assets/heritage/hofherr-vintage-meat-truck-hero.jpg"
+                        alt=""
+                        aria-hidden="true"
+                        fill
+                        priority
+                        sizes="100vw"
                         className={`${styles.heroBgVideo} mask-fade-bottom`}
                     />
                     <div className={`${styles.heroOverlay} mask-fade-bottom`} />

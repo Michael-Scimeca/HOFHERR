@@ -104,15 +104,7 @@ export default function Hero() {
                                     Build a Catering Package
                                 </span>
                             </Link>
-                            <Link href="/newsletter" className={`btn-hit ${styles.subscribeHit}`}>
-                                <span className={`btn ${styles.subscribeBtn}`}>✉️ Subscribe</span>
-                            </Link>
                         </div>
-
-                        <p className={styles.subscribeNote}>
-                            <strong className={styles.subscribeNoteLead}>Why subscribe?</strong>{' '}
-                            Tuesday first dibs on small-batch dry-aged drops, member-only weekly cut pricing &amp; 48-hr early access to holiday roasts — one email a week, zero spam.
-                        </p>
                     </div>
                 </div>
 

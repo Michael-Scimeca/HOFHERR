@@ -4,8 +4,6 @@ import SeasonalBanner from '@/components/home/SeasonalBanner';
 import SignatureDishesSection from '@/components/SignatureDishesSection';
 import HomeTeaserBento from '@/components/home/HomeTeaserBento';
 
-import Newsletter from '@/components/home/Newsletter';
-
 export const metadata: Metadata = {
   title: 'Hofherr Meat Co. | Premium Butcher Shop — Northfield, IL',
   description:
@@ -48,7 +46,6 @@ export default function HomePage() {
       <SeasonalBanner />
       <SignatureDishesSection />
       <HomeTeaserBento />
-      <Newsletter />
     </main>
   );
 }

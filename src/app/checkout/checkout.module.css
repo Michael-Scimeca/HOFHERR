@@ -47,11 +47,12 @@
     align-self: start;
 }
 
-@media (max-width: 768px) {
+@media (max-width: 1024px) {
     .layout {
         grid-template-columns: minmax(0, 1fr);
+        gap: 32px;
     }
-    /* Summary goes above form on mobile, non-sticky */
+    /* Summary goes above form on tablet & mobile, non-sticky */
     .summaryCol {
         order: -1;
         position: static;

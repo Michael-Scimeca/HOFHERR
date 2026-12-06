@@ -54,17 +54,22 @@ export default function ParallaxImages() {
     }
 
     let entries: ParallaxEntry[] = [];
+    const initialized = new WeakSet<HTMLElement>();
     let rafId: number | null = null;
+    let initRaf1: number | null = null;
+    let initRaf2: number | null = null;
     let ticking = false;
+    let disposed = false;
 
     // ── 1. Function to find and initialize new targets ────────────────────────
     function initTargets() {
-      const targets = document.querySelectorAll<HTMLElement>('[data-parallax]:not([data-parallax-init])');
+      const targets = document.querySelectorAll<HTMLElement>('[data-parallax]');
       let added = false;
 
       targets.forEach((el) => {
+        if (initialized.has(el)) return;
         const mode = el.getAttribute('data-parallax');
-        el.setAttribute('data-parallax-init', 'true'); // Mark as initialized
+        initialized.add(el);
         added = true;
 
         if (mode === 'wrap') {
@@ -135,27 +140,33 @@ export default function ParallaxImages() {
       }
     });
 
-    observer.observe(document.body, {
-      childList: true,
-      subtree: true
-    });
-
-    // Initial run
-    initTargets();
-    window.addEventListener('scroll', onScroll, { passive: true });
-    window.addEventListener('resize', onScroll, { passive: true });
-    
     // Also hook into Lenis if available (fires on virtual scroll)
     type LenisInstance = { on: (event: string, cb: () => void) => void; off: (event: string, cb: () => void) => void };
     const lenis = (window as unknown as { lenis?: LenisInstance }).lenis;
-    if (lenis) {
-      lenis.on('scroll', onScroll);
-    }
 
-    tick();
+    // Wait until child route boundaries finish hydrating before mutating inline styles on [data-parallax] elements.
+    initRaf1 = requestAnimationFrame(() => {
+      initRaf2 = requestAnimationFrame(() => {
+        if (disposed) return;
+        observer.observe(document.body, {
+          childList: true,
+          subtree: true,
+        });
+        initTargets();
+        window.addEventListener('scroll', onScroll, { passive: true });
+        window.addEventListener('resize', onScroll, { passive: true });
+        if (lenis) {
+          lenis.on('scroll', onScroll);
+        }
+        tick();
+      });
+    });
 
     // ── 4. Cleanup ─────────────────────────────────────────────────────────
     return () => {
+      disposed = true;
+      if (initRaf1 !== null) cancelAnimationFrame(initRaf1);
+      if (initRaf2 !== null) cancelAnimationFrame(initRaf2);
       window.removeEventListener('scroll', onScroll);
       window.removeEventListener('resize', onScroll);
       if (lenis) lenis.off('scroll', onScroll);
@@ -179,7 +190,6 @@ export default function ParallaxImages() {
           img.style.bottom = '';
           img.style.height = '';
         }
-        img.removeAttribute('data-parallax-init');
       });
       observer.disconnect();
     };

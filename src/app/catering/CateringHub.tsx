@@ -5,28 +5,17 @@ import Image from 'next/image';
 import CateringCalendar from '@/components/CateringCalendar';
 import styles from '../specials/CateringHub.module.css';
 
-interface CateringDepositTier {
-    under: number;
-    label: string;
-    display: string;
-    calc: (estimate: number) => number;
-}
-
-const CATERING_DEPOSIT_TIERS: CateringDepositTier[] = [
-    { under: 300, label: 'Under $300', display: '$50', calc: () => 50 },
-    { under: 750, label: '$300 to $750', display: '$150', calc: () => 150 },
-    { under: 1500, label: '$750 to $1,500', display: '$300', calc: () => 300 },
-    { under: Infinity, label: 'Over $1,500', display: '25%', calc: (est) => Math.max(400, Math.round(est * 0.25)) },
-];
+const CATERING_DEPOSIT_PERCENT = 0.5;
+const BALANCE_AUTO_CHARGE_DAYS = 7;
 
 function getCateringDeposit(estimate: number) {
-    const tier = CATERING_DEPOSIT_TIERS.find((t) => estimate < t.under) ?? CATERING_DEPOSIT_TIERS[CATERING_DEPOSIT_TIERS.length - 1];
-    const deposit = estimate > 0 ? tier.calc(estimate) : 0;
+    const deposit = estimate > 0 ? Math.round(estimate * CATERING_DEPOSIT_PERCENT) : 0;
+    const balance = Math.max(0, estimate - deposit);
     return {
-        tier,
         deposit,
-        balance: Math.max(0, estimate - deposit),
-        rule: `Collected once Sean confirms your date · $0 due today`,
+        balance,
+        rule: '50% captured at booking to lock your date · $0 due today',
+        balanceRule: `Remaining 50% auto-charged ${BALANCE_AUTO_CHARGE_DAYS} days before event`,
     };
 }
 
@@ -241,11 +230,15 @@ export default function CateringHub({ events, calendarPricing }: Props) {
         e.preventDefault();
         setIsSubmitting(true);
 
+        const dep = getCateringDeposit(finalEstimate);
         const cateringData = {
             date: dateLabel,
             guests: safeGuests,
             packageName,
             total: finalEstimate,
+            deposit: dep.deposit,
+            balance: dep.balance,
+            paymentSchedule: `50% deposit at booking, remaining 50% auto-charged ${BALANCE_AUTO_CHARGE_DAYS} days before event`,
             type: eventType,
             meats: eventType !== 'pig' ? selectedMeats : ['Whole Hog'],
             sides: eventType !== 'pig' ? selectedSides : [],
@@ -778,26 +771,25 @@ export default function CateringHub({ events, calendarPricing }: Props) {
 
                                 {(() => {
                                     const dep = getCateringDeposit(finalEstimate);
-                                    const noticeDays = eventType === 'pig' ? 14 : 4;
+                                    const noticeDays = eventType === 'pig' ? 14 : 7;
                                     const refundDays = eventType === 'pig' ? 14 : 7;
                                     return (
                                         <>
-                                            <ul className={styles.depositTierList} aria-label="Catering deposit schedule">
-                                                {CATERING_DEPOSIT_TIERS.map((t) => (
-                                                    <li
-                                                        key={t.label}
-                                                        className={t.label === dep.tier.label ? styles.depositTierActive : ''}
-                                                    >
-                                                        <span>{t.label}</span>
-                                                        <span>{t.display}</span>
-                                                    </li>
-                                                ))}
+                                            <ul className={styles.depositTierList} aria-label="Catering payment schedule">
+                                                <li className={styles.depositTierActive}>
+                                                    <span>At Booking (50% Deposit)</span>
+                                                    <span>${dep.deposit.toLocaleString()}</span>
+                                                </li>
+                                                <li>
+                                                    <span>Auto-Charged {BALANCE_AUTO_CHARGE_DAYS} Days Before Event</span>
+                                                    <span>${dep.balance.toLocaleString()}</span>
+                                                </li>
                                             </ul>
 
                                             <div className={styles.depositBox}>
                                                 <div className={styles.depositMain}>
                                                     <span>
-                                                        <strong>Deposit to lock your date</strong>
+                                                        <strong>50% Deposit at Booking</strong>
                                                         <span className={styles.depositRule}>{dep.rule}</span>
                                                     </span>
                                                     <span className={styles.depositVal}>
@@ -805,7 +797,7 @@ export default function CateringHub({ events, calendarPricing }: Props) {
                                                     </span>
                                                 </div>
                                                 <div className={styles.depositSub}>
-                                                    <span>Est. balance due at event</span>
+                                                    <span>Auto-charged {BALANCE_AUTO_CHARGE_DAYS} days before event</span>
                                                     <span>${dep.balance.toLocaleString()}</span>
                                                 </div>
                                             </div>
@@ -817,7 +809,7 @@ export default function CateringHub({ events, calendarPricing }: Props) {
                                                     onChange={(e) => setPolicyAgreed(e.target.checked)}
                                                 />
                                                 <span>
-                                                    I understand nothing is charged today — Sean will confirm availability and send a ${dep.deposit.toLocaleString()} deposit link to lock my date (final headcount due {noticeDays} days prior).
+                                                    I understand $0 is charged today. Once Sean confirms my date, I agree to pay the 50% deposit (${dep.deposit.toLocaleString()}) to lock my date and authorize Hofherr Meat Co. to auto-charge the remaining 50% balance (${dep.balance.toLocaleString()}) to my saved card {BALANCE_AUTO_CHARGE_DAYS} days before the event (final headcount due {noticeDays} days prior).
                                                 </span>
                                             </label>
 

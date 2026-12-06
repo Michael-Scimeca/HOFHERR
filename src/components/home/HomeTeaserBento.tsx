@@ -51,81 +51,41 @@ export default function HomeTeaserBento() {
                         </div>
                     </article>
 
-                    {/* ── Bottom 2-Column Split: Recipes & Our Story ── */}
-                    <div className={styles.splitRow}>
-                        {/* Left: Recipes & Parcel Sheets */}
-                        <article className={`${styles.card} ${styles.cardRecipes}`}>
-                            <Image
-                                src="/assets/recipes/herb-butter-roast-turkey.jpg"
-                                alt=""
-                                fill
-                                sizes="(max-width: 900px) 100vw, 50vw"
-                                className={styles.bgImg}
-                                aria-hidden="true"
-                            />
-                            <div className={styles.scrimRecipes} aria-hidden="true" />
+                    {/* ── Recipes & Parcel Sheets ── */}
+                    <article className={`${styles.card} ${styles.cardRecipes}`}>
+                        <Image
+                            src="/assets/recipes/herb-butter-roast-turkey.jpg"
+                            alt=""
+                            fill
+                            sizes="(max-width: 1400px) 100vw, 1400px"
+                            className={styles.bgImg}
+                            aria-hidden="true"
+                        />
+                        <div className={styles.scrimRecipes} aria-hidden="true" />
 
-                            <div className={styles.splitContent}>
-                                <div className={styles.cardTop}>
-                                    <div className={styles.metaRow}>
-                                        <span className={styles.metaLabel}>Recipes &amp; 12×16&quot; Sheets</span>
-                                        <span className={styles.metaChip}>18+ Guides</span>
-                                    </div>
-                                    <h3 className={styles.headingSub}>
-                                        Cook It <em>Like We Do</em>
-                                    </h3>
-                                    <p className={styles.sub}>
-                                        Recipes for every occasion and season, dinner bundles, and printable
-                                        12×16&quot; parcel cooking sheets paired directly to your Hofherr cuts.
-                                    </p>
+                        <div className={styles.splitContent}>
+                            <div className={styles.cardTop}>
+                                <div className={styles.metaRow}>
+                                    <span className={styles.metaLabel}>Recipes &amp; 12×16&quot; Sheets</span>
+                                    <span className={styles.metaChip}>18+ Guides</span>
                                 </div>
-
-                                <div className={styles.cardFoot}>
-                                    <span className={styles.footTags}>Prime Rib · Brisket · Turkey</span>
-                                    <ActionButton href="/recipes" variant="primary">
-                                        Browse Recipes →
-                                    </ActionButton>
-                                </div>
+                                <h3 className={styles.headingSub}>
+                                    Cook It <em>Like We Do</em>
+                                </h3>
+                                <p className={styles.sub}>
+                                    Recipes for every occasion and season, dinner bundles, and printable
+                                    12×16&quot; parcel cooking sheets paired directly to your Hofherr cuts.
+                                </p>
                             </div>
-                        </article>
 
-                        {/* Right: 120-Year Family Story */}
-                        <article className={`${styles.card} ${styles.cardStory}`}>
-                            <Image
-                                src="/images/visit/shop-interior.jpg"
-                                alt=""
-                                fill
-                                sizes="(max-width: 900px) 100vw, 50vw"
-                                className={styles.bgImg}
-                                aria-hidden="true"
-                            />
-                            <div className={styles.scrimStory} aria-hidden="true" />
-
-                            <div className={styles.splitContent}>
-                                <div className={styles.cardTop}>
-                                    <div className={styles.metaRow}>
-                                        <span className={styles.metaLabel}>Est. 1903 · 4 Generations</span>
-                                        <span className={styles.metaChip}>1903 → 2025</span>
-                                    </div>
-                                    <h3 className={styles.headingSub}>
-                                        Respect for the Past, <em>Eye to the Future</em>
-                                    </h3>
-                                    <p className={styles.sub}>
-                                        A village butcher in Germany, a meat packing company on Chicago&apos;s South
-                                        Side, and in 2014, Sean Hofherr bringing that family legacy back to the North
-                                        Shore.
-                                    </p>
-                                </div>
-
-                                <div className={styles.cardFoot}>
-                                    <span className={styles.footTags}>Northfield &amp; Winnetka</span>
-                                    <ActionButton href="/our-story" variant="primary">
-                                        Read Our Story →
-                                    </ActionButton>
-                                </div>
+                            <div className={styles.cardFoot}>
+                                <span className={styles.footTags}>Prime Rib · Brisket · Turkey</span>
+                                <ActionButton href="/recipes" variant="primary">
+                                    Browse Recipes →
+                                </ActionButton>
                             </div>
-                        </article>
-                    </div>
+                        </div>
+                    </article>
                 </div>
             </div>
         </section>

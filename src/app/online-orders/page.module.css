@@ -4342,15 +4342,21 @@
         position: relative;
         flex: 0 0 auto;
         align-items: flex-start;
-        gap: 12px;
+        gap: 6px;
         width: 100%;
     }
 
     .itemMain > .favBtn {
         display: inline-flex;
+        align-items: center;
+        justify-content: center;
         position: static;
         order: 1;
         margin-left: 0;
+        padding: 0;
+        height: 20px;
+        font-size: 16px;
+        line-height: 1;
     }
 
     .favBtnInline {

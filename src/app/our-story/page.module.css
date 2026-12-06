@@ -140,7 +140,7 @@
 }
 
 .seanContentPart {
-    padding: 64px 56px;
+    padding: 64px 0 64px 56px;
     display: flex;
     flex-direction: column;
     justify-content: center;
@@ -409,7 +409,6 @@
     color: var(--fg-muted);
     line-height: 1.85;
     margin: 0;
-    max-width: 460px;
 }
 
 /* ── Accolades ── */
@@ -567,7 +566,7 @@
 
 /* ── Responsive ── */
 
-@media (max-width: 768px) {
+@media (max-width: 1024px) {
     .seanCard {
         grid-template-columns: 1fr;
     }
@@ -579,6 +578,13 @@
         position: relative;
     }
 
+    .seanContentPart {
+        padding: 32px 0 40px;
+        justify-content: flex-start;
+    }
+}
+
+@media (max-width: 768px) {
     .accoladeList {
         grid-template-columns: 1fr;
     }
@@ -630,7 +636,7 @@
     }
 
     .seanContentPart {
-        padding: 28px 20px 32px;
+        padding: 28px 0 32px;
         justify-content: flex-start;
     }
 }

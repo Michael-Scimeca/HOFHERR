@@ -75,7 +75,6 @@ export default function Footer() {
                         <div className={styles.colTitle}>Visit &amp; Info</div>
                         <Link href="/visit">Visit Us &amp; Hours</Link>
                         <Link href="/faq">FAQ</Link>
-                        <Link href="/newsletter">Newsletter</Link>
                         <Link href="/jobs">Careers &amp; Jobs</Link>
                         <Link href="/privacy">Privacy Policy</Link>
                         <Link href="/terms">Terms of Service</Link>

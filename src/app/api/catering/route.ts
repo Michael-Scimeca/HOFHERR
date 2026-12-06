@@ -112,6 +112,8 @@ function buildCustomerReceipt(data: {
   sides: string[];
 }): string {
   const totalFormatted = USD_FORMATTER.format(data.total);
+  const depositFormatted = USD_FORMATTER.format(Math.round(data.total * 0.5));
+  const balanceFormatted = USD_FORMATTER.format(Math.max(0, data.total - Math.round(data.total * 0.5)));
 
   const meatChips = data.meats.map(m =>
     `<span style="display:inline-block;background:#fde8e8;color:${BRAND.red};padding:4px 10px;border-radius:4px;font-size:13px;font-weight:600;margin:2px 4px 2px 0;font-family:${BRAND.font};">${m}</span>`
@@ -165,12 +167,14 @@ function buildCustomerReceipt(data: {
           <table width="100%" cellpadding="0" cellspacing="0"><tr><td style="height:8px;">&nbsp;</td></tr></table>
         `) : '',
 
-    // Total
+    // Total & 50/50 Payment Schedule
     row(`
           <table width="100%" cellpadding="0" cellspacing="0"><tr><td style="height:12px;">&nbsp;</td></tr></table>
           ${divider(BRAND.gold)}
           <table width="100%" cellpadding="0" cellspacing="0"><tr><td style="height:16px;">&nbsp;</td></tr></table>
           ${lineItem('Estimated Total', totalFormatted, true)}
+          ${lineItem('50% Deposit at Booking (Locks Date)', depositFormatted)}
+          ${lineItem('Remaining 50% (Auto-Charged 7 Days Before Event)', balanceFormatted)}
           <table width="100%" cellpadding="0" cellspacing="0"><tr><td style="height:16px;">&nbsp;</td></tr></table>
         `),
 
@@ -201,7 +205,7 @@ function buildCustomerReceipt(data: {
     `<table class="container" width="580" cellpadding="0" cellspacing="0" role="presentation" style="margin:0 auto;border-radius:0 0 8px 8px;overflow:hidden;">
           <tr><td style="background:${BRAND.dark};padding:20px 24px;text-align:center;">
             <p style="color:rgba(255,255,255,0.5);font-family:${BRAND.font};font-size:12px;margin:0;line-height:1.6;">
-              Hofherr Meat Co. · 807 Happ Rd, Northfield, IL 60093 · (847) 441-MEAT<br/>
+              Hofherr Meat Co. · 300 Happ Rd, Northfield, IL 60093 · (847) 441-MEAT<br/>
               <span style="color:rgba(255,255,255,0.3);">* Pricing does not include sales tax. Your date is not reserved until confirmed by Sean.</span>
             </p>
           </td></tr>
@@ -228,6 +232,8 @@ function buildTeamNotification(data: {
   sides: string[];
 }): string {
   const totalFormatted = USD_FORMATTER.format(data.total);
+  const depositFormatted = USD_FORMATTER.format(Math.round(data.total * 0.5));
+  const balanceFormatted = USD_FORMATTER.format(Math.max(0, data.total - Math.round(data.total * 0.5)));
 
   const meatsList = data.meats.map(m => `<li style="font-size:14px;color:#333;font-family:${BRAND.font};padding:2px 0;">${m}</li>`).join('');
   const sidesList = data.sides.map(s => `<li style="font-size:14px;color:#333;font-family:${BRAND.font};padding:2px 0;">${s}</li>`).join('');
@@ -280,11 +286,13 @@ function buildTeamNotification(data: {
           <table width="100%" cellpadding="0" cellspacing="0"><tr><td style="height:16px;">&nbsp;</td></tr></table>
         `),
 
-    // Total
+    // Total & 50/50 Payment Schedule
     row(`
           ${divider(BRAND.gold)}
           <table width="100%" cellpadding="0" cellspacing="0"><tr><td style="height:12px;">&nbsp;</td></tr></table>
           ${lineItem('Estimated Total', totalFormatted, true)}
+          ${lineItem('50% Deposit at Booking', depositFormatted)}
+          ${lineItem('50% Auto-Charge (7 Days Prior)', balanceFormatted)}
           <table width="100%" cellpadding="0" cellspacing="0"><tr><td style="height:12px;">&nbsp;</td></tr></table>
         `),
 

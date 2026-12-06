@@ -43,7 +43,6 @@ export const FALLBACK_SIGNATURES: SignatureProduct[] = [
         calloutColor: 'var(--red)',
         chips: ["America's Test Kitchen", '📻 Podcast: Proof', '📺 PBS Weekends'],
         links: [
-            { label: 'Listen to the Podcast', url: 'http://bit.ly/3QTft4F', isPrimary: false },
             { label: 'Visit The Depot', url: '/visit#depot', isPrimary: false },
             { label: 'Order Beef by the Pound', url: '/online-orders', isPrimary: true },
         ],
@@ -344,6 +343,7 @@ export default async function SignatureDishesSection({
                                         const lower = link.label.toLowerCase();
                                         return !(
                                             lower.includes('chatbox') ||
+                                            lower.includes('podcast') ||
                                             lower.includes('order online') ||
                                             lower.includes('order beef') ||
                                             link.url.startsWith('/online-orders')

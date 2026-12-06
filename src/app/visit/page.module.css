@@ -422,8 +422,11 @@
 }
 
 .cardTitle {
-    font-family: "Yanone Kaffeesatz", "Yanone Kaffeesatz Fallback", sans-serif;
-    font-size: 1.15rem;
+    font-family: var(--font-body, 'Inter', sans-serif);
+    font-size: var(--text-sm);
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
     color: var(--fg);
     margin-bottom: 20px;
 }

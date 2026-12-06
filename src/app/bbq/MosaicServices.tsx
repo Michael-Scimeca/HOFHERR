@@ -79,15 +79,9 @@ interface Props { services: ServiceItem[] }
 function MosaicCard({ svc, className, slotIndex }: { svc: ServiceItem; className: string; slotIndex: number }) {
     const img = resolveServiceImage(svc.title, slotIndex);
     const tag = resolveServiceTag(svc.title);
-    const rawHref = svc.linkUrl || 'tel:8474416328';
-    const href =
-        rawHref === '/catering#inquire' || rawHref === '#quote'
-            ? '/catering#build-your-package'
-            : rawHref;
-    const label = svc.linkLabel ?? 'Get a Quote';
 
     return (
-        <a href={href} className={`${styles.card} ${className}`}>
+        <div className={`${styles.card} ${className}`}>
             {/* Full-bleed photo */}
             <div className={styles.photoWrap}>
                 <ParallaxImg src={img} alt={svc.title} className={styles.photo} />
@@ -99,10 +93,9 @@ function MosaicCard({ svc, className, slotIndex }: { svc: ServiceItem; className
                 <div className={styles.cardBottom}>
                     {svc.emoji && <span className={styles.cardEmoji}>{svc.emoji}</span>}
                     <h3 className={styles.cardTitle}>{svc.title}</h3>
-                    <span className={styles.cardCta}>{label} →</span>
                 </div>
             </div>
-        </a>
+        </div>
     );
 }
 

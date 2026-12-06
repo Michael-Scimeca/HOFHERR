@@ -3,6 +3,7 @@ import React, { useState, useMemo, useEffect } from 'react';
 import Image from 'next/image';
 import { signOut, useSession } from 'next-auth/react';
 import FireBorder from '@/components/TestimonialWall/FireBorder';
+import { Toggle } from '@/components/Toggle';
 import styles from './dashboard.module.css';
 import { usePageTransition } from '@/components/PageTransition';
 import CutCollector from '@/components/dashboard/CutCollector';
@@ -22,6 +23,100 @@ const ANIMAL_REWARD_META: Record<AnimalId, { emoji: string; short: string }> = {
     turkey: { emoji: '🦃', short: 'Turkey' },
     duck: { emoji: '🦆', short: 'Duck' },
 };
+
+const FULL_PROFILE_PREVIEW_ORDERS: OrderData[] = [
+    {
+        _id: 'preview-order-1',
+        orderNumber: 'HM-4892',
+        total: 13290,
+        status: 'processing',
+        createdAt: new Date(Date.now() - 45 * 60 * 1000).toISOString(),
+        metadata: {
+            store_id: 'butcher',
+            pickup: 'Today · 2:00 PM',
+        },
+        items: [
+            { name: 'USDA Prime Dry-Aged Bone-In Ribeye', qty: 2, price: '$42.00/lb', note: 'Cut 1.75" thick, extra marbled' },
+            { name: 'Berkshire Bone-In Pork Chop', qty: 2, price: '$12.99/lb', note: 'Cut 1.25" thick' },
+            { name: 'Andouille Sausage', qty: 2, price: '$11.99/lb', note: 'House-smoked links' },
+        ],
+    },
+    {
+        _id: 'preview-order-2',
+        orderNumber: 'HM-4741',
+        total: 16840,
+        status: 'completed',
+        createdAt: new Date(Date.now() - 8 * 24 * 60 * 60 * 1000).toISOString(),
+        metadata: {
+            store_id: 'butcher',
+            pickup: 'Sat · 11:30 AM',
+        },
+        items: [
+            { name: 'Prime NY Strip Steak', qty: 2, price: '$38.99/lb' },
+            { name: 'Whole Brisket', qty: 1, price: '$10.99/lb' },
+            { name: 'St. Louis Style Ribs', qty: 2, price: '$10.99/lb' },
+            { name: 'Pasture-Raised Whole Chicken', qty: 1, price: '$5.99/lb' },
+            { name: 'Colorado Rack of Lamb', qty: 1, price: '$32.99/lb' },
+        ],
+    },
+    {
+        _id: 'preview-order-3',
+        orderNumber: 'HM-4618',
+        total: 9420,
+        status: 'completed',
+        createdAt: new Date(Date.now() - 21 * 24 * 60 * 60 * 1000).toISOString(),
+        metadata: {
+            store_id: 'depot',
+            pickup: 'Fri · 12:15 PM',
+        },
+        items: [
+            { name: 'Filet Mignon Center Cut', qty: 2, price: '$46.99/lb' },
+            { name: 'Heritage Duck Breast', qty: 2, price: '$24.99/lb' },
+            { name: 'Organic Turkey Breast', qty: 1, price: '$11.99/lb' },
+            { name: 'Veal Osso Buco', qty: 2, price: '$22.99/lb' },
+        ],
+    },
+];
+
+const FULL_PROFILE_PREVIEW_RESTOCKS: RestockRequestData[] = [
+    {
+        _id: 'preview-restock-1',
+        customerName: 'Member Preview',
+        customerEmail: 'preview@hofherrmeatco.com',
+        contactType: 'email',
+        contactValue: 'preview@hofherrmeatco.com',
+        item: 'Marinated Center Cut Skirt Steak',
+        qty: 5,
+        store: 'butcher',
+        status: 'notified',
+        createdAt: new Date(Date.now() - 2 * 24 * 60 * 60 * 1000).toISOString(),
+        notifiedAt: new Date(Date.now() - 2 * 60 * 60 * 1000).toISOString(),
+    },
+    {
+        _id: 'preview-restock-2',
+        customerName: 'Member Preview',
+        customerEmail: 'preview@hofherrmeatco.com',
+        contactType: 'email',
+        contactValue: 'preview@hofherrmeatco.com',
+        item: 'New York Strip',
+        qty: 2,
+        store: 'butcher',
+        status: 'pending',
+        createdAt: new Date(Date.now() - 1 * 24 * 60 * 60 * 1000).toISOString(),
+    },
+    {
+        _id: 'preview-restock-3',
+        customerName: 'Member Preview',
+        customerEmail: 'preview@hofherrmeatco.com',
+        contactType: 'email',
+        contactValue: 'preview@hofherrmeatco.com',
+        item: 'Choice Tenderloin',
+        qty: 3,
+        store: 'butcher',
+        status: 'pending',
+        createdAt: new Date(Date.now() - 12 * 60 * 60 * 1000).toISOString(),
+    },
+];
 
 const ORDER_REWARD_MILESTONES = [1, 3, 5, 10, 25] as const;
 
@@ -468,6 +563,7 @@ export default function DashboardClient({
     // ── Interaction state ──
     const [storeFilter, setStoreFilter] = useState<'all' | 'butcher' | 'depot'>('all');
     const [copiedOrderId, setCopiedOrderId] = useState<string | null>(null);
+    const [previewFullProfile, setPreviewFullProfile] = useState<boolean>(() => initialOrders.length > 0);
     const [verifiedOverlayState, setVerifiedOverlayState] = useState<'hidden' | 'showing' | 'fading'>('hidden');
 
     useEffect(() => {
@@ -668,8 +764,27 @@ export default function DashboardClient({
         setTrackerAutoPlay(true);
     };
 
-    const effectiveOrders = initialOrders;
-    const effectiveRestocks = restockRequests;
+    const effectiveOrders = useMemo(
+        () =>
+            previewFullProfile
+                ? initialOrders.length > 0
+                    ? initialOrders
+                    : FULL_PROFILE_PREVIEW_ORDERS
+                : [],
+        [previewFullProfile, initialOrders]
+    );
+    const effectiveRestocks = useMemo(
+        () =>
+            previewFullProfile
+                ? restockRequests.length > 0
+                    ? restockRequests
+                    : FULL_PROFILE_PREVIEW_RESTOCKS
+                : [],
+        [previewFullProfile, restockRequests]
+    );
+    const effectiveDisplayPhone = previewFullProfile
+        ? displayPhone || '(847) 555-0192'
+        : '';
 
     // ── Computed stats & Previous Purchases catalog ──
     const totalCutsOrdered = effectiveOrders.reduce(
@@ -898,7 +1013,7 @@ export default function DashboardClient({
         [cutProgress]
     );
 
-    const totalRewardOrders = Math.max(initialOrders.length, cutProgress.qualifyingOrderCount);
+    const totalRewardOrders = Math.max(effectiveOrders.length, cutProgress.qualifyingOrderCount);
     const activeOrderTier = getOrderRewardTier(totalRewardOrders);
     const orderMilestoneProgressPct = activeOrderTier.nextAt
         ? Math.min(100, Math.round((totalRewardOrders / activeOrderTier.nextAt) * 100))
@@ -946,6 +1061,35 @@ export default function DashboardClient({
                 </div>
             )}
             <main className={`container ${styles.mainCanvas}`}>
+                {/* ── Temporary Empty vs. Full Profile Preview Switcher ── */}
+                <div className={styles.previewToggleBar}>
+                    <span className={styles.previewToggleMeta}>
+                        <strong>Profile View:</strong>{' '}
+                        {previewFullProfile ? 'Full Profile (Orders, Tracker, Alerts & Cuts)' : 'Empty Profile (Brand-New Member)'}
+                    </span>
+                    <div className={styles.previewToggleControl}>
+                        <span className={!previewFullProfile ? styles.previewLabelActive : styles.previewLabel}>
+                            Empty
+                        </span>
+                        <Toggle
+                            checked={previewFullProfile}
+                            onChange={(next) => {
+                                setPreviewFullProfile(next);
+                                if (next && initialOrders.length === 0) {
+                                    setTrackerStatus('processing');
+                                }
+                            }}
+                            label="Toggle between empty and full profile preview"
+                            hideLabel
+                            size="sm"
+                            variant="gold"
+                        />
+                        <span className={previewFullProfile ? styles.previewLabelActive : styles.previewLabel}>
+                            Full
+                        </span>
+                    </div>
+                </div>
+
                 {/* ── Profile & Order History (At the Top of the Page) ── */}
                 <div className={styles.contentGrid}>
                     {/* ── Left Column ── */}
@@ -1131,8 +1275,8 @@ export default function DashboardClient({
 
                             <div className={styles.dashHandleRow}>
                                 <span className={styles.dashHandleBadge}>{currentEmail}</span>
-                                {displayPhone ? (
-                                    <span className={styles.dashHandleBadge}>{formatPhone(displayPhone)}</span>
+                                {effectiveDisplayPhone ? (
+                                    <span className={styles.dashHandleBadge}>{formatPhone(effectiveDisplayPhone)}</span>
                                 ) : (
                                     <button
                                         type="button"

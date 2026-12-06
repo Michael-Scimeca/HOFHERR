@@ -85,9 +85,15 @@
     display: flex;
     flex-direction: row;
     align-items: center;
-    justify-content: space-between;
-    gap: 16px;
+    justify-content: flex-start;
+    gap: 28px;
     margin-bottom: 20px;
+}
+
+@media (min-width: 601px) and (max-width: 1200px) {
+    .headline {
+        font-size: clamp(4.25rem, 8.5vw, 5.5rem);
+    }
 }
 
 .floatingMedia {
@@ -119,7 +125,7 @@
 
     .floatingMedia {
         position: absolute;
-        left: 656px;
+        left: 720px;
         right: auto;
         top: auto;
         bottom: 26px;

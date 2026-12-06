@@ -246,6 +246,10 @@
         grid-row: 1 / 2;
     }
 
+    .heroSlot .photo {
+        object-position: center 78%;
+    }
+
     .bottomGrid {
         grid-template-columns: 1fr 1fr;
         grid-template-rows: repeat(2, 200px);

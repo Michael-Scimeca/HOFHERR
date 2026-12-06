@@ -24,15 +24,13 @@ export async function POST(req: Request) {
             balanceCents?: number;
             balance?: number;
             active?: boolean;
-            expiresAt?: string;
         } | null>(
             `*[_type == "giftCard" && upper(code) == $code][0]{
                 _id,
                 code,
                 balanceCents,
                 balance,
-                active,
-                expiresAt
+                active
             }`,
             { code }
         );
@@ -51,12 +49,7 @@ export async function POST(req: Request) {
             );
         }
 
-        if (card.expiresAt && new Date(card.expiresAt).getTime() < Date.now()) {
-            return NextResponse.json(
-                { valid: false, error: 'This gift card has expired.' },
-                { status: 400 }
-            );
-        }
+        // Paid gift cards never expire or incur post-purchase fees (Federal CARD Act & Illinois 815 ILCS 505/2SS).
 
         const balanceCents =
             typeof card.balanceCents === 'number'
@@ -77,7 +70,7 @@ export async function POST(req: Request) {
             code: card.code || code,
             balanceCents,
             balanceFormatted: `$${(balanceCents / 100).toFixed(2)}`,
-            expiresAt: card.expiresAt ?? null,
+            expiresAt: null,
         });
     } catch (err) {
         console.error('[GiftCard Validate] Error:', err);

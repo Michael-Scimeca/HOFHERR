@@ -1,3 +1,4 @@
+import Image from 'next/image';
 import Link from 'next/link';
 import ActionButton from '@/components/ActionButton';
 import PageHero from '@/components/PageHero';
@@ -49,9 +50,21 @@ const POSITIONS = [
 ];
 
 const PERKS = [
-    'Health Care Plans',
-    'Retirement Savings Accounts',
-    'Other Great Perks',
+    {
+        num: '01',
+        title: 'Health Care Plans',
+        detail: 'Comprehensive medical coverage options to take care of you and your family.',
+    },
+    {
+        num: '02',
+        title: 'Retirement Savings Accounts',
+        detail: 'Long-term savings plans designed to invest in your future beyond the counter.',
+    },
+    {
+        num: '03',
+        title: 'Other Great Perks',
+        detail: 'Craft butcher training, team culture, and exclusive employee perks across both shops.',
+    },
 ];
 
 export default function JobsPage() {
@@ -111,99 +124,156 @@ export default function JobsPage() {
                 </ActionButton>
             </PageHero>
 
-            {/* ── Open Positions & Benefits Grid ── */}
-            <section id="open-positions" aria-labelledby="open-positions-heading" className="section">
+            {/* ── Shop Culture & Benefits Band ── */}
+            <section id="team-benefits" aria-labelledby="team-benefits-heading" className="section-sm">
                 <div className="container">
-                    <div className={styles.jobsGrid}>
-                        {/* Benefits & Shop Info Sidebar */}
-                        <aside className={styles.sidebar} aria-label="Benefits and Shop Culture">
-                            <div className={styles.perksPanel}>
-                                <h2 className={styles.sidebarHeading}>TEAM BENEFITS &amp; PERKS</h2>
-                                <ul className={styles.perksList}>
-                                    {PERKS.map((perk) => (
-                                        <li key={perk} className={styles.perkRow}>
-                                            <span className={styles.perkDot} aria-hidden="true" />
-                                            <strong className={styles.perkTitle}>{perk}</strong>
-                                        </li>
-                                    ))}
-                                </ul>
-                                <p className={styles.perksNote}>
-                                    Eligibility and plan details are shared when you apply.
+                    <div className={styles.cultureGrid}>
+                        <div className={styles.photoFrame}>
+                            <Image
+                                src="/images/visit/shop-interior.webp"
+                                alt="Inside the Hofherr Meat Co. butcher shop counter in Northfield"
+                                fill
+                                sizes="(max-width: 960px) 100vw, 48vw"
+                                className={styles.culturePhoto}
+                                priority
+                            />
+                            <div className={styles.photoVignette} aria-hidden="true" />
+                            <div className={styles.photoCaption}>
+                                <span className={styles.captionKicker}>Northfield &amp; Winnetka</span>
+                                <p className={styles.captionText}>
+                                    Old-world craft, real people, and a counter that takes pride in every cut.
+                                </p>
+                            </div>
+                        </div>
+
+                        <div className={styles.perksPanel}>
+                            <div className={styles.panelHeader}>
+                                <h2 id="team-benefits-heading" className={styles.sectionTitle}>
+                                    Team Benefits &amp; Perks
+                                </h2>
+                                <p className={styles.panelSub}>
+                                    We build careers around craft, consistency, and taking care of the crew behind the
+                                    block.
                                 </p>
                             </div>
 
-                            <div className={styles.locationsCard}>
-                                <span className={styles.cardKicker}>TWO NORTH SHORE SHOPS</span>
+                            <ul className={styles.perksList}>
+                                {PERKS.map((perk) => (
+                                    <li key={perk.title} className={styles.perkItem}>
+                                        <span className={styles.perkNum} aria-hidden="true">
+                                            {perk.num}
+                                        </span>
+                                        <div className={styles.perkCopy}>
+                                            <strong className={styles.perkTitle}>{perk.title}</strong>
+                                            <p className={styles.perkDetail}>{perk.detail}</p>
+                                        </div>
+                                    </li>
+                                ))}
+                            </ul>
+
+                            <p className={styles.perksNote}>
+                                Eligibility and plan details are shared when you apply.
+                            </p>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            {/* ── Open Positions ── */}
+            <section id="open-positions" aria-labelledby="open-positions-heading" className="section-sm">
+                <div className="container">
+                    <div className={styles.positionsWrap}>
+                        <div className={styles.groupHeader}>
+                            <h2 id="open-positions-heading" className={styles.sectionTitle}>
+                                Open Positions
+                            </h2>
+                            <span className={styles.roleCount}>{POSITIONS.length} Active Roles</span>
+                        </div>
+
+                        <div className={styles.jobList}>
+                            {POSITIONS.map((job) => (
+                                <article key={job.title} className={styles.jobCard}>
+                                    <div className={styles.jobInfo}>
+                                        <div className={styles.jobMetaRow}>
+                                            <span className={styles.jobDept}>{job.department}</span>
+                                            <span className={styles.metaSep} aria-hidden="true">
+                                                ·
+                                            </span>
+                                            <span className={styles.jobSchedule}>{job.schedule}</span>
+                                        </div>
+                                        <h3 className={styles.jobTitle}>{job.title}</h3>
+                                        <p className={styles.jobDesc}>{job.description}</p>
+                                    </div>
+                                    <div className={styles.jobAction}>
+                                        <a
+                                            href={`mailto:jobs@hofherrmeatco.com?subject=Applying for ${encodeURIComponent(job.title)} position`}
+                                            className="btn-hit"
+                                        >
+                                            <span className="btn btn-primary">Apply Now →</span>
+                                        </a>
+                                    </div>
+                                </article>
+                            ))}
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            {/* ── Open Application & Locations ── */}
+            <section id="apply-direct" aria-labelledby="apply-direct-heading" className="section-sm">
+                <div className="container">
+                    <div className={styles.closingGrid}>
+                        <div className={styles.generalAppCard}>
+                            <div className={styles.generalAppCopy}>
+                                <h2 id="apply-direct-heading" className={styles.generalAppTitle}>
+                                    Don&apos;t See Your Role?
+                                </h2>
+                                <p className={styles.generalAppDesc}>
+                                    We&apos;re always looking for talented cutters, cooks, and counter pros. Send your
+                                    resume or a quick note to <strong>jobs@hofherrmeatco.com</strong> and introduce
+                                    yourself.
+                                </p>
+                            </div>
+                            <div className={styles.generalAppActions}>
+                                <a
+                                    href="mailto:jobs@hofherrmeatco.com?subject=General Application — Hofherr Meat Co."
+                                    className="btn-hit"
+                                >
+                                    <span className="btn btn-primary">General Application</span>
+                                </a>
+                                <a href={SITE_CONTACT.phoneHref} className="btn-hit">
+                                    <span className="btn btn-secondary">Call {SITE_CONTACT.phoneDisplay}</span>
+                                </a>
+                            </div>
+                        </div>
+
+                        <aside className={styles.locationsCard} aria-label="Hofherr Meat Co. shop locations">
+                            <div className={styles.locationsHeader}>
+                                <h3 className={styles.locationsTitle}>Two North Shore Shops</h3>
+                                <p className={styles.locationsSub}>
+                                    Positions span our flagship Northfield butcher counter and The Depot in Winnetka.
+                                </p>
+                            </div>
+
+                            <div className={styles.locationsList}>
                                 <div className={styles.locBlock}>
-                                    <strong>Northfield Butcher Shop</strong>
-                                    <span>300 Happ Rd · Northfield, IL 60093</span>
+                                    <span className={styles.locLabel}>Flagship Butcher Counter</span>
+                                    <strong className={styles.locName}>Northfield Butcher Shop</strong>
+                                    <span className={styles.locAddr}>300 Happ Rd · Northfield, IL 60093</span>
                                 </div>
                                 <div className={styles.locBlock}>
-                                    <strong>The Depot · Winnetka</strong>
-                                    <span>754 Elm St · Winnetka, IL 60093</span>
+                                    <span className={styles.locLabel}>Deli &amp; Provisions</span>
+                                    <strong className={styles.locName}>The Depot · Winnetka</strong>
+                                    <span className={styles.locAddr}>754 Elm St · Winnetka, IL 60093</span>
                                 </div>
-                                <Link href="/our-story" className="btn btn-outline">
-                                    Read Our Story
+                            </div>
+
+                            <div className={styles.locationsFooter}>
+                                <Link href="/our-story" className="btn btn-secondary">
+                                    Read Our Story →
                                 </Link>
                             </div>
                         </aside>
-
-                        {/* Open Roles Column */}
-                        <div className={styles.positionsColumn}>
-                            <div className={styles.groupHeader}>
-                                <h2 id="open-positions-heading" className={styles.sectionTitle}>
-                                    OPEN POSITIONS
-                                </h2>
-                                <span className={styles.roleCount}>{POSITIONS.length} Active Roles</span>
-                            </div>
-
-                            <div className={styles.jobList}>
-                                {POSITIONS.map((job) => (
-                                    <article key={job.title} className={styles.jobCard}>
-                                        <div className={styles.jobInfo}>
-                                            <div className={styles.jobMetaRow}>
-                                                <span className={styles.jobDept}>{job.department}</span>
-                                                <span className={styles.jobSchedule}>{job.schedule}</span>
-                                            </div>
-                                            <h3 className={styles.jobTitle}>{job.title}</h3>
-                                            <p className={styles.jobDesc}>{job.description}</p>
-                                        </div>
-                                        <div className={styles.jobAction}>
-                                            <a
-                                                href={`mailto:jobs@hofherrmeatco.com?subject=Applying for ${encodeURIComponent(job.title)} position`}
-                                                className="btn-hit"
-                                            >
-                                                <span className="btn btn-gold">Apply Now</span>
-                                            </a>
-                                        </div>
-                                    </article>
-                                ))}
-                            </div>
-
-                            {/* General Application 60/40 Action Board */}
-                            <div className={styles.generalAppBoard}>
-                                <div className={styles.generalAppLeft}>
-                                    <h3 className={styles.generalAppTitle}>DON&apos;T SEE YOUR ROLE?</h3>
-                                    <p className={styles.generalAppDesc}>
-                                        We&apos;re always looking for talented cutters, cooks, and counter pros. Send your
-                                        resume or a quick note to <strong>jobs@hofherrmeatco.com</strong> and introduce
-                                        yourself.
-                                    </p>
-                                </div>
-                                <div className={styles.generalAppRight}>
-                                    <span className={styles.dispatchKicker}>OPEN APPLICATION</span>
-                                    <a
-                                        href="mailto:jobs@hofherrmeatco.com?subject=General Application — Hofherr Meat Co."
-                                        className="btn-hit"
-                                    >
-                                        <span className="btn btn-gold">General Application</span>
-                                    </a>
-                                    <a href="tel:8474416328" className="btn-hit">
-                                        <span className="btn btn-secondary">Call (847) 441-MEAT</span>
-                                    </a>
-                                </div>
-                            </div>
-                        </div>
                     </div>
                 </div>
             </section>

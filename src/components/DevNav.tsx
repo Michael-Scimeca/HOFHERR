@@ -97,7 +97,6 @@ const SECTIONS: DevSection[] = [
             { href: '/cut-guide', icon: '🥩', label: 'Cut Guide' },
             { href: '/recipes', icon: '🍳', label: 'Recipes' },
             { href: '/recipes/sheets', icon: '📋', label: 'Recipe Sheets' },
-            { href: '/newsletter', icon: '✉️', label: 'Newsletter' },
         ],
     },
     {

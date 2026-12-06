@@ -191,17 +191,13 @@ export async function POST(req: Request) {
                 balanceCents?: number;
                 balance?: number;
                 active?: boolean;
-                expiresAt?: string;
             } | null>(
-                `*[_type == "giftCard" && upper(code) == $code][0]{ _id, code, balanceCents, balance, active, expiresAt }`,
+                `*[_type == "giftCard" && upper(code) == $code][0]{ _id, code, balanceCents, balance, active }`,
                 { code: giftCardCodeInput }
             );
-            const isValidCard =
-                gc &&
-                gc.active !== false &&
-                (!gc.expiresAt || new Date(gc.expiresAt).getTime() >= Date.now());
-
-            if (isValidCard) {
+            // Paid gift cards never expire under Federal CARD Act & Illinois 815 ILCS 505/2SS.
+            // Sales tax is computed on discountedSubtotal above (taxed at redemption, not at gift card purchase).
+            if (gc && gc.active !== false) {
                 const availCents =
                     typeof gc.balanceCents === 'number'
                         ? Math.max(0, Math.round(gc.balanceCents))
@@ -423,6 +419,7 @@ export async function POST(req: Request) {
             consent_agreed_at: consentRecord.agreedAt,
             consent_text: consentRecord.checkboxText.slice(0, 500),
             deposit_amount: consentRecord.depositAmount.toFixed(2),
+            deposit_taxable_on_receipt: depositSummary.hasDeposit ? 'true' : 'false',
             max_total_capped: consentRecord.maxTotalCapped.toFixed(2),
             estimated_total: consentRecord.estimatedTotal.toFixed(2),
         };

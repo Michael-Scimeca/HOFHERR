@@ -456,7 +456,22 @@
     line-height: 1.6;
 }
 
-@media (max-width: 900px) {
+@media (min-width: 641px) and (max-width: 1024px) {
+    .imageSticky {
+        top: 0;
+        height: 100vh;
+    }
+
+    .imageWrapper {
+        height: 100vh;
+    }
+
+    .overlayText {
+        padding: 40px;
+    }
+}
+
+@media (max-width: 640px) {
     .imageSticky {
         position: static;
         height: auto;
