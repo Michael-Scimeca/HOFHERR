@@ -2,7 +2,7 @@
 
 import { useSearchParams } from 'next/navigation';
 import { Suspense, useEffect, useRef } from 'react';
-import { signIn, useSession } from 'next-auth/react';
+import { signIn } from 'next-auth/react';
 import Link from 'next/link';
 import Image from 'next/image';
 import FireBorder from '@/components/TestimonialWall/FireBorder';
@@ -100,7 +100,6 @@ function StatusIcon({ status }: { status: string | null }) {
 
 function VerifyEmailContent() {
     const searchParams = useSearchParams();
-    const { update: updateSession } = useSession();
     const status = searchParams.get('status');
     const token = searchParams.get('token');
     const autoToken = searchParams.get('auto');
@@ -115,18 +114,16 @@ function VerifyEmailContent() {
         }
     }, [token, status]);
 
-    // Automatically sign the user in when arriving from the email verification redirect
+    // Automatically sign the user in and load their profile page with the 2s Email Verified overlay
     useEffect(() => {
         if (!autoToken || status !== 'success' || autoSignInAttemptedRef.current) return;
         autoSignInAttemptedRef.current = true;
-        // Strip the one-time token from the URL bar immediately
-        window.history.replaceState(null, '', '/verify-email?status=success');
-        void signIn('credentials', { autoSignInToken: autoToken, redirect: false }).then(() => {
-            void updateSession();
+        void signIn('credentials', { autoSignInToken: autoToken, redirect: false }).finally(() => {
+            window.location.replace('/dashboard?verified=1');
         });
-    }, [autoToken, status, updateSession]);
+    }, [autoToken, status]);
 
-    if (token && !status) {
+    if ((token && !status) || (autoToken && status === 'success')) {
         return (
             <div className={styles.cardWrapper}>
                 <div className={styles.card}>

@@ -4304,3 +4304,103 @@
     border-color: var(--gold);
     color: #ffffff;
 }
+
+/* ── Auto-dismissing 2s Email Verified Overlay on Profile Load ── */
+@keyframes verifiedOverlayIn {
+    from {
+        opacity: 0;
+    }
+    to {
+        opacity: 1;
+    }
+}
+
+@keyframes verifiedCardPop {
+    from {
+        opacity: 0;
+        transform: scale(0.94) translateY(8px);
+    }
+    to {
+        opacity: 1;
+        transform: scale(1) translateY(0);
+    }
+}
+
+.verifiedOverlay {
+    position: fixed;
+    inset: 0;
+    z-index: 1200;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+    background: rgba(0, 0, 0, 0.72);
+    backdrop-filter: blur(6px);
+    -webkit-backdrop-filter: blur(6px);
+    animation: verifiedOverlayIn 0.25s ease both;
+    transition: opacity 0.45s ease;
+    pointer-events: none;
+}
+
+.verifiedOverlayOut {
+    opacity: 0;
+}
+
+.verifiedCard {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 20px;
+    padding: 40px 56px;
+    border-radius: 20px;
+    background: radial-gradient(ellipse 80% 70% at 50% 0%, rgba(204, 14, 29, 0.16), transparent 70%), #110e0d;
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    box-shadow: 0 32px 80px rgba(0, 0, 0, 0.85);
+    animation: verifiedCardPop 0.35s var(--ease-out, ease-out) both;
+}
+
+.verifiedSealWrap {
+    position: relative;
+    width: 88px;
+    height: 88px;
+}
+
+.verifiedSealImg {
+    display: block;
+    width: 88px;
+    height: 88px;
+}
+
+.verifiedCheckBadge {
+    position: absolute;
+    right: -4px;
+    bottom: -4px;
+    width: 30px;
+    height: 30px;
+    border-radius: 50%;
+    background: #16a34a;
+    color: #ffffff;
+    border: 2px solid #110e0d;
+    display: grid;
+    place-items: center;
+    font-size: 16px;
+    font-weight: 800;
+    box-shadow: 0 4px 12px rgba(22, 163, 74, 0.45);
+}
+
+.verifiedTitle {
+    font-family: var(--font-heading, 'Yanone Kaffeesatz', sans-serif);
+    font-size: clamp(2.25rem, 5vw, 3.25rem);
+    font-weight: 800;
+    letter-spacing: 0.04em;
+    line-height: 1;
+    color: #ffffff;
+    text-transform: uppercase;
+    text-align: center;
+}
+
+.verifiedTitle em {
+    font-style: italic;
+    color: var(--red, #cc0e1d);
+}

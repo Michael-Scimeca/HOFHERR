@@ -1,6 +1,8 @@
 'use client';
 import React, { useState, useMemo, useEffect } from 'react';
+import Image from 'next/image';
 import { signOut, useSession } from 'next-auth/react';
+import FireBorder from '@/components/TestimonialWall/FireBorder';
 import styles from './dashboard.module.css';
 import { usePageTransition } from '@/components/PageTransition';
 import CutCollector from '@/components/dashboard/CutCollector';
@@ -466,6 +468,20 @@ export default function DashboardClient({
     // ── Interaction state ──
     const [storeFilter, setStoreFilter] = useState<'all' | 'butcher' | 'depot'>('all');
     const [copiedOrderId, setCopiedOrderId] = useState<string | null>(null);
+    const [verifiedOverlayState, setVerifiedOverlayState] = useState<'hidden' | 'showing' | 'fading'>('hidden');
+
+    useEffect(() => {
+        if (new URLSearchParams(window.location.search).get('verified') !== '1') return;
+        window.history.replaceState(null, '', window.location.pathname);
+        const showTimer = window.setTimeout(() => setVerifiedOverlayState('showing'), 0);
+        const fadeTimer = window.setTimeout(() => setVerifiedOverlayState('fading'), 2000);
+        const hideTimer = window.setTimeout(() => setVerifiedOverlayState('hidden'), 2450);
+        return () => {
+            window.clearTimeout(showTimer);
+            window.clearTimeout(fadeTimer);
+            window.clearTimeout(hideTimer);
+        };
+    }, []);
 
     // ── Restock Requests & Back-in-Stock Notifications ──
     const [restockRequests, setRestockRequests] = useState<RestockRequestData[]>(initialRestockRequests);
@@ -900,6 +916,35 @@ export default function DashboardClient({
 
     return (
         <div className={styles.dashboardContainer}>
+            {verifiedOverlayState !== 'hidden' && (
+                <div
+                    className={`${styles.verifiedOverlay} ${
+                        verifiedOverlayState === 'fading' ? styles.verifiedOverlayOut : ''
+                    }`}
+                    role="status"
+                    aria-live="polite"
+                >
+                    <div className={styles.verifiedCard}>
+                        <FireBorder active radius={20} />
+                        <div className={styles.verifiedSealWrap}>
+                            <Image
+                                src="/assets/identity/hofherr-stamp-circular-crimson.svg"
+                                alt="Hofherr Meat Co. Northfield Seal"
+                                width={88}
+                                height={88}
+                                priority
+                                className={styles.verifiedSealImg}
+                            />
+                            <span className={styles.verifiedCheckBadge} aria-hidden="true">
+                                ✓
+                            </span>
+                        </div>
+                        <div className={styles.verifiedTitle}>
+                            EMAIL <em>VERIFIED!</em>
+                        </div>
+                    </div>
+                </div>
+            )}
             <main className={`container ${styles.mainCanvas}`}>
                 {/* ── Profile & Order History (At the Top of the Page) ── */}
                 <div className={styles.contentGrid}>
