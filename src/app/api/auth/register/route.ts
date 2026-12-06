@@ -143,6 +143,8 @@ export async function POST(req: Request) {
         }
 
         // 6. Send verification email (awaited so Netlify serverless doesn't kill the fetch early)
+        let emailSent = false;
+        let emailError: string | undefined;
         try {
             const [{ sendEmail }, { buildVerifyEmail }, { getBaseUrl }] = await Promise.all([
                 import('@/lib/email'),
@@ -156,17 +158,22 @@ export async function POST(req: Request) {
 
             const { subject, html, text } = buildVerifyEmail(name || '', email, verifyUrl);
             const emailResult = await sendEmail({ to: email.toLowerCase(), subject, html, text });
+            emailSent = emailResult.success;
+            if (!emailResult.success) emailError = emailResult.error;
             console.log(
                 '[Register] Verification email:',
                 emailResult.success ? `sent via ${emailResult.provider}` : `failed: ${emailResult.error}`
             );
         } catch (emailErr) {
+            emailError = emailErr instanceof Error ? emailErr.message : 'Email send threw exception';
             console.error('[Register] Could not send verification email:', emailErr);
         }
 
         return NextResponse.json({
             message: 'Registration successful! Please check your email to verify your account.',
             requiresVerification: true,
+            emailSent,
+            ...(emailError ? { emailError } : {}),
             user: { id: customer._id, email: customer.email, name: customer.name }
         });
 

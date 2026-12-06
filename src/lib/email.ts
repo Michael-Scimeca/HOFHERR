@@ -26,11 +26,12 @@ interface SendEmailOptions {
 }
 
 export async function sendEmail(opts: SendEmailOptions): Promise<{ success: boolean; provider?: string; error?: string }> {
-    const defaultFrom = process.env.EMAIL_FROM || 'Hofherr Meat Co. <onboarding@resend.dev>';
+    const rawFrom = (process.env.EMAIL_FROM || '').trim().replace(/^["']|["']$/g, '');
+    const defaultFrom = rawFrom || 'Hofherr Meat Co. <onboarding@resend.dev>';
     const { to, subject, html, text, from = defaultFrom, replyTo, scheduledAt } = opts;
 
-    const resendKey = process.env.RESEND_API_KEY;
-    const sendgridKey = process.env.SENDGRID_API_KEY;
+    const resendKey = process.env.RESEND_API_KEY?.trim();
+    const sendgridKey = process.env.SENDGRID_API_KEY?.trim();
 
     // ── Resend ─────────────────────────────────────────────────────────────
     if (resendKey) {
