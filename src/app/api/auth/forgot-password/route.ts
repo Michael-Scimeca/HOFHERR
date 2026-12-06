@@ -3,6 +3,7 @@ import { adminClient } from '@/sanity/adminClient';
 import { buildPasswordResetEmail } from '@/lib/email-templates';
 import crypto from 'crypto';
 import { getBaseUrl } from '@/lib/getBaseUrl';
+import { sendEmail } from '@/lib/email';
 
 export async function POST(req: NextRequest) {
     try {
@@ -57,38 +58,42 @@ export async function POST(req: NextRequest) {
         const baseUrl = getBaseUrl(req);
         const resetLink = `${baseUrl}/reset-password?token=${resetToken}&email=${encodeURIComponent(normalizedEmail)}`;
 
-        // Check for SMTP / email credentials (same logic as restock)
-        const smtpHost = process.env.SMTP_HOST;
-        const smtpUser = process.env.SMTP_USER;
-        const smtpPass = process.env.SMTP_PASS;
+        const resetEmail = buildPasswordResetEmail(normalizedEmail, resetLink);
 
-        if (smtpHost && smtpUser && smtpPass) {
-            // Send real email via nodemailer
-            const nodemailer = await import('nodemailer');
-            const transporter = nodemailer.createTransport({
-                host: smtpHost,
-                port: Number(process.env.SMTP_PORT || 587),
-                secure: process.env.SMTP_SECURE === 'true',
-                auth: { user: smtpUser, pass: smtpPass },
-            });
+        // Send via shared Resend / SendGrid utility first (awaited for serverless)
+        const emailResult = await sendEmail({
+            to: normalizedEmail,
+            subject: resetEmail.subject,
+            html: resetEmail.html,
+            text: resetEmail.text,
+        });
 
-            const resetEmail = buildPasswordResetEmail(normalizedEmail, resetLink);
-            await transporter.sendMail({
-                from: smtpUser,
-                to: normalizedEmail,
-                subject: resetEmail.subject,
-                html: resetEmail.html,
-                text: resetEmail.text,
-            });
-
-            console.log(`[Forgot Password] Reset email sent to ${normalizedEmail}`);
+        if (emailResult.success) {
+            console.log(`[Forgot Password] Reset email sent via ${emailResult.provider} to ${normalizedEmail}`);
         } else {
-            // Dev mode — just log
-            console.log(`\n==========================================`);
-            console.log(`[Forgot Password] DEVELOPMENT MODE`);
-            console.log(`Reset link for ${normalizedEmail}:`);
-            console.log(`${resetLink}`);
-            console.log(`==========================================\n`);
+            // Optional SMTP fallback if configured
+            const smtpHost = process.env.SMTP_HOST;
+            const smtpUser = process.env.SMTP_USER;
+            const smtpPass = process.env.SMTP_PASS;
+            if (smtpHost && smtpUser && smtpPass) {
+                const nodemailer = await import('nodemailer');
+                const transporter = nodemailer.createTransport({
+                    host: smtpHost,
+                    port: Number(process.env.SMTP_PORT || 587),
+                    secure: process.env.SMTP_SECURE === 'true',
+                    auth: { user: smtpUser, pass: smtpPass },
+                });
+                await transporter.sendMail({
+                    from: smtpUser,
+                    to: normalizedEmail,
+                    subject: resetEmail.subject,
+                    html: resetEmail.html,
+                    text: resetEmail.text,
+                });
+                console.log(`[Forgot Password] Reset email sent via SMTP to ${normalizedEmail}`);
+            } else {
+                console.error(`[Forgot Password] Email send failed for ${normalizedEmail}:`, emailResult.error);
+            }
         }
 
         return NextResponse.json({

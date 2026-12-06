@@ -149,9 +149,9 @@ export async function fulfillStripeOrder(
         // Carry on so the customer still gets their confirmation
     }
 
-    // ── 2. Decrement stock ─────────────────────────────────────────────────────
+    // ── 2. Decrement stock (awaited so serverless doesn't terminate mid-write) ──
     if (parsedItems.length > 0 && !result.alreadyFulfilled) {
-        decrementStock(parsedItems.map(i => ({ name: i.name, qty: i.qty })))
+        await decrementStock(parsedItems.map(i => ({ name: i.name, qty: i.qty })))
             .then(r => console.log(`[Fulfill] Stock decremented: ${r.updated} products`))
             .catch(err => console.error('[Fulfill] Stock decrement error:', err));
     }

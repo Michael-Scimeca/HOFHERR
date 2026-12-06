@@ -27,16 +27,20 @@ export async function POST(request: Request) {
         // Use the shared Mailchimp helper — it gracefully warns if creds aren't set yet
         await syncMailchimpSubscription(email.trim().toLowerCase(), true, name?.trim() || undefined);
 
-        // Send confirmation email (fire-and-forget)
+        // Send confirmation email (awaited so Netlify serverless doesn't terminate mid-send)
         try {
-            const { sendEmail } = await import('@/lib/email');
-            const { buildNewsletterWelcomeEmail } = await import('@/lib/email-templates');
+            const [{ sendEmail }, { buildNewsletterWelcomeEmail }] = await Promise.all([
+                import('@/lib/email'),
+                import('@/lib/email-templates'),
+            ]);
             const { subject, html, text } = buildNewsletterWelcomeEmail(email, name);
-            sendEmail({ to: email.trim().toLowerCase(), subject, html, text })
-                .then(r => console.log('[Newsletter] Confirmation email:', r.success ? 'sent' : 'skipped'))
-                .catch(err => console.error('[Newsletter] Confirmation email error:', err));
+            const emailResult = await sendEmail({ to: email.trim().toLowerCase(), subject, html, text });
+            console.log(
+                '[Newsletter] Confirmation email:',
+                emailResult.success ? `sent via ${emailResult.provider}` : `failed: ${emailResult.error}`
+            );
         } catch (emailErr) {
-            console.error('[Newsletter] Could not prepare confirmation email:', emailErr);
+            console.error('[Newsletter] Could not send confirmation email:', emailErr);
         }
 
         return NextResponse.json({ success: true });

@@ -194,6 +194,22 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
                   emailVerified: true,
                   createdAt: new Date().toISOString(),
                 });
+
+                // Send Welcome email on first-time Google/Apple OAuth signup (awaited for serverless)
+                try {
+                  const [{ sendEmail }, { buildWelcomeEmail }] = await Promise.all([
+                    import('@/lib/email'),
+                    import('@/lib/email-templates'),
+                  ]);
+                  const { subject, html, text } = buildWelcomeEmail(user.name || baseUsername, oauthEmail);
+                  const emailResult = await sendEmail({ to: oauthEmail, subject, html, text });
+                  console.log(
+                    '[auth] OAuth welcome email:',
+                    emailResult.success ? `sent via ${emailResult.provider}` : `failed: ${emailResult.error}`
+                  );
+                } catch (welcomeErr) {
+                  console.error('[auth] OAuth welcome email failed:', welcomeErr);
+                }
               }
 
               if (existing) {

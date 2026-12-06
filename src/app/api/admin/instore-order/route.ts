@@ -153,7 +153,7 @@ export async function POST(req: Request) {
 
         const created = await adminClient.create(orderDoc as { _type: string });
 
-        decrementStock(items.map((i: { name: string; qty: number }) => ({ name: i.name, qty: i.qty })))
+        await decrementStock(items.map((i: { name: string; qty: number }) => ({ name: i.name, qty: i.qty })))
             .catch((err) => console.error('[InStore POS] Stock decrement error:', err));
 
         return NextResponse.json({

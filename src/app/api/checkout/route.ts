@@ -266,7 +266,7 @@ export async function POST(req: Request) {
         };
 
         if (giftCardDocId && giftCardAppliedCents > 0) {
-            adminClient
+            await adminClient
                 .patch(giftCardDocId)
                 .set({
                     balanceCents: giftCardRemainingAfterCents,
@@ -350,8 +350,8 @@ export async function POST(req: Request) {
                 return NextResponse.json({ error: 'Failed to save order to database' }, { status: 500 });
             }
 
-            // ── Auto-decrement stock for in-store orders ──
-            decrementStock(items.map(i => ({ name: i.name, qty: i.qty })))
+            // ── Auto-decrement stock for in-store orders (awaited for serverless) ──
+            await decrementStock(items.map(i => ({ name: i.name, qty: i.qty })))
                 .then(r => console.log(`[Checkout] Stock decremented: ${r.updated} products`))
                 .catch(err => console.error('[Checkout] Stock decrement error:', err));
 

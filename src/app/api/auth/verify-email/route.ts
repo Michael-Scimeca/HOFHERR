@@ -49,14 +49,18 @@ export async function GET(req: Request) {
 
         console.log(`[Verify Email] ✅ Verified: ${customer.email}`);
 
-        // Now send the welcome email since verification is complete
+        // Now send the welcome email since verification is complete (awaited for serverless)
         try {
-            const { sendEmail } = await import('@/lib/email');
-            const { buildWelcomeEmail } = await import('@/lib/email-templates');
+            const [{ sendEmail }, { buildWelcomeEmail }] = await Promise.all([
+                import('@/lib/email'),
+                import('@/lib/email-templates'),
+            ]);
             const { subject, html, text } = buildWelcomeEmail(customer.name || '', customer.email);
-            sendEmail({ to: customer.email, subject, html, text })
-                .then(r => console.log('[Verify Email] Welcome email:', r.success ? 'sent' : 'skipped'))
-                .catch(err => console.error('[Verify Email] Welcome email error:', err));
+            const emailResult = await sendEmail({ to: customer.email, subject, html, text });
+            console.log(
+                '[Verify Email] Welcome email:',
+                emailResult.success ? `sent via ${emailResult.provider}` : `failed: ${emailResult.error}`
+            );
         } catch (emailErr) {
             console.error('[Verify Email] Could not send welcome email:', emailErr);
         }
