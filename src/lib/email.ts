@@ -27,7 +27,8 @@ interface SendEmailOptions {
 
 export async function sendEmail(opts: SendEmailOptions): Promise<{ success: boolean; provider?: string; error?: string }> {
     const rawFrom = (process.env.EMAIL_FROM || '').trim().replace(/^["']|["']$/g, '');
-    const defaultFrom = rawFrom || 'Hofherr Meat Co. <onboarding@resend.dev>';
+    const verifiedFallback = 'Hofherr Meat Co. <noreply@hofherr.michaelscimeca.com>';
+    const defaultFrom = !rawFrom || rawFrom.includes('onboarding@resend.dev') ? verifiedFallback : rawFrom;
     const { to, subject, html, text, from = defaultFrom, replyTo, scheduledAt } = opts;
 
     const resendKey = process.env.RESEND_API_KEY?.trim();
