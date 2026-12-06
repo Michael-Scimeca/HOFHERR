@@ -697,6 +697,12 @@ h1 {
   color: inherit;
 }
 
+input::selection,
+textarea::selection {
+  background: rgba(204, 14, 29, 0.55);
+  color: #ffffff;
+}
+
 /* ─── Responsive ─── */
 @media (max-width: 768px) {
   .section {
