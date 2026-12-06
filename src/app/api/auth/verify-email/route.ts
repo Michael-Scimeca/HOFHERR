@@ -22,7 +22,7 @@ export async function GET(req: Request) {
 
         // Look up customer by verification token
         const customer = await adminClient.fetch(
-            `*[_type == "customer" && verifyToken == $token][0]{ _id, email, name, emailVerified, verifyTokenExpiry }`,
+            `*[_type == "customer" && verifyToken == $token][0]{ _id, email, name, phone, emailVerified, verifyTokenExpiry }`,
             { token } as any
         );
 
@@ -56,20 +56,39 @@ export async function GET(req: Request) {
 
         console.log(`[Verify Email] ✅ Verified: ${customer.email}`);
 
-        // Now send the welcome email since verification is complete (awaited for serverless)
+        // Now send the welcome email + welcome SMS in parallel (awaited for serverless)
         try {
-            const [{ sendEmail }, { buildWelcomeEmail }] = await Promise.all([
+            const [{ sendEmail }, { buildWelcomeEmail }, { sendOrderSms }] = await Promise.all([
                 import('@/lib/email'),
                 import('@/lib/email-templates'),
+                import('@/lib/sms'),
             ]);
             const { subject, html, text } = buildWelcomeEmail(customer.name || '', customer.email);
-            const emailResult = await sendEmail({ to: customer.email, subject, html, text });
-            console.log(
-                '[Verify Email] Welcome email:',
-                emailResult.success ? `sent via ${emailResult.provider}` : `failed: ${emailResult.error}`
-            );
-        } catch (emailErr) {
-            console.error('[Verify Email] Could not send welcome email:', emailErr);
+            const notifyTasks: Promise<unknown>[] = [
+                sendEmail({ to: customer.email, subject, html, text }).then((r) =>
+                    console.log(
+                        '[Verify Email] Welcome email:',
+                        r.success ? `sent via ${r.provider}` : `failed: ${r.error}`
+                    )
+                ),
+            ];
+
+            if (customer.phone) {
+                const firstName = String(customer.name || '').trim().split(/\s+/)[0];
+                const welcomeSms = `${firstName ? `Welcome to Hofherr Meat Co., ${firstName}!` : 'Welcome to Hofherr Meat Co.!'} Your account is active — we'll text this number when your cuts are weighed & ready for pickup. Reply STOP to opt out.`;
+                notifyTasks.push(
+                    sendOrderSms(customer.phone, welcomeSms).then((r) =>
+                        console.log(
+                            '[Verify Email] Welcome SMS:',
+                            r.success ? 'sent' : `failed: ${r.error}`
+                        )
+                    )
+                );
+            }
+
+            await Promise.all(notifyTasks);
+        } catch (notifyErr) {
+            console.error('[Verify Email] Welcome notification error:', notifyErr);
         }
 
         return NextResponse.redirect(

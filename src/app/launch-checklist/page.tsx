@@ -176,6 +176,11 @@ const MANUAL_TASKS: ManualTask[] = [
         detail: 'For staging/testing, use a personal subdomain (e.g. hofherr.michaelscimeca.com) in Resend → Domains so signup, order confirmation, order-ready, and restock emails deliver to any recipient. At client handoff, add hofherrmeatco.com in Resend, have Sean add the DKIM/SPF DNS records, and update EMAIL_FROM in Netlify to "Hofherr Meat Co. <orders@hofherrmeatco.com>".',
     },
     {
+        id: 'phone-sms-otp-login',
+        title: 'Optional Phase 2: Add Phone Number + 6-Digit SMS Code Login (after A2P 10DLC approval)',
+        detail: 'Once Twilio/Bird SMS is upgraded from trial and A2P 10DLC business registration is approved, add passwordless 6-digit SMS OTP sign-in alongside Google OAuth so customers automatically verify their mobile number for Order Ready texts and auto-link walk-in counter orders.',
+    },
+    {
         id: 'push-netlify',
         title: 'Commit & push latest local changes to origin/main + mirror env vars in Netlify',
         detail: 'Confirm AUTH_SECRET, RESEND_API_KEY, EMAIL_FROM, CRON_SECRET, Hofherr’s NEXT_PUBLIC_GOOGLE_MAPS_API_KEY (and optional Helcim keys if enabling online card checkout) in Netlify → Site configuration → Environment variables.',
