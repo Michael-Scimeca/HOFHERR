@@ -301,6 +301,22 @@
     .contentGrid {
         grid-template-columns: 1fr;
     }
+
+    .sideColumn {
+        display: contents;
+    }
+
+    .dashProfileCard {
+        order: 1;
+    }
+
+    .mainColumn {
+        order: 2;
+    }
+
+    .giftCardCard {
+        order: 3;
+    }
 }
 
 .sideColumn {

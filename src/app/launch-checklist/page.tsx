@@ -176,6 +176,13 @@ const MANUAL_TASKS: ManualTask[] = [
         detail: 'For staging/testing, use a personal subdomain (e.g. hofherr.michaelscimeca.com) in Resend → Domains so signup, order confirmation, order-ready, and restock emails deliver to any recipient. At client handoff, add hofherrmeatco.com in Resend, have Sean add the DKIM/SPF DNS records, and update EMAIL_FROM in Netlify to "Hofherr Meat Co. <orders@hofherrmeatco.com>".',
     },
     {
+        id: 'sms-twilio-buy-register',
+        title: 'Upgrade Twilio (or Bird) & register SMS number — texts will not deliver until purchased & verified',
+        detail: 'Welcome SMS, Order Confirmed SMS, and Order Ready SMS are already wired and firing, but US carriers block free Twilio Trial / unregistered numbers (Error 30034). Before launch, upgrade under Hofherr Meat Co.’s billing account and either buy a Toll-Free number + complete free Toll-Free Verification (1–3 days, ~$2/mo) OR register a local 847 number via A2P 10DLC using Hofherr’s EIN (1–2 weeks), then update TWILIO_FROM_NUMBER in Netlify & .env.local.',
+        href: '/costs',
+        hrefLabel: 'View SMS Cost Breakdown →',
+    },
+    {
         id: 'phone-sms-otp-login',
         title: 'Optional Phase 2: Add Phone Number + 6-Digit SMS Code Login (after A2P 10DLC approval)',
         detail: 'Once Twilio/Bird SMS is upgraded from trial and A2P 10DLC business registration is approved, add passwordless 6-digit SMS OTP sign-in alongside Google OAuth so customers automatically verify their mobile number for Order Ready texts and auto-link walk-in counter orders.',
