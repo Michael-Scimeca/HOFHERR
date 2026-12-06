@@ -5,6 +5,7 @@ import { Suspense, useEffect } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import FireBorder from '@/components/TestimonialWall/FireBorder';
+import { openAuthModal, type AuthMode } from '@/components/AuthModal';
 import { SITE_CONTACT } from '@/lib/siteContact';
 import styles from './page.module.css';
 
@@ -14,7 +15,7 @@ interface VerifyStateConfig {
     tag: string;
     desc: string;
     isSuccess?: boolean;
-    cta: { label: string; href: string };
+    cta: { label: string; authMode: AuthMode };
     secondaryCta?: { label: string; href: string };
 }
 
@@ -25,7 +26,7 @@ const VERIFY_STATES: Record<string, VerifyStateConfig> = {
         tag: 'ACCOUNT ACTIVE',
         desc: 'Your Hofherr Meat Co. account is now active. Sign in to place custom butcher orders, reserve holiday roasts, and track pickups.',
         isSuccess: true,
-        cta: { label: 'Sign In to Account', href: '/auth/signin' },
+        cta: { label: 'Sign In to Account', authMode: 'login' },
         secondaryCta: { label: 'Browse Online Orders', href: '/online-orders' },
     },
     already: {
@@ -34,7 +35,7 @@ const VERIFY_STATES: Record<string, VerifyStateConfig> = {
         tag: 'VERIFIED MEMBER',
         desc: 'This email address has already been verified. Your account is ready whenever you are.',
         isSuccess: true,
-        cta: { label: 'Sign In to Account', href: '/auth/signin' },
+        cta: { label: 'Sign In to Account', authMode: 'login' },
         secondaryCta: { label: 'Back to Home', href: '/' },
     },
     expired: {
@@ -42,7 +43,7 @@ const VERIFY_STATES: Record<string, VerifyStateConfig> = {
         titleAccent: 'Expired',
         tag: 'TOKEN EXPIRED',
         desc: 'This verification link has expired. Please sign up again or reach out to our butcher counter for assistance.',
-        cta: { label: 'Sign Up Again', href: '/auth/signin' },
+        cta: { label: 'Sign Up Again', authMode: 'register' },
         secondaryCta: { label: 'Back to Home', href: '/' },
     },
     invalid: {
@@ -50,7 +51,7 @@ const VERIFY_STATES: Record<string, VerifyStateConfig> = {
         titleAccent: 'Link',
         tag: 'INVALID TOKEN',
         desc: 'This verification link is invalid or has already been used.',
-        cta: { label: 'Sign In', href: '/auth/signin' },
+        cta: { label: 'Sign In', authMode: 'login' },
         secondaryCta: { label: 'Back to Home', href: '/' },
     },
     error: {
@@ -58,7 +59,7 @@ const VERIFY_STATES: Record<string, VerifyStateConfig> = {
         titleAccent: 'Error',
         tag: 'SYSTEM NOTICE',
         desc: 'We could not verify your email right now. Please try again or contact the shop.',
-        cta: { label: 'Try Sign In', href: '/auth/signin' },
+        cta: { label: 'Try Sign In', authMode: 'login' },
         secondaryCta: { label: 'Back to Home', href: '/' },
     },
 };
@@ -245,9 +246,13 @@ function VerifyEmailContent() {
                 </div>
 
                 <div className={styles.actionsRow}>
-                    <Link href={state.cta.href} className={`btn btn-primary ${styles.primaryBtn}`}>
+                    <button
+                        type="button"
+                        onClick={() => openAuthModal(state.cta.authMode)}
+                        className={`btn btn-primary ${styles.primaryBtn}`}
+                    >
                         {state.cta.label}
-                    </Link>
+                    </button>
                     {state.secondaryCta && (
                         <Link href={state.secondaryCta.href} className={`btn btn-secondary ${styles.secondaryBtn}`}>
                             {state.secondaryCta.label}

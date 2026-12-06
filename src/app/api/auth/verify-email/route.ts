@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { adminClient } from '@/sanity/adminClient';
+import { getBaseUrl } from '@/lib/getBaseUrl';
 
 /**
  * GET /api/auth/verify-email?token=xxx
@@ -9,12 +10,13 @@ import { adminClient } from '@/sanity/adminClient';
  * clears the token, and redirects to a success page.
  */
 export async function GET(req: Request) {
+    const baseUrl = getBaseUrl(req);
     try {
         const { searchParams } = new URL(req.url);
         const token = searchParams.get('token');
 
         if (!token) {
-            return NextResponse.redirect(new URL('/verify-email?status=invalid', req.url));
+            return NextResponse.redirect(new URL('/verify-email?status=invalid', baseUrl));
         }
 
         // Look up customer by verification token
@@ -24,17 +26,17 @@ export async function GET(req: Request) {
         );
 
         if (!customer) {
-            return NextResponse.redirect(new URL('/verify-email?status=invalid', req.url));
+            return NextResponse.redirect(new URL('/verify-email?status=invalid', baseUrl));
         }
 
         // Check if already verified
         if (customer.emailVerified) {
-            return NextResponse.redirect(new URL('/verify-email?status=already', req.url));
+            return NextResponse.redirect(new URL('/verify-email?status=already', baseUrl));
         }
 
         // Check expiry
         if (customer.verifyTokenExpiry && new Date(customer.verifyTokenExpiry) < new Date()) {
-            return NextResponse.redirect(new URL('/verify-email?status=expired', req.url));
+            return NextResponse.redirect(new URL('/verify-email?status=expired', baseUrl));
         }
 
         // Mark as verified & clear token
@@ -65,10 +67,10 @@ export async function GET(req: Request) {
             console.error('[Verify Email] Could not send welcome email:', emailErr);
         }
 
-        return NextResponse.redirect(new URL('/verify-email?status=success', req.url));
+        return NextResponse.redirect(new URL('/verify-email?status=success', baseUrl));
 
     } catch (err) {
         console.error('[Verify Email] Error:', err);
-        return NextResponse.redirect(new URL('/verify-email?status=error', req.url));
+        return NextResponse.redirect(new URL('/verify-email?status=error', baseUrl));
     }
 }

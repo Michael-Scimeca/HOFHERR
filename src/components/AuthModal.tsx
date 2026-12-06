@@ -72,6 +72,7 @@ export default function AuthModal({ initialRequest = null }: AuthModalProps) {
     const [activeRequestId, setActiveRequestId] = useState<number | null>(null);
     const loading = activeRequestId !== null;
     const [forgotSent, setForgotSent] = useState(false);
+    const [registeredEmail, setRegisteredEmail] = useState<string | null>(null);
     const [loginData, setLoginData] = useState(EMPTY_LOGIN);
     const [registerData, setRegisterData] = useState(EMPTY_REGISTER);
     const [forgotEmail, setForgotEmail] = useState('');
@@ -88,6 +89,7 @@ export default function AuthModal({ initialRequest = null }: AuthModalProps) {
         setNotice('');
         setActiveRequestId(null);
         setForgotSent(false);
+        setRegisteredEmail(null);
     }, []);
 
     const close = useCallback(() => {
@@ -99,6 +101,7 @@ export default function AuthModal({ initialRequest = null }: AuthModalProps) {
         setError('');
         setNotice('');
         setForgotSent(false);
+        setRegisteredEmail(null);
     };
 
     // Listen for open requests (navbar links, anything calling openAuthModal).
@@ -112,6 +115,7 @@ export default function AuthModal({ initialRequest = null }: AuthModalProps) {
             setError('');
             setNotice('');
             setForgotSent(false);
+            setRegisteredEmail(null);
             setMode(requested === 'register' ? 'register' : requested === 'forgot' ? 'forgot' : 'login');
         };
         window.addEventListener(OPEN_EVENT, onOpen);
@@ -199,8 +203,8 @@ export default function AuthModal({ initialRequest = null }: AuthModalProps) {
             if (!res.ok) throw new Error(data.error || 'Registration failed');
 
             if (data.requiresVerification) {
-                setMode('login');
-                setNotice('Account created. Check your email to verify it, then sign in.');
+                setRegisteredEmail(registerData.email.trim());
+                setRegisterData(EMPTY_REGISTER);
                 return;
             }
 
@@ -379,75 +383,85 @@ export default function AuthModal({ initialRequest = null }: AuthModalProps) {
                         )}
 
                         {mode === 'register' && (
-                            <>
-                                {socialButtons}
-                                <form className={styles.form} onSubmit={handleRegister}>
-                                    <div className={styles.fieldRow}>
+                            registeredEmail ? (
+                                <div className={styles.forgotSentWrap} role="status">
+                                    <h3 className={styles.forgotSentTitle}>Check Your Email</h3>
+                                    <p className={styles.forgotSentDesc}>
+                                        Account created! We sent a verification link to{' '}
+                                        <strong>{registeredEmail}</strong>. Click it to verify your account, then sign in.
+                                    </p>
+                                </div>
+                            ) : (
+                                <>
+                                    {socialButtons}
+                                    <form className={styles.form} onSubmit={handleRegister}>
+                                        <div className={styles.fieldRow}>
+                                            <div className={styles.field}>
+                                                <label htmlFor="am-reg-name" className={styles.label}>Full Name</label>
+                                                <input
+                                                    required
+                                                    type="text"
+                                                    id="am-reg-name"
+                                                    name="name"
+                                                    autoComplete="name"
+                                                    className={styles.input}
+                                                    placeholder="John Doe"
+                                                    value={registerData.name}
+                                                    onChange={e => setRegisterData(d => ({ ...d, name: e.target.value }))}
+                                                />
+                                            </div>
+                                            <div className={styles.field}>
+                                                <label htmlFor="am-reg-phone" className={styles.label}>Mobile</label>
+                                                <input
+                                                    required
+                                                    type="tel"
+                                                    id="am-reg-phone"
+                                                    name="tel"
+                                                    autoComplete="tel"
+                                                    className={styles.input}
+                                                    placeholder="(847) 555-0100"
+                                                    value={registerData.phone}
+                                                    onChange={e => setRegisterData(d => ({ ...d, phone: e.target.value }))}
+                                                />
+                                            </div>
+                                        </div>
                                         <div className={styles.field}>
-                                            <label htmlFor="am-reg-name" className={styles.label}>Full Name</label>
+                                            <label htmlFor="am-reg-email" className={styles.label}>Email Address</label>
                                             <input
                                                 required
-                                                type="text"
-                                                id="am-reg-name"
-                                                name="name"
-                                                autoComplete="name"
+                                                type="email"
+                                                id="am-reg-email"
+                                                name="email"
+                                                autoComplete="email"
                                                 className={styles.input}
-                                                placeholder="John Doe"
-                                                value={registerData.name}
-                                                onChange={e => setRegisterData(d => ({ ...d, name: e.target.value }))}
+                                                placeholder="you@example.com"
+                                                value={registerData.email}
+                                                onChange={e => setRegisterData(d => ({ ...d, email: e.target.value }))}
                                             />
                                         </div>
                                         <div className={styles.field}>
-                                            <label htmlFor="am-reg-phone" className={styles.label}>Mobile</label>
+                                            <label htmlFor="am-reg-password" className={styles.label}>Password</label>
                                             <input
                                                 required
-                                                type="tel"
-                                                id="am-reg-phone"
-                                                name="tel"
-                                                autoComplete="tel"
+                                                type="password"
+                                                id="am-reg-password"
+                                                name="new-password"
+                                                autoComplete="new-password"
                                                 className={styles.input}
-                                                placeholder="(847) 555-0100"
-                                                value={registerData.phone}
-                                                onChange={e => setRegisterData(d => ({ ...d, phone: e.target.value }))}
+                                                placeholder="••••••••"
+                                                value={registerData.password}
+                                                onChange={e => setRegisterData(d => ({ ...d, password: e.target.value }))}
                                             />
                                         </div>
-                                    </div>
-                                    <div className={styles.field}>
-                                        <label htmlFor="am-reg-email" className={styles.label}>Email Address</label>
-                                        <input
-                                            required
-                                            type="email"
-                                            id="am-reg-email"
-                                            name="email"
-                                            autoComplete="email"
-                                            className={styles.input}
-                                            placeholder="you@example.com"
-                                            value={registerData.email}
-                                            onChange={e => setRegisterData(d => ({ ...d, email: e.target.value }))}
-                                        />
-                                    </div>
-                                    <div className={styles.field}>
-                                        <label htmlFor="am-reg-password" className={styles.label}>Password</label>
-                                        <input
-                                            required
-                                            type="password"
-                                            id="am-reg-password"
-                                            name="new-password"
-                                            autoComplete="new-password"
-                                            className={styles.input}
-                                            placeholder="••••••••"
-                                            value={registerData.password}
-                                            onChange={e => setRegisterData(d => ({ ...d, password: e.target.value }))}
-                                        />
-                                    </div>
 
-                                    {error && <p className={styles.authErrorLine} role="alert">⚠️ {error}</p>}
+                                        {error && <p className={styles.authErrorLine} role="alert">⚠️ {error}</p>}
 
-                                    <button type="submit" className={styles.submitBtn} disabled={loading}>
-                                        {loading ? 'Creating…' : 'Create Account'}
-                                    </button>
-                                </form>
-                            </>
+                                        <button type="submit" className={styles.submitBtn} disabled={loading}>
+                                            {loading ? 'Creating…' : 'Create Account'}
+                                        </button>
+                                    </form>
+                                </>
+                            )
                         )}
 
                         {mode === 'forgot' && (
