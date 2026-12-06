@@ -16,3 +16,11 @@ export function formatPhoneDisplay(digits: string): string {
     if (clean.length !== 10) return digits;
     return `(${clean.slice(0, 3)}) ${clean.slice(3, 6)}-${clean.slice(6)}`;
 }
+
+/** Progressive US dash formatting while typing or on blur: 847-508-9516 */
+export function formatPhoneDashes(raw: string): string {
+    const digits = raw.replace(/\D/g, '').replace(/^1(?=\d{10})/, '').slice(0, 10);
+    if (digits.length <= 3) return digits;
+    if (digits.length <= 6) return `${digits.slice(0, 3)}-${digits.slice(3)}`;
+    return `${digits.slice(0, 3)}-${digits.slice(3, 6)}-${digits.slice(6)}`;
+}

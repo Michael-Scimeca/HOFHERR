@@ -220,6 +220,64 @@
     box-shadow: 0 0 0 3px rgba(204, 14, 29, 0.16);
 }
 
+.fieldHint {
+    margin: 0;
+    font-family: var(--font-body, 'Inter', sans-serif);
+    font-size: 12px;
+    line-height: 1.4;
+    color: var(--fg-3, #8a857a);
+}
+
+.passwordWrap {
+    position: relative;
+    display: flex;
+    align-items: center;
+}
+
+.passwordInput {
+    padding-right: 58px;
+}
+
+.passwordToggle {
+    position: absolute;
+    right: 12px;
+    background: none;
+    border: none;
+    padding: 4px;
+    font-family: var(--font-body, 'Inter', sans-serif);
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--gold, #c8a47e);
+    cursor: pointer;
+    transition: color 0.15s ease;
+}
+
+.passwordToggle:hover {
+    color: var(--fg, #ffffff);
+}
+
+.passwordRules {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 12px;
+    font-family: var(--font-body, 'Inter', sans-serif);
+    font-size: 11px;
+    font-weight: 500;
+}
+
+.passwordRule {
+    color: var(--fg-3, #8a857a);
+    transition: color 0.15s ease;
+}
+
+.passwordRuleMet {
+    color: #4ade80;
+    transition: color 0.15s ease;
+}
+
 /* Prevent Chrome/Safari autofill from flashing bright white/blue over dark inputs */
 .input:-webkit-autofill,
 .input:-webkit-autofill:hover,

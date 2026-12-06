@@ -6,6 +6,7 @@ import { signIn, useSession } from 'next-auth/react';
 import { usePageTransition } from '@/components/PageTransition';
 import BurnModalShell from '@/components/BurnModalShell';
 import { lockScroll } from '@/lib/scrollLock';
+import { formatPhoneDashes } from '@/lib/phone';
 import styles from './AuthModal.module.css';
 
 /* ─────────────────────────────────────────────────────────────────────────
@@ -73,6 +74,7 @@ export default function AuthModal({ initialRequest = null }: AuthModalProps) {
     const loading = activeRequestId !== null;
     const [forgotSent, setForgotSent] = useState(false);
     const [registeredEmail, setRegisteredEmail] = useState<string | null>(null);
+    const [showPassword, setShowPassword] = useState(false);
     const [loginData, setLoginData] = useState(EMPTY_LOGIN);
     const [registerData, setRegisterData] = useState(EMPTY_REGISTER);
     const [forgotEmail, setForgotEmail] = useState('');
@@ -90,6 +92,7 @@ export default function AuthModal({ initialRequest = null }: AuthModalProps) {
         setActiveRequestId(null);
         setForgotSent(false);
         setRegisteredEmail(null);
+        setShowPassword(false);
     }, []);
 
     const close = useCallback(() => {
@@ -102,6 +105,7 @@ export default function AuthModal({ initialRequest = null }: AuthModalProps) {
         setNotice('');
         setForgotSent(false);
         setRegisteredEmail(null);
+        setShowPassword(false);
     };
 
     // Listen for open requests (navbar links, anything calling openAuthModal).
@@ -116,6 +120,7 @@ export default function AuthModal({ initialRequest = null }: AuthModalProps) {
             setNotice('');
             setForgotSent(false);
             setRegisteredEmail(null);
+            setShowPassword(false);
             setMode(requested === 'register' ? 'register' : requested === 'forgot' ? 'forgot' : 'login');
         };
         window.addEventListener(OPEN_EVENT, onOpen);
@@ -171,6 +176,7 @@ export default function AuthModal({ initialRequest = null }: AuthModalProps) {
 
     const handleLogin = async (e: FormEvent) => {
         e.preventDefault();
+        setShowPassword(false);
         const reqId = ++requestIdRef.current;
         setError('');
         setActiveRequestId(reqId);
@@ -189,6 +195,7 @@ export default function AuthModal({ initialRequest = null }: AuthModalProps) {
 
     const handleRegister = async (e: FormEvent) => {
         e.preventDefault();
+        setShowPassword(false);
         const reqId = ++requestIdRef.current;
         setError('');
         setActiveRequestId(reqId);
@@ -360,17 +367,28 @@ export default function AuthModal({ initialRequest = null }: AuthModalProps) {
                                                 Forgot password?
                                             </button>
                                         </div>
-                                        <input
-                                            type="password"
-                                            id="am-login-password"
-                                            name="password"
-                                            autoComplete="current-password"
-                                            className={styles.input}
-                                            placeholder="••••••••"
-                                            value={loginData.password}
-                                            onChange={e => setLoginData(d => ({ ...d, password: e.target.value }))}
-                                            required
-                                        />
+                                        <div className={styles.passwordWrap}>
+                                            <input
+                                                type={showPassword ? 'text' : 'password'}
+                                                id="am-login-password"
+                                                name="password"
+                                                autoComplete="current-password"
+                                                className={`${styles.input} ${styles.passwordInput}`}
+                                                placeholder="••••••••"
+                                                value={loginData.password}
+                                                onChange={e => setLoginData(d => ({ ...d, password: e.target.value }))}
+                                                required
+                                            />
+                                            <button
+                                                type="button"
+                                                className={styles.passwordToggle}
+                                                onClick={() => setShowPassword(prev => !prev)}
+                                                aria-label={showPassword ? 'Hide password' : 'Show password'}
+                                                aria-pressed={showPassword}
+                                            >
+                                                {showPassword ? 'Hide' : 'Show'}
+                                            </button>
+                                        </div>
                                     </div>
 
                                     {error && <p className={styles.authErrorLine} role="alert">⚠️ {error}</p>}
@@ -418,10 +436,13 @@ export default function AuthModal({ initialRequest = null }: AuthModalProps) {
                                                     id="am-reg-phone"
                                                     name="tel"
                                                     autoComplete="tel"
+                                                    inputMode="tel"
+                                                    maxLength={12}
                                                     className={styles.input}
-                                                    placeholder="(847) 555-0100"
+                                                    placeholder="847-555-0100"
                                                     value={registerData.phone}
-                                                    onChange={e => setRegisterData(d => ({ ...d, phone: e.target.value }))}
+                                                    onChange={e => setRegisterData(d => ({ ...d, phone: formatPhoneDashes(e.target.value) }))}
+                                                    onBlur={e => setRegisterData(d => ({ ...d, phone: formatPhoneDashes(e.target.value) }))}
                                                 />
                                             </div>
                                         </div>
@@ -441,17 +462,43 @@ export default function AuthModal({ initialRequest = null }: AuthModalProps) {
                                         </div>
                                         <div className={styles.field}>
                                             <label htmlFor="am-reg-password" className={styles.label}>Password</label>
-                                            <input
-                                                required
-                                                type="password"
-                                                id="am-reg-password"
-                                                name="new-password"
-                                                autoComplete="new-password"
-                                                className={styles.input}
-                                                placeholder="••••••••"
-                                                value={registerData.password}
-                                                onChange={e => setRegisterData(d => ({ ...d, password: e.target.value }))}
-                                            />
+                                            <div className={styles.passwordWrap}>
+                                                <input
+                                                    required
+                                                    type={showPassword ? 'text' : 'password'}
+                                                    id="am-reg-password"
+                                                    name="new-password"
+                                                    autoComplete="new-password"
+                                                    aria-describedby="am-reg-password-hint"
+                                                    className={`${styles.input} ${styles.passwordInput}`}
+                                                    placeholder="••••••••"
+                                                    value={registerData.password}
+                                                    onChange={e => setRegisterData(d => ({ ...d, password: e.target.value }))}
+                                                />
+                                                <button
+                                                    type="button"
+                                                    className={styles.passwordToggle}
+                                                    onClick={() => setShowPassword(prev => !prev)}
+                                                    aria-label={showPassword ? 'Hide password' : 'Show password'}
+                                                    aria-pressed={showPassword}
+                                                >
+                                                    {showPassword ? 'Hide' : 'Show'}
+                                                </button>
+                                            </div>
+                                            <ul id="am-reg-password-hint" className={styles.passwordRules} aria-live="polite">
+                                                <li className={registerData.password.length >= 8 ? styles.passwordRuleMet : styles.passwordRule}>
+                                                    {registerData.password.length >= 8 ? '✓' : '○'} 8+ chars
+                                                </li>
+                                                <li className={/[A-Z]/.test(registerData.password) ? styles.passwordRuleMet : styles.passwordRule}>
+                                                    {/[A-Z]/.test(registerData.password) ? '✓' : '○'} Uppercase
+                                                </li>
+                                                <li className={/[a-z]/.test(registerData.password) ? styles.passwordRuleMet : styles.passwordRule}>
+                                                    {/[a-z]/.test(registerData.password) ? '✓' : '○'} Lowercase
+                                                </li>
+                                                <li className={/[0-9]/.test(registerData.password) ? styles.passwordRuleMet : styles.passwordRule}>
+                                                    {/[0-9]/.test(registerData.password) ? '✓' : '○'} Number
+                                                </li>
+                                            </ul>
                                         </div>
 
                                         {error && <p className={styles.authErrorLine} role="alert">⚠️ {error}</p>}
