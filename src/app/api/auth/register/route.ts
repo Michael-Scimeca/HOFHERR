@@ -144,14 +144,14 @@ export async function POST(req: Request) {
 
         // 6. Send verification email (fire-and-forget)
         try {
-            const { sendEmail } = await import('@/lib/email');
-            const { buildVerifyEmail } = await import('@/lib/email-templates');
+            const [{ sendEmail }, { buildVerifyEmail }, { getBaseUrl }] = await Promise.all([
+                import('@/lib/email'),
+                import('@/lib/email-templates'),
+                import('@/lib/getBaseUrl'),
+            ]);
 
-            // Build the verification URL
-            const baseUrl =
-                process.env.NEXT_PUBLIC_SITE_URL ||
-                process.env.NEXT_PUBLIC_BASE_URL ||
-                (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : 'http://localhost:2000');
+            // Build the verification URL matching the current origin (local or hosted)
+            const baseUrl = getBaseUrl(req);
             const verifyUrl = `${baseUrl}/verify-email?token=${verifyToken}`;
 
             const { subject, html, text } = buildVerifyEmail(name || '', email, verifyUrl);

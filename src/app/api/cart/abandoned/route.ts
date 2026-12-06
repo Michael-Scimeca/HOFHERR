@@ -45,7 +45,8 @@ export async function POST(req: Request) {
             { twoHoursAgo, oneDayAgo }
         );
 
-        const baseUrl = process.env.NEXT_PUBLIC_BASE_URL ?? 'https://hofherrmeatco.com';
+        const { getBaseUrl } = await import('@/lib/getBaseUrl');
+        const baseUrl = getBaseUrl(req);
         let sentCount = 0;
 
         for (const c of candidates) {

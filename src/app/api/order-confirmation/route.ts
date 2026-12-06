@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { buildOrderConfirmationEmail, OrderConfirmationEmailPayload } from '@/lib/email-templates';
 import { buildOrderConfirmedSmsLive, sendOrderSms } from '@/lib/sms';
+import { getBaseUrl } from '@/lib/getBaseUrl';
 
 /**
  * Order Confirmation Email + SMS API
@@ -32,7 +33,7 @@ export async function POST(req: Request) {
             return NextResponse.json({ error: 'Email mismatch' }, { status: 403 });
         }
 
-        const baseUrl = process.env.NEXT_PUBLIC_SITE_URL || 'http://localhost:2000';
+        const baseUrl = getBaseUrl(req);
         const { subject, html, text, cutPieces } = buildOrderConfirmationEmail({
             ...payload,
             baseUrl,

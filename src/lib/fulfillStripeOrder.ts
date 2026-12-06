@@ -4,6 +4,7 @@ import { decrementStock } from '@/lib/decrementStock';
 import { buildOrderConfirmationEmail } from '@/lib/email-templates';
 import { sendEmail } from '@/lib/email';
 import { buildOrderConfirmedSmsLive, sendOrderSms } from '@/lib/sms';
+import { getBaseUrl } from '@/lib/getBaseUrl';
 
 /**
  * Everything that has to happen once after a Stripe Checkout session is confirmed:
@@ -158,7 +159,7 @@ export async function fulfillStripeOrder(
     // ── 3. Confirmation email → customer ───────────────────────────────────────
     if (customerEmail) {
         try {
-            const baseUrl = process.env.NEXT_PUBLIC_SITE_URL || 'http://localhost:2000';
+            const baseUrl = getBaseUrl();
             const { subject, html, text } = buildOrderConfirmationEmail({
                 orderNumber,
                 items: parsedItems.length > 0 ? parsedItems : [{ name: orderSummary || 'Your order', qty: 1, price: fallbackPrice }],

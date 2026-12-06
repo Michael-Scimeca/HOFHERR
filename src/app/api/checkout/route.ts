@@ -5,6 +5,7 @@ import { auth } from '@/auth';
 import { decrementStock } from '@/lib/decrementStock';
 import { sendEmail } from '@/lib/email';
 import { buildOrderConfirmationEmail } from '@/lib/email-templates';
+import { getBaseUrl } from '@/lib/getBaseUrl';
 import { buildOrderConfirmedSmsLive, sendOrderSms } from '@/lib/sms';
 import {
     WEIGHT_TOLERANCE,
@@ -66,7 +67,7 @@ function sanitize(s: unknown, max = 200): string {
 export async function POST(req: Request) {
     // ── Origin check (basic CSRF guard) ──────────────────────────────────────
     const origin = req.headers.get('origin') ?? '';
-    const baseUrl = process.env.NEXT_PUBLIC_BASE_URL ?? 'http://localhost:3000';
+    const baseUrl = getBaseUrl(req);
     if (origin && !origin.startsWith(baseUrl) && !origin.startsWith('http://localhost')) {
         return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
     }

@@ -1,5 +1,6 @@
 import Stripe from 'stripe';
 import { NextResponse } from 'next/server';
+import { getBaseUrl } from '@/lib/getBaseUrl';
 import { auth } from '@/auth';
 
 export interface SubscriptionPlanDef {
@@ -43,7 +44,7 @@ const SUBSCRIPTION_PLANS: Record<string, SubscriptionPlanDef> = {
 
 export async function POST(req: Request) {
     const origin = req.headers.get('origin') ?? '';
-    const baseUrl = process.env.NEXT_PUBLIC_BASE_URL ?? 'http://localhost:3000';
+    const baseUrl = getBaseUrl(req);
     if (origin && !origin.startsWith(baseUrl) && !origin.startsWith('http://localhost')) {
         return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
     }

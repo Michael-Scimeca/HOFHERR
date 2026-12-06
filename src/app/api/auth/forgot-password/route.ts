@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { adminClient } from '@/sanity/adminClient';
 import { buildPasswordResetEmail } from '@/lib/email-templates';
 import crypto from 'crypto';
+import { getBaseUrl } from '@/lib/getBaseUrl';
 
 export async function POST(req: NextRequest) {
     try {
@@ -53,7 +54,7 @@ export async function POST(req: NextRequest) {
             .commit();
 
         // Base URL for the reset link
-        const baseUrl = process.env.NEXT_PUBLIC_SITE_URL || req.nextUrl.origin || 'http://localhost:2000';
+        const baseUrl = getBaseUrl(req);
         const resetLink = `${baseUrl}/reset-password?token=${resetToken}&email=${encodeURIComponent(normalizedEmail)}`;
 
         // Check for SMTP / email credentials (same logic as restock)

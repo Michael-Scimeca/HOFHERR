@@ -1,4 +1,5 @@
 import { createHmac, timingSafeEqual } from 'node:crypto';
+import { getBaseUrl } from '@/lib/getBaseUrl';
 
 /**
  * Signed, public image URLs. Instagram/Facebook fetch images by URL, so the image route must be
@@ -20,7 +21,7 @@ export function verifyImage(sig: string | null, week: string, post: string, slid
 }
 
 export function siteUrl() {
-    return (process.env.NEXT_PUBLIC_SITE_URL || process.env.AUTH_URL || 'http://localhost:2000').replace(/\/$/, '');
+    return getBaseUrl();
 }
 
 export function publicImageUrl(week: string, post: string, slide: number, v: number, format: 'portrait' | 'landscape') {
