@@ -432,8 +432,6 @@ export default function CheckoutClient() {
     const [nameInput, setNameInput] = useState('');
     const [phoneInput, setPhoneInput] = useState('');
     const [emailInput, setEmailInput] = useState('');
-    const [addressInput, setAddressInput] = useState('');
-    const [postalCodeInput, setPostalCodeInput] = useState('');
     const [selectedSlotValue, setSelectedSlotValue] = useState('');
     const [contactPref, setContactPref] = useState<'phone' | 'email'>('phone');
     const [paymentMethod, setPaymentMethod] = useState<'stripe' | 'instore'>('stripe');
@@ -676,8 +674,6 @@ export default function CheckoutClient() {
             name: resolvedName,
             phone: resolvedPhone,
             email: resolvedEmail,
-            address: addressInput,
-            postalCode: postalCodeInput,
             pickup: pickupString,
         };
         const contactPrefPrefix = `[Reach via: ${contactPref === 'phone' ? 'Phone Call' : 'Email'}]`;
@@ -1037,40 +1033,16 @@ export default function CheckoutClient() {
                                                     onChange={e => setPhoneInput(formatPhoneNumber(e.target.value))}
                                                 />
                                                 <input
-                                                    required={contactPref === 'email'}
+                                                    required
                                                     name="email"
                                                     id="checkout-email"
-                                                    aria-label={contactPref === 'email' ? 'Email Address (required)' : 'Email Address (optional)'}
+                                                    aria-label="Email Address (required)"
                                                     autoComplete="email"
                                                     type="email"
                                                     className={`${styles.input} ${contactPref === 'email' ? styles.inputPreferred : ''}`}
-                                                    placeholder={contactPref === 'email' ? 'Email Address (Required)' : 'Email Address (Optional)'}
+                                                    placeholder="Email Address (Required)"
                                                     value={resolvedEmail}
                                                     onChange={e => setEmailInput(e.target.value)}
-                                                />
-                                            </div>
-                                            <div className={styles.inputRow}>
-                                                <input
-                                                    name="address"
-                                                    id="checkout-address"
-                                                    aria-label="Street Address (optional)"
-                                                    autoComplete="address-line1"
-                                                    type="text"
-                                                    className={styles.input}
-                                                    placeholder="Street Address (Optional / Billing)"
-                                                    value={addressInput}
-                                                    onChange={e => setAddressInput(e.target.value)}
-                                                />
-                                                <input
-                                                    name="postalCode"
-                                                    id="checkout-postal"
-                                                    aria-label="ZIP or Postal Code"
-                                                    autoComplete="postal-code"
-                                                    type="text"
-                                                    className={styles.input}
-                                                    placeholder="ZIP / Postal Code"
-                                                    value={postalCodeInput}
-                                                    onChange={e => setPostalCodeInput(e.target.value)}
                                                 />
                                             </div>
                                         </div>
