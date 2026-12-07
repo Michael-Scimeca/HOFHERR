@@ -38,6 +38,8 @@ type CartCtx = {
     addItem: (item: CartItem) => void;
     removeItem: (name: string) => void;
     changeQty: (name: string, delta: number) => void;
+    /** Clear local + cloud cart immediately (called after order completion) */
+    clearCart: () => void;
     /** Whether the global cart drawer is open (on pages outside /online-orders) */
     isCartOpen: boolean;
     /** Call to open the cart drawer on any page */
@@ -61,6 +63,7 @@ const CartContext = createContext<CartCtx>({
     addItem: () => { },
     removeItem: () => { },
     changeQty: () => { },
+    clearCart: () => { },
     isCartOpen: false,
     openCart: () => { },
     closeCart: () => { },
@@ -602,6 +605,25 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
         return () => window.clearTimeout(timer);
     }, [sessionStatus, items]);
 
+    const clearCart = useCallback(() => {
+        cloudHydratedRef.current = true;
+        persistCart([]);
+        try {
+            localStorage.removeItem('hofherr_cart_butcher_v1');
+            localStorage.removeItem('hofherr_cart_depot_v1');
+            localStorage.removeItem('hofherr_cart_butcher');
+            localStorage.removeItem('hofherr_cart_depot');
+            localStorage.removeItem('hofherr_cart');
+        } catch {
+            // ignore storage errors
+        }
+        void fetch('/api/cart', {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ items: [] }),
+        }).catch(() => {});
+    }, [persistCart]);
+
     const [activeStore, setActiveStore] = useState<'butcher' | 'depot'>('butcher');
 
     const contextValue = useMemo(() => ({
@@ -612,6 +634,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
         addItem,
         removeItem,
         changeQty,
+        clearCart,
         isCartOpen,
         openCart,
         closeCart,
@@ -619,7 +642,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
         triggerFlyAnimation,
         activeStore,
         setActiveStore,
-    }), [count, badgeCount, items, addItem, removeItem, changeQty, isCartOpen, openCart, closeCart, registerCartOpener, triggerFlyAnimation, activeStore]);
+    }), [count, badgeCount, items, addItem, removeItem, changeQty, clearCart, isCartOpen, openCart, closeCart, registerCartOpener, triggerFlyAnimation, activeStore]);
 
     return (
         <CartContext.Provider value={contextValue}>

@@ -592,9 +592,9 @@ export default function WeighAtPickupPanel({
     const refundDue = weighed && netCardBalance < 0;
     const balanceLabel = money(Math.abs(netCardBalance));
 
-    // Orders placed with a card are settled through Stripe; pay-at-store and demo orders are not
+    // Orders placed with a card are settled through Stripe; pay-at-store orders settle at the counter
     const hasSavedCard = Boolean(orderId) && cardOnFile;
-    const needsWeights = hasSavedCard && !summary.allWeighed;
+    const needsWeights = Boolean(orderId) && !summary.allWeighed;
     const chargeFailed = charge.phase === 'failed';
     const chargeWorking = charge.phase === 'working';
 
@@ -744,19 +744,24 @@ export default function WeighAtPickupPanel({
     };
 
     const completeLabel = summary.allWeighed
-        ? `✓ ${refundDue ? 'Refund' : 'Charge'} ${balanceLabel} · Complete`
+        ? hasSavedCard
+            ? `✓ ${refundDue ? 'Refund' : 'Charge'} ${balanceLabel} · Complete`
+            : `✓ Paid ${balanceLabel} at Counter · Complete`
         : '✓ Complete Order';
     const missingWeightCount = summary.weightedLines.filter(l => l.actual === null).length;
     let primaryLabel = completeLabel;
-    if (chargeWorking) primaryLabel = 'Charging card…';
+    if (chargeWorking) primaryLabel = hasSavedCard ? 'Charging card…' : 'Recording counter payment…';
     else if (needsWeights)
-        primaryLabel = `Enter ${missingWeightCount} Scale ${missingWeightCount === 1 ? 'Weight' : 'Weights'} to Charge`;
-    else if (summary.anyTypo) primaryLabel = 'Fix Weight Typo to Charge';
+        primaryLabel = `Enter ${missingWeightCount} Scale ${missingWeightCount === 1 ? 'Weight' : 'Weights'} to ${hasSavedCard ? 'Charge' : 'Complete'}`;
+    else if (summary.anyTypo) primaryLabel = 'Fix Weight Typo to Continue';
     else if (summary.anyShort && !shortWeightConfirmed) primaryLabel = 'Confirm Short Weight Above';
     else if (chargeFailed) primaryLabel = `↻ Try Card Again · ${balanceLabel}`;
 
     let readyNote = 'Enter counter scale weights above if needed, or click to mark complete.';
-    if (needsWeights) readyNote = 'Enter every scale weight above to charge the card on file.';
+    if (needsWeights)
+        readyNote = hasSavedCard
+            ? 'Enter every scale weight above to charge the card on file.'
+            : 'Enter every scale weight above before collecting counter payment.';
     else if (summary.anyOver)
         readyNote = 'One item exceeded its +5% max cap, so it bills at the max and the extra is on us.';
     else if (summary.allWeighed) readyNote = 'Weighed & ready — click to confirm pickup and close ticket.';
@@ -1769,7 +1774,12 @@ export default function WeighAtPickupPanel({
                                 ✓ Order Complete
                             </div>
                             <p className={`${styles.note} ${styles.noteOk}`}>
-                                ✓ {balancePayment?.status === 'refunded' ? 'Refunded' : 'Charged'}{' '}
+                                ✓{' '}
+                                {balancePayment?.status === 'counter' || !hasSavedCard
+                                    ? 'Paid at counter'
+                                    : balancePayment?.status === 'refunded'
+                                      ? 'Refunded'
+                                      : 'Charged'}{' '}
                                 {money(displayBalanceCharged)}. Picked up &amp; logged.
                             </p>
                         </>
@@ -1855,7 +1865,11 @@ export default function WeighAtPickupPanel({
                                     summary.anyTypo ||
                                     (summary.anyShort && !shortWeightConfirmed)
                                 }
-                                onClick={hasSavedCard ? () => settleBalance('charge') : () => onCompleteOrder()}
+                                onClick={
+                                    orderId
+                                        ? () => settleBalance(hasSavedCard ? 'charge' : 'counter')
+                                        : () => onCompleteOrder()
+                                }
                             >
                                 {primaryLabel}
                             </button>

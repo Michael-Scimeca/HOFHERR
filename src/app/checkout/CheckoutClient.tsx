@@ -6,6 +6,7 @@ import Link from 'next/link';
 import Image from 'next/image';
 import { loadStripe } from '@stripe/stripe-js';
 import { usePageTransition } from '@/components/PageTransition';
+import { useCartCount } from '@/context/CartContext';
 import StripePaymentElementBox from './StripePaymentElementBox';
 import {
     buildCardConsentText,
@@ -392,6 +393,7 @@ function readInitialCheckoutState(): { store: StoreId; items: CartItem[] } {
 export default function CheckoutClient() {
     const { data: session, status } = useSession();
     const { navigateTo } = usePageTransition();
+    const { clearCart } = useCartCount();
     const [isPending, startTransition] = useTransition();
 
     const [now, setNow] = useState<Date>(() => new Date());
@@ -749,14 +751,29 @@ export default function CheckoutClient() {
                     // ignore storage errors
                 }
                 if (data.url) {
+                    clearCart();
                     window.location.href = data.url;
                 } else {
-                    const orderNumParam = data.orderNumber
-                        ? `&orderNumber=${encodeURIComponent(data.orderNumber)}`
+                    const instoreOrderNumber = typeof data.orderNumber === 'string' ? data.orderNumber : '';
+                    const instorePayload = {
+                        name: resolvedName,
+                        orderNumber: instoreOrderNumber,
+                        pickupTime: pickupString,
+                        storeId: activeStore,
+                        summary: cart.map(i => `${i.name} x${i.qty} (${i.price})`).join(', '),
+                        taxAmount: tax.toFixed(2),
+                        totalAmount: total.toFixed(2),
+                    };
+                    try {
+                        sessionStorage.setItem('hofherr_last_instore_order_v1', JSON.stringify(instorePayload));
+                    } catch {
+                        // ignore storage errors
+                    }
+                    clearCart();
+                    const orderNumParam = instoreOrderNumber
+                        ? `&orderNumber=${encodeURIComponent(instoreOrderNumber)}`
                         : '';
-                    navigateTo(
-                        `/order/success?instore=true${orderNumParam}&pickupTime=${encodeURIComponent(pickupString)}&name=${encodeURIComponent(resolvedName)}&storeId=${activeStore}&summary=${encodeURIComponent(cart.map(i => `${i.name} x${i.qty}`).join(', '))}`
-                    );
+                    navigateTo(`/order/success?instore=true${orderNumParam}&storeId=${activeStore}`);
                 }
             } catch (err) {
                 setStripeError(err instanceof Error ? err.message : 'Something went wrong.');

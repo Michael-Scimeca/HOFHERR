@@ -5,6 +5,7 @@ import { useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import Image from 'next/image';
 import FireBorder from '@/components/TestimonialWall/FireBorder';
+import { useCartCount } from '@/context/CartContext';
 import { getDepositSummary } from '@/app/online-orders/storefrontData';
 import styles from './page.module.css';
 
@@ -83,6 +84,7 @@ function mapBackendStatusToStageIdx(orderStatus: BackendOrderStatus): number {
 
 function SuccessContent() {
     const params = useSearchParams();
+    const { clearCart } = useCartCount();
     const sessionId = params.get('session_id');
     const paymentIntentId = params.get('payment_intent');
     const setupIntentId = params.get('setup_intent');
@@ -127,20 +129,31 @@ function SuccessContent() {
         if (isInstore) {
             setStatus('ok');
             setLiveOrderStatus('pending');
-            setOrderDetails({
-                name: params.get('name') || 'Guest',
-                summary: params.get('summary') || DEV_SAMPLE_ORDER.summary,
-                orderNumber: orderNumberParam || undefined,
-                pickupTime: params.get('pickupTime') || 'Ready during hours',
-                storeId: params.get('storeId') || 'butcher',
-            });
+            let stored: {
+                name?: string;
+                summary?: string;
+                orderNumber?: string;
+                taxAmount?: string;
+                totalAmount?: string;
+                pickupTime?: string;
+                storeId?: string;
+            } | null = null;
             try {
-                localStorage.removeItem('hofherr_cart_butcher');
-                localStorage.removeItem('hofherr_cart_depot');
-                localStorage.removeItem('hofherr_cart');
+                const raw = sessionStorage.getItem('hofherr_last_instore_order_v1');
+                if (raw) stored = JSON.parse(raw);
             } catch {
-                /* ignore */
+                // ignore storage errors
             }
+            setOrderDetails({
+                name: stored?.name || params.get('name') || 'Guest',
+                summary: stored?.summary || params.get('summary') || DEV_SAMPLE_ORDER.summary,
+                orderNumber: stored?.orderNumber || orderNumberParam || undefined,
+                taxAmount: stored?.taxAmount,
+                totalAmount: stored?.totalAmount,
+                pickupTime: stored?.pickupTime || params.get('pickupTime') || 'Ready during hours',
+                storeId: stored?.storeId || params.get('storeId') || 'butcher',
+            });
+            clearCart();
             return;
         }
 
@@ -195,16 +208,8 @@ function SuccessContent() {
             })
             .catch(() => setStatus('error'));
 
-        try {
-            localStorage.removeItem('hofherr_cart_butcher_v1');
-            localStorage.removeItem('hofherr_cart_depot_v1');
-            localStorage.removeItem('hofherr_cart_butcher');
-            localStorage.removeItem('hofherr_cart_depot');
-            localStorage.removeItem('hofherr_cart');
-        } catch {
-            /* ignore */
-        }
-    }, [sessionId, paymentIntentId, setupIntentId, orderNumberParam, params]);
+        clearCart();
+    }, [sessionId, paymentIntentId, setupIntentId, orderNumberParam, params, clearCart]);
 
     // Live-sync order progress with Admin updates in Sanity every 10s
     useEffect(() => {

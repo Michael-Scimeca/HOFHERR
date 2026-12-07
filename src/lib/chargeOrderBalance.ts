@@ -198,18 +198,19 @@ export async function settleOrderBalance(stripe: Stripe, input: SettleBalanceInp
     let paymentMethod: string | undefined;
     let receiptEmail: string | undefined = input.receiptEmail;
 
-    if (input.sessionId.startsWith('pi_')) {
-        depositIntent = await stripe.paymentIntents.retrieve(input.sessionId);
+    const sid = input.sessionId.trim();
+    if (sid.startsWith('pi_')) {
+        depositIntent = await stripe.paymentIntents.retrieve(sid);
         customer = idOf(depositIntent.customer);
         paymentMethod = idOf(depositIntent.payment_method);
         receiptEmail = depositIntent.receipt_email || depositIntent.metadata?.customer_email || receiptEmail;
-    } else if (input.sessionId.startsWith('seti_')) {
-        setupIntent = await stripe.setupIntents.retrieve(input.sessionId);
+    } else if (sid.startsWith('seti_')) {
+        setupIntent = await stripe.setupIntents.retrieve(sid);
         customer = idOf(setupIntent.customer);
         paymentMethod = idOf(setupIntent.payment_method);
         receiptEmail = setupIntent.metadata?.customer_email || receiptEmail;
-    } else {
-        const session = await stripe.checkout.sessions.retrieve(input.sessionId, {
+    } else if (sid.startsWith('cs_')) {
+        const session = await stripe.checkout.sessions.retrieve(sid, {
             expand: ['payment_intent', 'setup_intent'],
         });
         depositIntent =
@@ -223,6 +224,11 @@ export async function settleOrderBalance(stripe: Stripe, input: SettleBalanceInp
             session.customer_email ||
             session.metadata?.customer_email ||
             receiptEmail;
+    } else {
+        return {
+            outcome: 'no_card',
+            message: 'Unrecognized saved-card reference on this order. Take payment at the counter instead.',
+        };
     }
 
     // ── Weighed under the deposit: give the difference back ────────────────────

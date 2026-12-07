@@ -263,11 +263,11 @@ export interface DepositTier {
 }
 
 export const DEPOSIT_TIERS: DepositTier[] = [
-    { under: 50, deposit: 0, label: 'Under $50' },
-    { under: 100, deposit: 20, label: '$50 to $100' },
-    { under: 200, deposit: 40, label: '$100 to $200' },
-    { under: 400, deposit: 75, label: '$200 to $400' },
-    { under: Infinity, deposit: 100, label: 'Over $400' },
+    { under: 50, deposit: 0, label: 'Under $50 subtotal' },
+    { under: 100, deposit: 20, label: '$50–$100 subtotal' },
+    { under: 200, deposit: 40, label: '$100–$200 subtotal' },
+    { under: 400, deposit: 75, label: '$200–$400 subtotal' },
+    { under: Infinity, deposit: 100, label: 'Over $400 subtotal' },
 ];
 
 /**
@@ -314,6 +314,13 @@ export function estimateStandardLb(name: string, desc?: string): number {
         const val = Number.parseFloat(ozMatch[1]);
         if (val > 0 && val <= 64) return round2(val / 16);
     }
+    // Butcher-cut standard weights when the menu item name alone doesn't include "lb"
+    if (/baby\s*back|spare\s*ribs|st\.?\s*louis|pork\s*ribs|rack\s+of\s+ribs|rib\s*rack|beef\s+(?:back|plate|dino)\s*ribs/i.test(haystack)) {
+        return 2.5;
+    }
+    if (/whole\s+brisket/i.test(haystack)) return 12;
+    if (/pork\s+(?:butt|shoulder)|boston\s+butt/i.test(haystack)) return 4;
+    if (/whole\s+(?:chicken|roaster)/i.test(haystack)) return 4;
     return 1;
 }
 
