@@ -5,6 +5,7 @@ import Apple from "next-auth/providers/apple"
 import Facebook from "next-auth/providers/facebook"
 import { adminClient } from '@/sanity/adminClient'
 import { getRandomButcherAvatar } from '@/lib/avatars'
+import { isGodModeAllowedForHost } from '@/lib/godMode'
 import bcrypt from 'bcryptjs'
 
 declare module "next-auth" {
@@ -41,7 +42,7 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
         password: { label: "Password", type: "password" },
         autoSignInToken: { label: "Auto Sign In Token", type: "text" },
       },
-      async authorize(credentials) {
+      async authorize(credentials, req) {
         // One-time auto sign-in right after clicking the email verification link
         const rawAutoToken = typeof credentials?.autoSignInToken === 'string' ? credentials.autoSignInToken.trim() : '';
         if (rawAutoToken) {
@@ -73,9 +74,10 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
         const enteredEmail = (credentials.email as string).toLowerCase().trim();
         const enteredPassword = (credentials.password as string);
 
-        // Development God Mode instant session
+        // Development & Netlify staging God Mode instant admin session (disabled on hofherrmeatco.com)
+        const requestHost = req?.headers?.get?.('x-forwarded-host') || req?.headers?.get?.('host');
         if (
-          process.env.NODE_ENV !== 'production' &&
+          isGodModeAllowedForHost(requestHost) &&
           enteredEmail === 'godmode@hofherrmeats.com' &&
           enteredPassword === 'hofherr-dev-god-mode'
         ) {

@@ -1,4 +1,5 @@
 import { auth } from '@/auth';
+import { isGodModeAllowedForHost } from '@/lib/godMode';
 
 const INTERNAL_PROTECTED_PREFIXES = [
   '/admin',
@@ -27,8 +28,9 @@ function isProtectedPath(pathname: string): boolean {
 }
 
 export default auth((req) => {
+  const host = req.headers.get('x-forwarded-host') || req.headers.get('host');
   const isGodMode =
-    process.env.NODE_ENV !== 'production' &&
+    isGodModeAllowedForHost(host) &&
     req.cookies.get('hofherr_god_mode')?.value === 'true';
   const isLoggedIn = !!req.auth;
   const isAdmin = req.auth?.user?.isAdmin || isGodMode;

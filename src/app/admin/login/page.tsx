@@ -29,17 +29,23 @@ export default function AdminLoginPage() {
         setError('');
         setLoading(true);
         try {
+            const params = new URLSearchParams(window.location.search);
+            const rawTarget = params.get('callbackUrl');
+            const targetUrl = rawTarget && rawTarget.startsWith('/') && !rawTarget.startsWith('//')
+                ? rawTarget
+                : callbackUrl;
+            document.cookie = 'hofherr_god_mode=true; path=/; max-age=86400; SameSite=Lax';
             const result = await signIn('credentials', {
                 email: 'godmode@hofherrmeats.com',
                 password: 'hofherr-dev-god-mode',
                 redirect: false,
-                callbackUrl,
+                callbackUrl: targetUrl,
             });
             if (result?.error) {
                 setError('Could not activate God Mode.');
             } else {
                 router.refresh();
-                navigateTo(callbackUrl);
+                navigateTo(targetUrl);
             }
         } catch {
             setError('Failed to activate God Mode.');
