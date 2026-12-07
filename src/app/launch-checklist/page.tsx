@@ -106,6 +106,24 @@ const ALL_FEATURE_CATEGORIES: FeatureCategory[] = [
         ],
     },
     {
+        id: 'counter-pos',
+        title: 'Counter Pickup & Pay (Weigh, Charge & Close-Out)',
+        route: '/admin-dashboard/admin?tab=pickup',
+        routeLabel: 'Open Pickup & Pay →',
+        features: [
+            { name: 'Pickup & Pay Counter Screen', detail: 'Find an order by phone (full or last 4), name, email, or order number, with Awaiting Pickup and All Orders filters for both stores.', status: 'live' },
+            { name: 'Scale, Barcode & Camera Weighing', detail: 'Reads USB / Serial / HID scales and embedded-price or embedded-weight meat labels (handheld scanner or iPad/iPhone camera) with a scan-target picker, per-package weights, +5% overweight cap, and short-weight confirmation. Typing a weight is locked behind a Staff PIN and a reason. Still needs a test on the shop’s own scale and scanner.', status: 'live' },
+            { name: 'Counter Ticket Edits', detail: 'Add, remove, or change quantity on the ticket and quick-add rubs, butter, tallow, and giardiniera. The Counter Credit stays at the deposit actually paid and the agreed maximum rises for counter add-ons.', status: 'live' },
+            { name: 'Saved-Card Balance Charge & Decline Handling', detail: 'Charges the card on file for the weighed total minus Counter Credit, with double-charge protection. Tested Dec 7 in Stripe test mode: a declined card showed a clear message and other ways to pay, then the charge went through and the order moved to Picked Up · Paid.', status: 'live' },
+            { name: 'Split Payment, Pay Link & Paid at Counter', detail: 'Cash or gift card plus card on one ticket, a text and email pay link when the card fails, and a Paid at Counter close. Built and on screen; not yet run end to end.', status: 'live' },
+            { name: 'Refund, Partial Refund & Void', detail: 'Refund with a reason from the ticket; the refund shows on the ticket as “Net kept” and is emailed and texted to the customer. A $10 partial refund was tested Dec 7 in Stripe test mode.', status: 'live' },
+            { name: 'USDA Package Labels & Scale Receipt', detail: 'Prints package labels with net weight, price per lb, total price, sell-by date, store address, and safe handling instructions, plus the itemized scale receipt. Printing itself has not been tested on the shop’s printer.', status: 'live' },
+            { name: 'Staff PINs, Roles & Audit Log', detail: 'Owner, Manager, Butcher, and Cashier PINs with operator switching. Ticket edits, weights, charges, failed charges, refunds, and status changes are logged with the staff member and time.', status: 'live' },
+            { name: 'End-of-Day Close-Out & Accounting CSV', detail: 'Paid orders only, net of refunds, with grocery (2.25%) and prepared-food (10.25%) tax split by store, a cash drawer count, and a CSV export.', status: 'live' },
+            { name: 'Final Weighed Receipt & Refund Notices', detail: 'Itemized final receipt email after the charge, and automatic refund / void email and text.', status: 'live' },
+        ],
+    },
+    {
         id: 'brand-lab',
         title: 'Brand Identity, Social Profiles & Sales Lab',
         route: '/admin-dashboard/admin?tab=subscribers',
@@ -161,6 +179,69 @@ const VERIFIED_GROUPS: { title: string; routes: { label: string; href: string; n
         ],
     },
 ];
+
+interface RoadmapTier {
+    id: 'need' | 'should' | 'can';
+    title: string;
+    sub: string;
+    items: { name: string; detail: string }[];
+}
+
+// Researched Dec 7, 2026 against Toast, Square, Shopify apps, GrazeCart, Barn2Door, Local Line and Promenade.
+// Legal and tax points are what the sources say, not legal advice — confirm with the accountant, attorney,
+// and the local health department.
+const FEATURE_ROADMAP: RoadmapTier[] = [
+    {
+        id: 'need',
+        title: 'Need — payment safety and compliance',
+        sub: 'Worth finishing before real cards are charged.',
+        items: [
+            { name: 'Payment Failed & Cancelled order states with retries', detail: 'When the pickup charge fails, move the order to Payment Failed, retry on a schedule (skipping hard declines), and send the pay link automatically. Add a Cancelled state that keeps a record and frees the pickup slot. Stripe only retries subscription and invoice payments on its own. Build size: small to medium.' },
+            { name: 'Card hold option at checkout', detail: 'For pickups within about 5 days, hold the agreed maximum on the card and capture only the weighed total, so there is one charge and no deposit. Keep the Counter Credit deposit for holiday orders and anything further out, because card holds expire after about 7 days. Build size: medium.' },
+            { name: 'Tare / container weight presets', detail: 'Saved tares (tray, butcher paper, deli tub) picked per package, with a default per product, so wrap and containers are never charged as meat. Illinois requires pricing on net weight. Build size: small.' },
+            { name: 'Internet-outage plan for the counter', detail: 'Keep today’s queue and tickets available on the device so staff can still weigh and print, queue weights to sync later, and write down the fallback (cash, or a pay link afterward). A cellular backup router is cheaper than true offline card processing. Build size: medium.' },
+            { name: 'Dispute packet per order', detail: 'One click exports the consent wording and time, the deposit, every weighed package, the receipt, the pickup time, and who handed it over, ready to answer a chargeback on a weighed-and-adjusted charge. Build size: small.' },
+            { name: 'Marketing-text consent kept separate from order texts', detail: 'Order texts and marketing texts need their own consent, each stamped with the time, source, and exact wording shown. Unregistered business texting has been blocked by carriers since February 2025, so confirm the 10DLC registration covers both uses. Build size: small.' },
+            { name: 'Accessibility: WCAG 2.2 AA and a text version of the butcher chart', detail: 'The automated WCAG 2.1 AA audit passed; finish the manual screen-reader pass on the time-slot grid, consent box, and card form, give the collect-every-cut chart a list alternative, and publish an accessibility statement with a contact. Do not use an overlay widget. Build size: medium.' },
+        ],
+    },
+    {
+        id: 'should',
+        title: 'Should — standard on competing platforms',
+        sub: 'What butcher-specific tools sell and regulars ask for.',
+        items: [
+            { name: 'Saved cut preferences on Buy Again', detail: 'Remember thickness, trim, bone-in, and pack count per customer and product, and apply them automatically on reorder so butchers read fewer free-text notes. Build size: small to medium.' },
+            { name: 'Standing weekly orders (not subscriptions)', detail: '“Repeat this every Thursday at 4:00.” Each week the site drafts the order and texts the customer to confirm or skip before a cutoff; nothing renews or charges on its own. Build size: medium.' },
+            { name: 'Holiday pre-order program', detail: 'Order windows that open and close on their own, per-day caps (for example 40 turkeys on Dec 23), reminder texts 3 days and 1 day ahead, and a production report by weight range and bone count. Build size: medium.' },
+            { name: 'Prep list & cut tickets by pickup window', detail: 'One cutting list per window (“Saturday 9–11: 14 ribeyes at 1.25 in, 6 lb ground chuck”) grouped by department and printable as tickets. Build size: small to medium.' },
+            { name: 'Review request after pickup', detail: 'Two hours after pickup ask for a 1–5 rating; happy customers get the Google review link, unhappy ones go to a private form for the owner. Build size: small.' },
+            { name: 'Automated win-back, birthday & back-in-stock messages', detail: 'Welcome series, a nudge after 30 or 60 quiet days, an abandoned-cart reminder, a birthday offer, and a “Notify me” waitlist on sold-out and limited cuts. Needs marketing consent first. Build size: medium.' },
+            { name: 'Rewards tied to the butcher chart', detail: 'Turn chart milestones into real perks (for example a pound of house sausage after 10 cuts), redeemed as credit at checkout. Build size: medium.' },
+            { name: 'Card reader at the counter (Stripe Terminal)', detail: 'A countertop or handheld reader driven from the admin console, so walk-in and balance payments are tap or chip instead of a pay link. This also un-pauses Curbside Trunk Drop-Off. Needs reader hardware per store. Build size: medium.' },
+            { name: '“I’m here” check-in and pickup by someone else', detail: 'An “I’m here” button on the order tracker that alerts the queue, and a named alternate pickup person checked at handoff. Useful for commuters at The Depot. Build size: small.' },
+            { name: 'Wholesale & restaurant house accounts', detail: 'Business logins with their own price list, standing orders, weekly invoices on net terms paid by ACH or card, and a credit limit. Build size: medium to large.' },
+            { name: 'Cost & margin by cut', detail: 'Record cost per pound on receiving and report margin by cut from the actual weights already captured; bulk price changes with a dated history that reprints shelf tags. Build size: medium.' },
+            { name: 'Google Business Profile ordering link & product markup', detail: 'Set /online-orders as the preferred ordering link on both store profiles and add Store, Product, and Offer markup with per-pound prices. Build size: small.' },
+        ],
+    },
+    {
+        id: 'can',
+        title: 'Can — differentiators and future lines',
+        sub: 'Optional. Each is its own project.',
+        items: [
+            { name: 'Whole, half & quarter animal shares with digital cut sheets', detail: 'Reserve a share with a deposit, fill out a cut sheet online, and price from hanging weight. Build size: large.' },
+            { name: 'Local delivery by courier', detail: 'Optional delivery inside a radius, dispatched through DoorDash Drive or Uber Direct rather than a marketplace listing. Build size: medium to large.' },
+            { name: 'Cooking guide on the final receipt', detail: 'Add doneness temperatures, rest times, and the matching recipe card for each cut to the weighed receipt email. No competing platform advertises this. Build size: small.' },
+            { name: 'Scheduled e-gift cards & Wallet passes', detail: 'E-gift cards delivered by email on a chosen date; Apple and Google Wallet passes for gift cards and rewards. Build size: small to medium.' },
+            { name: 'Cooler & case temperature logs', detail: 'Daily temperature entries signed with Staff PINs and alerts. Ask the health department what format counts as a record. Build size: small to medium.' },
+            { name: 'Primal-to-retail yield, shrink & lot tracing', detail: 'Log each primal received and the cuts and trim produced to get yield, true cost per retail pound, and lot lookup for a recall. Build size: large.' },
+            { name: 'SNAP / EBT', detail: 'In-store first: USDA retailer authorization and an EBT terminal. Online EBT is a separate USDA approval and needs a different processor than Stripe. Build size: large.' },
+            { name: 'Tap to Pay on iPhone', detail: 'Contactless payments on a butcher’s iPhone at the case or curbside. Needs a small native iOS app; there is no browser version. Build size: large.' },
+        ],
+    },
+];
+
+const ROADMAP_BADGE_LABEL: Record<RoadmapTier['id'], string> = { need: 'Need', should: 'Should', can: 'Can' };
 
 const MANUAL_TASKS: ManualTask[] = [
     {
@@ -452,6 +533,27 @@ const MANUAL_TASKS: ManualTask[] = [
         hrefLabel: 'View on Checkout →',
     },
     {
+        id: 'god-mode-staging-login',
+        title: 'Remove the “Enter God Mode (No Login)” button from the Netlify site before sharing it',
+        detail: 'The button is live on the public meat-hofherr.netlify.app admin login and its sign-in details are written into the page’s code, so anyone who finds the address can open the Admin Console, customer details, and the Charge and Refund buttons. It is switched off only on hofherrmeatco.com. Limit it to localhost (src/lib/godMode.ts) or remove it, and keep Netlify on Stripe test keys until then.',
+        href: '/admin/login',
+        hrefLabel: 'Open Admin Login →',
+    },
+    {
+        id: 'accountant-st1-grocery-line',
+        title: 'Accountant: match the Close-Out report to the new grocery line on Form ST-1',
+        detail: 'Illinois ended its 1% state grocery tax on Jan 1, 2026; Northfield and Winnetka each adopted a local 1%, which is why raw meat stays at 2.25%. Grocery sales are now reported on their own line of Form ST-1, and towns can add or repeal the local tax every Jan 1 and July 1. Confirm the Close-Out grocery and prepared-food lines map to the return, and re-check the rates in src/lib/tax.ts twice a year.',
+        href: '/admin-dashboard/admin',
+        hrefLabel: 'Open Close-Out →',
+    },
+    {
+        id: 'fresh-order-end-to-end',
+        title: 'Place one fresh order and follow it through weigh, charge, labels, and refund',
+        detail: 'The Dec 7 test order was charged before weights were saved on the ticket, so two things are still unconfirmed: that a finished ticket shows each cut’s actual weight, and that package labels can still be printed after the charge. Also not yet run: the confirmation and ready-for-pickup texts, the pay link, Split Payment, and the same flow on the Netlify site.',
+        href: '/online-orders',
+        hrefLabel: 'Open Online Orders →',
+    },
+    {
         id: 'clean-test-data',
         title: 'Clear test orders, demo restock requests & test subscriber email',
         detail: 'Remove test records from Sanity once you finish verifying checkout, restock emails, and newsletter sends.',
@@ -646,6 +748,7 @@ export default async function LaunchChecklistPage() {
 
     const neededCount = checklist.filter(i => !i.done).length;
     const totalFeatures = ALL_FEATURE_CATEGORIES.reduce((sum, cat) => sum + cat.features.length, 0);
+    const totalRoadmap = FEATURE_ROADMAP.reduce((sum, tier) => sum + tier.items.length, 0);
     const liveFeatures = ALL_FEATURE_CATEGORIES.reduce(
         (sum, cat) => sum + cat.features.filter(f => f.status === 'live').length,
         0
@@ -759,11 +862,50 @@ export default async function LaunchChecklistPage() {
                 </div>
             </section>
 
+            <section id="feature-roadmap" aria-labelledby="feature-roadmap-heading" className="section-sm">
+                <div className="container">
+                    <div className={styles.sectionHead}>
+                        <h2 id="feature-roadmap-heading" className={styles.sectionTitle}>
+                            3. Feature Roadmap: Need, Should & Can ({totalRoadmap})
+                        </h2>
+                        <p className={styles.sectionSub}>
+                            Researched Dec 7, 2026 against Toast, Square, Shopify apps, GrazeCart, Barn2Door, Local Line,
+                            and Promenade. None of these are built yet. Legal and tax points are what the sources say,
+                            so confirm them with the accountant, attorney, and health department.
+                        </p>
+                    </div>
+
+                    <div className={styles.featureCategories}>
+                        {FEATURE_ROADMAP.map(tier => (
+                            <article key={tier.id} className={styles.featureCatCard}>
+                                <div className={styles.featureCatHead}>
+                                    <h3 className={styles.featureCatTitle}>{tier.title}</h3>
+                                    <span className={styles.featureRowDetail}>{tier.sub}</span>
+                                </div>
+                                <ul className={styles.featureList}>
+                                    {tier.items.map(item => (
+                                        <li key={item.name} className={styles.featureRow}>
+                                            <span className={tier.id === 'need' ? styles.featBadgeNeed : styles.featBadgeKey}>
+                                                {ROADMAP_BADGE_LABEL[tier.id]}
+                                            </span>
+                                            <div className={styles.featureRowBody}>
+                                                <strong className={styles.featureRowName}>{item.name}</strong>
+                                                <span className={styles.featureRowDetail}>{item.detail}</span>
+                                            </div>
+                                        </li>
+                                    ))}
+                                </ul>
+                            </article>
+                        ))}
+                    </div>
+                </div>
+            </section>
+
             <section id="verified-routes" aria-labelledby="verified-routes-heading" className="section-sm">
                 <div className="container">
                     <div className={styles.sectionHead}>
                         <h2 id="verified-routes-heading" className={styles.sectionTitle}>
-                            3. Quick Route Directory
+                            4. Quick Route Directory
                         </h2>
                         <p className={styles.sectionSub}>
                             Every storefront, ordering flow, admin dashboard, and brand tool tested live with zero 404/500 errors.
