@@ -1076,28 +1076,6 @@ export default function CheckoutClient() {
                             </div>
                             )}
 
-                            {/* Signed-in users without a saved phone (e.g. Google/Apple OAuth) must add a mobile number for pickup SMS */}
-                            {needsAccountPhone && (
-                                <div className={styles.section}>
-                                    <h2 className={styles.sectionLabel}>MOBILE NUMBER FOR PICKUP SMS (REQUIRED)</h2>
-                                    <input
-                                        required
-                                        name="tel"
-                                        id="checkout-account-phone"
-                                        aria-label="Mobile number for pickup SMS (required)"
-                                        autoComplete="tel"
-                                        type="tel"
-                                        className={`${styles.input} ${styles.inputPreferred}`}
-                                        placeholder="(847) 555-0100"
-                                        value={resolvedPhone}
-                                        onChange={e => setPhoneInput(formatPhoneNumber(e.target.value))}
-                                    />
-                                    <p className={styles.prefHint}>
-                                        We&apos;ll text you about this order only (confirmation and the moment your cuts are weighed &amp; ready), and save this number to your account. Msg &amp; data rates may apply. Reply STOP to opt out.
-                                    </p>
-                                </div>
-                            )}
-
                             {/* Note: Curbside Trunk Drop-Off is paused because customers pay inside at the counter;
                                 re-enable only once a handheld tablet/phone card reader or card-on-file balance charging is active. */}
                             {/* Date & time picker */}
@@ -1244,6 +1222,28 @@ export default function CheckoutClient() {
                                 )}
                                 {giftCardError && <p className={styles.stripeError}>⚠️ {giftCardError}</p>}
                             </div>
+
+                            {/* Signed-in users without a saved phone (e.g. Google/Apple OAuth) must add a mobile number for pickup SMS */}
+                            {needsAccountPhone && (
+                                <div className={styles.section}>
+                                    <h2 className={styles.sectionLabel}>MOBILE NUMBER FOR PICKUP SMS (REQUIRED)</h2>
+                                    <input
+                                        required
+                                        name="tel"
+                                        id="checkout-account-phone"
+                                        aria-label="Mobile number for pickup SMS (required)"
+                                        autoComplete="tel"
+                                        type="tel"
+                                        className={`${styles.input} ${styles.inputPreferred}`}
+                                        placeholder="(847) 555-0100"
+                                        value={resolvedPhone}
+                                        onChange={e => setPhoneInput(formatPhoneNumber(e.target.value))}
+                                    />
+                                    <p className={styles.prefHint}>
+                                        We&apos;ll text you about this order only (confirmation and the moment your cuts are weighed &amp; ready), and save this number to your account. Msg &amp; data rates may apply. Reply STOP to opt out.
+                                    </p>
+                                </div>
+                            )}
 
                             {/* Payment method */}
                             <div className={styles.section}>
