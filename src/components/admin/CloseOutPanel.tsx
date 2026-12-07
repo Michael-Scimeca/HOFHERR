@@ -22,6 +22,20 @@ export interface CloseOutOrder {
         splitCashCents?: number;
         splitMethod?: string;
     };
+    weighedData?: {
+        weights?: Record<string, string>;
+        finalTotal?: number;
+        subtotal?: number;
+        groceryTax?: number;
+        generalTax?: number;
+    };
+    refunds?: {
+        refundId?: string;
+        amountCents?: number;
+        action?: string;
+        reason?: string;
+        createdAt?: string;
+    }[];
 }
 
 interface CloseOutPanelProps {
@@ -69,6 +83,7 @@ export default function CloseOutPanel({ orders }: CloseOutPanelProps) {
         let generalTax = 0;
         let cardSettled = 0;
         let counterCash = 0;
+        let totalRefunds = 0;
         let openDeposits = 0;
         let unpaidBalance = 0;
         let settledCount = 0;
@@ -89,12 +104,34 @@ export default function CloseOutPanel({ orders }: CloseOutPanelProps) {
             const hasWeightedItem = (o.items || []).some(it => isWeightedPrice(String(it.price ?? '')));
             const estSub = round2(lineAmounts.reduce((s, l) => s + l.amount, 0));
             const taxBreak = computeOrderTax(lineAmounts, storeId);
-            const gTax = taxBreak.buckets.find(b => b.category === 'grocery')?.tax ?? 0;
-            const genTax = taxBreak.buckets.find(b => b.category === 'general')?.tax ?? 0;
+            const estGTax = taxBreak.buckets.find(b => b.category === 'grocery')?.tax ?? 0;
+            const estGenTax = taxBreak.buckets.find(b => b.category === 'general')?.tax ?? 0;
+            const estWithTax = round2(estSub + taxBreak.tax);
             const finalTotal =
                 typeof o.balancePayment?.finalTotalCents === 'number' && o.balancePayment.finalTotalCents > 0
                     ? round2(o.balancePayment.finalTotalCents / 100)
-                    : round2(estSub + taxBreak.tax);
+                    : typeof o.weighedData?.finalTotal === 'number' && o.weighedData.finalTotal > 0
+                      ? round2(o.weighedData.finalTotal)
+                      : estWithTax;
+
+            // Use persisted weighed tax/subtotal when available; otherwise scale proportionally from actual finalTotal
+            const ratio = estWithTax > 0 ? finalTotal / estWithTax : 1;
+            const gTax =
+                typeof o.weighedData?.groceryTax === 'number'
+                    ? round2(o.weighedData.groceryTax)
+                    : round2(estGTax * ratio);
+            const genTax =
+                typeof o.weighedData?.generalTax === 'number'
+                    ? round2(o.weighedData.generalTax)
+                    : round2(estGenTax * ratio);
+            const actualSub =
+                typeof o.weighedData?.subtotal === 'number'
+                    ? round2(o.weighedData.subtotal)
+                    : round2(finalTotal - gTax - genTax);
+
+            const orderRefunded = round2(
+                (o.refunds || []).reduce((s, r) => s + (r.amountCents || 0), 0) / 100
+            );
 
             const isSettled =
                 o.status === 'completed' ||
@@ -113,12 +150,14 @@ export default function CloseOutPanel({ orders }: CloseOutPanelProps) {
 
             if (isSettled) {
                 settledCount += 1;
-                collectedAmount = finalTotal;
+                const netOrderTotal = round2(Math.max(0, finalTotal - orderRefunded));
+                collectedAmount = netOrderTotal;
                 rowGroceryTax = gTax;
                 rowGeneralTax = genTax;
-                grossSubtotal = round2(grossSubtotal + estSub);
+                grossSubtotal = round2(grossSubtotal + actualSub);
                 groceryTax = round2(groceryTax + gTax);
                 generalTax = round2(generalTax + genTax);
+                totalRefunds = round2(totalRefunds + orderRefunded);
 
                 const splitCash =
                     typeof o.balancePayment?.splitCashCents === 'number'
@@ -126,20 +165,22 @@ export default function CloseOutPanel({ orders }: CloseOutPanelProps) {
                         : 0;
                 if (o.balancePayment?.status === 'counter') {
                     counterCash = round2(counterCash + Math.max(0, finalTotal - depositPaid));
-                    cardSettled = round2(cardSettled + depositPaid);
+                    cardSettled = round2(cardSettled + Math.max(0, depositPaid - orderRefunded));
                 } else {
                     counterCash = round2(counterCash + splitCash);
-                    cardSettled = round2(cardSettled + Math.max(0, finalTotal - splitCash));
+                    cardSettled = round2(cardSettled + Math.max(0, finalTotal - splitCash - orderRefunded));
                 }
 
-                if (storeId === 'depot') depotTotal = round2(depotTotal + finalTotal);
-                else northfieldTotal = round2(northfieldTotal + finalTotal);
+                if (storeId === 'depot') depotTotal = round2(depotTotal + netOrderTotal);
+                else northfieldTotal = round2(northfieldTotal + netOrderTotal);
             } else {
                 unsettledCount += 1;
-                collectedAmount = depositPaid;
+                const netDeposit = round2(Math.max(0, depositPaid - orderRefunded));
+                collectedAmount = netDeposit;
                 rowUnpaid = round2(Math.max(0, finalTotal - depositPaid));
-                openDeposits = round2(openDeposits + depositPaid);
+                openDeposits = round2(openDeposits + netDeposit);
                 unpaidBalance = round2(unpaidBalance + rowUnpaid);
+                totalRefunds = round2(totalRefunds + orderRefunded);
             }
 
             return {
@@ -148,9 +189,10 @@ export default function CloseOutPanel({ orders }: CloseOutPanelProps) {
                 store: storeId === 'depot' ? 'The Depot (Winnetka)' : 'Butcher Shop (Northfield)',
                 customer: o.customer?.name || 'Guest',
                 status: o.status,
-                subtotal: isSettled ? estSub : 0,
+                subtotal: isSettled ? actualSub : 0,
                 groceryTax: rowGroceryTax,
                 generalTax: rowGeneralTax,
+                refunded: orderRefunded,
                 collected: collectedAmount,
                 unpaid: rowUnpaid,
                 paymentStatus: isSettled ? o.balancePayment?.status || 'settled' : 'deposit_only',
@@ -169,6 +211,7 @@ export default function CloseOutPanel({ orders }: CloseOutPanelProps) {
             generalTax,
             totalTax,
             grossTotal,
+            totalRefunds,
             cardSettled,
             counterCash,
             openDeposits,
@@ -195,7 +238,8 @@ export default function CloseOutPanel({ orders }: CloseOutPanelProps) {
             'Subtotal (Settled)',
             'Grocery Tax (2.25%)',
             'Prepared/General Tax (10.25%)',
-            'Collected Amount',
+            'Refunded',
+            'Net Collected',
             'Unpaid Balance',
             'Payment Status',
         ];
@@ -211,6 +255,7 @@ export default function CloseOutPanel({ orders }: CloseOutPanelProps) {
                     r.subtotal.toFixed(2),
                     r.groceryTax.toFixed(2),
                     r.generalTax.toFixed(2),
+                    r.refunded.toFixed(2),
                     r.collected.toFixed(2),
                     r.unpaid.toFixed(2),
                     r.paymentStatus,
@@ -285,12 +330,14 @@ export default function CloseOutPanel({ orders }: CloseOutPanelProps) {
 
             <div className={styles.kpiGrid}>
                 <div className={styles.kpiCard}>
-                    <span className={styles.kpiLabel}>Settled Sales ({report.settledCount} paid)</span>
+                    <span className={styles.kpiLabel}>Net Settled Sales ({report.settledCount} paid)</span>
                     <span className={styles.kpiVal}>{money(report.grossTotal)}</span>
                     <span className={styles.kpiSub}>
-                        {report.unsettledCount > 0
-                            ? `${report.unsettledCount} open (${money(report.openDeposits)} deposits · ${money(report.unpaidBalance)} unpaid)`
-                            : `Subtotal ${money(report.grossSubtotal)}`}
+                        {report.totalRefunds > 0
+                            ? `After −${money(report.totalRefunds)} refunded`
+                            : report.unsettledCount > 0
+                              ? `${report.unsettledCount} open (${money(report.openDeposits)} deposits · ${money(report.unpaidBalance)} unpaid)`
+                              : `Subtotal ${money(report.grossSubtotal)}`}
                     </span>
                 </div>
                 <div className={styles.kpiCard}>
@@ -337,6 +384,12 @@ export default function CloseOutPanel({ orders }: CloseOutPanelProps) {
                         <span>Prepared Foods &amp; General Tax (10.25%)</span>
                         <strong>{money(report.generalTax)}</strong>
                     </div>
+                    {report.totalRefunds > 0 && (
+                        <div className={styles.lineRow}>
+                            <span>Refunds Issued</span>
+                            <strong>−{money(report.totalRefunds)}</strong>
+                        </div>
+                    )}
                     <div className={`${styles.lineRow} ${styles.lineRowStrong}`}>
                         <span>Total Tax Liability</span>
                         <span>{money(report.totalTax)}</span>

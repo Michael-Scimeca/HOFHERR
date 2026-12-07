@@ -78,11 +78,14 @@ export async function POST(req: Request) {
         testCard?: unknown;
         splitCashDollars?: unknown;
         splitMethod?: unknown;
+        weights?: Record<string, string>;
         receipt?: {
             lines?: FinalReceiptLine[];
             subtotal?: number;
             taxLines?: { label: string; tax: number }[];
             depositApplied?: number;
+            groceryTax?: number;
+            generalTax?: number;
         };
     };
     try {
@@ -136,6 +139,29 @@ export async function POST(req: Request) {
         const priorAttempts = order.balancePayment?.attempts ?? 0;
         const now = new Date().toISOString();
 
+        const cleanWeights: Record<string, string> = {};
+        if (body.weights && typeof body.weights === 'object') {
+            for (const [k, v] of Object.entries(body.weights)) {
+                if (typeof v === 'string' && v.trim()) {
+                    cleanWeights[k] = v.trim();
+                }
+            }
+        }
+        const weightSummaryList = Object.entries(cleanWeights)
+            .map(([k, v]) => `${k.replace(/^\d+-/, '')}: ${v} lb`)
+            .join(', ');
+        const hasWeights = Object.keys(cleanWeights).length > 0;
+        const persistedWeighedData = hasWeights
+            ? {
+                  weights: cleanWeights,
+                  finalTotal: totalCents / 100,
+                  subtotal: typeof body.receipt?.subtotal === 'number' ? body.receipt.subtotal : undefined,
+                  groceryTax: typeof body.receipt?.groceryTax === 'number' ? body.receipt.groceryTax : undefined,
+                  generalTax: typeof body.receipt?.generalTax === 'number' ? body.receipt.generalTax : undefined,
+                  weighedAt: now,
+              }
+            : undefined;
+
         const sendFinalReceipt = async (paymentMethodLabel: string, settledCents: number) => {
             const customerEmail = order.metadata?.customer_email || order.customer?.email || '';
             if (!customerEmail) return;
@@ -174,16 +200,19 @@ export async function POST(req: Request) {
 
         // ── Customer paid at the register instead ─────────────────────────────
         if (action === 'counter') {
+            const counterRecord = {
+                status: 'counter',
+                amountCents: Math.max(0, balanceCents),
+                finalTotalCents: totalCents,
+                attempts: priorAttempts,
+                settledAt: now,
+            };
             await adminClient
                 .patch(orderId)
                 .set({
-                    balancePayment: {
-                        status: 'counter',
-                        amountCents: Math.max(0, balanceCents),
-                        finalTotalCents: totalCents,
-                        attempts: priorAttempts,
-                        settledAt: now,
-                    },
+                    status: 'completed',
+                    balancePayment: counterRecord,
+                    ...(persistedWeighedData ? { weighedData: persistedWeighedData } : {}),
                 })
                 .commit();
             const actor = await getActiveStaffActor(session.user.name || session.user.email);
@@ -192,11 +221,17 @@ export async function POST(req: Request) {
                     actor,
                     action: 'counter_payment',
                     target: `Order #${order.orderNumber || orderId.slice(-6).toUpperCase()}`,
-                    details: `Settled $${(Math.max(0, balanceCents) / 100).toFixed(2)} at counter (final total $${(totalCents / 100).toFixed(2)})`,
+                    details: `Settled $${(Math.max(0, balanceCents) / 100).toFixed(2)} at counter (final total $${(totalCents / 100).toFixed(2)})${weightSummaryList ? ` · Scale weights: ${weightSummaryList}` : ''}`,
                 }),
                 sendFinalReceipt('Paid at Counter', Math.max(0, balanceCents)),
             ]);
-            return NextResponse.json({ success: true, outcome: 'counter', amountCents: Math.max(0, balanceCents) });
+            return NextResponse.json({
+                success: true,
+                outcome: 'counter',
+                amountCents: Math.max(0, balanceCents),
+                balancePayment: counterRecord,
+                weighedData: persistedWeighedData,
+            });
         }
 
         if (!order.stripeSessionId) {
@@ -262,16 +297,20 @@ export async function POST(req: Request) {
         if (appliedSplitCents > 0) {
             Object.assign(record, { splitCashCents: appliedSplitCents, splitMethod });
         }
+        const isSettledOutcome =
+            result.outcome === 'charged' || result.outcome === 'refunded' || result.outcome === 'nothing_due';
         await adminClient
             .patch(orderId)
             .set({
                 balancePayment: record,
+                ...(isSettledOutcome ? { status: 'completed' } : {}),
+                ...(isSettledOutcome && persistedWeighedData ? { weighedData: persistedWeighedData } : {}),
                 ...(result.outcome === 'failed' ? { status: 'payment_failed' } : {}),
             })
             .commit()
             .catch((err: unknown) => console.error('[Charge Balance] Could not record result on order:', err));
 
-        if (result.outcome === 'charged' || result.outcome === 'refunded' || result.outcome === 'nothing_due') {
+        if (isSettledOutcome) {
             const actor = await getActiveStaffActor(session.user.name || session.user.email);
             const settledCents = 'amountCents' in result ? result.amountCents : 0;
             const splitLabel =
@@ -286,6 +325,7 @@ export async function POST(req: Request) {
                       : appliedSplitCents > 0
                         ? `Paid via ${splitMethod === 'gift_card' ? 'Gift Card' : 'Cash'} at Counter`
                         : 'Covered by Counter Credit';
+            const weightDetailSuffix = weightSummaryList ? ` · Scale weights: ${weightSummaryList}` : '';
             await Promise.all([
                 logAdminAudit({
                     actor,
@@ -293,10 +333,10 @@ export async function POST(req: Request) {
                     target: `Order #${order.orderNumber || orderId.slice(-6).toUpperCase()}`,
                     details:
                         result.outcome === 'charged'
-                            ? `Charged saved card $${(settledCents / 100).toFixed(2)} (final total $${(totalCents / 100).toFixed(2)})`
+                            ? `Charged saved card $${(settledCents / 100).toFixed(2)} (final total $${(totalCents / 100).toFixed(2)})${weightDetailSuffix}`
                             : result.outcome === 'refunded'
-                              ? `Refunded overpayment $${(settledCents / 100).toFixed(2)} to saved card`
-                              : `Exact credit covered order ($0.00 balance due)`,
+                              ? `Refunded overpayment $${(settledCents / 100).toFixed(2)} to saved card${weightDetailSuffix}`
+                              : `Exact credit covered order ($0.00 balance due)${weightDetailSuffix}`,
                 }),
                 sendFinalReceipt(receiptMethodLabel, settledCents),
             ]);
@@ -305,6 +345,8 @@ export async function POST(req: Request) {
                 outcome: result.outcome,
                 amountCents: settledCents,
                 cappedAtMax,
+                balancePayment: record,
+                weighedData: persistedWeighedData,
             });
         }
 

@@ -33,6 +33,14 @@ interface OrderItemInput {
     note?: string;
 }
 
+interface OrderRefundRecord {
+    refundId?: string;
+    amountCents?: number;
+    action?: string;
+    reason?: string;
+    createdAt?: string;
+}
+
 interface WeighAtPickupPanelProps {
     orderNumber: string;
     storeName: string;
@@ -46,13 +54,32 @@ interface WeighAtPickupPanelProps {
     cardOnFile?: boolean;
     /** Exact Butcher Counter Credit / deposit actually paid at checkout (never recalculated when items are added). */
     depositPaid?: number;
-    balancePayment?: { status?: string; failureMessage?: string };
+    balancePayment?: {
+        status?: string;
+        failureMessage?: string;
+        amountCents?: number;
+        finalTotalCents?: number;
+        splitCashCents?: number;
+        splitMethod?: string;
+    };
+    refunds?: OrderRefundRecord[];
     initialWeights?: Record<string, string>;
+    onRefundRecorded?: (newRefunds: OrderRefundRecord[]) => void;
     onSaveWeightAndReady?: (weights: Record<string, string>, finalTotal: number) => Promise<void> | void;
     onUpdateItems?: (nextItems: OrderItemInput[], summaryNote: string) => Promise<void> | void;
     onStartCutting?: () => void;
     onMarkReady: () => void;
-    onCompleteOrder: () => void;
+    onCompleteOrder: (settled?: {
+        weighedData?: {
+            weights?: Record<string, string>;
+            finalTotal?: number;
+            subtotal?: number;
+            groceryTax?: number;
+            generalTax?: number;
+            weighedAt?: string;
+        };
+        balancePayment?: WeighAtPickupPanelProps['balancePayment'];
+    }) => void;
 }
 
 type ChargeState = { phase: 'idle' } | { phase: 'working' } | { phase: 'failed'; message: string };
@@ -99,7 +126,9 @@ export default function WeighAtPickupPanel({
     cardOnFile = false,
     depositPaid,
     balancePayment,
+    refunds,
     initialWeights,
+    onRefundRecorded,
     onSaveWeightAndReady,
     onUpdateItems,
     onStartCutting,
@@ -343,12 +372,20 @@ export default function WeighAtPickupPanel({
                 setRefundNotice({ ok: false, text: errData.error || 'Refund failed. Please try again.' });
                 return;
             }
-            const data: { success?: boolean; message?: string; error?: string } = await res
+            const data: {
+                success?: boolean;
+                message?: string;
+                error?: string;
+                refunds?: OrderRefundRecord[];
+            } = await res
                 .json()
                 .catch(() => ({}));
             if (!data.success) {
                 setRefundNotice({ ok: false, text: data.error || 'Refund failed. Please try again.' });
                 return;
+            }
+            if (Array.isArray(data.refunds) && data.refunds.length > 0) {
+                onRefundRecorded?.(data.refunds);
             }
             setRefundAmount('');
             setRefundReason('');
@@ -583,6 +620,16 @@ export default function WeighAtPickupPanel({
                     lineTotal: f.price,
                 })),
             ];
+            const settledWeights: Record<string, string> = {};
+            for (const w of summary.weightedLines) {
+                if (w.actual !== null) {
+                    settledWeights[w.key] = w.actual.toFixed(2);
+                }
+            }
+            const groceryTaxVal =
+                summary.finalTaxBreakdown.buckets.find(b => b.category === 'grocery')?.tax ?? 0;
+            const generalTaxVal =
+                summary.finalTaxBreakdown.buckets.find(b => b.category === 'general')?.tax ?? 0;
             const res = await fetch('/api/admin/charge-balance', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
@@ -590,6 +637,7 @@ export default function WeighAtPickupPanel({
                     orderId,
                     finalTotal: summary.finalTotalWithTax,
                     action,
+                    weights: settledWeights,
                     ...(splitCashDollars > 0 ? { splitCashDollars, splitMethod } : {}),
                     receipt: {
                         lines: receiptLines,
@@ -598,6 +646,8 @@ export default function WeighAtPickupPanel({
                             label: b.label,
                             tax: b.tax,
                         })),
+                        groceryTax: groceryTaxVal,
+                        generalTax: generalTaxVal,
                         depositApplied: summary.depositInfo.deposit,
                     },
                     ...(IS_DEV && testCard ? { testCard } : {}),
@@ -615,12 +665,29 @@ export default function WeighAtPickupPanel({
                 setCharge({ phase: 'failed', message: errData.message || errData.error || DEFAULT_FAILURE });
                 return;
             }
-            const data: { success?: boolean; outcome?: string; message?: string; error?: string } = await res
+            const data: {
+                success?: boolean;
+                outcome?: string;
+                message?: string;
+                error?: string;
+                weighedData?: {
+                    weights?: Record<string, string>;
+                    finalTotal?: number;
+                    subtotal?: number;
+                    groceryTax?: number;
+                    generalTax?: number;
+                    weighedAt?: string;
+                };
+                balancePayment?: WeighAtPickupPanelProps['balancePayment'];
+            } = await res
                 .json()
                 .catch(() => ({}));
             if (data.success || data.outcome === 'already_settled') {
                 setCharge({ phase: 'idle' });
-                onCompleteOrder();
+                onCompleteOrder({
+                    weighedData: data.weighedData,
+                    balancePayment: data.balancePayment,
+                });
                 return;
             }
             setCharge({ phase: 'failed', message: data.message || data.error || DEFAULT_FAILURE });
@@ -1604,24 +1671,56 @@ export default function WeighAtPickupPanel({
                 </div>
 
                 <aside className={styles.card} aria-label="Payment and scale balance">
+                    {(() => {
+                        const hasSettledTotal =
+                            completed &&
+                            typeof balancePayment?.finalTotalCents === 'number' &&
+                            balancePayment.finalTotalCents > 0;
+                        const displayFinalTotal = hasSettledTotal
+                            ? round2(balancePayment.finalTotalCents! / 100)
+                            : summary.finalTotalWithTax;
+                        const displayBalanceCharged =
+                            completed && typeof balancePayment?.amountCents === 'number'
+                                ? round2(balancePayment.amountCents / 100)
+                                : Math.abs(netCardBalance);
+                        const totalRefunded = round2(
+                            (refunds || []).reduce((s, r) => s + (r.amountCents || 0), 0) / 100
+                        );
+                        const displayTaxRatio =
+                            hasSettledTotal && !summary.allWeighed && summary.estTotalWithTax > 0
+                                ? displayFinalTotal / summary.estTotalWithTax
+                                : 1;
+                        const displaySubtotal =
+                            hasSettledTotal && !summary.allWeighed
+                                ? round2(
+                                      displayFinalTotal -
+                                          round2(summary.estTax * displayTaxRatio)
+                                  )
+                                : summary.finalTotal;
+                        return (
+                            <>
                     <div className={styles.kicker}>
                         {weighed || completed ? 'Payment · final' : 'Payment · not final yet'}
                     </div>
                     <div className={styles.row}>
                         <span>{weighed || completed ? 'Weighed subtotal' : 'Estimated subtotal'}</span>
-                        <span>{weighed || completed ? money(summary.finalTotal) : `≈ ${money(summary.estTotal)}`}</span>
+                        <span>{weighed || completed ? money(displaySubtotal) : `≈ ${money(summary.estTotal)}`}</span>
                     </div>
                     {(weighed || completed ? summary.finalTaxBreakdown : summary.estTaxBreakdown).buckets.map(b => (
                         <div className={styles.row} key={b.category}>
                             <span>{b.label}</span>
-                            <span>{weighed || completed ? money(b.tax) : `≈ ${money(b.tax)}`}</span>
+                            <span>
+                                {weighed || completed
+                                    ? money(round2(b.tax * displayTaxRatio))
+                                    : `≈ ${money(b.tax)}`}
+                            </span>
                         </div>
                     ))}
                     <div className={styles.row}>
                         <span>{weighed || completed ? 'Final total' : 'Estimated total'}</span>
                         <span>
                             {weighed || completed
-                                ? money(summary.finalTotalWithTax)
+                                ? money(displayFinalTotal)
                                 : `≈ ${money(summary.estTotalWithTax)}`}
                         </span>
                     </div>
@@ -1632,29 +1731,59 @@ export default function WeighAtPickupPanel({
                     <hr className={styles.rule} />
                     <div className={styles.row}>
                         <strong>
-                            {weighed || completed
-                                ? refundDue
-                                    ? 'Refund due'
-                                    : 'Balance to charge'
-                                : 'Estimated balance'}
+                            {completed
+                                ? 'Balance charged'
+                                : weighed
+                                  ? refundDue
+                                      ? 'Refund due'
+                                      : 'Balance to charge'
+                                  : 'Estimated balance'}
                         </strong>
                         {weighed || completed ? (
-                            <span className={styles.bigFinal}>{balanceLabel}</span>
+                            <span className={styles.bigFinal}>{money(displayBalanceCharged)}</span>
                         ) : (
                             <span className={styles.bigEst}>≈ {money(summary.estBalanceWithTax)}</span>
                         )}
                     </div>
 
-                    {completed ? (
+                    {completed && (
                         <>
                             <div className={styles.completeBadge} role="status">
                                 ✓ Order Complete
                             </div>
                             <p className={`${styles.note} ${styles.noteOk}`}>
-                                ✓ {refundDue ? 'Refunded' : 'Charged'} {balanceLabel}. Picked up &amp; logged.
+                                ✓ {balancePayment?.status === 'refunded' ? 'Refunded' : 'Charged'}{' '}
+                                {money(displayBalanceCharged)}. Picked up &amp; logged.
                             </p>
                         </>
-                    ) : ready ? (
+                    )}
+
+                    {refunds && refunds.length > 0 && (
+                        <div className={styles.failBox} role="status">
+                            <strong>
+                                ↩️ Refund{refunds.length > 1 ? 's' : ''} Issued (−{money(totalRefunded)})
+                            </strong>
+                            {refunds.map((r, rIdx) => (
+                                <span key={r.refundId || `ref-${rIdx}`}>
+                                    −{money((r.amountCents || 0) / 100)}
+                                    {r.action === 'void'
+                                        ? ' (Void)'
+                                        : r.action === 'partial_refund'
+                                          ? ' (Partial)'
+                                          : ' (Full)'}
+                                    {r.reason ? ` · ${r.reason}` : ''}
+                                </span>
+                            ))}
+                            <span>
+                                Net kept: <strong>{money(Math.max(0, displayFinalTotal - totalRefunded))}</strong>
+                            </span>
+                        </div>
+                    )}
+                            </>
+                        );
+                    })()}
+
+                    {completed ? null : ready ? (
                         <>
                             {IS_DEV && hasSavedCard && (
                                 <label className={styles.testCardRow}>
@@ -1709,7 +1838,7 @@ export default function WeighAtPickupPanel({
                                     summary.anyTypo ||
                                     (summary.anyShort && !shortWeightConfirmed)
                                 }
-                                onClick={hasSavedCard ? () => settleBalance('charge') : onCompleteOrder}
+                                onClick={hasSavedCard ? () => settleBalance('charge') : () => onCompleteOrder()}
                             >
                                 {primaryLabel}
                             </button>

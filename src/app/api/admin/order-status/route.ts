@@ -66,13 +66,21 @@ export async function POST(req: Request) {
             .set(patchFields)
             .commit();
 
+        const weightList =
+            weighedData && weighedData.weights && typeof weighedData.weights === 'object'
+                ? Object.entries(weighedData.weights as Record<string, string>)
+                      .filter(([, v]) => typeof v === 'string' && v.trim())
+                      .map(([k, v]) => `${k.replace(/^\d+-/, '')}: ${v.trim()} lb`)
+                      .join(', ')
+                : '';
+
         const actor = await getActiveStaffActor(session.user.name || session.user.email);
         await logAdminAudit({
             actor,
             action: weighedData ? 'weigh_and_ready' : 'order_status',
             target: `Order #${existing?.orderNumber || orderId.slice(-6).toUpperCase()}`,
             details: weighedData
-                ? `Saved scale weights (final $${Number(weighedData.finalTotal || 0).toFixed(2)}) → ${status}`
+                ? `Saved scale weights (final $${Number(weighedData.finalTotal || 0).toFixed(2)})${weightList ? ` · ${weightList}` : ''} → ${status}`
                 : `Status changed → ${status}`,
         });
 

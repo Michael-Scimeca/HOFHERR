@@ -15,12 +15,29 @@ export interface CounterPickupOrder {
     pickupTime?: string;
     stripeSessionId?: string;
     consent?: { depositAmount?: number; maxTotalCapped?: number };
-    balancePayment?: { status?: string; failureMessage?: string };
+    balancePayment?: {
+        status?: string;
+        failureMessage?: string;
+        amountCents?: number;
+        finalTotalCents?: number;
+        splitCashCents?: number;
+        splitMethod?: string;
+    };
     weighedData?: {
         weights?: Record<string, string>;
         finalTotal?: number;
+        subtotal?: number;
+        groceryTax?: number;
+        generalTax?: number;
         weighedAt?: string;
     };
+    refunds?: {
+        refundId?: string;
+        amountCents?: number;
+        action?: string;
+        reason?: string;
+        createdAt?: string;
+    }[];
     items: {
         name: string;
         qty?: number;
@@ -39,7 +56,17 @@ export interface CounterPickupOrder {
 interface CounterPickupTabProps {
     orders: CounterPickupOrder[];
     onMarkReady: (orderId: string) => void;
-    onCompleteOrder: (orderId: string) => void;
+    onCompleteOrder: (
+        orderId: string,
+        settled?: {
+            weighedData?: CounterPickupOrder['weighedData'];
+            balancePayment?: CounterPickupOrder['balancePayment'];
+        }
+    ) => void;
+    onRefundRecorded?: (
+        orderId: string,
+        newRefunds: NonNullable<CounterPickupOrder['refunds']>
+    ) => void;
     onSaveWeightAndReady: (orderId: string, weights: Record<string, string>, finalTotal: number) => Promise<void>;
     onUpdateOrderItems: (
         orderId: string,
@@ -104,6 +131,7 @@ export default function CounterPickupTab({
     orders,
     onMarkReady,
     onCompleteOrder,
+    onRefundRecorded,
     onSaveWeightAndReady,
     onUpdateOrderItems,
 }: CounterPickupTabProps) {
@@ -354,7 +382,13 @@ export default function CounterPickupTab({
                                     cardOnFile={hasCard}
                                     depositPaid={activeOrder.consent?.depositAmount}
                                     balancePayment={activeOrder.balancePayment}
+                                    refunds={activeOrder.refunds}
                                     initialWeights={activeOrder.weighedData?.weights}
+                                    onRefundRecorded={
+                                        onRefundRecorded
+                                            ? (newRefunds) => onRefundRecorded(activeOrder._id, newRefunds)
+                                            : undefined
+                                    }
                                     onSaveWeightAndReady={
                                         activeOrder.status !== 'completed'
                                             ? (weights, finalTotal) =>
@@ -377,7 +411,7 @@ export default function CounterPickupTab({
                                             : undefined
                                     }
                                     onMarkReady={() => onMarkReady(activeOrder._id)}
-                                    onCompleteOrder={() => onCompleteOrder(activeOrder._id)}
+                                    onCompleteOrder={(settled) => onCompleteOrder(activeOrder._id, settled)}
                                 />
                             </div>
                         );

@@ -88,8 +88,18 @@ interface Order {
     weighedData?: {
         weights?: Record<string, string>;
         finalTotal?: number;
+        subtotal?: number;
+        groceryTax?: number;
+        generalTax?: number;
         weighedAt?: string;
     };
+    refunds?: {
+        refundId?: string;
+        amountCents?: number;
+        action?: string;
+        reason?: string;
+        createdAt?: string;
+    }[];
     metadata?: {
         store_id?: string;
         customer_name?: string;
@@ -674,6 +684,47 @@ export default function AdminDashboard({
                 )
             );
         }
+    };
+
+    const completeOrderWithSettlement = (
+        orderId: string,
+        settled?: {
+            weighedData?: Order['weighedData'];
+            balancePayment?: Order['balancePayment'];
+        }
+    ) => {
+        if (settled?.weighedData || settled?.balancePayment) {
+            setRawOrders(prev =>
+                prev.map(o =>
+                    o._id === orderId
+                        ? {
+                              ...o,
+                              status: 'completed',
+                              ...(settled.weighedData ? { weighedData: settled.weighedData } : {}),
+                              ...(settled.balancePayment
+                                  ? { balancePayment: { ...(o.balancePayment || {}), ...settled.balancePayment } }
+                                  : {}),
+                          }
+                        : o
+                )
+            );
+            return;
+        }
+        scheduleStageMove(orderId, 'completed');
+    };
+
+    const appendOrderRefunds = (
+        orderId: string,
+        newRefunds: NonNullable<Order['refunds']>
+    ) => {
+        if (!newRefunds.length) return;
+        setRawOrders(prev =>
+            prev.map(o =>
+                o._id === orderId
+                    ? { ...o, refunds: [...(o.refunds || []), ...newRefunds] }
+                    : o
+            )
+        );
     };
 
     const scheduleStageMove = (orderId: string, targetStatus: string) => {
@@ -1597,7 +1648,9 @@ export default function AdminDashboard({
                     cardOnFile={Boolean(order.stripeSessionId)}
                     depositPaid={order.consent?.depositAmount}
                     balancePayment={order.balancePayment}
+                    refunds={order.refunds}
                     initialWeights={order.weighedData?.weights}
+                    onRefundRecorded={(newRefunds) => appendOrderRefunds(order._id, newRefunds)}
                     onSaveWeightAndReady={(weights, finalTotal) =>
                         saveWeightAndMarkReady(order._id, weights, finalTotal)
                     }
@@ -1615,7 +1668,7 @@ export default function AdminDashboard({
                     }
                     onStartCutting={() => scheduleStageMove(order._id, 'processing')}
                     onMarkReady={() => scheduleStageMove(order._id, 'ready_paid')}
-                    onCompleteOrder={() => scheduleStageMove(order._id, 'completed')}
+                    onCompleteOrder={(settled) => completeOrderWithSettlement(order._id, settled)}
                 />
 
                 {effectiveStatus !== 'processing' && (
@@ -2109,7 +2162,8 @@ export default function AdminDashboard({
                     <CounterPickupTab
                         orders={orders}
                         onMarkReady={(orderId) => scheduleStageMove(orderId, 'ready_paid')}
-                        onCompleteOrder={(orderId) => scheduleStageMove(orderId, 'completed')}
+                        onCompleteOrder={(orderId, settled) => completeOrderWithSettlement(orderId, settled)}
+                        onRefundRecorded={appendOrderRefunds}
                         onSaveWeightAndReady={saveWeightAndMarkReady}
                         onUpdateOrderItems={updateOrderItems}
                     />
