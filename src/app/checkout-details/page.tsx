@@ -327,6 +327,33 @@ export default function CheckoutDetailsPage() {
                 </div>
             </section>
 
+            <section id="depot-social-video" aria-labelledby="depot-social-video-heading" className="section">
+                <div className={`container ${styles.stack}`}>
+                    <div className={styles.sectionHead}>
+                        <h2 id="depot-social-video-heading" className={styles.sectionTitle}>
+                            The Depot — Social Media Video (With Sound)
+                        </h2>
+                        <p className={styles.sectionSub}>
+                            A 17-second widescreen social spot for Hofherr Meat Co. at The Depot featuring Italian Beef,
+                            produced with full audio for Instagram, Facebook, and YouTube.
+                        </p>
+                    </div>
+                    <div className={styles.videoFrame}>
+                        <video
+                            className={styles.video}
+                            controls
+                            playsInline
+                            preload="metadata"
+                            poster="/images/checkout-details/italian-beef-depot-poster.jpg"
+                            aria-label="Hofherr Italian Beef Depot widescreen social media video with sound"
+                        >
+                            <source src="/videos/italian-beef-depot-social.mp4" type="video/mp4" />
+                            <track kind="captions" srcLang="en" label="English captions" />
+                        </video>
+                    </div>
+                </div>
+            </section>
+
             <section id="deposit" aria-labelledby="deposit-heading" className="section">
                 <div className={`container ${styles.stack}`}>
                     <div className={styles.sectionHead}>
