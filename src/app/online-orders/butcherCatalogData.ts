@@ -9,6 +9,7 @@ export type ButcherCatalogItem = {
     stockStatus?: 'in_stock' | 'low_stock' | 'out_of_stock';
     image?: string;
     tags?: string[];
+    ingredients?: string;
     allergens?: string[];
     servingSize?: string;
     cookingTip?: string;

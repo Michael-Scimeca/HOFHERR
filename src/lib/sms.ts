@@ -58,14 +58,34 @@ export function renderSmsTemplate(template: string, vars: Record<string, string>
 
 /**
  * Send a transactional SMS via Bird (formerly MessageBird) Channels API.
+ * Enforces STOP opt-out records in Sanity unless `bypassOptOut: true` (used only for mandatory STOP/HELP/START replies).
  * Safely falls back to a dry-run console log if Bird env vars are not configured yet.
  */
-export async function sendOrderSms(toRaw: string | undefined | null, rawBody: string): Promise<SmsSendResult> {
+export async function sendOrderSms(
+    toRaw: string | undefined | null,
+    rawBody: string,
+    opts?: { bypassOptOut?: boolean }
+): Promise<SmsSendResult> {
     // Every text tells the customer how to opt out, even if a custom template saved in the admin left it off.
     const body = /\bSTOP\b/.test(rawBody) ? rawBody : `${rawBody.trimEnd()} Reply STOP to opt out.`;
     const to = normalizeUsPhone(toRaw);
     if (!to) {
         return { success: false, provider: 'dry-run', error: 'Invalid or missing phone number' };
+    }
+
+    if (!opts?.bypassOptOut) {
+        try {
+            const optedOutDoc = await adminClient.fetch<{ optedOut?: boolean } | null>(
+                `*[_id == $id][0]{ optedOut }`,
+                { id: `sms-optout-${to.replace(/\D/g, '')}` }
+            );
+            if (optedOutDoc?.optedOut) {
+                console.log(`[SMS] Skipped ${to} — opted out via STOP`);
+                return { success: false, provider: 'dry-run', error: 'Recipient opted out via STOP' };
+            }
+        } catch {
+            // Do not block transactional delivery on transient read error
+        }
     }
 
     const apiKey = process.env.BIRD_API_KEY?.trim();

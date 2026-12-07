@@ -11,6 +11,8 @@ export const CATEGORIES_QUERY = defineQuery(`
     "items": *[_type == "product" && references(^._id) && hiddenFromShop != true] | order(sortOrder asc) {
       name,
       "desc": description,
+      ingredients,
+      allergens,
       price,
       salePrice,
       "image": image.asset->url,

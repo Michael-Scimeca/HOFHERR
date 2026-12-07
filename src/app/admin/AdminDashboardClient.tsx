@@ -434,9 +434,12 @@ export default function AdminDashboard({
     const moveTimersRef = useRef<Map<string, number>>(new Map());
     const searchParams = useSearchParams();
     const [activeTab, setActiveTab] = useState<'pickup' | 'orders' | 'users' | 'restocks' | 'subscribers' | 'emails' | 'sms' | 'print' | 'identity' | 'google' | 'staff' | 'closeout'>('pickup');
-    const [activeOperator, setActiveOperator] = useState<{ name: string; role: string } | null>(
-        () => initialData?.activeOperator ?? null
-    );
+    // Always start locked on every fresh counter session until an employee enters their Staff PIN
+    const [activeOperator, setActiveOperator] = useState<{ name: string; role: string } | null>(null);
+
+    const handleUnlockedOperator = (actor: { name: string; role: string }) => {
+        setActiveOperator(actor);
+    };
 
     const handleLockRegister = async () => {
         setActiveOperator(null);
@@ -1775,7 +1778,7 @@ export default function AdminDashboard({
     if (!activeOperator) {
         return (
             <main className={styles.adminContainer}>
-                <StaffPinLockScreen onUnlocked={setActiveOperator} />
+                <StaffPinLockScreen onUnlocked={handleUnlockedOperator} />
             </main>
         );
     }
@@ -1793,8 +1796,21 @@ export default function AdminDashboard({
                         <button
                             type="button"
                             onClick={() => {
+                                try {
+                                    sessionStorage.removeItem('hofherr_pin_unlocked_v1');
+                                } catch {
+                                    // ignore storage errors
+                                }
                                 document.cookie = 'hofherr_god_mode=; path=/; max-age=0; SameSite=Lax';
-                                void signOut({ callbackUrl: '/admin/login' });
+                                void fetch('/api/admin/staff-audit', {
+                                    method: 'POST',
+                                    headers: { 'Content-Type': 'application/json' },
+                                    body: JSON.stringify({ action: 'lock_register' }),
+                                })
+                                    .catch(() => undefined)
+                                    .finally(() => {
+                                        void signOut({ callbackUrl: '/admin/login' });
+                                    });
                             }}
                             className={`${styles.headerBtn} ${styles.headerBtnDanger}`}
                         >

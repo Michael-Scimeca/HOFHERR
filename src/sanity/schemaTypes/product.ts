@@ -35,6 +35,37 @@ export const productType = defineType({
             group: 'basic',
             rows: 2,
         }),
+        defineField({
+            name: 'ingredients',
+            title: 'Ingredients Statement',
+            type: 'text',
+            group: 'details',
+            rows: 3,
+            description:
+                'Full ingredient list for house-made sausages, rubs, giardiniera, and prepared foods. Displayed on the menu and printed on 4"×2.6" package labels.',
+        }),
+        defineField({
+            name: 'allergens',
+            title: 'Contains Allergens (FDA Big 9)',
+            type: 'array',
+            group: 'details',
+            of: [{ type: 'string' }],
+            options: {
+                list: [
+                    { title: 'Milk', value: 'Milk' },
+                    { title: 'Eggs', value: 'Eggs' },
+                    { title: 'Fish', value: 'Fish' },
+                    { title: 'Shellfish', value: 'Shellfish' },
+                    { title: 'Tree Nuts', value: 'Tree Nuts' },
+                    { title: 'Peanuts', value: 'Peanuts' },
+                    { title: 'Wheat', value: 'Wheat' },
+                    { title: 'Soy', value: 'Soy' },
+                    { title: 'Sesame', value: 'Sesame' },
+                ],
+                layout: 'grid',
+            },
+            description: 'Checked allergens print in bold CONTAINS declarations on both the menu and package labels.',
+        }),
 
         /* ── Pricing ──────────────────────────────────────────────────── */
         defineField({

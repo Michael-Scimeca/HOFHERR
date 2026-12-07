@@ -15,6 +15,7 @@ export type FallbackItem = {
     origin?: string;
     grade?: string;
     preparation?: string[];
+    ingredients?: string;
     allergens?: string[];
     taxCategory?: 'grocery' | 'general';
     servingSize?: string;

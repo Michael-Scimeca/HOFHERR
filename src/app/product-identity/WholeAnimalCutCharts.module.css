@@ -342,6 +342,7 @@
 }
 
 .primalPill {
+    min-height: 40px;
     background: rgba(255, 255, 255, 0.04);
     border: 1px solid var(--border);
     border-radius: 999px;
@@ -354,6 +355,11 @@
         background-color 0.15s ease,
         border-color 0.15s ease,
         color 0.15s ease;
+}
+
+.primalPill:focus-visible {
+    outline: 2px solid var(--gold);
+    outline-offset: 2px;
 }
 
 .primalPill:hover {

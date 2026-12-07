@@ -674,16 +674,28 @@ export default function WholeAnimalCutCharts() {
                                 </div>
 
                                 {/* Primal Tabs / Pills */}
-                                <div className={styles.primalPills}>
+                                <div className={styles.primalPills} role="tablist" aria-label={`${activeAnimal.name} primal cuts`}>
                                     {activeAnimal.primals.map((primal, idx) => {
                                         const isSelected = idx === selectedPrimalIndex;
                                         return (
                                             <button
                                                 key={primal.name}
                                                 type="button"
+                                                role="tab"
+                                                aria-selected={isSelected}
+                                                tabIndex={isSelected ? 0 : -1}
                                                 className={`${styles.primalPill} ${isSelected ? styles.primalPillActive : ''}`}
                                                 onClick={() => setSelectedPrimalIndex(idx)}
-                                                aria-pressed={isSelected}
+                                                onKeyDown={e => {
+                                                    const count = activeAnimal.primals.length;
+                                                    if (e.key === 'ArrowRight') {
+                                                        e.preventDefault();
+                                                        setSelectedPrimalIndex((idx + 1) % count);
+                                                    } else if (e.key === 'ArrowLeft') {
+                                                        e.preventDefault();
+                                                        setSelectedPrimalIndex((idx - 1 + count) % count);
+                                                    }
+                                                }}
                                             >
                                                 {primal.name}
                                             </button>
@@ -692,7 +704,7 @@ export default function WholeAnimalCutCharts() {
                                 </div>
 
                                 {/* Active Primal Detail Card */}
-                                <div className={styles.primalDetailCard}>
+                                <div className={styles.primalDetailCard} role="tabpanel" aria-live="polite">
                                     <div className={styles.primalCardHead}>
                                         <span className={styles.primalAnatomyTag}>{activePrimal.anatomy}</span>
                                         <h5 className={styles.primalTitle}>{activePrimal.name} Primal</h5>

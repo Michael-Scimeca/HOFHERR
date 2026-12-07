@@ -49,6 +49,8 @@ const ACTION_LABELS: Record<string, string> = {
     staff_created: '➕ Staff Added',
     staff_signup_completed: '🪪 Employee Signed Up',
     staff_removed: '🗑️ Staff Removed',
+    sms_opt_out: '🔕 SMS Opt-Out (STOP)',
+    sms_opt_in: '🔔 SMS Re-Subscribed (START)',
 };
 
 const LOG_DATE_FMT = new Intl.DateTimeFormat('en-US', {

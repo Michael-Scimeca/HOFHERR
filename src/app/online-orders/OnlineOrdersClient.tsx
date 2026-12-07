@@ -38,6 +38,7 @@ import {
     type MiniCartUpsell,
 } from './storefrontData';
 import { computeMaxTax, computeOrderTax } from '@/lib/tax';
+import { getProductFoodSafety } from '@/lib/allergens';
 import { DEPOT_CATEGORIES, MAIN_CATEGORIES } from './fallbackCatalogData';
 
 /* ─── Payment Brand Badges ───────────────────────────────────────────── */
@@ -83,6 +84,7 @@ type Item = {
     origin?: string;
     grade?: string;
     preparation?: string[];
+    ingredients?: string;
     allergens?: string[];
     /** CMS override for the Illinois sales tax category (see src/lib/tax.ts). */
     taxCategory?: 'grocery' | 'general';
@@ -2186,12 +2188,25 @@ export default function CustomOrdersPage({
                                                             {item.stockStatus === 'seasonal' && <span className={styles.stockBadge} data-status="seasonal">🌿 Seasonal</span>}
                                                         </div>
                                                         {item.desc && <div className={styles.itemDesc}><HighlightText text={item.desc} query={searchQuery} /></div>}
-                                                        {item.allergens && item.allergens.length > 0 && (
-                                                            <div className={styles.itemDesc}>
-                                                                <strong>Contains:</strong>{' '}
-                                                                {item.allergens.map((a) => ALLERGEN_LABELS[a] ?? a).join(', ')}
-                                                            </div>
-                                                        )}
+                                                        {(() => {
+                                                            const safety = getProductFoodSafety(item.name, item.ingredients, item.allergens);
+                                                            if (!safety.ingredients && safety.allergens.length === 0) return null;
+                                                            return (
+                                                                <div className={styles.itemDesc}>
+                                                                    {safety.allergens.length > 0 && (
+                                                                        <div>
+                                                                            <strong>Contains:</strong>{' '}
+                                                                            {safety.allergens.map(a => ALLERGEN_LABELS[a] ?? a).join(', ')}
+                                                                        </div>
+                                                                    )}
+                                                                    {safety.ingredients && (
+                                                                        <div>
+                                                                            <strong>Ingredients:</strong> {safety.ingredients}
+                                                                        </div>
+                                                                    )}
+                                                                </div>
+                                                            );
+                                                        })()}
                                                         {item.origin && <div className={styles.itemOrigin}>{item.origin}</div>}
                                                     </div>
                                                 </div>

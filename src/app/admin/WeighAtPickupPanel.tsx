@@ -13,6 +13,7 @@ import {
 import { BUTCHER_SHOP_CATEGORIES } from '@/app/online-orders/butcherCatalogData';
 import { DEPOT_CATEGORIES } from '@/app/online-orders/fallbackCatalogData';
 import { computeOrderTax } from '@/lib/tax';
+import { getProductFoodSafety } from '@/lib/allergens';
 import {
     connectHidScale,
     connectSerialScale,
@@ -993,6 +994,14 @@ export default function WeighAtPickupPanel({
                         </div>
                     </div>`
                           : '';
+                const safety = getProductFoodSafety(lbl.name);
+                const ingredientsHtml =
+                    safety.ingredients || safety.allergens.length > 0
+                        ? `<div class="ingredients">
+                        ${safety.ingredients ? `<div><strong>INGREDIENTS:</strong> ${escHtml(safety.ingredients)}</div>` : ''}
+                        ${safety.allergens.length > 0 ? `<div class="allergens"><strong>CONTAINS:</strong> ${escHtml(safety.allergens.join(', ').toUpperCase())}</div>` : ''}
+                    </div>`
+                        : '';
                 return `
                 <section class="label${idx < allLabels.length - 1 ? ' break' : ''}">
                     <div class="top">
@@ -1017,6 +1026,7 @@ export default function WeighAtPickupPanel({
                         </div>
                     </div>
                     <div class="dates">${datesHtml}</div>
+                    ${ingredientsHtml}
                     ${handlingHtml}
                 </section>`;
             })
@@ -1047,6 +1057,8 @@ export default function WeighAtPickupPanel({
   .k { font-size: 7.5px; font-weight: 800; letter-spacing: 0.05em; }
   .v { font-size: 12px; font-weight: 800; margin-top: 1px; }
   .vTotal { font-size: 15px; font-weight: 900; margin-top: 1px; }
+  .ingredients { margin-top: 5px; font-size: 7.5px; line-height: 1.3; border-top: 1px solid #000; padding-top: 3px; }
+  .allergens { margin-top: 2px; font-size: 8px; font-weight: 900; }
   .dates { display: flex; justify-content: space-between; font-size: 8.5px; margin-top: 5px; }
   .usda { margin-top: 5px; border: 1px solid #000; padding: 4px 5px; }
   .usdaTitle { font-size: 8px; font-weight: 900; text-align: center; letter-spacing: 0.04em; border-bottom: 1px solid #000; padding-bottom: 2px; margin-bottom: 3px; }

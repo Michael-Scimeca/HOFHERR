@@ -424,6 +424,7 @@ export default function CheckoutClient() {
     const [contactPref, setContactPref] = useState<'phone' | 'email'>('phone');
     const [paymentMethod, setPaymentMethod] = useState<'stripe' | 'instore'>('stripe');
     const [weightConsentAgreed, setWeightConsentAgreed] = useState(false);
+    const [smsMarketingOptIn, setSmsMarketingOptIn] = useState(false);
     const [orderNote, setOrderNote] = useState('');
     const [stripeError, setStripeError] = useState('');
     const [giftCardInput, setGiftCardInput] = useState('');
@@ -703,6 +704,7 @@ export default function CheckoutClient() {
                             maxTotalCapped,
                             estimatedTotal: total,
                         },
+                        smsMarketingOptIn,
                     }),
                 });
                 const data = await res.json();
@@ -1242,18 +1244,30 @@ export default function CheckoutClient() {
                                         type="tel"
                                         className={`${styles.input} ${styles.inputPreferred}`}
                                         placeholder="(847) 555-0100"
+                                        aria-describedby="checkout-phone-hint"
+                                        aria-invalid={resolvedPhone.length > 0 && !hasValidPhone}
                                         value={resolvedPhone}
                                         onChange={e => setPhoneInput(formatPhoneNumber(e.target.value))}
                                     />
-                                    <p className={styles.prefHint}>
-                                        We&apos;ll text you about this order only (confirmation and the moment your cuts are weighed &amp; ready), and save this number to your account. Msg &amp; data rates may apply. Reply STOP to opt out.
+                                    <p id="checkout-phone-hint" className={styles.prefHint}>
+                                        We&apos;ll text you about this order only (confirmation and the moment your cuts are weighed &amp; ready), and save this number to your account. Msg &amp; data rates may apply. Reply STOP to opt out or HELP for help.
                                     </p>
+                                    <label className={styles.consentCheck}>
+                                        <input
+                                            type="checkbox"
+                                            checked={smsMarketingOptIn}
+                                            onChange={e => setSmsMarketingOptIn(e.target.checked)}
+                                        />
+                                        <span>
+                                            Optional: Text me occasional butcher specials, holiday roast pre-orders &amp; seasonal drops (separate from order status texts — reply STOP anytime).
+                                        </span>
+                                    </label>
                                 </div>
                             )}
 
                             {/* Payment method */}
                             <div className={styles.section}>
-                                <div className={styles.payRow}>
+                                <div className={styles.payRow} role="radiogroup" aria-label="Payment method">
                                     <label className={`${styles.payBtn} ${paymentMethod === 'instore' ? styles.payBtnActive : ''}`}>
                                         <input type="radio" name="paymentMethod" value="instore" checked={paymentMethod === 'instore'} onChange={() => setPaymentMethod('instore')} className={styles.hiddenRadio} />
                                         🏪 Pay at Store (No Online Card Fee)
@@ -1269,6 +1283,9 @@ export default function CheckoutClient() {
                                 <label className={styles.consentCheck}>
                                     <input
                                         type="checkbox"
+                                        required
+                                        aria-required="true"
+                                        aria-describedby="checkout-consent-desc"
                                         checked={weightConsentAgreed}
                                         onChange={(e) => {
                                             const checked = e.target.checked;
@@ -1289,7 +1306,7 @@ export default function CheckoutClient() {
                                             }
                                         }}
                                     />
-                                    <span>
+                                    <span id="checkout-consent-desc">
                                         {buildCardConsentText(depositInfo.deposit, fmtTotal(maxTotalCapped))}{' '}
                                         <Link href="/terms#payment" target="_blank" rel="noopener noreferrer">
                                             Read the terms
@@ -1298,7 +1315,11 @@ export default function CheckoutClient() {
                                 </label>
                             )}
 
-                            {stripeError && <p className={styles.stripeError}>⚠️ {stripeError}</p>}
+                            {stripeError && (
+                                <p className={styles.stripeError} role="alert" aria-live="assertive">
+                                    ⚠️ {stripeError}
+                                </p>
+                            )}
 
                             <div className={styles.formActions}>
                                 {!isAuthenticated && (
