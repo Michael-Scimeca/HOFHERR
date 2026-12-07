@@ -22,6 +22,7 @@ import {
     type ScaleConnection,
     type ScaleReading,
 } from '@/lib/scaleReader';
+import CameraBarcodeScanner from './CameraBarcodeScanner';
 import styles from './weigh-panel.module.css';
 
 interface OrderItemInput {
@@ -111,6 +112,7 @@ export default function WeighAtPickupPanel({
     const [barcodeInput, setBarcodeInput] = useState('');
     const [barcodeMode, setBarcodeMode] = useState<'price' | 'weight'>('price');
     const [barcodeFeedback, setBarcodeFeedback] = useState<string | null>(null);
+    const [cameraScanOpen, setCameraScanOpen] = useState(false);
     const [refundOpen, setRefundOpen] = useState(false);
     const [refundAmount, setRefundAmount] = useState('');
     const [refundReason, setRefundReason] = useState('');
@@ -265,8 +267,8 @@ export default function WeighAtPickupPanel({
         setScaleError(null);
     };
 
-    const handleBarcodeScan = () => {
-        const raw = barcodeInput.trim();
+    const handleBarcodeScan = (overrideRaw?: string) => {
+        const raw = (overrideRaw ?? barcodeInput).trim();
         if (!raw) return;
         setScaleError(null);
         setBarcodeFeedback(null);
@@ -278,13 +280,14 @@ export default function WeighAtPickupPanel({
         const parsed = parseScaleBarcode(raw, barcodeMode, targetLine.pricePerLb);
         if (!parsed) {
             setScaleError(
-                'Could not read scale barcode. Scan a 12-digit UPC-A (starts with 2) or 13-digit EAN-13 (starts with 02 / 2) meat scale sticker.'
+                `Scanned "${raw}" — expected a 12-digit UPC-A (starts with 2) or 13-digit EAN-13 (starts with 02 / 2) meat scale sticker.`
             );
             return;
         }
 
         setWeights(prev => ({ ...prev, [targetLine.key]: parsed.pounds.toFixed(2) }));
         setBarcodeInput('');
+        setCameraScanOpen(false);
         setBarcodeFeedback(
             parsed.mode === 'price'
                 ? `✓ Scanned PLU ${parsed.plu} ($${parsed.embeddedValue.toFixed(2)}) → ${parsed.pounds.toFixed(2)} lb applied to ${targetLine.name}`
@@ -906,11 +909,31 @@ export default function WeighAtPickupPanel({
                                 <button
                                     type="button"
                                     className={styles.scaleBtn}
-                                    onClick={handleBarcodeScan}
+                                    onClick={() => handleBarcodeScan()}
                                 >
                                     Apply Scan
                                 </button>
+                                <button
+                                    type="button"
+                                    className={styles.scaleBtn}
+                                    aria-expanded={cameraScanOpen}
+                                    onClick={() => {
+                                        setScaleError(null);
+                                        setCameraScanOpen(prev => !prev);
+                                    }}
+                                >
+                                    {cameraScanOpen ? 'Close Camera' : '📷 Camera Scan'}
+                                </button>
                             </div>
+                            {cameraScanOpen && (
+                                <CameraBarcodeScanner
+                                    onDetected={code => {
+                                        setCameraScanOpen(false);
+                                        handleBarcodeScan(code);
+                                    }}
+                                    onClose={() => setCameraScanOpen(false)}
+                                />
+                            )}
                             {barcodeFeedback && <div className={styles.barcodeOk}>{barcodeFeedback}</div>}
                             {scaleError && <div className={styles.scaleError}>{scaleError}</div>}
                             <div className={styles.manualLockRow}>

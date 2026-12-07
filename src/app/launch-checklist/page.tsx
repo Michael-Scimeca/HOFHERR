@@ -305,6 +305,13 @@ const MANUAL_TASKS: ManualTask[] = [
         hrefLabel: 'Open Sanity Studio →',
     },
     {
+        id: 'counter-scale-barcode-hardware',
+        title: 'Counter scale, barcode scanner, label printer & starter Staff PINs',
+        detail: 'Check which scale models are on the counter at Northfield and Winnetka and test direct connection in Chrome/Edge (USB/Serial at 9600 baud or USB HID Usage Page 0x8D). Confirm whether printed meat stickers embed price ($) or weight (lb) in the UPC-A/EAN-13 barcode and pair a USB/Bluetooth handheld scanner with the Scan Scale Barcode box. Test "Print Package Labels (USDA)" on the thermal label printer (4" × 2.6"), and replace the starter Staff PINs (@sean, @butcher, @depot) in Admin → Staff & Audit before launch.',
+        href: '/admin-dashboard/admin?tab=pickup',
+        hrefLabel: 'Open Pickup & Pay →',
+    },
+    {
         id: 'stripe-descriptor-pci',
         title: 'Stripe: set the card statement name and complete the card-security questionnaire',
         detail: 'In the shop’s Stripe account set the statement descriptor to HOFHERR MEAT CO and a support phone number, so the later pickup charge is recognizable, and complete the annual PCI self-assessment (SAQ A).',
