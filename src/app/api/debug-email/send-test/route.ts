@@ -14,7 +14,7 @@ import {
 
 export const runtime = 'nodejs';
 
-function buildAllSampleTemplates(recipientEmail: string) {
+function buildAllSampleTemplates(recipientEmail: string, unsubscribeUrl: string) {
     const orderEmail = buildOrderConfirmationEmail({
         orderNumber: 'A7F3BC21',
         items: [
@@ -35,7 +35,7 @@ function buildAllSampleTemplates(recipientEmail: string) {
     });
 
     return {
-        welcome: buildWelcomeEmail('Sean Hofherr', recipientEmail),
+        welcome: buildWelcomeEmail('Sean Hofherr', recipientEmail, unsubscribeUrl),
         verify: buildVerifyEmail(
             'Sean Hofherr',
             recipientEmail,
@@ -65,8 +65,9 @@ function buildAllSampleTemplates(recipientEmail: string) {
             qty: 2,
             store: 'butcher',
             baseUrl: 'https://hofherrmeatco.com',
+            unsubscribeUrl,
         }),
-        newsletter: buildNewsletterWelcomeEmail(recipientEmail, 'Sean', buildUnsubscribeUrl(getBaseUrl(), recipientEmail)),
+        newsletter: buildNewsletterWelcomeEmail(recipientEmail, 'Sean', unsubscribeUrl),
     };
 }
 
@@ -86,7 +87,8 @@ export async function POST(req: NextRequest) {
             return NextResponse.json({ error: 'Valid recipient email is required.' }, { status: 400 });
         }
 
-        const all = buildAllSampleTemplates(to);
+        const unsubscribeUrl = buildUnsubscribeUrl(getBaseUrl(req), to);
+        const all = buildAllSampleTemplates(to, unsubscribeUrl);
         const requested = body.template || 'all';
         const keys =
             requested === 'all'
@@ -106,11 +108,13 @@ export async function POST(req: NextRequest) {
                     await new Promise(resolve => setTimeout(resolve, idx * 650));
                 }
                 const tpl = all[key];
+                const isCommercial = key === 'welcome' || key === 'restock' || key === 'newsletter';
                 const res = await sendEmail({
                     to,
                     subject: `[TEST] ${tpl.subject}`,
                     html: tpl.html,
                     text: tpl.text,
+                    ...(isCommercial ? { unsubscribeUrl } : {}),
                 });
                 return {
                     template: key,

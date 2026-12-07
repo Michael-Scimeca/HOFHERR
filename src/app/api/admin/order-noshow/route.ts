@@ -45,13 +45,14 @@ export async function POST(req: Request) {
             const smsText = `Hofherr Meat Co.: Hi ${customerName}, your order ${orderLabel} is wrapped and waiting in the cold case at ${storeName}. Please swing by before closing or call (847) 441-MEAT to arrange a next-day hold.`;
 
             const emailSubject = `Pickup Reminder: Order ${orderLabel} is waiting at ${storeName}`;
-            const emailText = `Hi ${customerName},\n\nYour Hofherr Meat Co. order ${orderLabel} is wrapped and waiting in the cold case at ${storeName}.\n\nPlease pick it up before closing today, or call us at (847) 441-MEAT if you need us to hold it for tomorrow.\n\n— Hofherr Meat Co.`;
+            const emailText = `Hi ${customerName},\n\nYour Hofherr Meat Co. order ${orderLabel} is wrapped and waiting in the cold case at ${storeName}.\n\nPlease pick it up before closing today, or call us at (847) 441-MEAT if you need us to hold it for tomorrow.\n\n— Hofherr Meat Co. · 300 Happ Road, Northfield, IL 60093 · (847) 441-MEAT`;
             const emailHtml = `<div style="font-family:system-ui,-apple-system,sans-serif;max-width:560px;margin:0 auto;padding:24px;background:#111;color:#f5f0e8;border-radius:10px;border:1px solid #2b2620;">
                 <p style="font-size:11px;letter-spacing:0.12em;text-transform:uppercase;color:#d4bc8b;margin:0 0 8px;">Hofherr Meat Co. · Pickup Reminder</p>
                 <h2 style="margin:0 0 12px;font-size:20px;color:#fff;">Order ${orderLabel} is Waiting at ${storeName}</h2>
                 <p style="margin:0 0 14px;line-height:1.55;color:#d6d0c7;">Hi ${customerName}, your cuts are wrapped in kraft butcher paper and waiting in the cold case.</p>
                 <p style="margin:0 0 14px;line-height:1.55;color:#d6d0c7;">Please pick up before closing today, or call us at <strong>(847) 441-MEAT</strong> to arrange a next-day hold so your order isn&rsquo;t marked unclaimed.</p>
                 <p style="margin:16px 0 0;font-size:12px;color:#8e867c;">Per our Terms, unclaimed custom-cut orders may be restocked at closing with the Butcher Counter Credit retained.</p>
+                <p style="margin:14px 0 0;padding-top:12px;border-top:1px solid #2b2620;font-size:11px;color:#8e867c;">Hofherr Meat Co. · 300 Happ Road, Northfield, IL 60093 · 754 Elm St, Winnetka, IL 60093 · (847) 441-MEAT</p>
             </div>`;
 
             const tasks: Promise<void>[] = [];

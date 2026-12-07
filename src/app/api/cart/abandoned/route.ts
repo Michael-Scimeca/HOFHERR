@@ -71,6 +71,7 @@ export async function POST(req: Request) {
             const result = await sendEmail({
                 to: c.email,
                 subject: 'Your Hofherr Meat Co. cuts are still waiting in your cart',
+                unsubscribeUrl,
                 text: `We saved your Hofherr Meat Co. cart:\n${textItems}\n\nFinish your order: ${baseUrl}/online-orders?cart=open${marketingFooterText(unsubscribeUrl)}`,
                 html: `
                     <div style="background:#0a0a0a;color:#f2f2f2;padding:32px;font-family:Inter,Arial,sans-serif;max-width:560px;margin:0 auto;border:1px solid #262626;border-radius:12px;">

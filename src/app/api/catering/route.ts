@@ -400,7 +400,7 @@ export async function POST(req: Request) {
         to: email,
         subject: `Your Hofherr Catering Inquiry — Confirmation`,
         html: customerHtml,
-        text: `Hi ${name}, we received your Hofherr Meat Co. catering inquiry for ${emailData.date} (${emailData.guests} guests, ${emailData.packageName}). Sean and the team will follow up shortly.`,
+        text: `Hi ${name}, we received your Hofherr Meat Co. catering inquiry for ${emailData.date} (${emailData.guests} guests, ${emailData.packageName}). Sean and the team will follow up shortly.\n\n— Hofherr Meat Co. · 300 Happ Road, Northfield, IL 60093 · (847) 441-MEAT`,
       });
     } else {
       console.info(

@@ -3,6 +3,8 @@ import { adminClient } from '@/sanity/adminClient';
 import { isRateLimited, getClientIp, escapeHtml } from '@/lib/security';
 import { buildRestockFilledEmail } from '@/lib/email-templates';
 import { sendEmail } from '@/lib/email';
+import { buildUnsubscribeUrl } from '@/lib/unsubscribe';
+import { getBaseUrl } from '@/lib/getBaseUrl';
 
 // ─── Restock Request API ─────────────────────────────────────────────────────
 // Supports:
@@ -34,11 +36,15 @@ export async function sendCustomerRestockFilledEmail(params: {
         return false;
     }
 
+    const baseUrl = getBaseUrl();
+    const unsubscribeUrl = buildUnsubscribeUrl(baseUrl, cleanEmail);
     const { subject, html, text } = buildRestockFilledEmail({
         customerName: params.customerName,
         item: params.item,
         qty: params.qty || 1,
         store: params.store || 'butcher',
+        baseUrl,
+        unsubscribeUrl,
     });
 
     const result = await sendEmail({
@@ -46,6 +52,7 @@ export async function sendCustomerRestockFilledEmail(params: {
         subject,
         html,
         text,
+        unsubscribeUrl,
     });
     if (result.success) {
         console.log(`[Restock Filled] Sent customer email via ${result.provider} to ${cleanEmail} for "${params.item}"`);

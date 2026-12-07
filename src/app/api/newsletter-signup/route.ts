@@ -53,7 +53,7 @@ export async function POST(request: Request) {
             const [
                 { sendEmail },
                 { buildNewsletterWelcomeEmail },
-                { buildUnsubscribeUrl, marketingFooterText },
+                { buildUnsubscribeUrl },
                 { getBaseUrl },
             ] = await Promise.all([
                 import('@/lib/email'),
@@ -62,10 +62,14 @@ export async function POST(request: Request) {
                 import('@/lib/getBaseUrl'),
             ]);
             const unsubscribeUrl = buildUnsubscribeUrl(getBaseUrl(request), email);
-            const welcome = buildNewsletterWelcomeEmail(email, name, unsubscribeUrl);
-            const { subject, html } = welcome;
-            const text = welcome.text + marketingFooterText(unsubscribeUrl);
-            const emailResult = await sendEmail({ to: email.trim().toLowerCase(), subject, html, text });
+            const { subject, html, text } = buildNewsletterWelcomeEmail(email, name, unsubscribeUrl);
+            const emailResult = await sendEmail({
+                to: email.trim().toLowerCase(),
+                subject,
+                html,
+                text,
+                unsubscribeUrl,
+            });
             console.log(
                 '[Newsletter] Confirmation email:',
                 emailResult.success ? `sent via ${emailResult.provider}` : `failed: ${emailResult.error}`

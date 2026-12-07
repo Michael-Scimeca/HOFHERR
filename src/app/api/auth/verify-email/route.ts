@@ -58,14 +58,23 @@ export async function GET(req: Request) {
 
         // Now send the welcome email + welcome SMS in parallel (awaited for serverless)
         try {
-            const [{ sendEmail }, { buildWelcomeEmail }, { sendOrderSms }] = await Promise.all([
+            const [
+                { sendEmail },
+                { buildWelcomeEmail },
+                { sendOrderSms },
+                { buildUnsubscribeUrl },
+                { getBaseUrl },
+            ] = await Promise.all([
                 import('@/lib/email'),
                 import('@/lib/email-templates'),
                 import('@/lib/sms'),
+                import('@/lib/unsubscribe'),
+                import('@/lib/getBaseUrl'),
             ]);
-            const { subject, html, text } = buildWelcomeEmail(customer.name || '', customer.email);
+            const unsubscribeUrl = buildUnsubscribeUrl(getBaseUrl(req), customer.email);
+            const { subject, html, text } = buildWelcomeEmail(customer.name || '', customer.email, unsubscribeUrl);
             const notifyTasks: Promise<unknown>[] = [
-                sendEmail({ to: customer.email, subject, html, text }).then((r) =>
+                sendEmail({ to: customer.email, subject, html, text, unsubscribeUrl }).then((r) =>
                     console.log(
                         '[Verify Email] Welcome email:',
                         r.success ? `sent via ${r.provider}` : `failed: ${r.error}`

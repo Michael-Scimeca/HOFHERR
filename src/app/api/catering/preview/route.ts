@@ -181,7 +181,7 @@ function buildCustomerReceipt(data: typeof SAMPLE): string {
     `<table class="container" width="580" cellpadding="0" cellspacing="0" role="presentation" style="margin:0 auto;border-radius:0 0 8px 8px;overflow:hidden;">
           <tr><td style="background:${BRAND.dark};padding:20px 24px;text-align:center;">
             <p style="color:rgba(255,255,255,0.5);font-family:${BRAND.font};font-size:12px;margin:0;line-height:1.6;">
-              Hofherr Meat Co. · 807 Happ Rd, Northfield, IL 60093 · (847) 441-MEAT<br/>
+              Hofherr Meat Co. · 300 Happ Road, Northfield, IL 60093 · (847) 441-MEAT<br/>
               <span style="color:rgba(255,255,255,0.3);">* ${cateringTaxNote('butcher')} Your date is not reserved until confirmed by Sean.</span>
             </p>
           </td></tr>

@@ -65,6 +65,7 @@ export default async function AdminDashboardUserPage({ params }: Props) {
                     "isAdmin": coalesce(isAdmin, false),
                     "hasPassword": defined(password),
                     "newsletter": coalesce(newsletter, false),
+                    "marketingEmailOptOut": coalesce(marketingEmailOptOut, false),
                     favoriteCut,
                     "orderCount": count(*[_type == "order" && customer._ref == ^._id]),
                     "createdAt": _createdAt,

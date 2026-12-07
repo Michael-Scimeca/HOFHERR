@@ -88,6 +88,7 @@ interface User {
     address?: string;
     hasPassword?: boolean;
     newsletter?: boolean;
+    marketingEmailOptOut?: boolean;
     favoriteCut?: string;
     orderCount?: number;
 }
@@ -456,30 +457,6 @@ export default function AdminDashboard({
 
     const [sortField, setSortField] = useState<'orderNumber' | 'customer' | 'createdAt' | 'items' | 'total' | 'status'>('status');
     const [sortDirection, setSortDirection] = useState<'asc' | 'desc'>('asc');
-    const [selectedCustomerMeta, setSelectedCustomerMeta] = useState<{
-        user: { name: string; email: string; phone?: string };
-        orders: Order[];
-        lifetimeSpend: number;
-        tierName: string;
-        points: number;
-    } | null>(null);
-
-    useEffect(() => {
-        const openSampleCustomer = () => {
-            setSelectedCustomerMeta({
-                user: { name: 'Michael Scimeca', email: 'michael@hofherrmeatco.com', phone: '(847) 441-6328' },
-                orders: orders.slice(0, 3),
-                lifetimeSpend: 1480.5,
-                tierName: 'Pitmaster Reserve',
-                points: 1480,
-            });
-        };
-        if (typeof window !== 'undefined' && window.location.search.includes('devModal=customer')) {
-            openSampleCustomer();
-        }
-        window.addEventListener('hofherr-dev-admin-modal', openSampleCustomer);
-        return () => window.removeEventListener('hofherr-dev-admin-modal', openSampleCustomer);
-    }, [orders]);
     const [customerSearchQuery, setCustomerSearchQuery] = useState('');
     const [customerSearchPage, setCustomerSearchPage] = useState(1);
     const [orderPage, setOrderPage] = useState(1);
@@ -1049,31 +1026,6 @@ export default function AdminDashboard({
         return 0;
     });
 
-    const handleOrderRowClick = (order: Order) => {
-        const orderEmail =
-            order.customer?.email?.toLowerCase() || order.metadata?.customer_email?.toLowerCase();
-        if (!orderEmail) return;
-        const foundUser = users.find(u => u.email?.toLowerCase() === orderEmail);
-        const userObj = foundUser || {
-            name: order.customer?.name || order.metadata?.customer_name || 'Guest Checkout',
-            email: orderEmail,
-            phone: order.customer?.phone || order.metadata?.customer_phone || '',
-        };
-        const userOrders = orders.filter(
-            o => (o.customer?.email || o.metadata?.customer_email || '').toLowerCase() === orderEmail
-        );
-        let lifetimeSpend = 0;
-        userOrders.forEach(o => {
-            lifetimeSpend += (o.total || 0) / 100;
-        });
-        const points = lifetimeSpend + 50;
-        let tierName = 'Sausage';
-        if (points >= 1000) tierName = 'Master';
-        else if (points >= 500) tierName = 'Ribeye';
-        else if (points >= 200) tierName = 'Chop';
-        setSelectedCustomerMeta({ user: userObj, orders: userOrders, lifetimeSpend, tierName, points });
-    };
-
     const searchableCustomers = useMemo(() => {
         const customerMap = new Map<
             string,
@@ -1088,8 +1040,17 @@ export default function AdminDashboard({
                 _id: string;
                 firstDate: string;
                 hasPassword?: boolean;
+                newsletter?: boolean;
+                marketingEmailOptOut?: boolean;
             }
         >();
+        const restockCountByEmail = new Map<string, number>();
+        restocks.forEach(r => {
+            if (r.status === 'fulfilled') return;
+            const em = r.customerEmail?.toLowerCase();
+            if (!em) return;
+            restockCountByEmail.set(em, (restockCountByEmail.get(em) || 0) + 1);
+        });
         orders.forEach(o => {
             const email = (o.customer?.email || o.metadata?.customer_email || '').toLowerCase();
             if (!email) return;
@@ -1133,6 +1094,8 @@ export default function AdminDashboard({
                     _id: u._id,
                     firstDate: u.createdAt,
                     hasPassword: u.hasPassword,
+                    newsletter: u.newsletter,
+                    marketingEmailOptOut: u.marketingEmailOptOut,
                 };
                 customerMap.set(email, c);
             } else {
@@ -1140,6 +1103,8 @@ export default function AdminDashboard({
                 c._id = u._id;
                 c.phone = u.phone || c.phone;
                 c.hasPassword = u.hasPassword;
+                c.newsletter = u.newsletter;
+                c.marketingEmailOptOut = u.marketingEmailOptOut;
                 if (u.createdAt && new Date(u.createdAt) < new Date(c.firstDate)) {
                     c.firstDate = u.createdAt;
                 }
@@ -1148,12 +1113,30 @@ export default function AdminDashboard({
         const result = Array.from(customerMap.values()).map(c => {
             const totalLifetimeSpend = c.lifetimeSpend;
             const totalOrderCount = c.orders.length;
+            const avgOrderValue = totalOrderCount > 0 ? totalLifetimeSpend / totalOrderCount : 0;
             const spendBadge = getCustomerSpendBadge(totalLifetimeSpend, totalOrderCount);
             const points = totalLifetimeSpend + 50;
             let tierName = 'Sausage';
             if (points >= 1000) tierName = 'Master';
             else if (points >= 500) tierName = 'Ribeye';
             else if (points >= 200) tierName = 'Chop';
+
+            let butcherOrders = 0;
+            let depotOrders = 0;
+            let noShowCount = 0;
+            c.orders.forEach(order => {
+                if (order.metadata?.store_id === 'depot') depotOrders += 1;
+                else butcherOrders += 1;
+                if (order.status === 'no_show') noShowCount += 1;
+            });
+            const preferredShop =
+                totalOrderCount === 0
+                    ? null
+                    : depotOrders > butcherOrders
+                      ? 'The Depot'
+                      : 'Northfield Butcher Shop';
+            const activeRestockCount = restockCountByEmail.get(c.email) || 0;
+
             const itemAggregation = c.orders.reduce((acc, order) => {
                 (order.items || []).forEach(item => {
                     const name = item.name || 'Unknown';
@@ -1167,6 +1150,10 @@ export default function AdminDashboard({
                 ...c,
                 lifetimeSpend: totalLifetimeSpend,
                 totalOrderCount,
+                avgOrderValue,
+                preferredShop,
+                activeRestockCount,
+                noShowCount,
                 spendBadge,
                 points,
                 tierName,
@@ -1189,7 +1176,7 @@ export default function AdminDashboard({
                 b.lifetimeSpend - a.lifetimeSpend ||
                 new Date(b.firstDate || 0).getTime() - new Date(a.firstDate || 0).getTime()
         );
-    }, [orders, users, customerSearchQuery]);
+    }, [orders, users, restocks, customerSearchQuery]);
 
     const totalPages = Math.max(1, Math.ceil(searchableCustomers.length / 50));
     const paginatedCustomers = searchableCustomers.slice(
@@ -2177,9 +2164,7 @@ export default function AdminDashboard({
                                             return (
                                                 <tr
                                                     key={order._id}
-                                                    className={`${styles.rowClickable} ${isBehind ? styles.rowBehind : ''
-                                                        }`}
-                                                    onClick={() => handleOrderRowClick(order)}
+                                                    className={isBehind ? styles.rowBehind : undefined}
                                                 >
                                                     <td>
                                                         <strong>#{order.orderNumber}</strong>
@@ -2294,10 +2279,10 @@ export default function AdminDashboard({
                                     <thead>
                                         <tr>
                                             <th>Customer Info</th>
-                                            <th>Account Age</th>
-                                            <th>Spend to Date</th>
-                                            <th>Auth Status</th>
-                                            <th>Item History</th>
+                                            <th>Account &amp; Activity</th>
+                                            <th>Spend &amp; Shop</th>
+                                            <th>Auth &amp; Marketing</th>
+                                            <th>Alerts &amp; History</th>
                                         </tr>
                                     </thead>
                                     <tbody>
@@ -2306,20 +2291,12 @@ export default function AdminDashboard({
                                                 const ageStr = customer.firstDate
                                                     ? customer.firstDate.slice(0, 10)
                                                     : '—';
+                                                const lastOrderStr =
+                                                    customer.orders.length > 0 && customer.lastOrderDate
+                                                        ? customer.lastOrderDate.slice(0, 10)
+                                                        : null;
                                                 return (
-                                                    <tr
-                                                        key={customer._id}
-                                                        className={styles.rowClickable}
-                                                        onClick={() =>
-                                                            setSelectedCustomerMeta({
-                                                                user: customer,
-                                                                orders: customer.orders,
-                                                                lifetimeSpend: customer.lifetimeSpend,
-                                                                tierName: customer.tierName,
-                                                                points: customer.points,
-                                                            })
-                                                        }
-                                                    >
+                                                    <tr key={customer._id}>
                                                         <td>
                                                             <div className={styles.tableCustomerRow}>
                                                                 <span className={styles.customerNameCell}>
@@ -2339,24 +2316,47 @@ export default function AdminDashboard({
                                                                     </span>
                                                                 )}
                                                             </div>
-                                                            <a
-                                                                href={`mailto:${customer.email}`}
-                                                                className={styles.tableLink}
-                                                                onClick={e => e.stopPropagation()}
-                                                            >
-                                                                {customer.email}
-                                                            </a>
+                                                            <div className={styles.modalContactStack}>
+                                                                <a
+                                                                    href={`mailto:${customer.email}`}
+                                                                    className={styles.tableLink}
+                                                                >
+                                                                    {customer.email}
+                                                                </a>
+                                                                {customer.phone && (
+                                                                    <a
+                                                                        href={`tel:${customer.phone}`}
+                                                                        className={styles.tableLink}
+                                                                    >
+                                                                        📞 {customer.phone}
+                                                                    </a>
+                                                                )}
+                                                            </div>
                                                         </td>
                                                         <td>
                                                             <span className={styles.customerAgeText}>
                                                                 Since {ageStr}
                                                             </span>
+                                                            <div className={styles.customerOrderCountSub}>
+                                                                {lastOrderStr ? `Last order ${lastOrderStr}` : 'No orders yet'}
+                                                            </div>
                                                         </td>
                                                         <td className={styles.customerSpendCell}>
                                                             {formatCurrency(customer.lifetimeSpend)}
                                                             <div className={styles.customerOrderCountSub}>
-                                                                {customer.orders.length} Orders
+                                                                {customer.orders.length}{' '}
+                                                                {customer.orders.length === 1 ? 'Order' : 'Orders'}
+                                                                {customer.orders.length > 0
+                                                                    ? ` · Avg ${formatCurrency(customer.avgOrderValue)}`
+                                                                    : ''}
                                                             </div>
+                                                            {customer.preferredShop && (
+                                                                <div className={styles.customerOrderCountSub}>
+                                                                    {customer.preferredShop === 'The Depot'
+                                                                        ? '🚉 The Depot'
+                                                                        : '🥩 Northfield Butcher Shop'}
+                                                                </div>
+                                                            )}
                                                         </td>
                                                         <td>
                                                             {customer.isRegistered ? (
@@ -2367,18 +2367,58 @@ export default function AdminDashboard({
                                                                             ✓ Password Set
                                                                         </span>
                                                                     ) : (
-                                                                        <span className={styles.passwordWarnText}>
-                                                                            ⚠ No Password
+                                                                        <span className={styles.passwordOkText}>
+                                                                            ✓ Google Sign-In
                                                                         </span>
                                                                     )}
+                                                                    <span
+                                                                        className={
+                                                                            customer.marketingEmailOptOut
+                                                                                ? styles.passwordWarnText
+                                                                                : customer.newsletter
+                                                                                  ? styles.passwordOkText
+                                                                                  : styles.customerOrderCountSub
+                                                                        }
+                                                                    >
+                                                                        {customer.marketingEmailOptOut
+                                                                            ? 'Opted Out'
+                                                                            : customer.newsletter
+                                                                              ? '✓ Newsletter'
+                                                                              : 'Not Subscribed'}
+                                                                    </span>
                                                                 </div>
                                                             ) : (
                                                                 <span className={styles.guestBadge}>GUEST</span>
                                                             )}
                                                         </td>
                                                         <td className={styles.itemHistoryCell}>
-                                                            {customer.itemStrings?.slice(0, 3).join(', ')}
-                                                            {(customer.itemStrings?.length || 0) > 3 ? '...' : ''}
+                                                            {(customer.activeRestockCount > 0 || customer.noShowCount > 0) && (
+                                                                <div className={styles.tableCustomerRow}>
+                                                                    {customer.activeRestockCount > 0 && (
+                                                                        <span className={styles.customerOrderCountSub}>
+                                                                            🔔 {customer.activeRestockCount} Restock{' '}
+                                                                            {customer.activeRestockCount === 1 ? 'Alert' : 'Alerts'}
+                                                                        </span>
+                                                                    )}
+                                                                    {customer.noShowCount > 0 && (
+                                                                        <span className={styles.passwordWarnText}>
+                                                                            ⚠ {customer.noShowCount} Prior{' '}
+                                                                            {customer.noShowCount === 1 ? 'No-Show' : 'No-Shows'}
+                                                                        </span>
+                                                                    )}
+                                                                </div>
+                                                            )}
+                                                            {customer.itemStrings && customer.itemStrings.length > 0 ? (
+                                                                <>
+                                                                    {customer.itemStrings.slice(0, 3).join(', ')}
+                                                                    {customer.itemStrings.length > 3 ? '...' : ''}
+                                                                </>
+                                                            ) : (
+                                                                customer.activeRestockCount === 0 &&
+                                                                customer.noShowCount === 0 && (
+                                                                    <span className={styles.customerOrderCountSub}>—</span>
+                                                                )
+                                                            )}
                                                         </td>
                                                     </tr>
                                                 );
@@ -2669,94 +2709,6 @@ export default function AdminDashboard({
                     </dialog>
                 );
             })()}
-
-            {/* ── Customer Detail Modal ── */}
-            {selectedCustomerMeta && (
-                <dialog
-                    open
-                    className={styles.modalOverlay}
-                    aria-label="Customer details"
-                >
-                    <div className={styles.modalContent}>
-                        <div className={styles.modalHeader}>
-                            <div>
-                                <h2 className={styles.modalTitle}>{selectedCustomerMeta.user.name}</h2>
-                                <div className={styles.modalContactStack}>
-                                    <a
-                                        href={`mailto:${selectedCustomerMeta.user.email}`}
-                                        className={styles.tableLink}
-                                    >
-                                        ✉️ {selectedCustomerMeta.user.email}
-                                    </a>
-                                    {selectedCustomerMeta.user.phone && (
-                                        <a
-                                            href={`tel:${selectedCustomerMeta.user.phone}`}
-                                            className={styles.tableLink}
-                                        >
-                                            📞 {selectedCustomerMeta.user.phone}
-                                        </a>
-                                    )}
-                                </div>
-                            </div>
-                            <button
-                                type="button"
-                                className={styles.modalClose}
-                                aria-label="Close modal"
-                                onClick={() => setSelectedCustomerMeta(null)}
-                            >
-                                &times;
-                            </button>
-                        </div>
-                        <div className={styles.modalInsightsGrid}>
-                            <div className={styles.insightBox}>
-                                <div>Spend</div>
-                                <strong>{formatCurrency(selectedCustomerMeta.lifetimeSpend)}</strong>
-                            </div>
-                            <div className={styles.insightBox}>
-                                <div>Tier</div>
-                                <strong>{selectedCustomerMeta.tierName}</strong>
-                            </div>
-                            <div className={styles.insightBox}>
-                                <div>Orders</div>
-                                <strong>{selectedCustomerMeta.orders.length}</strong>
-                            </div>
-                            <div className={styles.insightBox}>
-                                <div>Points</div>
-                                <strong>{selectedCustomerMeta.points.toFixed(0)}</strong>
-                            </div>
-                        </div>
-                        <h3 className={styles.modalSectionHeading}>Purchase History</h3>
-                        <div className={styles.modalOrderList}>
-                            {selectedCustomerMeta.orders.map(order => (
-                                <div key={order._id} className={styles.modalOrderCard}>
-                                    <div className={styles.modalOrderTop}>
-                                        <strong>Order #{order.orderNumber}</strong>
-                                        <div className={styles.alignRight}>
-                                            <div className={styles.datePrimary}>
-                                                {formatAdminDate(order.createdAt)}
-                                            </div>
-                                            <div className={styles.dateSecondary}>
-                                                {formatAdminTime(order.createdAt)}
-                                            </div>
-                                        </div>
-                                    </div>
-                                    <div className={styles.modalOrderItems}>
-                                        {order.items
-                                            ?.map(i => `${i.qty || i.quantity || 1}x ${i.name}`)
-                                            .join(', ')}
-                                    </div>
-                                    <div className={styles.modalOrderBottom}>
-                                        <span className={styles.status}>{order.status}</span>
-                                        <span className={styles.vipSpend}>
-                                            {formatCurrency((order.total || 0) / 100)}
-                                        </span>
-                                    </div>
-                                </div>
-                            ))}
-                        </div>
-                    </div>
-                </dialog>
-            )}
         </main>
     );
 }

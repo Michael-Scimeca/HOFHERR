@@ -20,6 +20,7 @@ export default function TransactionalEmailsSection() {
 
     const templates = useMemo(() => {
         const sampleEmail = 'sean@hofherrmeatco.com';
+        const previewUnsubscribeUrl = `https://hofherrmeatco.com/api/unsubscribe?e=${encodeURIComponent(sampleEmail)}&t=preview`;
         const orderEmail = buildOrderConfirmationEmail({
             orderNumber: 'A7F3BC21',
             items: [
@@ -45,7 +46,7 @@ export default function TransactionalEmailsSection() {
                 label: '01 · Welcome Email',
                 badge: 'NEW ACCOUNT',
                 description: 'Sent right after a customer creates a Hofherr Meat Co. account.',
-                ...buildWelcomeEmail('Sean Hofherr', sampleEmail),
+                ...buildWelcomeEmail('Sean Hofherr', sampleEmail, previewUnsubscribeUrl),
             },
             {
                 id: 'verify',
@@ -99,6 +100,7 @@ export default function TransactionalEmailsSection() {
                     qty: 2,
                     store: 'butcher',
                     baseUrl: 'https://hofherrmeatco.com',
+                    unsubscribeUrl: previewUnsubscribeUrl,
                 }),
             },
             {
@@ -110,7 +112,7 @@ export default function TransactionalEmailsSection() {
                     sampleEmail,
                     'Sean',
                     // Preview only: real emails carry a signed link unique to each subscriber.
-                    `https://hofherrmeatco.com/api/unsubscribe?e=${encodeURIComponent(sampleEmail)}&t=preview`
+                    previewUnsubscribeUrl
                 ),
             },
         ];

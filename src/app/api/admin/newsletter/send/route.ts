@@ -357,16 +357,18 @@ export async function POST(req: NextRequest) {
         const sendable = targets.filter(to => !suppressedSet.has(suppressionDocId(to)));
 
         const results = await Promise.all(
-            sendable.map(to =>
-                sendEmail({
+            sendable.map(to => {
+                const unsubUrl = buildUnsubscribeUrl(baseUrl, to);
+                return sendEmail({
                     to,
                     subject: finalSubject,
-                    html: html.split('{{UNSUBSCRIBE_URL}}').join(buildUnsubscribeUrl(baseUrl, to)),
-                    text: text + marketingFooterText(buildUnsubscribeUrl(baseUrl, to)),
+                    html: html.split('{{UNSUBSCRIBE_URL}}').join(unsubUrl),
+                    text: text + marketingFooterText(unsubUrl),
                     replyTo: 'butcher@hofherrmeatco.com',
                     scheduledAt: optimalWindow?.iso,
-                })
-            )
+                    unsubscribeUrl: unsubUrl,
+                });
+            })
         );
         for (const result of results) {
             if (result.success) {

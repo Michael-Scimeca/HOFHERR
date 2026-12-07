@@ -25,6 +25,9 @@ import {
 import { computeMaxTax, computeOrderTax } from '@/lib/tax';
 import { getBaseUrl } from '@/lib/getBaseUrl';
 
+const PLAIN_TEXT_FOOTER = '— Hofherr Meat Co. · 300 Happ Road, Northfield, IL 60093 · (847) 441-MEAT';
+const UNSUBSCRIBE_FALLBACK = 'mailto:butcher@hofherrmeatco.com?subject=Unsubscribe';
+
 function safeEsc(raw: string): string {
     return String(raw)
         .replace(/&/g, '&amp;')
@@ -150,9 +153,10 @@ function buildNumberedStepsHtml(steps: { num: string; title: string; desc: strin
    1. WELCOME EMAIL — sent after account registration
    ═══════════════════════════════════════════════════════════════════════ */
 
-export function buildWelcomeEmail(name: string, email: string) {
+export function buildWelcomeEmail(name: string, email: string, unsubscribeUrl?: string) {
     const firstName = safeEsc(name.split(' ')[0] || 'Neighbor');
     const safeEmail = safeEsc(email);
+    const optOutUrl = unsubscribeUrl || UNSUBSCRIBE_FALLBACK;
     const subject = `Quality Meats. No Compromise. Welcome, ${name.split(' ')[0] || 'Neighbor'}.`;
 
     const bodyRowsHtml = buildNumberedStepsHtml([
@@ -181,7 +185,7 @@ export function buildWelcomeEmail(name: string, email: string) {
         bodyRowsHtml,
         ctaLabel: 'SHOP THE BUTCHER CASE →',
         ctaUrl: 'https://hofherrmeatco.com/online-orders',
-        secondaryNoteHtml: `or <a href="https://hofherrmeatco.com/dashboard" style="color:#c9a96e;text-decoration:underline;">visit your member dashboard</a>`,
+        secondaryNoteHtml: `or <a href="https://hofherrmeatco.com/dashboard" style="color:#c9a96e;text-decoration:underline;">visit your member dashboard</a> · <a href="${optOutUrl}" style="color:#c9a96e;text-decoration:underline;">Unsubscribe from marketing emails</a>`,
     });
 
     const text = [
@@ -195,8 +199,9 @@ export function buildWelcomeEmail(name: string, email: string) {
         ``,
         `Shop the Butcher Case: https://hofherrmeatco.com/online-orders`,
         `Member Dashboard: https://hofherrmeatco.com/dashboard`,
+        `Unsubscribe from marketing emails: ${optOutUrl}`,
         ``,
-        `— Hofherr Meat Co. · (847) 441-MEAT`,
+        PLAIN_TEXT_FOOTER,
     ].join('\n');
 
     return { subject, html, text };
@@ -245,7 +250,7 @@ export function buildVerifyEmail(name: string, email: string, verifyUrl: string)
         verifyUrl,
         ``,
         `Didn't create an account? You can safely ignore this email.`,
-        `— Hofherr Meat Co. · (847) 441-MEAT`,
+        PLAIN_TEXT_FOOTER,
     ].join('\n');
 
     return { subject, html, text };
@@ -293,7 +298,7 @@ export function buildPasswordResetEmail(email: string, resetUrl: string) {
         resetUrl,
         ``,
         `If you didn't request this, you can safely ignore this email.`,
-        `— Hofherr Meat Co. · (847) 441-MEAT`,
+        PLAIN_TEXT_FOOTER,
     ].join('\n');
 
     return { subject, html, text };
@@ -306,6 +311,7 @@ export function buildPasswordResetEmail(email: string, resetUrl: string) {
 export function buildNewsletterWelcomeEmail(email: string, name?: string, unsubscribeUrl?: string) {
     const firstName = name ? safeEsc(name.split(' ')[0]) : 'Neighbor';
     const safeEmail = safeEsc(email);
+    const optOutUrl = unsubscribeUrl || UNSUBSCRIBE_FALLBACK;
     const subject = `You're on the List — Hofherr Meat Co. Butcher Dispatch`;
 
     const bodyRowsHtml = buildNumberedStepsHtml([
@@ -337,7 +343,7 @@ export function buildNewsletterWelcomeEmail(email: string, name?: string, unsubs
         ctaUrl: 'https://hofherrmeatco.com/specials',
         // CAN-SPAM: always a clickable opt-out. Real sends pass a signed one-click link; the mailto is
         // only a safety net so this email can never go out without a working way to unsubscribe.
-        secondaryNoteHtml: `Zero spam, just great meat. <a href="${unsubscribeUrl || 'mailto:butcher@hofherrmeatco.com?subject=Unsubscribe'}" style="color:#c9a96e;text-decoration:underline;font-weight:700;">Unsubscribe</a> anytime.<br/>Hofherr Meat Co. · 300 Happ Road, Northfield, IL 60093 · (847) 441-MEAT`,
+        secondaryNoteHtml: `Zero spam, just great meat. <a href="${optOutUrl}" style="color:#c9a96e;text-decoration:underline;font-weight:700;">Unsubscribe</a> anytime.`,
     });
 
     const text = [
@@ -350,7 +356,8 @@ export function buildNewsletterWelcomeEmail(email: string, name?: string, unsubs
         `03 · Priority Holiday Roast Reservations`,
         ``,
         `See this week's specials: https://hofherrmeatco.com/specials`,
-        `— Hofherr Meat Co. · (847) 441-MEAT`,
+        `Unsubscribe anytime: ${optOutUrl}`,
+        PLAIN_TEXT_FOOTER,
     ].join('\n');
 
     return { subject, html, text };
@@ -673,7 +680,7 @@ export function buildOrderConfirmationEmail(payload: OrderConfirmationEmailPaylo
         ``,
         `Pickup: ${storeName} (${storeAddr}) · ${contact.pickup}`,
         ``,
-        `— Hofherr Meat Co. · (847) 441-MEAT`,
+        PLAIN_TEXT_FOOTER,
     ].join('\n');
 
     return { subject, html, text, cutPieces };
@@ -689,6 +696,7 @@ export function buildRestockFilledEmail(params: {
     qty: number;
     store: string;
     baseUrl?: string;
+    unsubscribeUrl?: string;
 }) {
     const firstName = safeEsc((params.customerName || '').trim().split(' ')[0] || 'Neighbor');
     const storeName = params.store === 'depot' ? 'The Depot (Winnetka)' : 'The Butcher Shop (Northfield)';
@@ -697,6 +705,7 @@ export function buildRestockFilledEmail(params: {
             ? '754 Elm St, Winnetka, IL 60093'
             : '300 Happ Rd, Northfield, IL 60093';
     const orderUrl = `${params.baseUrl || 'https://hofherrmeatco.com'}/online-orders`;
+    const optOutUrl = params.unsubscribeUrl || UNSUBSCRIBE_FALLBACK;
 
     const subject = `Back in Stock: ${params.item} is Ready at Hofherr Meat Co.`;
 
@@ -722,7 +731,7 @@ export function buildRestockFilledEmail(params: {
         bodyRowsHtml,
         ctaLabel: `ORDER ${safeEsc(params.item).toUpperCase()} NOW →`,
         ctaUrl: orderUrl,
-        secondaryNoteHtml: `Small-batch cuts move quickly — reserve online to lock in your pickup window.`,
+        secondaryNoteHtml: `You received this because you requested a restock alert for this cut. <a href="${optOutUrl}" style="color:#c9a96e;text-decoration:underline;">Unsubscribe from marketing emails</a>.`,
     });
 
     const text = [
@@ -734,7 +743,8 @@ export function buildRestockFilledEmail(params: {
         `• Location: ${storeName} (${storeAddr})`,
         ``,
         `Order online now: ${orderUrl}`,
-        `— Hofherr Meat Co. · (847) 441-MEAT`,
+        `Unsubscribe from marketing emails: ${optOutUrl}`,
+        PLAIN_TEXT_FOOTER,
     ].join('\n');
 
     return { subject, html, text };
@@ -846,7 +856,7 @@ export function buildOrderReadyEmail(params: {
         `Items: ${params.items?.map((i) => `${i.qty}x ${i.name}`).join(', ') || 'Your butcher order'}`,
         ``,
         `View order: ${dashboardUrl}`,
-        `— Hofherr Meat Co. · (847) 441-MEAT`,
+        PLAIN_TEXT_FOOTER,
     ].join('\n');
 
     return { subject, html, text };

@@ -23,13 +23,34 @@ interface SendEmailOptions {
     from?: string;
     replyTo?: string;
     scheduledAt?: string;
+    /** Signed one-click unsubscribe URL for commercial/marketing emails (adds RFC 8058 List-Unsubscribe headers). */
+    unsubscribeUrl?: string;
+    headers?: Record<string, string>;
 }
 
 export async function sendEmail(opts: SendEmailOptions): Promise<{ success: boolean; provider?: string; error?: string }> {
     const rawFrom = (process.env.EMAIL_FROM || '').trim().replace(/^["']|["']$/g, '');
     const verifiedFallback = 'Hofherr Meat Co. <noreply@hofherr.michaelscimeca.com>';
     const defaultFrom = !rawFrom || rawFrom.includes('onboarding@resend.dev') ? verifiedFallback : rawFrom;
-    const { to, subject, html, text, from = defaultFrom, replyTo, scheduledAt } = opts;
+    const defaultReplyTo = (process.env.EMAIL_REPLY_TO || 'butcher@hofherrmeatco.com').trim();
+    const {
+        to,
+        subject,
+        html,
+        text,
+        from = defaultFrom,
+        replyTo = defaultReplyTo,
+        scheduledAt,
+        unsubscribeUrl,
+        headers: customHeaders,
+    } = opts;
+
+    const mergedHeaders: Record<string, string> = { ...(customHeaders || {}) };
+    if (unsubscribeUrl) {
+        mergedHeaders['List-Unsubscribe'] = `<${unsubscribeUrl}>`;
+        mergedHeaders['List-Unsubscribe-Post'] = 'List-Unsubscribe=One-Click';
+    }
+    const hasHeaders = Object.keys(mergedHeaders).length > 0;
 
     const resendKey = process.env.RESEND_API_KEY?.trim();
     const sendgridKey = process.env.SENDGRID_API_KEY?.trim();
@@ -40,6 +61,7 @@ export async function sendEmail(opts: SendEmailOptions): Promise<{ success: bool
             const body: Record<string, unknown> = { from, to, subject, html, text };
             if (replyTo) body.reply_to = replyTo;
             if (scheduledAt) body.scheduled_at = scheduledAt;
+            if (hasHeaders) body.headers = mergedHeaders;
 
             const res = await fetch('https://api.resend.com/emails', {
                 method: 'POST',
@@ -73,6 +95,7 @@ export async function sendEmail(opts: SendEmailOptions): Promise<{ success: bool
                 ],
             };
             if (replyTo) sgBody.reply_to = { email: replyTo };
+            if (hasHeaders) sgBody.headers = mergedHeaders;
 
             const res = await fetch('https://api.sendgrid.com/v3/mail/send', {
                 method: 'POST',
