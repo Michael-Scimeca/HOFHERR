@@ -4268,6 +4268,7 @@
         overflow: visible !important;
         scrollbar-width: none;
         padding-right: 0;
+        padding-bottom: 0;
         gap: 4px;
         border: none;
         border-radius: 0;
