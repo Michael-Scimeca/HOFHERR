@@ -44,6 +44,8 @@ interface WeighAtPickupPanelProps {
     /** Real order id. When set with cardOnFile, "Charge" bills the card saved at checkout. */
     orderId?: string;
     cardOnFile?: boolean;
+    /** Exact Butcher Counter Credit / deposit actually paid at checkout (never recalculated when items are added). */
+    depositPaid?: number;
     balancePayment?: { status?: string; failureMessage?: string };
     initialWeights?: Record<string, string>;
     onSaveWeightAndReady?: (weights: Record<string, string>, finalTotal: number) => Promise<void> | void;
@@ -95,6 +97,7 @@ export default function WeighAtPickupPanel({
     orderNote,
     orderId,
     cardOnFile = false,
+    depositPaid,
     balancePayment,
     initialWeights,
     onSaveWeightAndReady,
@@ -118,6 +121,7 @@ export default function WeighAtPickupPanel({
     const [scaleError, setScaleError] = useState<string | null>(null);
     const [barcodeInput, setBarcodeInput] = useState('');
     const [barcodeMode, setBarcodeMode] = useState<'price' | 'weight'>('price');
+    const [scanTargetKey, setScanTargetKey] = useState('');
     const [barcodeFeedback, setBarcodeFeedback] = useState<string | null>(null);
     const [cameraScanOpen, setCameraScanOpen] = useState(false);
     const [refundOpen, setRefundOpen] = useState(false);
@@ -274,8 +278,22 @@ export default function WeighAtPickupPanel({
         setScaleError(null);
         setBarcodeFeedback(null);
 
-        const targetLine =
-            summary.weightedLines.find(l => l.actual === null) ?? summary.weightedLines[0];
+        const unweighedLines = summary.weightedLines.filter(l => l.actual === null);
+        let targetLine = scanTargetKey
+            ? summary.weightedLines.find(l => l.key === scanTargetKey)
+            : undefined;
+        if (!targetLine) {
+            if (summary.weightedLines.length === 1) {
+                targetLine = summary.weightedLines[0];
+            } else if (unweighedLines.length === 1) {
+                targetLine = unweighedLines[0];
+            } else {
+                setScaleError(
+                    'Select which cut you are scanning in the "Scan target" menu first so the weight goes to the right item.'
+                );
+                return;
+            }
+        }
         if (!targetLine) return;
 
         const parsed = parseScaleBarcode(raw, barcodeMode, targetLine.pricePerLb);
@@ -289,6 +307,7 @@ export default function WeighAtPickupPanel({
         setWeights(prev => ({ ...prev, [targetLine.key]: parsed.pounds.toFixed(2) }));
         setWeightSources(prev => ({ ...prev, [targetLine.key]: 'barcode' }));
         setBarcodeInput('');
+        setScanTargetKey('');
         setCameraScanOpen(false);
         setBarcodeFeedback(
             parsed.mode === 'price'
@@ -464,7 +483,16 @@ export default function WeighAtPickupPanel({
 
         const fixedTotal = round2(fixedLines.reduce((s, f) => s + f.price, 0));
         const estTotal = round2(weightedLines.reduce((s, w) => s + w.estimate, 0) + fixedTotal);
-        const depositInfo = getDepositSummary(estTotal);
+        const computedDeposit = getDepositSummary(estTotal);
+        const actualDeposit =
+            typeof depositPaid === 'number' && Number.isFinite(depositPaid)
+                ? round2(depositPaid)
+                : computedDeposit.deposit;
+        const depositInfo = {
+            ...computedDeposit,
+            deposit: actualDeposit,
+            estBalance: round2(Math.max(0, estTotal - actualDeposit)),
+        };
         const weighedCount = weightedLines.filter(w => w.actual !== null).length;
         const allWeighed =
             weightedLines.length === 0 || weighedCount === weightedLines.length;
@@ -517,7 +545,7 @@ export default function WeighAtPickupPanel({
             anyTypo,
             anyShort,
         };
-    }, [items, weights, pkgWeights, storeId, storeName]);
+    }, [items, weights, pkgWeights, storeId, storeName, depositPaid]);
 
     if (items.length === 0) return null;
 
@@ -1001,9 +1029,28 @@ export default function WeighAtPickupPanel({
                                 )}
                             </div>
                             <div className={styles.barcodeRow}>
+                                {summary.weightedLines.length > 1 && (
+                                    <select
+                                        className={styles.testSelect}
+                                        aria-label="Target cut for barcode scan"
+                                        value={scanTargetKey}
+                                        onChange={e => {
+                                            setScanTargetKey(e.target.value);
+                                            setScaleError(null);
+                                        }}
+                                    >
+                                        <option value="">Scan target: Select cut…</option>
+                                        {summary.weightedLines.map(l => (
+                                            <option key={l.key} value={l.key}>
+                                                {l.actual !== null ? `✓ ${l.name} (${l.actual.toFixed(2)} lb)` : `⚖️ ${l.name}`}
+                                            </option>
+                                        ))}
+                                    </select>
+                                )}
                                 <input
                                     type="text"
                                     inputMode="numeric"
+                                    autoComplete="off"
                                     className={styles.barcodeInput}
                                     aria-label="Scan embedded-price or embedded-weight scale barcode label"
                                     placeholder="🏷️ Scan scale barcode sticker (12/13 digits) + Enter…"
@@ -1085,6 +1132,10 @@ export default function WeighAtPickupPanel({
                                 <div className={styles.manualOverrideForm}>
                                     <input
                                         type="text"
+                                        name="hofherr-override-reason"
+                                        autoComplete="off"
+                                        data-lpignore="true"
+                                        data-1p-ignore="true"
                                         className={styles.barcodeInput}
                                         aria-label="Reason for manual weight entry"
                                         placeholder="Reason (required, e.g. Scale offline, pre-cut pack)…"
@@ -1093,11 +1144,15 @@ export default function WeighAtPickupPanel({
                                     />
                                     <input
                                         type="password"
+                                        name="hofherr-staff-pin-override"
+                                        autoComplete="one-time-code"
+                                        data-lpignore="true"
+                                        data-1p-ignore="true"
                                         inputMode="numeric"
                                         maxLength={6}
                                         className={styles.refundInput}
                                         aria-label="Staff PIN for manual weight override"
-                                        placeholder="Staff PIN (if set)"
+                                        placeholder="Staff PIN (required)"
                                         value={manualPin}
                                         onChange={e => setManualPin(e.target.value.replace(/\D/g, ''))}
                                     />

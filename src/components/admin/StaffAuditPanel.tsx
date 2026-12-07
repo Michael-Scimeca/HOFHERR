@@ -32,6 +32,7 @@ const ROLE_PERMISSIONS: Record<StaffRole, string> = {
 
 const ACTION_LABELS: Record<string, string> = {
     charge_balance: '💳 Charged Card',
+    charge_failed: '❌ Card Charge Failed',
     balance_refund: '↩️ Overpayment Refund',
     counter_payment: '🏪 Paid at Counter',
     pay_link_sent: '📱 Pay Link Sent',

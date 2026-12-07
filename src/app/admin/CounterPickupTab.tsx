@@ -14,6 +14,7 @@ export interface CounterPickupOrder {
     createdAt: string;
     pickupTime?: string;
     stripeSessionId?: string;
+    consent?: { depositAmount?: number; maxTotalCapped?: number };
     balancePayment?: { status?: string; failureMessage?: string };
     weighedData?: {
         weights?: Record<string, string>;
@@ -351,6 +352,7 @@ export default function CounterPickupTab({
                                     items={activeOrder.items || []}
                                     orderNote={activeOrder.metadata?.order_note}
                                     cardOnFile={hasCard}
+                                    depositPaid={activeOrder.consent?.depositAmount}
                                     balancePayment={activeOrder.balancePayment}
                                     initialWeights={activeOrder.weighedData?.weights}
                                     onSaveWeightAndReady={

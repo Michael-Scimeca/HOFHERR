@@ -76,7 +76,15 @@ interface Order {
     minutesBehind?: number;
     behindReason?: string;
     stripeSessionId?: string;
-    balancePayment?: { status?: string; failureMessage?: string };
+    consent?: { depositAmount?: number; maxTotalCapped?: number };
+    balancePayment?: {
+        status?: string;
+        failureMessage?: string;
+        amountCents?: number;
+        finalTotalCents?: number;
+        splitCashCents?: number;
+        splitMethod?: string;
+    };
     weighedData?: {
         weights?: Record<string, string>;
         finalTotal?: number;
@@ -1587,6 +1595,7 @@ export default function AdminDashboard({
                     items={order.items || []}
                     orderNote={order.metadata?.order_note}
                     cardOnFile={Boolean(order.stripeSessionId)}
+                    depositPaid={order.consent?.depositAmount}
                     balancePayment={order.balancePayment}
                     initialWeights={order.weighedData?.weights}
                     onSaveWeightAndReady={(weights, finalTotal) =>

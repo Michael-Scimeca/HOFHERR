@@ -14,6 +14,7 @@ export interface CloseOutOrder {
     createdAt: string;
     items: { name: string; qty?: number; quantity?: number; price?: number | string }[];
     metadata?: { store_id?: string };
+    consent?: { depositAmount?: number; maxTotalCapped?: number };
     balancePayment?: {
         status?: string;
         amountCents?: number;
@@ -68,8 +69,14 @@ export default function CloseOutPanel({ orders }: CloseOutPanelProps) {
         let generalTax = 0;
         let cardSettled = 0;
         let counterCash = 0;
+        let openDeposits = 0;
+        let unpaidBalance = 0;
+        let settledCount = 0;
+        let unsettledCount = 0;
         let northfieldTotal = 0;
         let depotTotal = 0;
+
+        const SETTLED_PAYMENT_STATUSES = new Set(['succeeded', 'refunded', 'counter', 'nothing_due']);
 
         const rows = scoped.map(o => {
             const storeId = o.metadata?.store_id === 'depot' ? 'depot' : 'butcher';
@@ -79,6 +86,7 @@ export default function CloseOutPanel({ orders }: CloseOutPanelProps) {
                 const mult = isWeightedPrice(String(it.price ?? '')) ? estimateStandardLb(it.name) : 1;
                 return { name: it.name, amount: round2(unit * mult * qty) };
             });
+            const hasWeightedItem = (o.items || []).some(it => isWeightedPrice(String(it.price ?? '')));
             const estSub = round2(lineAmounts.reduce((s, l) => s + l.amount, 0));
             const taxBreak = computeOrderTax(lineAmounts, storeId);
             const gTax = taxBreak.buckets.find(b => b.category === 'grocery')?.tax ?? 0;
@@ -88,23 +96,51 @@ export default function CloseOutPanel({ orders }: CloseOutPanelProps) {
                     ? round2(o.balancePayment.finalTotalCents / 100)
                     : round2(estSub + taxBreak.tax);
 
-            grossSubtotal = round2(grossSubtotal + estSub);
-            groceryTax = round2(groceryTax + gTax);
-            generalTax = round2(generalTax + genTax);
+            const isSettled =
+                o.status === 'completed' ||
+                SETTLED_PAYMENT_STATUSES.has(o.balancePayment?.status || '') ||
+                (!hasWeightedItem && (o.status === 'paid' || o.status === 'ready_paid'));
 
-            const splitCash =
-                typeof o.balancePayment?.splitCashCents === 'number'
-                    ? round2(o.balancePayment.splitCashCents / 100)
+            const depositPaid =
+                typeof o.consent?.depositAmount === 'number' && Number.isFinite(o.consent.depositAmount)
+                    ? round2(o.consent.depositAmount)
                     : 0;
-            if (o.balancePayment?.status === 'counter') {
-                counterCash = round2(counterCash + finalTotal);
-            } else {
-                counterCash = round2(counterCash + splitCash);
-                cardSettled = round2(cardSettled + Math.max(0, finalTotal - splitCash));
-            }
 
-            if (storeId === 'depot') depotTotal = round2(depotTotal + finalTotal);
-            else northfieldTotal = round2(northfieldTotal + finalTotal);
+            let collectedAmount = 0;
+            let rowUnpaid = 0;
+            let rowGroceryTax = 0;
+            let rowGeneralTax = 0;
+
+            if (isSettled) {
+                settledCount += 1;
+                collectedAmount = finalTotal;
+                rowGroceryTax = gTax;
+                rowGeneralTax = genTax;
+                grossSubtotal = round2(grossSubtotal + estSub);
+                groceryTax = round2(groceryTax + gTax);
+                generalTax = round2(generalTax + genTax);
+
+                const splitCash =
+                    typeof o.balancePayment?.splitCashCents === 'number'
+                        ? round2(o.balancePayment.splitCashCents / 100)
+                        : 0;
+                if (o.balancePayment?.status === 'counter') {
+                    counterCash = round2(counterCash + Math.max(0, finalTotal - depositPaid));
+                    cardSettled = round2(cardSettled + depositPaid);
+                } else {
+                    counterCash = round2(counterCash + splitCash);
+                    cardSettled = round2(cardSettled + Math.max(0, finalTotal - splitCash));
+                }
+
+                if (storeId === 'depot') depotTotal = round2(depotTotal + finalTotal);
+                else northfieldTotal = round2(northfieldTotal + finalTotal);
+            } else {
+                unsettledCount += 1;
+                collectedAmount = depositPaid;
+                rowUnpaid = round2(Math.max(0, finalTotal - depositPaid));
+                openDeposits = round2(openDeposits + depositPaid);
+                unpaidBalance = round2(unpaidBalance + rowUnpaid);
+            }
 
             return {
                 date: new Date(o.createdAt).toISOString().slice(0, 10),
@@ -112,19 +148,22 @@ export default function CloseOutPanel({ orders }: CloseOutPanelProps) {
                 store: storeId === 'depot' ? 'The Depot (Winnetka)' : 'Butcher Shop (Northfield)',
                 customer: o.customer?.name || 'Guest',
                 status: o.status,
-                subtotal: estSub,
-                groceryTax: gTax,
-                generalTax: genTax,
-                total: finalTotal,
-                paymentStatus: o.balancePayment?.status || 'open',
+                subtotal: isSettled ? estSub : 0,
+                groceryTax: rowGroceryTax,
+                generalTax: rowGeneralTax,
+                collected: collectedAmount,
+                unpaid: rowUnpaid,
+                paymentStatus: isSettled ? o.balancePayment?.status || 'settled' : 'deposit_only',
             };
         });
 
         const totalTax = round2(groceryTax + generalTax);
-        const grossTotal = round2(grossSubtotal + totalTax);
+        const grossTotal = round2(northfieldTotal + depotTotal);
 
         return {
             count: scoped.length,
+            settledCount,
+            unsettledCount,
             grossSubtotal,
             groceryTax,
             generalTax,
@@ -132,6 +171,8 @@ export default function CloseOutPanel({ orders }: CloseOutPanelProps) {
             grossTotal,
             cardSettled,
             counterCash,
+            openDeposits,
+            unpaidBalance,
             northfieldTotal,
             depotTotal,
             rows,
@@ -151,10 +192,11 @@ export default function CloseOutPanel({ orders }: CloseOutPanelProps) {
             'Store',
             'Customer',
             'Status',
-            'Subtotal',
+            'Subtotal (Settled)',
             'Grocery Tax (2.25%)',
             'Prepared/General Tax (10.25%)',
-            'Total',
+            'Collected Amount',
+            'Unpaid Balance',
             'Payment Status',
         ];
         const csvLines = [
@@ -169,7 +211,8 @@ export default function CloseOutPanel({ orders }: CloseOutPanelProps) {
                     r.subtotal.toFixed(2),
                     r.groceryTax.toFixed(2),
                     r.generalTax.toFixed(2),
-                    r.total.toFixed(2),
+                    r.collected.toFixed(2),
+                    r.unpaid.toFixed(2),
                     r.paymentStatus,
                 ]
                     .map(csvCell)
@@ -197,7 +240,7 @@ export default function CloseOutPanel({ orders }: CloseOutPanelProps) {
                     action: 'log_closeout',
                     store,
                     range,
-                    summary: `Orders: ${report.count} · Gross: ${money(report.grossTotal)} · Tax (2.25%/10.25%): ${money(report.totalTax)} · Expected Drawer: ${money(expectedDrawer)}${hasCounted ? ` · Counted: ${money(countedVal)} (${variance >= 0 ? '+' : ''}${money(variance)})` : ''}`,
+                    summary: `Settled: ${report.settledCount} (${money(report.grossTotal)}) · Open Deposits: ${money(report.openDeposits)} (${report.unsettledCount} open) · Tax Collected: ${money(report.totalTax)} · Expected Drawer: ${money(expectedDrawer)}${hasCounted ? ` · Counted: ${money(countedVal)} (${variance >= 0 ? '+' : ''}${money(variance)})` : ''}`,
                 }),
             });
             if (res.ok) {
@@ -242,9 +285,13 @@ export default function CloseOutPanel({ orders }: CloseOutPanelProps) {
 
             <div className={styles.kpiGrid}>
                 <div className={styles.kpiCard}>
-                    <span className={styles.kpiLabel}>Gross Sales ({report.count} orders)</span>
+                    <span className={styles.kpiLabel}>Settled Sales ({report.settledCount} paid)</span>
                     <span className={styles.kpiVal}>{money(report.grossTotal)}</span>
-                    <span className={styles.kpiSub}>Subtotal {money(report.grossSubtotal)}</span>
+                    <span className={styles.kpiSub}>
+                        {report.unsettledCount > 0
+                            ? `${report.unsettledCount} open (${money(report.openDeposits)} deposits · ${money(report.unpaidBalance)} unpaid)`
+                            : `Subtotal ${money(report.grossSubtotal)}`}
+                    </span>
                 </div>
                 <div className={styles.kpiCard}>
                     <span className={styles.kpiLabel}>Sales Tax Collected</span>
@@ -254,9 +301,13 @@ export default function CloseOutPanel({ orders }: CloseOutPanelProps) {
                     </span>
                 </div>
                 <div className={styles.kpiCard}>
-                    <span className={styles.kpiLabel}>Card / Online Volume</span>
+                    <span className={styles.kpiLabel}>Card Settled</span>
                     <span className={styles.kpiVal}>{money(report.cardSettled)}</span>
-                    <span className={styles.kpiSub}>Stripe deposits &amp; saved-card charges</span>
+                    <span className={styles.kpiSub}>
+                        {report.openDeposits > 0
+                            ? `+ ${money(report.openDeposits)} open deposits (not yet settled)`
+                            : 'Captured Stripe charges only'}
+                    </span>
                 </div>
                 <div className={styles.kpiCard}>
                     <span className={styles.kpiLabel}>Counter Cash / Split</span>

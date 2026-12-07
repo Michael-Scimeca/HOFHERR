@@ -33,7 +33,9 @@ export async function GET() {
                 metadata,
                 noShow,
                 stripeSessionId,
-                balancePayment
+                consent,
+                balancePayment,
+                weighedData
             }`),
             adminClient.fetch(`*[_type == "category"]`),
             adminClient.fetch(`*[_type == "product"] { _id, name, category->{name} }`),

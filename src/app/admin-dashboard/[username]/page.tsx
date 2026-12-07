@@ -46,6 +46,7 @@ export default async function AdminDashboardUserPage({ params }: Props) {
                     metadata,
                     noShow,
                     stripeSessionId,
+                    consent,
                     balancePayment,
                     weighedData
                 }`

@@ -167,10 +167,12 @@ function idOf(value: string | { id: string } | null | undefined): string | undef
 }
 
 export interface SettleBalanceInput {
-    /** The Stripe Checkout session the order was placed with (it holds the saved card) */
+    /** The Stripe Checkout session (`cs_...`), PaymentIntent (`pi_...`), or SetupIntent (`seti_...`) saved on the order */
     sessionId: string;
     orderId: string;
     orderNumber?: string;
+    /** Fallback customer email for Stripe's off-session charge receipt */
+    receiptEmail?: string;
     /** Final total minus the deposit already paid. Negative means the customer is owed money. */
     balanceCents: number;
     /** How many charges have already failed for this order (keeps retries from being de-duplicated) */
@@ -190,13 +192,38 @@ export async function settleOrderBalance(stripe: Stripe, input: SettleBalanceInp
     }
     if (balanceCents === 0) return { outcome: 'nothing_due' };
 
-    const session = await stripe.checkout.sessions.retrieve(input.sessionId, {
-        expand: ['payment_intent', 'setup_intent'],
-    });
-    const depositIntent =
-        session.payment_intent && typeof session.payment_intent !== 'string' ? session.payment_intent : null;
-    const setupIntent =
-        session.setup_intent && typeof session.setup_intent !== 'string' ? session.setup_intent : null;
+    let depositIntent: Stripe.PaymentIntent | null = null;
+    let setupIntent: Stripe.SetupIntent | null = null;
+    let customer: string | undefined;
+    let paymentMethod: string | undefined;
+    let receiptEmail: string | undefined = input.receiptEmail;
+
+    if (input.sessionId.startsWith('pi_')) {
+        depositIntent = await stripe.paymentIntents.retrieve(input.sessionId);
+        customer = idOf(depositIntent.customer);
+        paymentMethod = idOf(depositIntent.payment_method);
+        receiptEmail = depositIntent.receipt_email || depositIntent.metadata?.customer_email || receiptEmail;
+    } else if (input.sessionId.startsWith('seti_')) {
+        setupIntent = await stripe.setupIntents.retrieve(input.sessionId);
+        customer = idOf(setupIntent.customer);
+        paymentMethod = idOf(setupIntent.payment_method);
+        receiptEmail = setupIntent.metadata?.customer_email || receiptEmail;
+    } else {
+        const session = await stripe.checkout.sessions.retrieve(input.sessionId, {
+            expand: ['payment_intent', 'setup_intent'],
+        });
+        depositIntent =
+            session.payment_intent && typeof session.payment_intent !== 'string' ? session.payment_intent : null;
+        setupIntent =
+            session.setup_intent && typeof session.setup_intent !== 'string' ? session.setup_intent : null;
+        customer = idOf(session.customer) ?? idOf(depositIntent?.customer) ?? idOf(setupIntent?.customer);
+        paymentMethod = idOf(depositIntent?.payment_method) ?? idOf(setupIntent?.payment_method);
+        receiptEmail =
+            session.customer_details?.email ||
+            session.customer_email ||
+            session.metadata?.customer_email ||
+            receiptEmail;
+    }
 
     // ── Weighed under the deposit: give the difference back ────────────────────
     if (balanceCents < 0) {
@@ -233,17 +260,12 @@ export async function settleOrderBalance(stripe: Stripe, input: SettleBalanceInp
         });
     }
 
-    const customer = idOf(session.customer);
-    const paymentMethod = idOf(depositIntent?.payment_method) ?? idOf(setupIntent?.payment_method);
     if (!customer || !paymentMethod) {
         return { outcome: 'no_card', message: 'No saved card was found for this order. Take payment at the counter.' };
     }
 
     // Card-network rules for a saved-card charge made while the customer is not on the site:
     // always send a receipt for it.
-    const receiptEmail =
-        session.customer_details?.email || session.customer_email || session.metadata?.customer_email || undefined;
-
     return chargeOffSession(stripe, {
         amountCents: balanceCents,
         paymentMethod,

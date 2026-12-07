@@ -6,6 +6,8 @@ import { getActiveStaffActor, logAdminAudit } from '@/lib/adminAudit';
 import { sendEmail } from '@/lib/email';
 import { buildFinalReceiptEmail, type FinalReceiptLine } from '@/lib/email-templates';
 import { isTestCardKey, settleOrderBalance, type BalanceResult, type TestCardKey } from '@/lib/chargeOrderBalance';
+import { computeOrderTax } from '@/lib/tax';
+import { estimateStandardLb, isWeightedPrice, round2, WEIGHT_TOLERANCE } from '@/app/online-orders/storefrontData';
 
 /**
  * Settles a weighed order from the admin dashboard: charges the card saved at checkout for
@@ -33,6 +35,34 @@ const SETTLED = new Set(['succeeded', 'refunded', 'counter', 'nothing_due']);
 
 function toCents(dollars: number): number {
     return Math.round(dollars * 100);
+}
+
+function parsePriceNum(raw?: string | number): number {
+    if (typeof raw === 'number') return Number.isFinite(raw) ? raw : 0;
+    const m = String(raw ?? '').match(/(\d+(?:\.\d+)?)/);
+    return m ? Number.parseFloat(m[1]) : 0;
+}
+
+/** Max billable total (tax included) for the current ticket items, respecting the +5% cap per weighted cut. */
+function computeTicketMaxCents(
+    items: { name?: string; qty?: number; quantity?: number; price?: string | number }[] | undefined,
+    storeId?: string
+): number {
+    if (!items || items.length === 0) return 0;
+    const taxLines = items.map(it => {
+        const name = it.name || 'Item';
+        const qty = it.qty ?? it.quantity ?? 1;
+        const unit = parsePriceNum(it.price);
+        const priceStr = String(it.price ?? '');
+        if (isWeightedPrice(priceStr) && unit > 0) {
+            const maxLb = round2(qty * estimateStandardLb(name) * (1 + WEIGHT_TOLERANCE));
+            return { name, amount: round2(maxLb * unit) };
+        }
+        return { name, amount: round2(unit * qty) };
+    });
+    const subtotal = round2(taxLines.reduce((s, l) => s + l.amount, 0));
+    const taxBreak = computeOrderTax(taxLines, storeId === 'depot' ? 'depot' : 'butcher');
+    return toCents(round2(subtotal + taxBreak.tax));
 }
 
 export async function POST(req: Request) {
@@ -93,9 +123,11 @@ export async function POST(req: Request) {
         const splitMethod = body.splitMethod === 'gift_card' ? 'gift_card' : 'cash';
         const splitCashCents = toCents(splitCashDollars);
 
-        // The customer agreed to a maximum at checkout. Never bill past it, whatever the scale says.
+        // Respect the checkout cap, raised for any counter add-ons on the current ticket (weighted cuts still capped at +5%).
         const depositCents = toCents(order.consent?.depositAmount ?? 0);
-        const capCents = toCents(order.consent?.maxTotalCapped ?? 0);
+        const storedCapCents = toCents(order.consent?.maxTotalCapped ?? 0);
+        const currentTicketMaxCents = computeTicketMaxCents(order.items, order.metadata?.store_id);
+        const capCents = storedCapCents > 0 ? Math.max(storedCapCents, currentTicketMaxCents) : 0;
         const totalCents = capCents > 0 ? Math.min(toCents(finalTotal), capCents) : toCents(finalTotal);
         const cappedAtMax = capCents > 0 && toCents(finalTotal) > capCents;
         const rawBalanceCents = totalCents - depositCents;
@@ -189,6 +221,7 @@ export async function POST(req: Request) {
             sessionId: order.stripeSessionId,
             orderId,
             orderNumber: order.orderNumber,
+            receiptEmail: order.metadata?.customer_email || order.customer?.email || undefined,
             balanceCents,
             priorAttempts,
             testCard,
@@ -277,6 +310,13 @@ export async function POST(req: Request) {
 
         if (result.outcome === 'failed') {
             console.warn(`[Charge Balance] ${orderId} failed: ${result.failure.kind}`);
+            const actor = await getActiveStaffActor(session.user.name || session.user.email);
+            await logAdminAudit({
+                actor,
+                action: 'charge_failed',
+                target: `Order #${order.orderNumber || orderId.slice(-6).toUpperCase()}`,
+                details: `Card charge failed ($${(result.amountCents / 100).toFixed(2)}): ${result.failure.kind}${result.failure.declineCode ? ` (${result.failure.declineCode})` : ''} — ${result.failure.staffMessage}`,
+            });
             // 402 Payment Required: the request was fine, the card was not
             return NextResponse.json(
                 {
@@ -297,6 +337,14 @@ export async function POST(req: Request) {
         );
     } catch (err) {
         console.error('[Charge Balance] Error:', err);
+        const errMsg = err instanceof Error ? err.message : 'Unexpected payment processor error';
+        const actor = await getActiveStaffActor(session.user.name || session.user.email);
+        await logAdminAudit({
+            actor,
+            action: 'charge_failed',
+            target: `Order #${orderId.slice(-6).toUpperCase()}`,
+            details: `Processor error while charging $${finalTotal.toFixed(2)}: ${errMsg.slice(0, 180)}`,
+        });
         return NextResponse.json(
             { error: 'Could not reach the payment processor. Try again, or take payment at the counter.' },
             { status: 500 }
