@@ -122,7 +122,6 @@ export default function WeighAtPickupPanel({
     const [addSearch, setAddSearch] = useState('');
     const [customName, setCustomName] = useState('');
     const [customPrice, setCustomPrice] = useState('');
-    const [itemsSaving, setItemsSaving] = useState(false);
     const [shortWeightConfirmed, setShortWeightConfirmed] = useState(false);
     const [manualUnlocked, setManualUnlocked] = useState(false);
     const [manualModalOpen, setManualModalOpen] = useState(false);
@@ -190,14 +189,9 @@ export default function WeighAtPickupPanel({
         return matches;
     }, [addSearch]);
 
-    const applyTicketItems = async (nextItems: OrderItemInput[], summaryNote: string) => {
-        if (!onUpdateItems || nextItems.length === 0 || itemsSaving) return;
-        setItemsSaving(true);
-        try {
-            await onUpdateItems(nextItems, summaryNote);
-        } finally {
-            setItemsSaving(false);
-        }
+    const applyTicketItems = (nextItems: OrderItemInput[], summaryNote: string) => {
+        if (!onUpdateItems || nextItems.length === 0) return;
+        void onUpdateItems(nextItems, summaryNote);
     };
 
     const handleAddCatalogItem = async (name: string, price: string) => {
@@ -563,8 +557,13 @@ export default function WeighAtPickupPanel({
     const completeLabel = summary.allWeighed
         ? `✓ ${refundDue ? 'Refund' : 'Charge'} ${balanceLabel} · Complete`
         : '✓ Complete Order';
+    const missingWeightCount = summary.weightedLines.filter(l => l.actual === null).length;
     let primaryLabel = completeLabel;
     if (chargeWorking) primaryLabel = 'Charging card…';
+    else if (needsWeights)
+        primaryLabel = `Enter ${missingWeightCount} Scale ${missingWeightCount === 1 ? 'Weight' : 'Weights'} to Charge`;
+    else if (summary.anyTypo) primaryLabel = 'Fix Weight Typo to Charge';
+    else if (summary.anyShort && !shortWeightConfirmed) primaryLabel = 'Confirm Short Weight Above';
     else if (chargeFailed) primaryLabel = `↻ Try Card Again · ${balanceLabel}`;
 
     let readyNote = 'Enter counter scale weights above if needed, or click to mark complete.';
@@ -1013,7 +1012,7 @@ export default function WeighAtPickupPanel({
                                                     <button
                                                         type="button"
                                                         className={styles.itemQtyBtn}
-                                                        disabled={itemsSaving || (line.qty <= 1 && items.length <= 1)}
+                                                        disabled={line.qty <= 1 && items.length <= 1}
                                                         aria-label={`Decrease quantity of ${line.name}`}
                                                         onClick={() => void handleChangeLineQty(line.itemIndex, -1)}
                                                     >
@@ -1022,7 +1021,6 @@ export default function WeighAtPickupPanel({
                                                     <button
                                                         type="button"
                                                         className={styles.itemQtyBtn}
-                                                        disabled={itemsSaving}
                                                         aria-label={`Increase quantity of ${line.name}`}
                                                         onClick={() => void handleChangeLineQty(line.itemIndex, 1)}
                                                     >
@@ -1032,7 +1030,6 @@ export default function WeighAtPickupPanel({
                                                         <button
                                                             type="button"
                                                             className={styles.itemRemoveBtn}
-                                                            disabled={itemsSaving}
                                                             onClick={() => void handleChangeLineQty(line.itemIndex, -line.qty)}
                                                         >
                                                             Remove
@@ -1051,38 +1048,51 @@ export default function WeighAtPickupPanel({
                                             ) : (
                                                 <>
                                                     <div className={styles.weightControlsRow}>
-                                                        <input
-                                                            ref={el => {
-                                                                inputRefs.current[line.key] = el;
-                                                            }}
-                                                            className={`${styles.weightInput} ${
-                                                                line.actual === null && !completed
-                                                                    ? styles.weightInputNeedsFill
-                                                                    : styles.weightInputFilled
-                                                            }`}
-                                                            inputMode="decimal"
-                                                            aria-label={`Actual weight in pounds for ${line.name}`}
-                                                            placeholder={line.orderedLb.toFixed(2)}
-                                                            value={weights[line.key] ?? ''}
-                                                            disabled={completed || !manualUnlocked}
-                                                            title={!manualUnlocked ? 'Use USB Scale / Barcode Scan, or click Unlock Manual Entry above' : undefined}
-                                                            onFocus={e => e.currentTarget.select()}
-                                                            onKeyDown={e => {
-                                                                if (e.key === 'Enter') {
-                                                                    e.preventDefault();
-                                                                    const nextLine = summary.weightedLines[lineIdx + 1];
-                                                                    if (nextLine) {
-                                                                        inputRefs.current[nextLine.key]?.focus();
-                                                                    } else {
-                                                                        e.currentTarget.blur();
-                                                                        setActivePadKey(null);
+                                                        {!completed && !manualUnlocked && line.actual === null ? (
+                                                            <button
+                                                                type="button"
+                                                                className={styles.lockedWeightTrigger}
+                                                                onClick={() => {
+                                                                    setManualModalOpen(true);
+                                                                    setManualError(null);
+                                                                }}
+                                                            >
+                                                                🔒 Weigh / Unlock
+                                                            </button>
+                                                        ) : (
+                                                            <input
+                                                                ref={el => {
+                                                                    inputRefs.current[line.key] = el;
+                                                                }}
+                                                                className={`${styles.weightInput} ${
+                                                                    line.actual === null && !completed
+                                                                        ? styles.weightInputNeedsFill
+                                                                        : styles.weightInputFilled
+                                                                }`}
+                                                                inputMode="decimal"
+                                                                aria-label={`Actual weight in pounds for ${line.name}`}
+                                                                placeholder={`e.g. ${line.orderedLb.toFixed(2)}`}
+                                                                value={weights[line.key] ?? ''}
+                                                                disabled={completed || !manualUnlocked}
+                                                                title={!manualUnlocked ? 'Use USB Scale / Barcode Scan, or click Unlock Manual Entry above' : undefined}
+                                                                onFocus={e => e.currentTarget.select()}
+                                                                onKeyDown={e => {
+                                                                    if (e.key === 'Enter') {
+                                                                        e.preventDefault();
+                                                                        const nextLine = summary.weightedLines[lineIdx + 1];
+                                                                        if (nextLine) {
+                                                                            inputRefs.current[nextLine.key]?.focus();
+                                                                        } else {
+                                                                            e.currentTarget.blur();
+                                                                            setActivePadKey(null);
+                                                                        }
                                                                     }
+                                                                }}
+                                                                onChange={e =>
+                                                                    setWeights(prev => ({ ...prev, [line.key]: e.target.value }))
                                                                 }
-                                                            }}
-                                                            onChange={e =>
-                                                                setWeights(prev => ({ ...prev, [line.key]: e.target.value }))
-                                                            }
-                                                        />
+                                                            />
+                                                        )}
                                                         {!completed && manualUnlocked && (
                                                             <button
                                                                 type="button"
@@ -1199,7 +1209,7 @@ export default function WeighAtPickupPanel({
                                                     <button
                                                         type="button"
                                                         className={styles.itemQtyBtn}
-                                                        disabled={itemsSaving || (f.qty <= 1 && items.length <= 1)}
+                                                        disabled={f.qty <= 1 && items.length <= 1}
                                                         aria-label={`Decrease quantity of ${f.name}`}
                                                         onClick={() => void handleChangeLineQty(f.itemIndex, -1)}
                                                     >
@@ -1208,7 +1218,6 @@ export default function WeighAtPickupPanel({
                                                     <button
                                                         type="button"
                                                         className={styles.itemQtyBtn}
-                                                        disabled={itemsSaving}
                                                         aria-label={`Increase quantity of ${f.name}`}
                                                         onClick={() => void handleChangeLineQty(f.itemIndex, 1)}
                                                     >
@@ -1218,7 +1227,6 @@ export default function WeighAtPickupPanel({
                                                         <button
                                                             type="button"
                                                             className={styles.itemRemoveBtn}
-                                                            disabled={itemsSaving}
                                                             onClick={() => void handleChangeLineQty(f.itemIndex, -f.qty)}
                                                         >
                                                             Remove
@@ -1306,7 +1314,6 @@ export default function WeighAtPickupPanel({
                                         key={u.name}
                                         type="button"
                                         className={styles.addItemPill}
-                                        disabled={itemsSaving}
                                         onClick={() => void handleAddCatalogItem(u.name, u.price)}
                                     >
                                         + {u.name} ({u.price})
@@ -1332,7 +1339,6 @@ export default function WeighAtPickupPanel({
                                                     key={item.name}
                                                     type="button"
                                                     className={styles.addItemResultBtn}
-                                                    disabled={itemsSaving}
                                                     onClick={() => void handleAddCatalogItem(item.name, item.price)}
                                                 >
                                                     <span>+ {item.name}</span>
@@ -1362,7 +1368,7 @@ export default function WeighAtPickupPanel({
                                         <button
                                             type="button"
                                             className={styles.scaleBtn}
-                                            disabled={itemsSaving || !customName.trim() || !customPrice.trim()}
+                                            disabled={!customName.trim() || !customPrice.trim()}
                                             onClick={async () => {
                                                 const num = Number.parseFloat(customPrice.replace(/[^0-9.]/g, ''));
                                                 if (!Number.isFinite(num) || num <= 0) return;
@@ -1462,6 +1468,17 @@ export default function WeighAtPickupPanel({
                                 <div className={styles.failBox} role="alert">
                                     <strong>Card not charged</strong>
                                     <span>{charge.message}</span>
+                                </div>
+                            )}
+                            {needsWeights && (
+                                <div className={styles.missingWeightsCallout} role="status">
+                                    <strong>
+                                        ⚖️ {missingWeightCount} of {summary.weightedLines.length}{' '}
+                                        {summary.weightedLines.length === 1 ? 'cut still needs' : 'cuts still need'} a scale weight:
+                                    </strong>{' '}
+                                    {manualUnlocked
+                                        ? 'Type each weight on the left (or tap = ordered lb / ⌨️ Pad) to enable charging.'
+                                        : 'Use the USB Scale, Barcode / Camera Scan, or click 🔒 Weigh / Unlock on the left.'}
                                 </div>
                             )}
                             {summary.anyShort && (

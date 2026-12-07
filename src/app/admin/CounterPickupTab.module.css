@@ -221,10 +221,10 @@
     display: flex;
     flex-direction: column;
     gap: 20px;
-    padding: 24px;
-    background: #141416;
-    border: 1px solid rgba(255, 255, 255, 0.12);
-    border-radius: var(--radius);
+    padding: 0;
+    background: transparent;
+    border: none;
+    border-radius: 0;
 }
 
 .detailHeader {

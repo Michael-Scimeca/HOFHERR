@@ -603,15 +603,28 @@ export default function AdminDashboard({
         nextItems: OrderItem[],
         summaryNote: string
     ) => {
-        const res = await fetch('/api/admin/order-items', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ orderId, items: nextItems, summaryNote }),
-        });
-        if (res.ok) {
-            setRawOrders(prev =>
-                prev.map(o => (o._id === orderId ? { ...o, items: nextItems } : o))
-            );
+        const previousItems = rawOrders.find(o => o._id === orderId)?.items;
+        // Optimistic update: reflect the new item on screen in 0ms while Sanity saves in the background
+        setRawOrders(prev =>
+            prev.map(o => (o._id === orderId ? { ...o, items: nextItems } : o))
+        );
+        try {
+            const res = await fetch('/api/admin/order-items', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ orderId, items: nextItems, summaryNote }),
+            });
+            if (!res.ok && previousItems) {
+                setRawOrders(prev =>
+                    prev.map(o => (o._id === orderId ? { ...o, items: previousItems } : o))
+                );
+            }
+        } catch {
+            if (previousItems) {
+                setRawOrders(prev =>
+                    prev.map(o => (o._id === orderId ? { ...o, items: previousItems } : o))
+                );
+            }
         }
     };
 
