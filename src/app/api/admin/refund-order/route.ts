@@ -1,0 +1,272 @@
+import Stripe from 'stripe';
+import { NextResponse } from 'next/server';
+import { adminClient } from '@/sanity/adminClient';
+import { auth } from '@/auth';
+import { getActiveStaffActor, logAdminAudit } from '@/lib/adminAudit';
+
+/**
+ * POST /api/admin/refund-order
+ * Admin-only endpoint for full refunds, partial refunds, and order voids/cancellations.
+ *
+ * Body:
+ *   orderId        Sanity order _id
+ *   action         'void' | 'full_refund' | 'partial_refund'
+ *   amountDollars  Required when action === 'partial_refund' (e.g. 15.00)
+ *   reason         Optional staff note (logged on Sanity order.refunds)
+ */
+
+interface RefundOrderDoc {
+    _id: string;
+    orderNumber?: string;
+    status?: string;
+    stripeSessionId?: string;
+    balancePayment?: {
+        status?: string;
+        paymentIntentId?: string;
+        amountCents?: number;
+    };
+    refunds?: {
+        refundId?: string;
+        amountCents?: number;
+        action?: string;
+        reason?: string;
+        createdAt?: string;
+    }[];
+}
+
+async function resolveRefundablePaymentIntents(
+    stripe: Stripe,
+    order: RefundOrderDoc
+): Promise<{ id: string; refundableCents: number }[]> {
+    const candidateIds: string[] = [];
+
+    // Refund balance charge first, then initial deposit/credit charge
+    if (order.balancePayment?.paymentIntentId?.startsWith('pi_')) {
+        candidateIds.push(order.balancePayment.paymentIntentId);
+    }
+
+    const ref = order.stripeSessionId || '';
+    if (ref.startsWith('pi_')) {
+        if (!candidateIds.includes(ref)) candidateIds.push(ref);
+    } else if (ref.startsWith('cs_')) {
+        try {
+            const session = await stripe.checkout.sessions.retrieve(ref);
+            const piId =
+                typeof session.payment_intent === 'string'
+                    ? session.payment_intent
+                    : session.payment_intent?.id;
+            if (piId && !candidateIds.includes(piId)) {
+                candidateIds.push(piId);
+            }
+        } catch (err) {
+            console.error('[refund-order] Could not retrieve Checkout Session:', err);
+        }
+    }
+
+    const results: { id: string; refundableCents: number }[] = [];
+    for (const piId of candidateIds) {
+        try {
+            const pi = await stripe.paymentIntents.retrieve(piId, { expand: ['latest_charge'] });
+            if (pi.status !== 'succeeded') continue;
+            const charge =
+                typeof pi.latest_charge === 'object' && pi.latest_charge ? pi.latest_charge : null;
+            const amountCaptured = charge ? charge.amount_captured : pi.amount_received;
+            const amountRefunded = charge ? charge.amount_refunded : 0;
+            const refundableCents = Math.max(0, amountCaptured - amountRefunded);
+            if (refundableCents > 0) {
+                results.push({ id: pi.id, refundableCents });
+            }
+        } catch (err) {
+            console.error(`[refund-order] Could not inspect PaymentIntent ${piId}:`, err);
+        }
+    }
+    return results;
+}
+
+export async function POST(req: Request) {
+    const session = await auth();
+    if (!session?.user?.isAdmin) {
+        return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+    }
+
+    const actor = await getActiveStaffActor(session.user.name || session.user.email);
+    if (actor.role !== 'owner' && actor.role !== 'manager') {
+        return NextResponse.json(
+            { error: `Manager or Owner PIN required for refunds & voids (current operator: ${actor.name}, ${actor.role}).` },
+            { status: 403 }
+        );
+    }
+
+    let body: {
+        orderId?: unknown;
+        action?: unknown;
+        amountDollars?: unknown;
+        reason?: unknown;
+    };
+    try {
+        body = await req.json();
+    } catch {
+        return NextResponse.json({ error: 'Invalid request body' }, { status: 400 });
+    }
+
+    const orderId = typeof body.orderId === 'string' ? body.orderId.trim() : '';
+    const action =
+        body.action === 'void' || body.action === 'full_refund' || body.action === 'partial_refund'
+            ? body.action
+            : null;
+    const reason = typeof body.reason === 'string' ? body.reason.trim().slice(0, 240) : '';
+    const requestedDollars =
+        typeof body.amountDollars === 'number'
+            ? body.amountDollars
+            : typeof body.amountDollars === 'string'
+              ? Number.parseFloat(body.amountDollars)
+              : Number.NaN;
+
+    if (!orderId || !action) {
+        return NextResponse.json({ error: 'orderId and valid action are required' }, { status: 400 });
+    }
+
+    if (action === 'partial_refund' && (!Number.isFinite(requestedDollars) || requestedDollars <= 0)) {
+        return NextResponse.json({ error: 'Enter a valid partial refund amount greater than $0.00' }, { status: 400 });
+    }
+
+    try {
+        const order = await adminClient.fetch<RefundOrderDoc | null>(
+            `*[_type == "order" && _id == $orderId][0]{
+                _id, orderNumber, status, stripeSessionId, balancePayment, refunds
+            }`,
+            { orderId }
+        );
+        if (!order) {
+            return NextResponse.json({ error: 'Order not found' }, { status: 404 });
+        }
+
+        const stripeKey = process.env.STRIPE_SECRET_KEY?.trim();
+        const createdRefunds: {
+            refundId: string;
+            amountCents: number;
+            action: string;
+            reason: string;
+            createdAt: string;
+        }[] = [];
+        let totalRefundedCents = 0;
+
+        if (stripeKey && (order.stripeSessionId || order.balancePayment?.paymentIntentId)) {
+            const stripe = new Stripe(stripeKey);
+            const refundablePis = await resolveRefundablePaymentIntents(stripe, order);
+            const totalAvailableCents = refundablePis.reduce((sum, p) => sum + p.refundableCents, 0);
+
+            if (action === 'partial_refund') {
+                const targetCents = Math.round(requestedDollars * 100);
+                if (totalAvailableCents === 0) {
+                    return NextResponse.json(
+                        { error: 'No refundable Stripe payment was found on this order.' },
+                        { status: 400 }
+                    );
+                }
+                if (targetCents > totalAvailableCents) {
+                    return NextResponse.json(
+                        {
+                            error: `Requested refund ($${(targetCents / 100).toFixed(2)}) exceeds the refundable amount ($${(totalAvailableCents / 100).toFixed(2)}).`,
+                        },
+                        { status: 400 }
+                    );
+                }
+
+                let remaining = targetCents;
+                for (const pi of refundablePis) {
+                    if (remaining <= 0) break;
+                    const take = Math.min(remaining, pi.refundableCents);
+                    const refund = await stripe.refunds.create({
+                        payment_intent: pi.id,
+                        amount: take,
+                        reason: 'requested_by_customer',
+                        metadata: {
+                            orderId,
+                            orderNumber: order.orderNumber || '',
+                            staffNote: reason || 'Partial refund from Admin',
+                        },
+                    });
+                    createdRefunds.push({
+                        refundId: refund.id,
+                        amountCents: take,
+                        action,
+                        reason: reason || 'Partial refund',
+                        createdAt: new Date().toISOString(),
+                    });
+                    totalRefundedCents += take;
+                    remaining -= take;
+                }
+            } else {
+                // 'void' or 'full_refund': refund every refundable PaymentIntent in full
+                for (const pi of refundablePis) {
+                    const refund = await stripe.refunds.create({
+                        payment_intent: pi.id,
+                        amount: pi.refundableCents,
+                        reason: 'requested_by_customer',
+                        metadata: {
+                            orderId,
+                            orderNumber: order.orderNumber || '',
+                            staffNote: reason || (action === 'void' ? 'Order voided' : 'Full refund'),
+                        },
+                    });
+                    createdRefunds.push({
+                        refundId: refund.id,
+                        amountCents: pi.refundableCents,
+                        action,
+                        reason: reason || (action === 'void' ? 'Order voided' : 'Full refund'),
+                        createdAt: new Date().toISOString(),
+                    });
+                    totalRefundedCents += pi.refundableCents;
+                }
+            }
+        } else if (action === 'partial_refund') {
+            return NextResponse.json(
+                { error: 'This order has no Stripe card payment to refund online.' },
+                { status: 400 }
+            );
+        }
+
+        const existingRefunds = Array.isArray(order.refunds) ? order.refunds : [];
+        const patchFields: Record<string, unknown> = {
+            refunds: [...existingRefunds, ...createdRefunds],
+        };
+        if (action === 'void') {
+            patchFields.status = 'cancelled';
+        }
+        if (totalRefundedCents > 0 && action !== 'partial_refund') {
+            patchFields.balancePayment = {
+                ...(order.balancePayment || {}),
+                status: 'refunded',
+                settledAt: new Date().toISOString(),
+            };
+        }
+
+        await adminClient.patch(orderId).set(patchFields).commit();
+
+        await logAdminAudit({
+            actor,
+            action,
+            target: `Order #${order.orderNumber || orderId.slice(-6).toUpperCase()}`,
+            details:
+                totalRefundedCents > 0
+                    ? `Refunded $${(totalRefundedCents / 100).toFixed(2)}${reason ? ` — ${reason}` : ''}`
+                    : `Voided ($0 online)${reason ? ` — ${reason}` : ''}`,
+        });
+
+        return NextResponse.json({
+            success: true,
+            action,
+            refundedCents: totalRefundedCents,
+            refunds: createdRefunds,
+            message:
+                totalRefundedCents > 0
+                    ? `${action === 'void' ? 'Order voided and ' : ''}Refunded $${(totalRefundedCents / 100).toFixed(2)} to the customer's card.`
+                    : 'Order voided and marked cancelled ($0 charged online).',
+        });
+    } catch (err) {
+        console.error('[refund-order] Error:', err);
+        const msg = err instanceof Error ? err.message : 'Refund failed';
+        return NextResponse.json({ error: msg }, { status: 500 });
+    }
+}

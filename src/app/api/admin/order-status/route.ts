@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { adminClient } from '@/sanity/adminClient';
 import { auth } from '@/auth';
+import { getActiveStaffActor, logAdminAudit } from '@/lib/adminAudit';
 import { sendEmail } from '@/lib/email';
 import { buildOrderReadyEmail } from '@/lib/email-templates';
 import { buildOrderReadySmsLive, sendOrderSms } from '@/lib/sms';
@@ -65,6 +66,16 @@ export async function POST(req: Request) {
             .set(patchFields)
             .commit();
 
+        const actor = await getActiveStaffActor(session.user.name || session.user.email);
+        await logAdminAudit({
+            actor,
+            action: weighedData ? 'weigh_and_ready' : 'order_status',
+            target: `Order #${existing?.orderNumber || orderId.slice(-6).toUpperCase()}`,
+            details: weighedData
+                ? `Saved scale weights (final $${Number(weighedData.finalTotal || 0).toFixed(2)}) → ${status}`
+                : `Status changed → ${status}`,
+        });
+
         const isNowReady = status === 'ready_paid' || status === 'ready_pending';
         const wasAlreadyReady = existing?.status === 'ready_paid' || existing?.status === 'ready_pending';
 
@@ -96,12 +107,17 @@ export async function POST(req: Request) {
             const depositAmount = estSubtotal > 0 ? getDepositSummary(estSubtotal).deposit : 0;
 
             if (customerEmail) {
+                const weighedFinalTotal =
+                    weighedData && typeof weighedData.finalTotal === 'number' && weighedData.finalTotal > 0
+                        ? weighedData.finalTotal
+                        : undefined;
                 const { subject, html, text } = buildOrderReadyEmail({
                     customerName,
                     orderNumber: existing.orderNumber,
                     storeId,
                     isPaid,
                     depositAmount,
+                    finalTotal: weighedFinalTotal,
                     items: existing.items,
                 });
                 tasks.push(

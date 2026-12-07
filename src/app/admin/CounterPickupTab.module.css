@@ -253,8 +253,10 @@
 
 .detailTitle {
     margin: 0;
-    font-size: 24px;
-    font-weight: 800;
+    font-size: 44px;
+    line-height: 1.05;
+    font-weight: 900;
+    letter-spacing: 0.02em;
     color: var(--fg);
 }
 

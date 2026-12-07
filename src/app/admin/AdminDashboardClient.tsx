@@ -17,6 +17,7 @@ const loadProductIdentity = () => import('@/app/product-identity/ProductIdentity
 const loadGoogleSeo = () => import('@/components/admin/GoogleSeoEditorPanel');
 const loadTransactionalEmails = () => import('@/components/admin/TransactionalEmailsSection');
 const loadSmsTemplates = () => import('@/components/admin/SmsTemplatesSection');
+const loadStaffAudit = () => import('@/components/admin/StaffAuditPanel');
 
 const PrintStudioInline = dynamic(loadPrintStudio, {
     ssr: false,
@@ -41,6 +42,11 @@ const TransactionalEmailsInline = dynamic(loadTransactionalEmails, {
 const SmsTemplatesInline = dynamic(loadSmsTemplates, {
     ssr: false,
     loading: () => <div className={styles.tabPanelInner}>Loading Order Text Messages…</div>,
+});
+
+const StaffAuditInline = dynamic(loadStaffAudit, {
+    ssr: false,
+    loading: () => <div className={styles.tabPanelInner}>Loading Staff PINs &amp; Audit Log…</div>,
 });
 
 interface OrderItem {
@@ -390,7 +396,6 @@ export default function AdminDashboard({
     }, []);
     const [products, setProducts] = useState<ProductItem[]>(() => initialData?.products ?? []);
     const [restocks, setRestocks] = useState<RestockRequestItem[]>(() => initialData?.restocks ?? []);
-    const [packedByOrder, setPackedByOrder] = useState<Record<string, Record<number, boolean>>>({});
     const [noShowOrder, setNoShowOrder] = useState<Order | null>(null);
     const [noShowDisposition, setNoShowDisposition] = useState<'restocked' | 'spoilage'>('spoilage');
     const [noShowFeeAction, setNoShowFeeAction] = useState<'credit_retained' | 'waived'>('credit_retained');
@@ -400,18 +405,8 @@ export default function AdminDashboard({
     const [pendingMoves, setPendingMoves] = useState<Record<string, PendingStageMove>>({});
     const [moveClockMs, setMoveClockMs] = useState<number>(0);
     const moveTimersRef = useRef<Map<string, number>>(new Map());
-
-    const togglePackedItem = (orderId: string, itemIdx: number) => {
-        setPackedByOrder((prev) => ({
-            ...prev,
-            [orderId]: {
-                ...(prev[orderId] ?? {}),
-                [itemIdx]: !prev[orderId]?.[itemIdx],
-            },
-        }));
-    };
     const searchParams = useSearchParams();
-    const [activeTab, setActiveTab] = useState<'pickup' | 'orders' | 'users' | 'restocks' | 'subscribers' | 'emails' | 'sms' | 'print' | 'identity' | 'google'>('pickup');
+    const [activeTab, setActiveTab] = useState<'pickup' | 'orders' | 'users' | 'restocks' | 'subscribers' | 'emails' | 'sms' | 'print' | 'identity' | 'google' | 'staff'>('pickup');
 
     useEffect(() => {
         const tabParam = searchParams.get('tab');
@@ -425,7 +420,8 @@ export default function AdminDashboard({
             tabParam === 'sms' ||
             tabParam === 'print' ||
             tabParam === 'identity' ||
-            tabParam === 'google'
+            tabParam === 'google' ||
+            tabParam === 'staff'
         ) {
             setActiveTab(tabParam);
         }
@@ -1562,41 +1558,7 @@ export default function AdminDashboard({
                     onCompleteOrder={() => scheduleStageMove(order._id, 'completed')}
                 />
 
-                {effectiveStatus === 'processing' && (
-                    <div className={styles.trackerDetailsGrid}>
-                        <div className={styles.trackerPackSpan}>
-                            <div className={styles.trackerKicker}>
-                                PACK CHECKLIST (CHECK EVERY CUT &amp; SIDE BEFORE READY)
-                            </div>
-                            <ul className={styles.trackerItemsList}>
-                                {(order.items || []).map((item, itemIdx) => {
-                                    const isChecked = Boolean(packedByOrder[order._id]?.[itemIdx]);
-                                    return (
-                                        <li key={`${order._id}-${item.name}-${itemIdx}`}>
-                                            <label className={`${styles.packItemLabel} ${isChecked ? styles.packItemChecked : ''}`}>
-                                                <input
-                                                    type="checkbox"
-                                                    checked={isChecked}
-                                                    onChange={() => togglePackedItem(order._id, itemIdx)}
-                                                />
-                                                <span>
-                                                    <span className={styles.trackerItemQty}>
-                                                        {item.qty || item.quantity || 1}×
-                                                    </span>{' '}
-                                                    {item.name}
-                                                    {item.note && (
-                                                        <span className={styles.trackerItemNote}> — {item.note}</span>
-                                                    )}
-                                                </span>
-                                            </label>
-                                        </li>
-                                    );
-                                })}
-                            </ul>
-                        </div>
-                    </div>
-                )}
-
+                {effectiveStatus !== 'processing' && (
                 <div className={styles.urgentActionsRow}>
                     {(effectiveStatus === 'pending' || effectiveStatus === 'paid') && (
                         <button
@@ -1607,32 +1569,6 @@ export default function AdminDashboard({
                             🔪 Move to Block (Step 2 · Cutting)
                         </button>
                     )}
-                    {effectiveStatus === 'processing' && (
-                        <button
-                            type="button"
-                            className={styles.actionBtnPrimary}
-                            onClick={() => scheduleStageMove(order._id, 'ready_paid')}
-                        >
-                            📦 Mark Ready for Pickup (Step 3 · Ready)
-                        </button>
-                    )}
-                    {effectiveStatus === 'processing' && (() => {
-                        const totalItems = (order.items || []).length;
-                        const packedCount = (order.items || []).filter((_, idx) => Boolean(packedByOrder[order._id]?.[idx])).length;
-                        const allPacked = totalItems === 0 || packedCount >= totalItems;
-                        return (
-                            <button
-                                type="button"
-                                disabled={!allPacked}
-                                className={allPacked ? styles.actionBtnPrimary : styles.actionBtnLocked}
-                                onClick={() => scheduleStageMove(order._id, 'ready_paid')}
-                            >
-                                {allPacked
-                                    ? '📦 Mark Ready for Pickup (Step 3 · Ready)'
-                                    : `☑️ Check All Items First (${packedCount}/${totalItems} packed)`}
-                            </button>
-                        );
-                    })()}
                     {(effectiveStatus === 'ready_paid' || effectiveStatus === 'ready_pending') && (
                         <>
                             <button
@@ -1686,6 +1622,7 @@ export default function AdminDashboard({
                         <option value="cancelled">Cancelled</option>
                     </select>
                 </div>
+                )}
             </article>
         );
     };
@@ -1776,6 +1713,15 @@ export default function AdminDashboard({
                     >
                         🔍 Google SEO
                     </button>
+                    <button
+                        type="button"
+                        onClick={() => setActiveTab('staff')}
+                        onMouseEnter={() => { void loadStaffAudit(); }}
+                        onFocus={() => { void loadStaffAudit(); }}
+                        className={`${styles.headerBtn} ${activeTab === 'staff' ? styles.headerBtnGold : ''}`}
+                    >
+                        🔐 Staff &amp; Audit
+                    </button>
                 </div>
             </header>
 
@@ -1853,8 +1799,8 @@ export default function AdminDashboard({
                 </div>
             </div>
 
-            {/* ── KPI Summary Row (Interactive Progress Filters — hidden on Pickup & Pay tab for clean counter view) ── */}
-            {activeTab !== 'pickup' && (
+            {/* ── KPI Summary Row (Interactive Progress Filters — hidden on Pickup & Pay / Staff tabs for clean view) ── */}
+            {activeTab !== 'pickup' && activeTab !== 'staff' && (
             <div className={styles.statsGrid}>
                 <button
                     type="button"
@@ -2098,6 +2044,10 @@ export default function AdminDashboard({
                 </div>
             ) : activeTab === 'google' ? (
                 <GoogleSeoEditorInline />
+            ) : activeTab === 'staff' ? (
+                <div className={styles.tabPanelInner}>
+                    <StaffAuditInline />
+                </div>
             ) : (
                 <div className={styles.tableContainer}>
                     {activeTab === 'orders' ? (

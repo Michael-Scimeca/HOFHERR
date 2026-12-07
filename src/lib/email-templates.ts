@@ -794,27 +794,42 @@ export function buildOrderReadyEmail(params: {
             ? params.items.map((i) => `${i.qty}× ${safeEsc(i.name)}`).join(' · ')
             : 'Your custom butcher order';
 
+    const finalTotalStr =
+        typeof params.finalTotal === 'number' && params.finalTotal > 0
+            ? `$${params.finalTotal.toFixed(2)}`
+            : null;
+    const balanceDueStr =
+        typeof params.finalTotal === 'number' && params.finalTotal > 0
+            ? `$${Math.max(0, round2(params.finalTotal - depositPaid)).toFixed(2)}`
+            : null;
+
     const paymentTitle = params.isPaid
-        ? 'Weighed, Charged & Ready to Grab'
+        ? finalTotalStr
+            ? `Weighed & Ready · Final Total ${finalTotalStr}`
+            : 'Weighed, Charged & Ready to Grab'
         : depositPaid > 0
-          ? `Weighed & Ready · $${depositPaid.toFixed(2)} Counter Credit Applied`
-          : 'Weighed & Ready · Settle at Pickup';
+          ? finalTotalStr
+              ? `Weighed & Ready · Final ${finalTotalStr} (${balanceDueStr} Balance)`
+              : `Weighed & Ready · $${depositPaid.toFixed(2)} Counter Credit Applied`
+          : finalTotalStr
+            ? `Weighed & Ready · Final Total ${finalTotalStr}`
+            : 'Weighed & Ready · Settle at Pickup';
 
     const paymentDesc = params.isPaid
         ? depositPaid > 0
-            ? `Your final scale-weighted balance has been settled (with your <strong style="color:#ffffff;">$${depositPaid.toFixed(2)}</strong> Butcher Counter Credit applied). Skip the register line and grab your order at the counter.`
-            : 'Your final scale-weighted total has been charged to your card on file — skip the register line and pick it up right at the counter.'
+            ? `${finalTotalStr ? `Your final weighed total is <strong style="color:#ffffff;">${finalTotalStr}</strong> (with your <strong style="color:#ffffff;">$${depositPaid.toFixed(2)}</strong> Butcher Counter Credit applied; remaining balance <strong style="color:#c9a96e;">${balanceDueStr}</strong>). ` : `Your final scale-weighted balance has been settled (with your <strong style="color:#ffffff;">$${depositPaid.toFixed(2)}</strong> Butcher Counter Credit applied). `}Head straight to the pickup counter.`
+            : `${finalTotalStr ? `Your final weighed total is <strong style="color:#ffffff;">${finalTotalStr}</strong>. ` : ''}Skip the register line and pick it up right at the counter.`
         : depositPaid > 0
-          ? `Your cuts are weighed and wrapped. Your <strong style="color:#ffffff;">$${depositPaid.toFixed(2)}</strong> Butcher Counter Credit is already waiting on your ticket — grab any extra rubs, sausages, tallow, or steaks from the case and we&rsquo;ll put it right on your tab.`
-          : 'Your cuts are weighed and wrapped. No upfront charge was taken — settle the exact scale-weighted total when you pick up.';
+          ? `Your cuts are weighed and wrapped${finalTotalStr ? ` — final total <strong style="color:#ffffff;">${finalTotalStr}</strong>` : ''}. Your <strong style="color:#ffffff;">$${depositPaid.toFixed(2)}</strong> Butcher Counter Credit is already waiting on your ticket${balanceDueStr ? ` (remaining balance <strong style="color:#c9a96e;">${balanceDueStr}</strong>)` : ''} — grab any extra rubs, sausages, tallow, or steaks from the case and we&rsquo;ll put it right on your tab.`
+          : `Your cuts are weighed and wrapped${finalTotalStr ? ` — final total <strong style="color:#ffffff;">${finalTotalStr}</strong>` : ''}. No upfront charge was taken — settle the exact scale-weighted total when you pick up.`;
 
     const paymentText = params.isPaid
         ? depositPaid > 0
-            ? `Payment: Settled on your card on file ($${depositPaid.toFixed(2)} Butcher Counter Credit applied) — head straight to the pickup counter.`
-            : `Payment: Final scale-weighted total charged to your card — head straight to the pickup counter.`
+            ? `Payment: ${finalTotalStr ? `Final weighed total ${finalTotalStr} ($${depositPaid.toFixed(2)} Butcher Counter Credit applied, balance ${balanceDueStr})` : `Settled on your card on file ($${depositPaid.toFixed(2)} Butcher Counter Credit applied)`} — head straight to the pickup counter.`
+            : `Payment: ${finalTotalStr ? `Final weighed total ${finalTotalStr}` : 'Final scale-weighted total charged to your card'} — head straight to the pickup counter.`
         : depositPaid > 0
-          ? `Payment: $${depositPaid.toFixed(2)} Butcher Counter Credit is waiting on your ticket — grab any extra rubs, sausages, or sides at the counter and we'll add them to your tab.`
-          : `Payment: No upfront charge was taken — settle the exact scale-weighted total at the counter.`;
+          ? `Payment: ${finalTotalStr ? `Final weighed total ${finalTotalStr} — ` : ''}$${depositPaid.toFixed(2)} Butcher Counter Credit is waiting on your ticket${balanceDueStr ? ` (${balanceDueStr} balance)` : ''}.`
+          : `Payment: ${finalTotalStr ? `Final weighed total ${finalTotalStr} — ` : ''}No upfront charge was taken — settle the exact scale-weighted total at the counter.`;
 
     const bodyRowsHtml = `${buildOrderProgressTrackerHtml(2)}${buildNumberedStepsHtml([
         {

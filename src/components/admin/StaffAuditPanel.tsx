@@ -1,0 +1,321 @@
+'use client';
+
+import { useEffect, useState, type FormEvent } from 'react';
+import styles from './StaffAuditPanel.module.css';
+
+type StaffRole = 'owner' | 'manager' | 'butcher' | 'cashier';
+
+interface StaffItem {
+    _id: string;
+    name: string;
+    role: StaffRole;
+    store?: string;
+}
+
+interface AuditEntry {
+    _id: string;
+    actorName: string;
+    actorRole: StaffRole;
+    action: string;
+    target: string;
+    details?: string;
+    createdAt: string;
+}
+
+const ROLE_PERMISSIONS: Record<StaffRole, string> = {
+    owner: 'Full access · Weigh, charge, refunds, voids & staff PINs',
+    manager: 'Weigh, charge, refunds & voids',
+    butcher: 'Weigh orders & mark Ready for Pickup (no refunds/voids)',
+    cashier: 'Pickup & Pay balance charges (no refunds/voids)',
+};
+
+const ACTION_LABELS: Record<string, string> = {
+    charge_balance: '💳 Charged Card',
+    balance_refund: '↩️ Overpayment Refund',
+    counter_payment: '🏪 Paid at Counter',
+    partial_refund: '↩️ Partial Refund',
+    full_refund: '↩️ Full Refund',
+    void: '🚫 Voided Order',
+    weigh_and_ready: '⚖️ Weighed & Ready',
+    order_status: '📦 Status Updated',
+    staff_pin_switch: '🔐 Counter PIN Switch',
+    staff_created: '➕ Staff Added',
+    staff_removed: '🗑️ Staff Removed',
+};
+
+const LOG_DATE_FMT = new Intl.DateTimeFormat('en-US', {
+    month: 'short',
+    day: 'numeric',
+    hour: 'numeric',
+    minute: '2-digit',
+});
+
+export default function StaffAuditPanel() {
+    const [loading, setLoading] = useState(true);
+    const [activeActor, setActiveActor] = useState<{ name: string; role: StaffRole }>({
+        name: 'Admin',
+        role: 'owner',
+    });
+    const [staff, setStaff] = useState<StaffItem[]>([]);
+    const [logs, setLogs] = useState<AuditEntry[]>([]);
+
+    // PIN switch form
+    const [pinInput, setPinInput] = useState('');
+    const [pinMsg, setPinMsg] = useState<{ ok: boolean; text: string } | null>(null);
+    const [pinBusy, setPinBusy] = useState(false);
+
+    // Add staff form
+    const [newName, setNewName] = useState('');
+    const [newRole, setNewRole] = useState<StaffRole>('butcher');
+    const [newPin, setNewPin] = useState('');
+    const [addMsg, setAddMsg] = useState<{ ok: boolean; text: string } | null>(null);
+    const [addBusy, setAddBusy] = useState(false);
+
+    const refresh = async () => {
+        try {
+            const res = await fetch('/api/admin/staff-audit');
+            if (!res.ok) return;
+            const data: {
+                activeActor?: { name: string; role: StaffRole };
+                staff?: StaffItem[];
+                logs?: AuditEntry[];
+            } = await res.json();
+            if (data.activeActor) setActiveActor(data.activeActor);
+            if (Array.isArray(data.staff)) setStaff(data.staff);
+            if (Array.isArray(data.logs)) setLogs(data.logs);
+        } finally {
+            setLoading(false);
+        }
+    };
+
+    useEffect(() => {
+        void refresh();
+    }, []);
+
+    const handleSwitchPin = async (e: FormEvent) => {
+        e.preventDefault();
+        if (pinBusy) return;
+        setPinBusy(true);
+        setPinMsg(null);
+        try {
+            const res = await fetch('/api/admin/staff-audit', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ action: 'verify_pin', pin: pinInput }),
+            });
+            if (!res.ok) {
+                const errData: { error?: string } = await res.json().catch(() => ({}));
+                setPinMsg({ ok: false, text: errData.error || 'Invalid staff PIN.' });
+                return;
+            }
+            const data: { activeActor?: { name: string; role: StaffRole } } = await res.json();
+            if (data.activeActor) setActiveActor(data.activeActor);
+            setPinInput('');
+            setPinMsg({
+                ok: true,
+                text: `Switched active counter operator to ${data.activeActor?.name} (${data.activeActor?.role}).`,
+            });
+            void refresh();
+        } finally {
+            setPinBusy(false);
+        }
+    };
+
+    const handleCreateStaff = async (e: FormEvent) => {
+        e.preventDefault();
+        if (addBusy) return;
+        setAddBusy(true);
+        setAddMsg(null);
+        try {
+            const res = await fetch('/api/admin/staff-audit', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    action: 'create_staff',
+                    name: newName,
+                    role: newRole,
+                    pin: newPin,
+                }),
+            });
+            if (!res.ok) {
+                const errData: { error?: string } = await res.json().catch(() => ({}));
+                setAddMsg({ ok: false, text: errData.error || 'Could not add staff member.' });
+                return;
+            }
+            setNewName('');
+            setNewPin('');
+            setAddMsg({ ok: true, text: 'Staff PIN created.' });
+            void refresh();
+        } finally {
+            setAddBusy(false);
+        }
+    };
+
+    const handleDeleteStaff = async (staffId: string) => {
+        const res = await fetch('/api/admin/staff-audit', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ action: 'delete_staff', staffId }),
+        });
+        if (res.ok) {
+            void refresh();
+        }
+    };
+
+    if (loading) {
+        return <div className={styles.empty}>Loading Staff PINs &amp; Audit Log…</div>;
+    }
+
+    return (
+        <div className={styles.wrap}>
+            <div className={styles.topGrid}>
+                <section className={styles.card} aria-labelledby="counter-pin-heading">
+                    <h2 id="counter-pin-heading" className={styles.cardTitle}>
+                        🔐 Active Counter Operator (PIN Switch)
+                    </h2>
+                    <p className={styles.cardSub}>
+                        Every scale weight, card charge, refund, and void is logged under the active operator. Only{' '}
+                        <strong>Owner</strong> and <strong>Manager</strong> PINs can issue refunds or void orders.
+                    </p>
+                    <div className={styles.activeBadge}>
+                        <span>🟢 Active: {activeActor.name}</span>
+                        <span className={styles.rolePill}>{activeActor.role}</span>
+                    </div>
+                    <form onSubmit={handleSwitchPin} className={styles.formRow}>
+                        <input
+                            type="password"
+                            inputMode="numeric"
+                            maxLength={6}
+                            className={styles.input}
+                            aria-label="Enter 4 to 6 digit staff PIN"
+                            placeholder="Enter 4–6 digit PIN to switch operator…"
+                            value={pinInput}
+                            onChange={e => setPinInput(e.target.value.replace(/\D/g, ''))}
+                        />
+                        <button type="submit" className={styles.primaryBtn} disabled={pinBusy || pinInput.length < 4}>
+                            {pinBusy ? 'Checking…' : 'Switch Operator'}
+                        </button>
+                    </form>
+                    {pinMsg && <div className={pinMsg.ok ? styles.msgOk : styles.msgErr}>{pinMsg.text}</div>}
+                </section>
+
+                <section className={styles.card} aria-labelledby="add-staff-heading">
+                    <h2 id="add-staff-heading" className={styles.cardTitle}>
+                        ➕ Add Staff Member &amp; PIN
+                    </h2>
+                    <p className={styles.cardSub}>
+                        Assign each butcher, cashier, or manager a 4–6 digit PIN (stored securely hashed in Sanity).
+                    </p>
+                    <form onSubmit={handleCreateStaff} className={styles.formRow}>
+                        <input
+                            type="text"
+                            className={styles.input}
+                            aria-label="Staff member name"
+                            placeholder="Name (e.g. Sean H.)"
+                            value={newName}
+                            onChange={e => setNewName(e.target.value)}
+                            required
+                        />
+                        <select
+                            className={styles.select}
+                            aria-label="Staff role"
+                            value={newRole}
+                            onChange={e => setNewRole(e.target.value as StaffRole)}
+                        >
+                            <option value="owner">Owner</option>
+                            <option value="manager">Manager</option>
+                            <option value="butcher">Butcher</option>
+                            <option value="cashier">Cashier</option>
+                        </select>
+                        <input
+                            type="password"
+                            inputMode="numeric"
+                            maxLength={6}
+                            className={styles.input}
+                            aria-label="Assign 4 to 6 digit PIN"
+                            placeholder="4–6 digit PIN"
+                            value={newPin}
+                            onChange={e => setNewPin(e.target.value.replace(/\D/g, ''))}
+                            required
+                        />
+                        <button type="submit" className={styles.primaryBtn} disabled={addBusy || !newName.trim() || newPin.length < 4}>
+                            {addBusy ? 'Saving…' : 'Add PIN'}
+                        </button>
+                    </form>
+                    {addMsg && <div className={addMsg.ok ? styles.msgOk : styles.msgErr}>{addMsg.text}</div>}
+                </section>
+            </div>
+
+            <section className={styles.card} aria-labelledby="staff-roster-heading">
+                <h2 id="staff-roster-heading" className={styles.cardTitle}>
+                    👥 Staff Roster &amp; Role Permissions ({staff.length})
+                </h2>
+                {staff.length === 0 ? (
+                    <div className={styles.empty}>No staff PINs created yet. Add your first staff member above.</div>
+                ) : (
+                    <div className={styles.staffList}>
+                        {staff.map(member => (
+                            <div key={member._id} className={styles.staffRow}>
+                                <div className={styles.staffInfo}>
+                                    <span className={styles.staffName}>{member.name}</span>
+                                    <span className={styles.rolePill}>{member.role}</span>
+                                    <span className={styles.rolePerms}>{ROLE_PERMISSIONS[member.role]}</span>
+                                </div>
+                                <button
+                                    type="button"
+                                    className={styles.deleteBtn}
+                                    onClick={() => void handleDeleteStaff(member._id)}
+                                >
+                                    Remove
+                                </button>
+                            </div>
+                        ))}
+                    </div>
+                )}
+            </section>
+
+            <section className={styles.card} aria-labelledby="audit-log-heading">
+                <h2 id="audit-log-heading" className={styles.cardTitle}>
+                    📋 Live Counter &amp; Payment Audit Log ({logs.length})
+                </h2>
+                {logs.length === 0 ? (
+                    <div className={styles.empty}>
+                        No audit events yet. Scale weights, card charges, refunds, voids, and PIN switches will appear here automatically.
+                    </div>
+                ) : (
+                    <div className={styles.tableWrap}>
+                        <table className={styles.auditTable}>
+                            <thead>
+                                <tr>
+                                    <th scope="col">Time</th>
+                                    <th scope="col">Staff Member</th>
+                                    <th scope="col">Action</th>
+                                    <th scope="col">Target</th>
+                                    <th scope="col">Details</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {logs.map(entry => (
+                                    <tr key={entry._id}>
+                                        <td>{LOG_DATE_FMT.format(new Date(entry.createdAt))}</td>
+                                        <td>
+                                            <strong>{entry.actorName}</strong>{' '}
+                                            <span className={styles.rolePill}>{entry.actorRole}</span>
+                                        </td>
+                                        <td>
+                                            <span className={styles.actionTag}>
+                                                {ACTION_LABELS[entry.action] || entry.action}
+                                            </span>
+                                        </td>
+                                        <td>{entry.target}</td>
+                                        <td>{entry.details || '—'}</td>
+                                    </tr>
+                                ))}
+                            </tbody>
+                        </table>
+                    </div>
+                )}
+            </section>
+        </div>
+    );
+}

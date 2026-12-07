@@ -2,6 +2,7 @@ import Stripe from 'stripe';
 import { NextResponse } from 'next/server';
 import { adminClient } from '@/sanity/adminClient';
 import { auth } from '@/auth';
+import { getActiveStaffActor, logAdminAudit } from '@/lib/adminAudit';
 import { isTestCardKey, settleOrderBalance, type BalanceResult, type TestCardKey } from '@/lib/chargeOrderBalance';
 
 /**
@@ -87,6 +88,13 @@ export async function POST(req: Request) {
                     },
                 })
                 .commit();
+            const actor = await getActiveStaffActor(session.user.name || session.user.email);
+            await logAdminAudit({
+                actor,
+                action: 'counter_payment',
+                target: `Order #${order.orderNumber || orderId.slice(-6).toUpperCase()}`,
+                details: `Settled $${(Math.max(0, balanceCents) / 100).toFixed(2)} at counter (final total $${(totalCents / 100).toFixed(2)})`,
+            });
             return NextResponse.json({ success: true, outcome: 'counter', amountCents: Math.max(0, balanceCents) });
         }
 
@@ -156,10 +164,23 @@ export async function POST(req: Request) {
             .catch((err: unknown) => console.error('[Charge Balance] Could not record result on order:', err));
 
         if (result.outcome === 'charged' || result.outcome === 'refunded' || result.outcome === 'nothing_due') {
+            const actor = await getActiveStaffActor(session.user.name || session.user.email);
+            const settledCents = 'amountCents' in result ? result.amountCents : 0;
+            await logAdminAudit({
+                actor,
+                action: result.outcome === 'refunded' ? 'balance_refund' : 'charge_balance',
+                target: `Order #${order.orderNumber || orderId.slice(-6).toUpperCase()}`,
+                details:
+                    result.outcome === 'charged'
+                        ? `Charged saved card $${(settledCents / 100).toFixed(2)} (final total $${(totalCents / 100).toFixed(2)})`
+                        : result.outcome === 'refunded'
+                          ? `Refunded overpayment $${(settledCents / 100).toFixed(2)} to saved card`
+                          : `Exact credit covered order ($0.00 balance due)`,
+            });
             return NextResponse.json({
                 success: true,
                 outcome: result.outcome,
-                amountCents: 'amountCents' in result ? result.amountCents : 0,
+                amountCents: settledCents,
                 cappedAtMax,
             });
         }
