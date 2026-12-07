@@ -151,20 +151,76 @@ const SECTIONS: DevSection[] = [
     },
 ];
 
+const ADMIN_ONLY_PREFIXES = [
+    '/admin',
+    '/admin-dashboard',
+    '/admin-dashbaord',
+    '/product-identity',
+    '/pitch-deck',
+    '/costs',
+    '/sales-psychology',
+    '/launch-checklist',
+    '/design-system',
+    '/customer-onboarding',
+    '/sitemap-page',
+    '/checkout-details',
+    '/buy-test',
+    '/cart-rail-lab',
+    '/fire-test',
+    '/google-preview',
+    '/order-tracker-test',
+    '/studio',
+] as const;
+
+const CUSTOMER_AUTH_PREFIXES = ['/dashboard'] as const;
+
+const ADMIN_ONLY_ACTIONS = new Set<DevOverlayAction>([
+    'admin-customer-modal',
+    'admin-add-product-modal',
+]);
+
+function matchesPrefix(href: string, prefixes: readonly string[]): boolean {
+    const path = href.split(/[?#]/)[0];
+    return prefixes.some(prefix => path === prefix || path.startsWith(`${prefix}/`));
+}
+
 function isProtectedRoute(href: string): boolean {
     if (href === '/admin/login') return false;
-    return (
-        href === '/dashboard' ||
-        href.startsWith('/dashboard/') ||
-        href.startsWith('/admin') ||
-        href.startsWith('/product-identity')
-    );
+    return matchesPrefix(href, ADMIN_ONLY_PREFIXES) || matchesPrefix(href, CUSTOMER_AUTH_PREFIXES);
+}
+
+function canViewLink(link: DevLinkItem, isLoggedIn: boolean, isGodMode: boolean): boolean {
+    if (link.action && ADMIN_ONLY_ACTIONS.has(link.action)) {
+        return isGodMode;
+    }
+    if (link.href !== '/admin/login' && matchesPrefix(link.href, ADMIN_ONLY_PREFIXES)) {
+        return isGodMode;
+    }
+    if (matchesPrefix(link.href, CUSTOMER_AUTH_PREFIXES)) {
+        return isLoggedIn || isGodMode;
+    }
+    return true;
+}
+
+function setGodModeCookie(enabled: boolean) {
+    if (typeof document === 'undefined') return;
+    if (enabled) {
+        document.cookie = 'hofherr_god_mode=true; path=/; max-age=86400; SameSite=Lax';
+    } else {
+        document.cookie = 'hofherr_god_mode=; path=/; max-age=0; SameSite=Lax';
+    }
+}
+
+function readGodModeCookie(): boolean {
+    if (typeof document === 'undefined') return false;
+    return document.cookie.split(';').some(c => c.trim() === 'hofherr_god_mode=true');
 }
 
 const DevNav = () => {
     const [open, setOpen] = useState(false);
     const [filter, setFilter] = useState<'all' | 'modals' | 'pages'>('all');
     const [godBusy, setGodBusy] = useState(false);
+    const [godCookieActive, setGodCookieActive] = useState(() => readGodModeCookie());
     const { data: session, update } = useSession();
     const { items: cartItems, addItem, removeItem, openCart } = useCartCount();
     const pathname = usePathname();
@@ -181,13 +237,30 @@ const DevNav = () => {
         return () => window.removeEventListener('keydown', onKey);
     }, []);
 
-    const isGodMode = Boolean(session?.user?.isAdmin);
-    const visibleSections = SECTIONS.filter(section => filter === 'all' || section.category === filter);
+    const isLoggedIn = Boolean(session?.user);
+    const isGodMode = Boolean(session?.user?.isAdmin) || godCookieActive;
+    const visibleSections = SECTIONS.filter(section => filter === 'all' || section.category === filter)
+        .map(section => ({
+            ...section,
+            links: section.links
+                .filter(link => canViewLink(link, isLoggedIn, isGodMode))
+                .map(link =>
+                    link.children
+                        ? {
+                              ...link,
+                              children: link.children.filter(child => canViewLink(child, isLoggedIn, isGodMode)),
+                          }
+                        : link
+                ),
+        }))
+        .filter(section => section.links.length > 0);
 
     const ensureGodModeAndNavigate = async (targetHref: string) => {
         if (!isGodMode && isProtectedRoute(targetHref)) {
             setGodBusy(true);
             try {
+                setGodModeCookie(true);
+                setGodCookieActive(true);
                 await signIn('credentials', {
                     email: 'godmode@hofherrmeats.com',
                     password: 'hofherr-dev-god-mode',
@@ -208,8 +281,12 @@ const DevNav = () => {
         setGodBusy(true);
         try {
             if (isGodMode) {
+                setGodModeCookie(false);
+                setGodCookieActive(false);
                 await signOut({ redirect: false });
             } else {
+                setGodModeCookie(true);
+                setGodCookieActive(true);
                 await signIn('credentials', {
                     email: 'godmode@hofherrmeats.com',
                     password: 'hofherr-dev-god-mode',
@@ -348,15 +425,17 @@ const DevNav = () => {
                             </div>
                         </div>
                         <div className={styles.bannerActions}>
-                            <Link
-                                href="/costs"
-                                className={`${styles.costsBannerBtn} ${pathname === '/costs' ? styles.costsBannerBtnActive : ''}`}
-                                onClick={() => setOpen(false)}
-                                title="Hosting & Operating Costs"
-                                aria-current={pathname === '/costs' ? 'page' : undefined}
-                            >
-                                💵 Costs
-                            </Link>
+                            {isGodMode && (
+                                <Link
+                                    href="/costs"
+                                    className={`${styles.costsBannerBtn} ${pathname === '/costs' ? styles.costsBannerBtnActive : ''}`}
+                                    onClick={() => setOpen(false)}
+                                    title="Hosting & Operating Costs"
+                                    aria-current={pathname === '/costs' ? 'page' : undefined}
+                                >
+                                    💵 Costs
+                                </Link>
+                            )}
                             <button
                                 type="button"
                                 className={`${styles.godBannerBtn} ${isGodMode ? styles.godBannerBtnActive : ''}`}
