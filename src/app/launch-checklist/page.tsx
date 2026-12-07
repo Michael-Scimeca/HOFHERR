@@ -361,6 +361,13 @@ const MANUAL_TASKS: ManualTask[] = [
         hrefLabel: 'Open Netlify Env Vars →',
     },
     {
+        id: 'google-maps-domain-referrer',
+        title: 'Google Maps API key: add live domain to Website restrictions',
+        detail: 'In Google Cloud Console → Google Maps Platform → Keys & Credentials, open your Google Maps API key and add https://hofherrmeatco.com/* and https://www.hofherrmeatco.com/* under Application restrictions → Websites so the custom dark obsidian Hofherr map + pins load on the live domain (without falling back to the generic iframe).',
+        href: 'https://console.cloud.google.com/google/maps-apis/credentials',
+        hrefLabel: 'Open Google Maps Keys →',
+    },
+    {
         id: 'accountant-tax-rate-lookup',
         title: 'Accountant: look up both store addresses in the state tax rate finder',
         detail: 'Confirm 300 Happ Rd, Northfield and 754 Elm St, Winnetka in the MyTax Illinois Tax Rate Finder. The 2.50% (groceries) and 10.25% (hot/prepared food, drinks, catering, merchandise) rates the site charges come from state bulletins, not a direct address lookup. If either differs, add a new dated row in src/lib/tax.ts.',

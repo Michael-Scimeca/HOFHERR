@@ -1178,12 +1178,17 @@ export default function AdminDashboard({
         if (customerSearchQuery) {
             const q = customerSearchQuery.toLowerCase();
             finalResult = finalResult.filter(
-                c => c.name.toLowerCase().includes(q) || c.email.toLowerCase().includes(q)
+                c =>
+                    c.name.toLowerCase().includes(q) ||
+                    c.email.toLowerCase().includes(q) ||
+                    c.phone.toLowerCase().includes(q)
             );
-        } else {
-            finalResult = finalResult.filter(c => c.orders.length > 0);
         }
-        return finalResult.sort((a, b) => b.lifetimeSpend - a.lifetimeSpend);
+        return finalResult.sort(
+            (a, b) =>
+                b.lifetimeSpend - a.lifetimeSpend ||
+                new Date(b.firstDate || 0).getTime() - new Date(a.firstDate || 0).getTime()
+        );
     }, [orders, users, customerSearchQuery]);
 
     const totalPages = Math.max(1, Math.ceil(searchableCustomers.length / 50));
