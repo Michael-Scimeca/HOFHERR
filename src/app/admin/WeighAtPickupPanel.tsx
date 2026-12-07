@@ -167,7 +167,6 @@ export default function WeighAtPickupPanel({
     const [manualUnlocked, setManualUnlocked] = useState(false);
     const [manualModalOpen, setManualModalOpen] = useState(false);
     const [manualReason, setManualReason] = useState('');
-    const [manualPin, setManualPin] = useState('');
     const [manualBusy, setManualBusy] = useState(false);
     const [manualError, setManualError] = useState<string | null>(null);
     const [manualActorNote, setManualActorNote] = useState<string | null>(null);
@@ -188,7 +187,6 @@ export default function WeighAtPickupPanel({
                 body: JSON.stringify({
                     action: 'manual_weight_override',
                     reason: manualReason.trim(),
-                    pin: manualPin,
                     orderNumber,
                 }),
             });
@@ -200,7 +198,6 @@ export default function WeighAtPickupPanel({
             const data: { actor?: { name: string; role: string }; reason?: string } = await res.json();
             setManualUnlocked(true);
             setManualModalOpen(false);
-            setManualPin('');
             setManualActorNote(
                 `Manual entry unlocked by ${data.actor?.name || 'Admin'} (${data.reason || manualReason.trim()})`
             );
@@ -1242,20 +1239,6 @@ export default function WeighAtPickupPanel({
                                         placeholder="Reason (required, e.g. Scale offline, pre-cut pack)…"
                                         value={manualReason}
                                         onChange={e => setManualReason(e.target.value)}
-                                    />
-                                    <input
-                                        type="password"
-                                        name="hofherr-staff-pin-override"
-                                        autoComplete="one-time-code"
-                                        data-lpignore="true"
-                                        data-1p-ignore="true"
-                                        inputMode="numeric"
-                                        maxLength={6}
-                                        className={styles.refundInput}
-                                        aria-label="Staff PIN for manual weight override"
-                                        placeholder="Staff PIN (required)"
-                                        value={manualPin}
-                                        onChange={e => setManualPin(e.target.value.replace(/\D/g, ''))}
                                     />
                                     <button
                                         type="button"

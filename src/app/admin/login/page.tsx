@@ -252,6 +252,9 @@ export default function AdminLoginPage() {
                     )}
 
                     <div className={styles.footer}>
+                        <Link href="/admin/signup" className={styles.backLink}>
+                            New employee? Sign up →
+                        </Link>
                         <Link href="/" className={styles.backLink}>
                             ← Back to Website
                         </Link>

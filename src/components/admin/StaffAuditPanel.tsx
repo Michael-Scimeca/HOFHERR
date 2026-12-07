@@ -47,6 +47,7 @@ const ACTION_LABELS: Record<string, string> = {
     staff_pin_switch: '🔐 Counter PIN Switch',
     staff_login: '🔑 Staff PIN Login',
     staff_created: '➕ Staff Added',
+    staff_signup_completed: '🪪 Employee Signed Up',
     staff_removed: '🗑️ Staff Removed',
 };
 
@@ -78,6 +79,7 @@ export default function StaffAuditPanel() {
     const [newPin, setNewPin] = useState('');
     const [addMsg, setAddMsg] = useState<{ ok: boolean; text: string } | null>(null);
     const [addBusy, setAddBusy] = useState(false);
+    const [inviteMsg, setInviteMsg] = useState<string | null>(null);
 
     const refresh = async () => {
         try {
@@ -161,6 +163,31 @@ export default function StaffAuditPanel() {
         }
     };
 
+    const handleCopyInviteLink = async () => {
+        setInviteMsg(null);
+        try {
+            const res = await fetch('/api/admin/staff-audit', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ action: 'create_invite_link' }),
+            });
+            if (!res.ok) {
+                const errData: { error?: string } = await res.json().catch(() => ({}));
+                setInviteMsg(errData.error || 'Could not generate invite link.');
+                return;
+            }
+            const data: { url?: string } = await res.json().catch(() => ({}));
+            if (data.url && navigator.clipboard) {
+                await navigator.clipboard.writeText(data.url);
+                setInviteMsg('✓ Copied 7-day employee sign-up link to clipboard!');
+            } else if (data.url) {
+                setInviteMsg(data.url);
+            }
+        } catch {
+            setInviteMsg('Could not reach server.');
+        }
+    };
+
     const handleDeleteStaff = async (staffId: string) => {
         const res = await fetch('/api/admin/staff-audit', {
             method: 'POST',
@@ -207,6 +234,12 @@ export default function StaffAuditPanel() {
                         </button>
                     </form>
                     {pinMsg && <div className={pinMsg.ok ? styles.msgOk : styles.msgErr}>{pinMsg.text}</div>}
+                    <div className={styles.formRow}>
+                        <button type="button" className={styles.primaryBtn} onClick={() => void handleCopyInviteLink()}>
+                            🔗 Copy New Employee Sign-Up Link (7-Day Invite)
+                        </button>
+                    </div>
+                    {inviteMsg && <div className={styles.msgOk}>{inviteMsg}</div>}
                 </section>
 
                 <section className={styles.card} aria-labelledby="add-staff-heading">

@@ -2,12 +2,15 @@ import { NextResponse } from 'next/server';
 import { adminClient } from '@/sanity/adminClient';
 import { auth } from '@/auth';
 import {
+    createStaffInviteToken,
     getActiveStaffActor,
+    getClockedInStaffActor,
     hashStaffPin,
     logAdminAudit,
     STAFF_ACTOR_COOKIE,
     type StaffRole,
 } from '@/lib/adminAudit';
+import { getBaseUrl } from '@/lib/getBaseUrl';
 
 const VALID_ROLES = new Set<StaffRole>(['owner', 'manager', 'butcher', 'cashier']);
 
@@ -186,6 +189,19 @@ export async function POST(req: Request) {
         return res;
     }
 
+    if (action === 'create_invite_link') {
+        const actor = await getActiveStaffActor(session.user.name || session.user.email);
+        if (actor.role !== 'owner' && actor.role !== 'manager') {
+            return NextResponse.json(
+                { error: 'Owner or Manager role required to generate an employee sign-up link.' },
+                { status: 403 }
+            );
+        }
+        const token = createStaffInviteToken(`${actor.name} (${actor.role})`);
+        const url = `${getBaseUrl()}/admin/signup?invite=${encodeURIComponent(token)}`;
+        return NextResponse.json({ success: true, url });
+    }
+
     if (action === 'lock_register') {
         const res = NextResponse.json({ success: true });
         res.cookies.set(STAFF_ACTOR_COOKIE, '', {
@@ -211,24 +227,30 @@ export async function POST(req: Request) {
             return NextResponse.json({ error: 'A reason is required for manual weight entry.' }, { status: 400 });
         }
 
-        const staffCount = await adminClient.fetch<number>(
-            `count(*[_type == "staffMember" && active != false])`
-        );
-
-        let actor = await getActiveStaffActor(session.user.name || session.user.email);
-        if (staffCount > 0) {
-            if (pin.length < 4 || pin.length > 6) {
-                return NextResponse.json({ error: 'Enter your 4–6 digit staff PIN to unlock manual weight entry.' }, { status: 400 });
-            }
-            const pinHash = hashStaffPin(pin);
-            const matched = await adminClient.fetch<StaffDoc | null>(
-                `*[_type == "staffMember" && pinHash == $pinHash && active != false][0]{ _id, name, role }`,
-                { pinHash }
+        // If already clocked in via the Staff PIN lock screen, no second PIN is needed
+        const clockedIn = await getClockedInStaffActor();
+        let actor = clockedIn ?? (await getActiveStaffActor(session.user.name || session.user.email));
+        if (!clockedIn) {
+            const staffCount = await adminClient.fetch<number>(
+                `count(*[_type == "staffMember" && active != false])`
             );
-            if (!matched) {
-                return NextResponse.json({ error: 'Invalid staff PIN.' }, { status: 401 });
+            if (staffCount > 0) {
+                if (pin.length < 4 || pin.length > 6) {
+                    return NextResponse.json(
+                        { error: 'Enter your 4–6 digit staff PIN to unlock manual weight entry.' },
+                        { status: 400 }
+                    );
+                }
+                const pinHash = hashStaffPin(pin);
+                const matched = await adminClient.fetch<StaffDoc | null>(
+                    `*[_type == "staffMember" && pinHash == $pinHash && active != false][0]{ _id, name, role }`,
+                    { pinHash }
+                );
+                if (!matched) {
+                    return NextResponse.json({ error: 'Invalid staff PIN.' }, { status: 401 });
+                }
+                actor = { name: matched.name, role: matched.role };
             }
-            actor = { name: matched.name, role: matched.role };
         }
 
         await logAdminAudit({

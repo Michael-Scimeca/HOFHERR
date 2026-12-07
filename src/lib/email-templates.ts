@@ -1092,3 +1092,140 @@ export function buildFinalReceiptEmail(params: {
 
     return { subject, html, text };
 }
+
+/* ── 10. Staff Sign-Up: Email Verification Code ──────────────────────── */
+export function buildStaffVerificationEmail(params: {
+    employeeName: string;
+    emailCode: string;
+    expiresMinutes?: number;
+}): { subject: string; html: string; text: string } {
+    const firstName = safeEsc((params.employeeName || 'Team Member').trim().split(/\s+/)[0] || 'Team Member');
+    const code = safeEsc(params.emailCode);
+    const expires = params.expiresMinutes ?? 15;
+    const baseUrl = getBaseUrl();
+    const subject = `Verify Your Hofherr Staff Email — Code: ${params.emailCode}`;
+
+    const bodyRowsHtml = `
+                <tr>
+                    <td style="padding:26px 34px 18px;background-color:#111111;">
+                        <div style="font-size:11px;font-weight:800;letter-spacing:0.18em;text-transform:uppercase;color:#c9a96e;margin-bottom:10px;">
+                            YOUR EMAIL VERIFICATION CODE
+                        </div>
+                        <div style="background-color:#0b0b0d;border:1px solid #2e2a22;border-radius:8px;padding:20px;text-align:center;">
+                            <div style="font-size:36px;font-weight:900;letter-spacing:0.32em;color:#ffffff;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;">
+                                ${code}
+                            </div>
+                            <div style="margin-top:8px;font-size:12px;color:#999289;">
+                                Expires in ${expires} minutes · Enter this code alongside the SMS code sent to your phone.
+                            </div>
+                        </div>
+                    </td>
+                </tr>`;
+
+    const html = wrapEditorial({
+        title: subject,
+        eyebrow: 'HOFHERR MEAT CO. · STAFF ONBOARDING',
+        headlineWhite: 'VERIFY YOUR',
+        headlineRed: 'STAFF EMAIL.',
+        leadHtml: `Hi ${firstName} — enter the 6-digit code below on the Hofherr Employee Sign-Up page along with the text message code sent to your phone. Once both are confirmed, we'll email your personal 4-digit counter PIN.`,
+        bodyRowsHtml,
+        ctaLabel: 'RETURN TO EMPLOYEE SIGN-UP →',
+        ctaUrl: `${baseUrl}/admin/signup`,
+        secondaryNoteHtml: `Didn't request a staff account? Ignore this email or let Sean know at <strong style="color:#c9a96e;">(847) 441-MEAT</strong>.`,
+    });
+
+    const text = [
+        `VERIFY YOUR HOFHERR STAFF EMAIL`,
+        ``,
+        `Hi ${params.employeeName || 'Team Member'},`,
+        `Your 6-digit email verification code is: ${params.emailCode}`,
+        ``,
+        `Enter this code along with the 6-digit SMS code sent to your phone on the Employee Sign-Up page (${baseUrl}/admin/signup).`,
+        `This code expires in ${expires} minutes.`,
+        ``,
+        PLAIN_TEXT_FOOTER,
+    ].join('\n');
+
+    return { subject, html, text };
+}
+
+/* ── 11. Staff Sign-Up: Account Created + Private Counter PIN ────────── */
+export function buildStaffWelcomePinEmail(params: {
+    employeeName: string;
+    username: string;
+    pin: string;
+    role: string;
+    store: string;
+}): { subject: string; html: string; text: string } {
+    const firstName = safeEsc((params.employeeName || 'Team Member').trim().split(/\s+/)[0] || 'Team Member');
+    const storeLabel =
+        params.store === 'butcher'
+            ? 'The Butcher Shop (Northfield)'
+            : params.store === 'depot'
+              ? 'The Depot (Winnetka)'
+              : 'Both Locations (Northfield & Winnetka)';
+    const baseUrl = getBaseUrl();
+    const loginUrl = `${baseUrl}/admin/login`;
+    const subject = `Welcome to Hofherr Meat Co. — Your Personal Staff PIN`;
+
+    const bodyRowsHtml = `
+                <tr>
+                    <td style="padding:26px 34px 18px;background-color:#111111;">
+                        <div style="font-size:11px;font-weight:800;letter-spacing:0.18em;text-transform:uppercase;color:#c9a96e;margin-bottom:10px;">
+                            YOUR COUNTER LOGIN CREDENTIALS
+                        </div>
+                        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background-color:#0b0b0d;border:1px solid #2e2a22;border-radius:8px;padding:18px 20px;">
+                            <tr>
+                                <td style="padding:6px 0;font-size:13px;color:#999289;">Username</td>
+                                <td style="padding:6px 0;font-size:15px;font-weight:800;color:#ffffff;text-align:right;">@${safeEsc(params.username)}</td>
+                            </tr>
+                            <tr>
+                                <td style="padding:10px 0;font-size:13px;color:#999289;border-top:1px solid #1e1e22;">Personal Staff PIN</td>
+                                <td style="padding:10px 0;font-size:28px;font-weight:900;letter-spacing:0.28em;color:#e5b84b;text-align:right;border-top:1px solid #1e1e22;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;">${safeEsc(params.pin)}</td>
+                            </tr>
+                            <tr>
+                                <td style="padding:6px 0;font-size:13px;color:#999289;border-top:1px solid #1e1e22;">Role</td>
+                                <td style="padding:6px 0;font-size:13px;font-weight:700;color:#ffffff;text-align:right;text-transform:capitalize;border-top:1px solid #1e1e22;">${safeEsc(params.role)}</td>
+                            </tr>
+                            <tr>
+                                <td style="padding:6px 0;font-size:13px;color:#999289;border-top:1px solid #1e1e22;">Location</td>
+                                <td style="padding:6px 0;font-size:13px;font-weight:700;color:#ffffff;text-align:right;border-top:1px solid #1e1e22;">${safeEsc(storeLabel)}</td>
+                            </tr>
+                        </table>
+                        <p style="margin:14px 0 0;font-size:13px;line-height:1.55;color:#999289;">
+                            Keep your PIN private — every order you weigh, charge, or mark ready is logged under <strong style="color:#ffffff;">${safeEsc(params.employeeName)}</strong> in the Staff Audit Log.
+                        </p>
+                    </td>
+                </tr>`;
+
+    const html = wrapEditorial({
+        title: subject,
+        eyebrow: 'HOFHERR MEAT CO. · ACCOUNT ACTIVE',
+        headlineWhite: 'WELCOME TO',
+        headlineRed: 'THE BLOCK.',
+        leadHtml: `Your Hofherr Meat Co. staff account is verified and active, ${firstName}. Use your username and personal PIN below to sign in at the counter or unlock Pickup &amp; Pay.`,
+        bodyRowsHtml,
+        ctaLabel: 'SIGN IN TO ADMIN COUNTER →',
+        ctaUrl: loginUrl,
+        secondaryNoteHtml: `Need to reset your PIN or adjust your role? Ask Sean or your shift manager in <strong style="color:#c9a96e;">Admin → Staff &amp; Audit</strong>.`,
+    });
+
+    const text = [
+        `WELCOME TO HOFHERR MEAT CO. — YOUR STAFF ACCOUNT IS ACTIVE`,
+        ``,
+        `Hi ${params.employeeName},`,
+        `Your email and phone number are verified. Here are your personal counter credentials:`,
+        ``,
+        `Username: @${params.username}`,
+        `Personal Staff PIN: ${params.pin}`,
+        `Role: ${params.role}`,
+        `Location: ${storeLabel}`,
+        ``,
+        `Sign in at: ${loginUrl}`,
+        `Keep your PIN private — all counter weights and charges are logged under your name.`,
+        ``,
+        PLAIN_TEXT_FOOTER,
+    ].join('\n');
+
+    return { subject, html, text };
+}
