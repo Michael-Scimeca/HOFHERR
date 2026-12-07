@@ -47,6 +47,7 @@ export interface ThemedMapProps {
     lat: number;
     lng: number;
     label: string;
+    address?: string;
     pin: string;
     pinSize: number;
     directionsUrl: string;
@@ -57,7 +58,7 @@ export interface ThemedMapProps {
 
 function mountThemedGoogleMap(
     container: HTMLDivElement,
-    { lat, lng, label, pin, pinSize, directionsUrl, onReady, onFail }: Omit<ThemedMapProps, 'className'>
+    { lat, lng, label, address, pin, pinSize, directionsUrl, onReady, onFail }: Omit<ThemedMapProps, 'className'>
 ): () => void {
     let cancelled = false;
     let pinOverlay: MapPinOverlayHandle | null = null;
@@ -83,6 +84,7 @@ function mountThemedGoogleMap(
                 map,
                 position: { lat, lng },
                 title: `${label} — get directions`,
+                address,
                 iconUrl: pin,
                 size: pinSize,
                 onClick: () => window.open(directionsUrl, '_blank', 'noopener,noreferrer'),
@@ -103,7 +105,7 @@ function mountThemedGoogleMap(
     };
 }
 
-export function ThemedMap({ lat, lng, label, pin, pinSize, directionsUrl, className, onReady, onFail }: ThemedMapProps) {
+export function ThemedMap({ lat, lng, label, address, pin, pinSize, directionsUrl, className, onReady, onFail }: ThemedMapProps) {
     const el = useRef<HTMLDivElement>(null);
 
     useEffect(() => {
@@ -112,6 +114,7 @@ export function ThemedMap({ lat, lng, label, pin, pinSize, directionsUrl, classN
             lat,
             lng,
             label,
+            address,
             pin,
             pinSize,
             directionsUrl,
@@ -220,6 +223,7 @@ export default function FooterMap() {
                                     lat={item.lat}
                                     lng={item.lng}
                                     label={item.label}
+                                    address={item.address}
                                     pin={item.pin}
                                     pinSize={item.pinSize}
                                     directionsUrl={item.directionsUrl}

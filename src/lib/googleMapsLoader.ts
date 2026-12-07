@@ -38,6 +38,7 @@ export interface MapPinOverlayOptions {
     map: google.maps.Map;
     position: google.maps.LatLngLiteral;
     title: string;
+    address?: string;
     iconUrl: string;
     size: number;
     onClick?: () => void;
@@ -57,6 +58,7 @@ export function createMapPinOverlay(initial: MapPinOverlayOptions): MapPinOverla
     const state = {
         position: initial.position,
         title: initial.title,
+        address: initial.address,
         iconUrl: initial.iconUrl,
         size: initial.size,
         onClick: initial.onClick,
@@ -65,6 +67,7 @@ export function createMapPinOverlay(initial: MapPinOverlayOptions): MapPinOverla
     class CustomPinOverlay extends google.maps.OverlayView {
         private button: HTMLButtonElement | null = null;
         private img: HTMLImageElement | null = null;
+        private labelEl: HTMLSpanElement | null = null;
         private handleClick = () => {
             state.onClick?.();
         };
@@ -74,7 +77,7 @@ export function createMapPinOverlay(initial: MapPinOverlayOptions): MapPinOverla
             btn.type = 'button';
             btn.className = 'hofherr-map-pin';
             btn.title = state.title;
-            btn.setAttribute('aria-label', state.title);
+            btn.setAttribute('aria-label', state.address ? `${state.title} — ${state.address}` : state.title);
             btn.style.setProperty('--pin-size', `${state.size}px`);
             btn.addEventListener('click', this.handleClick);
 
@@ -85,6 +88,14 @@ export function createMapPinOverlay(initial: MapPinOverlayOptions): MapPinOverla
             image.draggable = false;
             image.decoding = 'async';
             btn.appendChild(image);
+
+            if (state.address) {
+                const label = document.createElement('span');
+                label.className = 'hofherr-map-pin-label';
+                label.textContent = state.address;
+                btn.appendChild(label);
+                this.labelEl = label;
+            }
 
             google.maps.OverlayView.preventMapHitsAndGesturesFrom(btn);
             this.getPanes()?.overlayMouseTarget.appendChild(btn);
@@ -110,16 +121,20 @@ export function createMapPinOverlay(initial: MapPinOverlayOptions): MapPinOverla
                 this.button = null;
             }
             this.img = null;
+            this.labelEl = null;
         }
 
         syncDom(): void {
             if (this.button) {
                 this.button.title = state.title;
-                this.button.setAttribute('aria-label', state.title);
+                this.button.setAttribute('aria-label', state.address ? `${state.title} — ${state.address}` : state.title);
                 this.button.style.setProperty('--pin-size', `${state.size}px`);
             }
             if (this.img && this.img.getAttribute('src') !== state.iconUrl) {
                 this.img.src = state.iconUrl;
+            }
+            if (this.labelEl && state.address) {
+                this.labelEl.textContent = state.address;
             }
             this.draw();
         }

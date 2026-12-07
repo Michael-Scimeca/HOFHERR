@@ -272,6 +272,7 @@ export default function VisitClient() {
                                                             lat={item.lat}
                                                             lng={item.lng}
                                                             label={item.label}
+                                                            address={item.address}
                                                             pin={item.pin}
                                                             pinSize={item.pinSize}
                                                             directionsUrl={item.directionsUrl}
