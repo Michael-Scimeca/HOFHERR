@@ -411,7 +411,7 @@ export default function AdminDashboard({
         }));
     };
     const searchParams = useSearchParams();
-    const [activeTab, setActiveTab] = useState<'orders' | 'pickup' | 'users' | 'restocks' | 'subscribers' | 'emails' | 'sms' | 'print' | 'identity' | 'google'>('orders');
+    const [activeTab, setActiveTab] = useState<'pickup' | 'orders' | 'users' | 'restocks' | 'subscribers' | 'emails' | 'sms' | 'print' | 'identity' | 'google'>('pickup');
 
     useEffect(() => {
         const tabParam = searchParams.get('tab');
@@ -1777,6 +1777,16 @@ export default function AdminDashboard({
                 <div className={styles.tabs}>
                     <button
                         type="button"
+                        className={`${styles.tab} ${activeTab === 'pickup' ? styles.activeTab : ''}`}
+                        onClick={() => setActiveTab('pickup')}
+                    >
+                        💳 Pickup &amp; Pay
+                        <span className={styles.tabCountBadge}>
+                            {orders.filter(o => o.status !== 'completed' && o.status !== 'no_show').length}
+                        </span>
+                    </button>
+                    <button
+                        type="button"
                         className={`${styles.tab} ${activeTab === 'orders' ? styles.activeTab : ''}`}
                         onClick={() => setActiveTab('orders')}
                     >
@@ -1786,16 +1796,6 @@ export default function AdminDashboard({
                                 {runningBehindOrders.length} Behind
                             </span>
                         )}
-                    </button>
-                    <button
-                        type="button"
-                        className={`${styles.tab} ${activeTab === 'pickup' ? styles.activeTab : ''}`}
-                        onClick={() => setActiveTab('pickup')}
-                    >
-                        💳 Pickup &amp; Pay
-                        <span className={styles.tabCountBadge}>
-                            {orders.filter(o => o.status !== 'completed' && o.status !== 'no_show').length}
-                        </span>
                     </button>
                     <button
                         type="button"
@@ -1998,30 +1998,7 @@ export default function AdminDashboard({
                                     )}
                                 </div>
                             )
-                        ) : (
-                            <div className={styles.archivedEmptyQueueBox}>
-                                <div className={styles.archivedEmptyQueueCopy}>
-                                    <span className={styles.archivedEmptyQueueBadge}>
-                                        ✓ LIVE BOARD CLEAR • EXPIRED ORDERS MOVED TO INVENTORY HISTORY
-                                    </span>
-                                    <h3 className={styles.archivedEmptyQueueTitle}>
-                                        No Picked-Up Orders Within the Last 24 Hours
-                                    </h3>
-                                    <p className={styles.archivedEmptyQueueDesc}>
-                                        Completed pickups automatically expire after <strong>1 day (24 hours)</strong> so they no longer appear on this live board, and are permanently logged inside <strong>Inventory History</strong>.
-                                    </p>
-                                </div>
-                                <div className={styles.archivedEmptyQueueActions}>
-                                    <button
-                                        type="button"
-                                        className={styles.archiveGoInventoryBtn}
-                                        onClick={() => navigateTo('/admin/inventory?tab=purchases')}
-                                    >
-                                        📦 View Archived Orders in Inventory History →
-                                    </button>
-                                </div>
-                            </div>
-                        )}
+                        ) : null}
                     </section>
                 </>
             )}

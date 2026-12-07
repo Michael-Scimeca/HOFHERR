@@ -2182,16 +2182,16 @@
     justify-content: space-between;
     gap: 12px;
     flex-wrap: wrap;
-    background: rgba(255, 255, 255, 0.03);
-    border: 1px solid rgba(255, 255, 255, 0.09);
-    border-radius: 12px;
-    padding: 10px 14px;
+    background: transparent;
+    border: none;
+    border-radius: 0;
+    padding: 0;
 }
 
 .trackerCustomerIdentity {
     display: flex;
     flex-direction: column;
-    gap: 5px;
+    gap: 6px;
 }
 
 .trackerCustomerTopRow {
@@ -2204,12 +2204,12 @@
 .trackerCustomerNameRow {
     display: flex;
     align-items: baseline;
-    gap: 10px;
+    gap: 12px;
     flex-wrap: wrap;
 }
 
 .trackerCustomerLabel {
-    font-size: 9px;
+    font-size: 11px;
     font-weight: 800;
     letter-spacing: 0.12em;
     text-transform: uppercase;
@@ -2217,22 +2217,22 @@
 }
 
 .trackerCustomerName {
-    font-size: 15px;
+    font-size: 22px;
     font-weight: 800;
     color: #fff;
     display: inline-flex;
     align-items: center;
-    gap: 4px;
+    gap: 6px;
 }
 
 .customerNameGoldStar {
     color: #fbbf24;
     text-shadow: 0 0 10px rgba(251, 191, 36, 0.55);
-    font-size: 14px;
+    font-size: 18px;
 }
 
 .trackerCustomerSpendMeta {
-    font-size: 11px;
+    font-size: 14px;
     font-weight: 600;
     color: #b5b5b5;
 }
@@ -2307,29 +2307,27 @@
 .trackerCustomerContacts {
     display: flex;
     align-items: center;
-    gap: 8px;
+    gap: 16px;
     flex-wrap: wrap;
 }
 
 .trackerContactPill {
     display: inline-flex;
     align-items: center;
-    gap: 5px;
-    font-size: 12px;
+    gap: 6px;
+    font-size: 15px;
     font-weight: 700;
     color: #f5f5f4;
-    background: rgba(255, 255, 255, 0.06);
-    border: 1px solid rgba(255, 255, 255, 0.14);
-    border-radius: 999px;
-    padding: 5px 11px;
+    background: transparent;
+    border: none;
+    border-radius: 0;
+    padding: 0;
     text-decoration: none;
-    transition: border-color 0.18s ease, background 0.18s ease, color 0.18s ease;
+    transition: color 0.18s ease;
 }
 
 .trackerContactPill:hover {
-    border-color: var(--gold, #d4af37);
-    background: rgba(212, 175, 55, 0.14);
-    color: #fff;
+    color: var(--gold, #d4af37);
 }
 
 .trackerBar {
