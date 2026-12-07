@@ -62,6 +62,8 @@ interface Order {
     pickupTime?: string;
     minutesBehind?: number;
     behindReason?: string;
+    stripeSessionId?: string;
+    balancePayment?: { status?: string; failureMessage?: string };
     metadata?: {
         store_id?: string;
         customer_name?: string;
@@ -1503,12 +1505,15 @@ export default function AdminDashboard({
                 })()}
 
                 <WeighAtPickupPanel
+                    orderId={order._id}
                     orderNumber={order.orderNumber || order._id.slice(-6).toUpperCase()}
                     storeName={storeInfo.name}
                     storeId={order.metadata?.store_id}
                     status={effectiveStatus}
                     items={order.items || []}
                     orderNote={order.metadata?.order_note}
+                    cardOnFile={Boolean(order.stripeSessionId)}
+                    balancePayment={order.balancePayment}
                     onStartCutting={() => scheduleStageMove(order._id, 'processing')}
                     onMarkReady={() => scheduleStageMove(order._id, 'ready_paid')}
                     onCompleteOrder={() => scheduleStageMove(order._id, 'completed')}
