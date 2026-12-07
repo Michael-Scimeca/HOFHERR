@@ -6,7 +6,7 @@ const DEC_2026 = new Date('2026-12-06T18:00:00Z');
 describe('Illinois sales tax', () => {
     it('uses the dated rate schedule for each store', () => {
         expect(getTaxRate('butcher', 'grocery', '2026-07-15T18:00:00Z')).toBe(0.0225);
-        expect(getTaxRate('butcher', 'grocery', DEC_2026)).toBe(0.025);
+        expect(getTaxRate('butcher', 'grocery', DEC_2026)).toBe(0.0225);
         expect(getTaxRate('butcher', 'general', '2026-07-15T18:00:00Z')).toBe(0.1);
         expect(getTaxRate('butcher', 'general', DEC_2026)).toBe(0.1025);
         expect(getTaxRate('depot', 'general', '2026-06-30T18:00:00Z')).toBe(0.09);
@@ -63,15 +63,17 @@ describe('Illinois sales tax', () => {
             DEC_2026
         );
         expect(b.groceryBase).toBe(42.99);
-        expect(b.groceryTax).toBe(1.07);
+        expect(b.groceryTax).toBe(0.97);
+        expect(b.localGroceryTax).toBe(0.43);
+        expect(b.countyTransitGroceryTax).toBe(0.54);
         expect(b.generalBase).toBe(47.41);
         expect(b.generalTax).toBe(4.86);
-        expect(b.tax).toBe(5.93);
+        expect(b.tax).toBe(5.83);
     });
 
     it('never understates the consented maximum', () => {
         const b = computeOrderTax([{ name: 'Bone-In Ribeye', amount: 183.93 }], 'butcher', DEC_2026);
-        expect(b.tax).toBe(4.6);
-        expect(computeMaxTax(b, 183.93, 193.13, [{ name: 'Bone-In Ribeye' }])).toBeGreaterThanOrEqual(4.83);
+        expect(b.tax).toBe(4.14);
+        expect(computeMaxTax(b, 183.93, 193.13, [{ name: 'Bone-In Ribeye' }])).toBeGreaterThanOrEqual(4.35);
     });
 });

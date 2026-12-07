@@ -12,6 +12,11 @@ interface OrderNotificationDoc {
     orderNumber?: string;
     status?: string;
     items?: { name: string; qty: number; price?: string }[];
+    consent?: {
+        depositAmount?: number;
+        maxTotalCapped?: number;
+        paymentMethod?: string;
+    };
     metadata?: {
         customer_name?: string;
         customer_email?: string;
@@ -46,6 +51,7 @@ export async function POST(req: Request) {
                 orderNumber,
                 status,
                 items[]{ name, qty, price },
+                consent,
                 metadata,
                 customer->{ name, email, phone }
             }`,
@@ -116,7 +122,12 @@ export async function POST(req: Request) {
                           }, 0)
                       )
                     : 0;
-            const depositAmount = estSubtotal > 0 ? getDepositSummary(estSubtotal).deposit : 0;
+            const depositAmount =
+                typeof existing.consent?.depositAmount === 'number' && Number.isFinite(existing.consent.depositAmount)
+                    ? existing.consent.depositAmount
+                    : estSubtotal > 0
+                      ? getDepositSummary(estSubtotal).deposit
+                      : 0;
 
             if (customerEmail) {
                 const weighedFinalTotal =

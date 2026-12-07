@@ -240,14 +240,16 @@ export default function AdminLoginPage() {
                                 {loading ? 'Authenticating…' : 'Sign In to Dashboard'}
                             </button>
 
-                            <button
-                                type="button"
-                                className={styles.godModeBtn}
-                                onClick={handleGodMode}
-                                disabled={loading}
-                            >
-                                ⚡ Enter God Mode (No Login)
-                            </button>
+                            {process.env.NODE_ENV !== 'production' && (
+                                <button
+                                    type="button"
+                                    className={styles.godModeBtn}
+                                    onClick={handleGodMode}
+                                    disabled={loading}
+                                >
+                                    ⚡ Enter God Mode (No Login)
+                                </button>
+                            )}
                         </form>
                     )}
 

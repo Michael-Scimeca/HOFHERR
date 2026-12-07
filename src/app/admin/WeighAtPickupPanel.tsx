@@ -1937,7 +1937,18 @@ export default function WeighAtPickupPanel({
                                         setSavingWeight(true);
                                         setSaveWeightError(null);
                                         try {
-                                            await onSaveWeightAndReady(weights, summary.finalTotalWithTax);
+                                            const netWeights: Record<string, string> = {};
+                                            for (const w of summary.weightedLines) {
+                                                if (w.actual !== null) {
+                                                    netWeights[w.key] = w.actual.toFixed(2);
+                                                }
+                                            }
+                                            await onSaveWeightAndReady(netWeights, summary.finalTotalWithTax);
+                                            if (tareLb > 0) {
+                                                setWeights(netWeights);
+                                                setTareLb(0);
+                                                setCustomTare('');
+                                            }
                                         } catch (err) {
                                             setSaveWeightError(
                                                 err instanceof Error ? err.message : 'Could not save weights. Please try again.'
@@ -2051,7 +2062,18 @@ export default function WeighAtPickupPanel({
                                         setSavingWeight(true);
                                         setSaveWeightError(null);
                                         try {
-                                            await onSaveWeightAndReady(weights, summary.finalTotalWithTax);
+                                            const netWeights: Record<string, string> = {};
+                                            for (const w of summary.weightedLines) {
+                                                if (w.actual !== null) {
+                                                    netWeights[w.key] = w.actual.toFixed(2);
+                                                }
+                                            }
+                                            await onSaveWeightAndReady(netWeights, summary.finalTotalWithTax);
+                                            if (tareLb > 0) {
+                                                setWeights(netWeights);
+                                                setTareLb(0);
+                                                setCustomTare('');
+                                            }
                                         } catch (err) {
                                             setSaveWeightError(
                                                 err instanceof Error ? err.message : 'Could not save weights. Please try again.'

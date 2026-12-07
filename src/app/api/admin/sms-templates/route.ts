@@ -18,11 +18,15 @@ export async function GET() {
         }
 
         const saved = await getSavedSmsTemplates();
-        const birdConfigured = Boolean(
-            process.env.BIRD_API_KEY &&
-            process.env.BIRD_WORKSPACE_ID &&
-            process.env.BIRD_CHANNEL_ID
-        );
+        const apiKey = process.env.BIRD_API_KEY?.trim() || '';
+        const workspaceId = process.env.BIRD_WORKSPACE_ID?.trim() || '';
+        const channelId = process.env.BIRD_CHANNEL_ID?.trim() || '';
+        const fromNumber = process.env.BIRD_FROM_NUMBER?.trim() || '';
+        const hasRealChannel = Boolean(channelId && channelId !== '...');
+        const hasRealFrom = Boolean(fromNumber && fromNumber !== '...');
+        const birdConfigured = apiKey.startsWith('bk_')
+            ? Boolean(apiKey && (hasRealFrom || hasRealChannel))
+            : Boolean(apiKey && apiKey !== '...' && workspaceId && hasRealChannel);
 
         return NextResponse.json({
             orderConfirmed: saved.orderConfirmed,
