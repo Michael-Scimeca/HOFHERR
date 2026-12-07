@@ -12,9 +12,10 @@ export interface CloseOutOrder {
     total: number;
     status: string;
     createdAt: string;
+    stripeSessionId?: string;
     items: { name: string; qty?: number; quantity?: number; price?: number | string }[];
     metadata?: { store_id?: string };
-    consent?: { depositAmount?: number; maxTotalCapped?: number };
+    consent?: { depositAmount?: number; maxTotalCapped?: number; paymentMethod?: string };
     balancePayment?: {
         status?: string;
         amountCents?: number;
@@ -114,7 +115,9 @@ export default function CloseOutPanel({ orders }: CloseOutPanelProps) {
                     ? round2(o.balancePayment.finalTotalCents / 100)
                     : typeof o.weighedData?.finalTotal === 'number' && o.weighedData.finalTotal > 0
                       ? round2(o.weighedData.finalTotal)
-                      : estWithTax;
+                      : typeof o.total === 'number' && o.total > 0
+                        ? round2(o.total / 100)
+                        : estWithTax;
 
             // Use persisted weighed tax/subtotal when available; otherwise scale proportionally from actual finalTotal
             const ratio = estWithTax > 0 ? finalTotal / estWithTax : 1;
@@ -174,7 +177,11 @@ export default function CloseOutPanel({ orders }: CloseOutPanelProps) {
                     typeof o.balancePayment?.splitCashCents === 'number'
                         ? round2(o.balancePayment.splitCashCents / 100)
                         : 0;
-                if (o.balancePayment?.status === 'counter') {
+                const isCounterOrder =
+                    o.balancePayment?.status === 'counter' ||
+                    o.consent?.paymentMethod === 'instore' ||
+                    !o.stripeSessionId;
+                if (isCounterOrder) {
                     counterCash = round2(counterCash + Math.max(0, finalTotal - depositPaid));
                     cardSettled = round2(cardSettled + Math.max(0, depositPaid - orderRefunded));
                 } else {

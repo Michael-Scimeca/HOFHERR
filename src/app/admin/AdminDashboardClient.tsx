@@ -77,7 +77,7 @@ interface Order {
     minutesBehind?: number;
     behindReason?: string;
     stripeSessionId?: string;
-    consent?: { depositAmount?: number; maxTotalCapped?: number };
+    consent?: { depositAmount?: number; maxTotalCapped?: number; paymentMethod?: string };
     balancePayment?: {
         status?: string;
         failureMessage?: string;

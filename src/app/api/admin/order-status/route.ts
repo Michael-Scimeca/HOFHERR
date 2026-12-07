@@ -168,6 +168,7 @@ export async function POST(req: Request) {
         });
     } catch (error: unknown) {
         console.error('Update status error:', error);
-        return NextResponse.json({ error: 'Failed to update order status' }, { status: 500 });
+        const detail = error instanceof Error ? error.message : 'Failed to update order status';
+        return NextResponse.json({ error: detail }, { status: 500 });
     }
 }
