@@ -11,6 +11,9 @@ interface StripePaymentElementBoxProps {
     intentType: 'payment' | 'setup';
     depositAmount: number;
     estimatedTotalFormatted: string;
+    customerName?: string;
+    customerEmail?: string;
+    customerPhone?: string;
     onBack: () => void;
 }
 
@@ -60,10 +63,16 @@ function InnerPaymentForm({
     intentType,
     depositAmount,
     estimatedTotalFormatted,
+    customerName,
+    customerEmail,
+    customerPhone,
 }: {
     intentType: 'payment' | 'setup';
     depositAmount: number;
     estimatedTotalFormatted: string;
+    customerName?: string;
+    customerEmail?: string;
+    customerPhone?: string;
 }) {
     const stripe = useStripe();
     const elements = useElements();
@@ -105,6 +114,13 @@ function InnerPaymentForm({
             ? `Pay $${depositAmount.toFixed(2)} Butcher Counter Credit`
             : 'Save Card & Reserve Order ($0 Today)';
 
+    const normalizedPhone = (() => {
+        const digits = (customerPhone || '').replace(/\D/g, '');
+        if (digits.length === 10) return `+1${digits}`;
+        if (digits.length === 11 && digits.startsWith('1')) return `+${digits}`;
+        return customerPhone || undefined;
+    })();
+
     return (
         <form onSubmit={handlePaySubmit} className={styles.paymentElementForm}>
             <div className={styles.paymentElementSummary}>
@@ -125,6 +141,13 @@ function InnerPaymentForm({
             <PaymentElement
                 options={{
                     layout: 'tabs',
+                    defaultValues: {
+                        billingDetails: {
+                            name: customerName || undefined,
+                            email: customerEmail || undefined,
+                            phone: normalizedPhone,
+                        },
+                    },
                     wallets: {
                         applePay: 'auto',
                         googlePay: 'auto',
@@ -155,6 +178,9 @@ export default function StripePaymentElementBox({
     intentType,
     depositAmount,
     estimatedTotalFormatted,
+    customerName,
+    customerEmail,
+    customerPhone,
     onBack,
 }: StripePaymentElementBoxProps) {
     return (
@@ -179,6 +205,9 @@ export default function StripePaymentElementBox({
                         intentType={intentType}
                         depositAmount={depositAmount}
                         estimatedTotalFormatted={estimatedTotalFormatted}
+                        customerName={customerName}
+                        customerEmail={customerEmail}
+                        customerPhone={customerPhone}
                     />
                 </Elements>
             </div>

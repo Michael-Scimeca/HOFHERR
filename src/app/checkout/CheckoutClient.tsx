@@ -996,6 +996,9 @@ export default function CheckoutClient() {
                             intentType={paymentSession.intentType}
                             depositAmount={paymentSession.depositAmount}
                             estimatedTotalFormatted={fmtTotal(total)}
+                            customerName={resolvedName}
+                            customerEmail={resolvedEmail}
+                            customerPhone={resolvedPhone}
                             onBack={() => setPaymentSession(null)}
                         />
                     )}
