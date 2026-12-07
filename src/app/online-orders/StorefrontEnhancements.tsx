@@ -20,6 +20,7 @@ export interface ReorderItem {
 }
 
 export interface CatalogItemMeta {
+    price?: string;
     desc?: string;
     image?: string;
     stockStatus?: string;
@@ -139,14 +140,20 @@ export default function StorefrontEnhancements({
         };
     }, [isLoggedIn]);
 
+    const resolveLivePrice = (name: string, fallbackPrice: string) =>
+        catalogLookup?.[name.toLowerCase()]?.price || fallbackPrice;
+
     const handleReorderAdd = (item: ReorderItem, sourceEl?: HTMLElement | null) => {
-        onAddItems([item], sourceEl);
+        onAddItems([{ ...item, price: resolveLivePrice(item.name, item.price) }], sourceEl);
         setAddedReorderName(item.name);
         setTimeout(() => setAddedReorderName((prev) => (prev === item.name ? null : prev)), 1600);
     };
 
     const handleBundleAdd = (bundle: CuratedBundle, sourceEl?: HTMLElement | null) => {
-        onAddItems(bundle.items, sourceEl);
+        onAddItems(
+            bundle.items.map((it) => ({ ...it, price: resolveLivePrice(it.name, it.price) })),
+            sourceEl
+        );
         setAddedBundleId(bundle.id);
         setTimeout(() => setAddedBundleId((prev) => (prev === bundle.id ? null : prev)), 1800);
     };
@@ -210,7 +217,8 @@ export default function StorefrontEnhancements({
                               ))
                             : visibleBuyAgain.map((item) => {
                                   const meta = catalogLookup?.[item.name.toLowerCase()];
-                                  const weighted = isWeightedPrice(item.price);
+                                  const displayPrice = meta?.price || item.price;
+                                  const weighted = isWeightedPrice(displayPrice);
                                   const stdLb = weighted ? estimateStandardLb(item.name, meta?.desc) : 0;
                                   return (
                                       <div key={item.name} className={`${styles.reorderCard} ${styles.reorderCardBuyAgain} ${styles.reorderCardFadeIn}`}>
@@ -226,7 +234,7 @@ export default function StorefrontEnhancements({
                                               <div className={styles.reorderHeadText}>
                                                   <div className={styles.reorderTop}>
                                                       <span className={styles.reorderName}>{item.name}</span>
-                                                      {item.price && <span className={styles.reorderPrice}>{item.price}</span>}
+                                                      {displayPrice && <span className={styles.reorderPrice}>{displayPrice}</span>}
                                                   </div>
                                                   {(meta?.isNew || meta?.stockStatus === 'low-stock' || meta?.stockStatus === 'pre-order' || meta?.stockStatus === 'seasonal') && (
                                                       <div className={styles.reorderBadgeRow}>
@@ -284,11 +292,13 @@ export default function StorefrontEnhancements({
                         )}
                     </div>
                     <div className={styles.reorderStrip}>
-                        {visibleDepotGrab.map((item) => (
+                        {visibleDepotGrab.map((item) => {
+                            const displayPrice = resolveLivePrice(item.name, item.price);
+                            return (
                             <div key={item.name} className={styles.reorderCard}>
                                 <div className={styles.reorderTop}>
                                     <span className={styles.reorderName}>{item.name}</span>
-                                    <span className={styles.reorderPrice}>{item.price}</span>
+                                    <span className={styles.reorderPrice}>{displayPrice}</span>
                                 </div>
                                 <p className={styles.reorderNote}>{item.subtitle}</p>
                                 <button
@@ -299,7 +309,7 @@ export default function StorefrontEnhancements({
                                         handleReorderAdd(
                                             {
                                                 name: item.name,
-                                                price: item.price,
+                                                price: displayPrice,
                                                 qty: item.qty,
                                                 note: item.note,
                                             },
@@ -312,7 +322,8 @@ export default function StorefrontEnhancements({
                                         : '+ Add to Order'}
                                 </button>
                             </div>
-                        ))}
+                            );
+                        })}
                     </div>
                 </section>
             ) : (
@@ -337,11 +348,13 @@ export default function StorefrontEnhancements({
                         )}
                     </div>
                     <div className={styles.reorderStrip}>
-                        {visibleHoliday.map((item) => (
+                        {visibleHoliday.map((item) => {
+                            const displayPrice = resolveLivePrice(item.name, item.price);
+                            return (
                             <div key={item.name} className={styles.reorderCard}>
                                 <div className={styles.reorderTop}>
                                     <span className={styles.reorderName}>{item.name}</span>
-                                    <span className={styles.reorderPrice}>{item.price}</span>
+                                    <span className={styles.reorderPrice}>{displayPrice}</span>
                                 </div>
                                 <p className={styles.reorderNote}>{item.subtitle}</p>
                                 <button
@@ -352,7 +365,7 @@ export default function StorefrontEnhancements({
                                         handleReorderAdd(
                                             {
                                                 name: item.name,
-                                                price: item.price,
+                                                price: displayPrice,
                                                 qty: item.qty,
                                                 note: item.note,
                                             },
@@ -365,7 +378,8 @@ export default function StorefrontEnhancements({
                                         : '+ Add to Order'}
                                 </button>
                             </div>
-                        ))}
+                            );
+                        })}
                     </div>
                 </section>
             )}
@@ -392,7 +406,7 @@ export default function StorefrontEnhancements({
                                     <ul className={styles.bundleItems}>
                                         {bundle.items.map((it) => (
                                             <li key={`${bundle.id}-${it.name}`}>
-                                                {it.qty}× {it.name} · {it.price}
+                                                {it.qty}× {it.name} · {resolveLivePrice(it.name, it.price)}
                                             </li>
                                         ))}
                                     </ul>

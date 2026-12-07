@@ -1433,6 +1433,7 @@ export default function CustomOrdersPage({
                 const key = item.name.toLowerCase();
                 if (!map[key]) {
                     map[key] = {
+                        price: item.salePrice || item.price,
                         desc: item.desc,
                         image: item.image,
                         stockStatus: item.stockStatus,
@@ -2496,7 +2497,10 @@ export default function CustomOrdersPage({
                 const freeProgressPct = Math.min(100, Math.round((railSubtotal / FREE_GIFT_THRESHOLD) * 100));
                 const freeUnlocked = freeRemaining === 0;
                 const cartNames = new Set(cart.map(i => i.name));
-                const availableUpsells = MINI_CART_UPSELLS.filter(u => !cartNames.has(u.name));
+                const availableUpsells = MINI_CART_UPSELLS.filter(u => !cartNames.has(u.name)).map(u => ({
+                    ...u,
+                    price: catalogLookup[u.name.toLowerCase()]?.price || u.price,
+                }));
 
                 if (!railExpanded) {
                     const tabTheme = activeStore === 'depot' ? styles.depotTheme : styles.butcherTheme;

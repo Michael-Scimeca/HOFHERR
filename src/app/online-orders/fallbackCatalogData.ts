@@ -508,7 +508,7 @@ export const DEPOT_CATEGORIES: FallbackCategory[] = [
         items: [
             { name: 'Duck Confit', price: '$26.99/lb' },
             { name: 'Pulled Pork', price: '$14.99' },
-            { name: 'Smoked Turkey', price: '$125.00' },
+            { name: 'Smoked Turkey', price: '$17.99/lb' },
             { name: 'Deli Salads', desc: 'Rotating selection.', price: '$8.99/lb' },
             { name: 'House Demi-Glace', price: '$14.99' },
             { name: 'Bacon Fat Dijonnaise', price: '$10.99' },

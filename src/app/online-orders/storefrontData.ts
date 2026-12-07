@@ -47,7 +47,7 @@ export const CURATED_BUNDLES: CuratedBundle[] = [
         items: [
             { name: 'St. Louis Style Ribs', price: '$10.99/lb', qty: 2, note: 'Membrane removed' },
             { name: 'Berkshire Bone-In Pork Chop', price: '$12.99/lb', qty: 2, note: 'Cut 1.25" thick' },
-            { name: 'Andouille Sausage', price: '$8.99/lb', qty: 1, note: 'House-smoked links' },
+            { name: 'Andouille Sausage', price: '$11.99/lb', qty: 1, note: 'House-smoked links' },
         ],
     },
 ];
@@ -240,7 +240,7 @@ export interface MiniCartUpsell {
 
 export const MINI_CART_UPSELLS: MiniCartUpsell[] = [
     { name: 'House Compound Butter', price: '$6.99', tag: 'Steak Finish' },
-    { name: 'TALO Beef Tallow', price: '$14.99', tag: 'Cast-Iron Sear' },
+    { name: 'TALO Beef Tallow', price: '$19.95', tag: 'Cast-Iron Sear' },
     { name: "Uncle Dougie's Rub", price: '$8.99', tag: 'Pitmaster Rub' },
     { name: 'House Giardiniera', price: '$7.99', tag: 'Chicago Classic' },
 ];
@@ -386,7 +386,7 @@ export const HOLIDAY_CHRISTMAS_ITEMS: StorefrontQuickItem[] = [
     },
     {
         name: 'Crown Roast of Pork',
-        price: '$13.99/lb',
+        price: '$250.00',
         qty: 1,
         note: 'Heritage Berkshire crown roast (48hr notice)',
         subtitle: 'Heritage Berkshire center-cut crown roast · Pre-order (48hr notice)',
