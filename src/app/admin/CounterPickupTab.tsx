@@ -327,40 +327,11 @@ export default function CounterPickupTab({
                                     )
                                 )}
 
-                                <div className={styles.itemsSection}>
-                                    <h4 className={styles.itemsHeading}>
-                                        What They Ordered ({(activeOrder.items || []).length} {(activeOrder.items || []).length === 1 ? 'cut' : 'cuts'})
-                                    </h4>
-                                    <ul className={styles.itemsList}>
-                                        {(activeOrder.items || []).map((item, idx) => {
-                                            const qty = item.qty ?? item.quantity ?? 1;
-                                            return (
-                                                <li key={`${activeOrder._id}-item-${idx}`} className={styles.itemRow}>
-                                                    <div className={styles.itemMain}>
-                                                        <span className={styles.itemName}>
-                                                            {qty}× {item.name}
-                                                        </span>
-                                                        {item.note && (
-                                                            <span className={styles.itemNote}>Note: {item.note}</span>
-                                                        )}
-                                                    </div>
-                                                    {item.price !== undefined && (
-                                                        <span className={styles.itemPrice}>
-                                                            {typeof item.price === 'number'
-                                                                ? `$${item.price.toFixed(2)}`
-                                                                : item.price}
-                                                        </span>
-                                                    )}
-                                                </li>
-                                            );
-                                        })}
-                                    </ul>
-                                    {activeOrder.metadata?.order_note && (
-                                        <div className={styles.orderNoteBox}>
-                                            <strong>Order Note:</strong> {activeOrder.metadata.order_note}
-                                        </div>
-                                    )}
-                                </div>
+                                {activeOrder.metadata?.order_note && (
+                                    <div className={styles.orderNoteBox}>
+                                        <strong>Order Note:</strong> {activeOrder.metadata.order_note}
+                                    </div>
+                                )}
 
                                 <WeighAtPickupPanel
                                     key={`${activeOrder._id}-${activeOrder.weighedData?.weighedAt || ''}`}

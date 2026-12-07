@@ -436,12 +436,16 @@ export default function WeighAtPickupPanel({
                                             <span className={styles.rowNote}>max {formatPounds(line.maxLb)}</span>
                                         </td>
                                         <td>
-                                            {!ready && !completed ? (
-                                                <span className={styles.pendingCell}>weighed at pickup</span>
+                                            {placed ? (
+                                                <span className={styles.pendingCell}>start cutting to weigh</span>
                                             ) : (
                                                 <>
                                                     <input
-                                                        className={styles.weightInput}
+                                                        className={`${styles.weightInput} ${
+                                                            line.actual === null && !completed
+                                                                ? styles.weightInputNeedsFill
+                                                                : styles.weightInputFilled
+                                                        }`}
                                                         inputMode="decimal"
                                                         aria-label={`Actual weight in pounds for ${line.name}`}
                                                         placeholder={line.orderedLb.toFixed(2)}
@@ -624,11 +628,39 @@ export default function WeighAtPickupPanel({
                         </>
                     ) : (
                         <>
-                            <button type="button" className={styles.primaryBtn} onClick={onMarkReady}>
-                                📦 Mark Ready for Pickup
+                            <button
+                                type="button"
+                                className={styles.primaryBtn}
+                                disabled={needsWeights || savingWeight}
+                                onClick={async () => {
+                                    if (onSaveWeightAndReady) {
+                                        setSavingWeight(true);
+                                        try {
+                                            await onSaveWeightAndReady(weights, summary.finalTotalWithTax);
+                                        } finally {
+                                            setSavingWeight(false);
+                                        }
+                                    } else {
+                                        onMarkReady();
+                                    }
+                                }}
+                            >
+                                {savingWeight ? 'Saving Weight & Marking Ready…' : '📦 Save Weight & Mark Ready for Pickup'}
                             </button>
+                            {needsWeights && (
+                                <button
+                                    type="button"
+                                    className={styles.printReceiptBtn}
+                                    disabled={savingWeight}
+                                    onClick={onMarkReady}
+                                >
+                                    ⚖️ Weigh When Customer Gets Here · Mark Ready
+                                </button>
+                            )}
                             <p className={styles.note}>
-                                No weights needed now. Customer is notified it&rsquo;s ready.
+                                {needsWeights
+                                    ? 'Enter scale weights above to lock in the final price now, or mark ready to weigh when the customer arrives.'
+                                    : 'Weights entered — saves final price and notifies the customer their order is ready.'}
                             </p>
                         </>
                     )}

@@ -602,6 +602,37 @@ export default function AdminDashboard({
         });
     };
 
+    const saveWeightAndMarkReady = async (
+        orderId: string,
+        weights: Record<string, string>,
+        finalTotal: number
+    ) => {
+        cancelPendingMove(orderId);
+        const weighedAt = new Date().toISOString();
+        const res = await fetch('/api/admin/order-status', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                orderId,
+                status: 'ready_paid',
+                weighedData: { weights, finalTotal, weighedAt },
+            }),
+        });
+        if (res.ok) {
+            setRawOrders(prev =>
+                prev.map(o =>
+                    o._id === orderId
+                        ? {
+                              ...o,
+                              status: 'ready_paid',
+                              weighedData: { weights, finalTotal, weighedAt },
+                          }
+                        : o
+                )
+            );
+        }
+    };
+
     const scheduleStageMove = (orderId: string, targetStatus: string) => {
         if (targetStatus === 'completed') {
             cancelPendingMove(orderId);
@@ -1512,6 +1543,7 @@ export default function AdminDashboard({
                 })()}
 
                 <WeighAtPickupPanel
+                    key={`${order._id}-${order.weighedData?.weighedAt || ''}`}
                     orderId={order._id}
                     orderNumber={order.orderNumber || order._id.slice(-6).toUpperCase()}
                     storeName={storeInfo.name}
@@ -1521,6 +1553,10 @@ export default function AdminDashboard({
                     orderNote={order.metadata?.order_note}
                     cardOnFile={Boolean(order.stripeSessionId)}
                     balancePayment={order.balancePayment}
+                    initialWeights={order.weighedData?.weights}
+                    onSaveWeightAndReady={(weights, finalTotal) =>
+                        saveWeightAndMarkReady(order._id, weights, finalTotal)
+                    }
                     onStartCutting={() => scheduleStageMove(order._id, 'processing')}
                     onMarkReady={() => scheduleStageMove(order._id, 'ready_paid')}
                     onCompleteOrder={() => scheduleStageMove(order._id, 'completed')}
@@ -2057,31 +2093,7 @@ export default function AdminDashboard({
                         orders={orders}
                         onMarkReady={(orderId) => scheduleStageMove(orderId, 'ready_paid')}
                         onCompleteOrder={(orderId) => scheduleStageMove(orderId, 'completed')}
-                        onSaveWeightAndReady={async (orderId, weights, finalTotal) => {
-                            const weighedAt = new Date().toISOString();
-                            const res = await fetch('/api/admin/order-status', {
-                                method: 'POST',
-                                headers: { 'Content-Type': 'application/json' },
-                                body: JSON.stringify({
-                                    orderId,
-                                    status: 'ready_paid',
-                                    weighedData: { weights, finalTotal, weighedAt },
-                                }),
-                            });
-                            if (res.ok) {
-                                setRawOrders(prev =>
-                                    prev.map(o =>
-                                        o._id === orderId
-                                            ? {
-                                                  ...o,
-                                                  status: 'ready_paid',
-                                                  weighedData: { weights, finalTotal, weighedAt },
-                                              }
-                                            : o
-                                    )
-                                );
-                            }
-                        }}
+                        onSaveWeightAndReady={saveWeightAndMarkReady}
                     />
                 </div>
             ) : activeTab === 'google' ? (

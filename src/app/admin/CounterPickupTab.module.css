@@ -261,7 +261,7 @@
 .detailContacts {
     display: flex;
     flex-wrap: wrap;
-    gap: 8px;
+    gap: 16px;
     margin-top: 4px;
 }
 
@@ -269,18 +269,17 @@
     display: inline-flex;
     align-items: center;
     gap: 6px;
-    padding: 6px 12px;
-    border-radius: 999px;
-    background: rgba(255, 255, 255, 0.06);
-    border: 1px solid rgba(255, 255, 255, 0.12);
+    padding: 0;
+    border-radius: 0;
+    background: transparent;
+    border: none;
     color: var(--fg);
-    font-size: 13px;
+    font-size: 18px;
     font-weight: 700;
     text-decoration: none;
 }
 
 .contactPill:hover {
-    border-color: var(--gold);
     color: var(--gold);
 }
 
