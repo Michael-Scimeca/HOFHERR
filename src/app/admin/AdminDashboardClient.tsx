@@ -598,6 +598,23 @@ export default function AdminDashboard({
         });
     };
 
+    const updateOrderItems = async (
+        orderId: string,
+        nextItems: OrderItem[],
+        summaryNote: string
+    ) => {
+        const res = await fetch('/api/admin/order-items', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ orderId, items: nextItems, summaryNote }),
+        });
+        if (res.ok) {
+            setRawOrders(prev =>
+                prev.map(o => (o._id === orderId ? { ...o, items: nextItems } : o))
+            );
+        }
+    };
+
     const saveWeightAndMarkReady = async (
         orderId: string,
         weights: Record<string, string>,
@@ -1553,6 +1570,18 @@ export default function AdminDashboard({
                     onSaveWeightAndReady={(weights, finalTotal) =>
                         saveWeightAndMarkReady(order._id, weights, finalTotal)
                     }
+                    onUpdateItems={(nextItems, summaryNote) =>
+                        updateOrderItems(
+                            order._id,
+                            nextItems.map(it => ({
+                                name: it.name || 'Item',
+                                qty: it.qty ?? it.quantity ?? 1,
+                                price: it.price,
+                                note: it.note,
+                            })),
+                            summaryNote
+                        )
+                    }
                     onStartCutting={() => scheduleStageMove(order._id, 'processing')}
                     onMarkReady={() => scheduleStageMove(order._id, 'ready_paid')}
                     onCompleteOrder={() => scheduleStageMove(order._id, 'completed')}
@@ -2040,6 +2069,7 @@ export default function AdminDashboard({
                         onMarkReady={(orderId) => scheduleStageMove(orderId, 'ready_paid')}
                         onCompleteOrder={(orderId) => scheduleStageMove(orderId, 'completed')}
                         onSaveWeightAndReady={saveWeightAndMarkReady}
+                        onUpdateOrderItems={updateOrderItems}
                     />
                 </div>
             ) : activeTab === 'google' ? (

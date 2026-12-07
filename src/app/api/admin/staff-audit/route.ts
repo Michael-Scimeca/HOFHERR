@@ -14,6 +14,7 @@ const VALID_ROLES = new Set<StaffRole>(['owner', 'manager', 'butcher', 'cashier'
 interface StaffDoc {
     _id: string;
     name: string;
+    username?: string;
     role: StaffRole;
     store?: string;
     active?: boolean;
@@ -39,7 +40,7 @@ export async function GET() {
     try {
         const [staff, logs, activeActor] = await Promise.all([
             adminClient.fetch<StaffDoc[]>(
-                `*[_type == "staffMember"] | order(createdAt asc) { _id, name, role, store, active, createdAt }`
+                `*[_type == "staffMember"] | order(createdAt asc) { _id, name, username, role, store, active, createdAt }`
             ),
             adminClient.fetch<AuditLogDoc[]>(
                 `*[_type == "adminAuditLog"] | order(createdAt desc) [0...60] { _id, actorName, actorRole, action, target, details, createdAt }`
@@ -82,22 +83,38 @@ export async function POST(req: Request) {
 
     if (action === 'create_staff') {
         const name = typeof body.name === 'string' ? body.name.trim().slice(0, 80) : '';
+        const rawUsername = typeof (body as { username?: unknown }).username === 'string'
+            ? String((body as { username?: unknown }).username)
+            : name.split(/\s+/)[0] || '';
+        const username = rawUsername
+            .toLowerCase()
+            .replace(/[^a-z0-9._-]/g, '')
+            .slice(0, 32);
         const role = typeof body.role === 'string' && VALID_ROLES.has(body.role as StaffRole) ? (body.role as StaffRole) : 'butcher';
         const store = typeof body.store === 'string' ? body.store.trim() : 'all';
         const pin = typeof body.pin === 'string' ? body.pin.replace(/\D/g, '') : '';
 
-        if (!name) {
-            return NextResponse.json({ error: 'Staff name is required' }, { status: 400 });
+        if (!name || !username) {
+            return NextResponse.json({ error: 'Staff name and username are required' }, { status: 400 });
         }
         if (pin.length < 4 || pin.length > 6) {
             return NextResponse.json({ error: 'PIN must be 4 to 6 digits' }, { status: 400 });
         }
 
         const pinHash = hashStaffPin(pin);
-        const existingPin = await adminClient.fetch<{ _id: string } | null>(
-            `*[_type == "staffMember" && pinHash == $pinHash][0]{ _id }`,
-            { pinHash }
-        );
+        const [existingPin, existingUser] = await Promise.all([
+            adminClient.fetch<{ _id: string } | null>(
+                `*[_type == "staffMember" && pinHash == $pinHash][0]{ _id }`,
+                { pinHash }
+            ),
+            adminClient.fetch<{ _id: string } | null>(
+                `*[_type == "staffMember" && lower(username) == $username][0]{ _id }`,
+                { username }
+            ),
+        ]);
+        if (existingUser) {
+            return NextResponse.json({ error: `Username "@${username}" is already taken.` }, { status: 409 });
+        }
         if (existingPin) {
             return NextResponse.json({ error: 'That PIN is already assigned to another staff member.' }, { status: 409 });
         }
@@ -105,6 +122,7 @@ export async function POST(req: Request) {
         const created = await adminClient.create({
             _type: 'staffMember',
             name,
+            username,
             role,
             store,
             pinHash,
@@ -116,8 +134,8 @@ export async function POST(req: Request) {
         await logAdminAudit({
             actor,
             action: 'staff_created',
-            target: name,
-            details: `Added ${name} (${role})`,
+            target: `${name} (@${username})`,
+            details: `Added @${username} (${role})`,
         });
 
         return NextResponse.json({
@@ -125,6 +143,7 @@ export async function POST(req: Request) {
             staff: {
                 _id: created._id,
                 name,
+                username,
                 role,
                 store,
                 active: true,
@@ -165,6 +184,53 @@ export async function POST(req: Request) {
             maxAge: 60 * 60 * 12,
         });
         return res;
+    }
+
+    if (action === 'manual_weight_override') {
+        const pin = typeof body.pin === 'string' ? body.pin.replace(/\D/g, '') : '';
+        const reason = typeof (body as { reason?: unknown }).reason === 'string'
+            ? String((body as { reason?: unknown }).reason).trim().slice(0, 200)
+            : '';
+        const orderNumber = typeof (body as { orderNumber?: unknown }).orderNumber === 'string'
+            ? String((body as { orderNumber?: unknown }).orderNumber).trim().slice(0, 40)
+            : '';
+
+        if (!reason) {
+            return NextResponse.json({ error: 'A reason is required for manual weight entry.' }, { status: 400 });
+        }
+
+        const staffCount = await adminClient.fetch<number>(
+            `count(*[_type == "staffMember" && active != false])`
+        );
+
+        let actor = await getActiveStaffActor(session.user.name || session.user.email);
+        if (staffCount > 0) {
+            if (pin.length < 4 || pin.length > 6) {
+                return NextResponse.json({ error: 'Enter your 4–6 digit staff PIN to unlock manual weight entry.' }, { status: 400 });
+            }
+            const pinHash = hashStaffPin(pin);
+            const matched = await adminClient.fetch<StaffDoc | null>(
+                `*[_type == "staffMember" && pinHash == $pinHash && active != false][0]{ _id, name, role }`,
+                { pinHash }
+            );
+            if (!matched) {
+                return NextResponse.json({ error: 'Invalid staff PIN.' }, { status: 401 });
+            }
+            actor = { name: matched.name, role: matched.role };
+        }
+
+        await logAdminAudit({
+            actor,
+            action: 'manual_weight_override',
+            target: orderNumber ? `Order #${orderNumber}` : 'Counter Scale',
+            details: `Manual weight unlocked — Reason: ${reason}`,
+        });
+
+        return NextResponse.json({
+            success: true,
+            actor,
+            reason,
+        });
     }
 
     if (action === 'delete_staff') {

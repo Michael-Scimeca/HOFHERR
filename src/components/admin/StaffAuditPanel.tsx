@@ -8,6 +8,7 @@ type StaffRole = 'owner' | 'manager' | 'butcher' | 'cashier';
 interface StaffItem {
     _id: string;
     name: string;
+    username?: string;
     role: StaffRole;
     store?: string;
 }
@@ -37,8 +38,11 @@ const ACTION_LABELS: Record<string, string> = {
     full_refund: '↩️ Full Refund',
     void: '🚫 Voided Order',
     weigh_and_ready: '⚖️ Weighed & Ready',
+    manual_weight_override: '🔓 Manual Weight Override',
+    order_items_updated: '🛒 Ticket Edited',
     order_status: '📦 Status Updated',
     staff_pin_switch: '🔐 Counter PIN Switch',
+    staff_login: '🔑 Staff PIN Login',
     staff_created: '➕ Staff Added',
     staff_removed: '🗑️ Staff Removed',
 };
@@ -66,6 +70,7 @@ export default function StaffAuditPanel() {
 
     // Add staff form
     const [newName, setNewName] = useState('');
+    const [newUsername, setNewUsername] = useState('');
     const [newRole, setNewRole] = useState<StaffRole>('butcher');
     const [newPin, setNewPin] = useState('');
     const [addMsg, setAddMsg] = useState<{ ok: boolean; text: string } | null>(null);
@@ -133,6 +138,7 @@ export default function StaffAuditPanel() {
                 body: JSON.stringify({
                     action: 'create_staff',
                     name: newName,
+                    username: newUsername,
                     role: newRole,
                     pin: newPin,
                 }),
@@ -143,6 +149,7 @@ export default function StaffAuditPanel() {
                 return;
             }
             setNewName('');
+            setNewUsername('');
             setNewPin('');
             setAddMsg({ ok: true, text: 'Staff PIN created.' });
             void refresh();
@@ -211,9 +218,18 @@ export default function StaffAuditPanel() {
                             type="text"
                             className={styles.input}
                             aria-label="Staff member name"
-                            placeholder="Name (e.g. Sean H.)"
+                            placeholder="Name (e.g. Sean Hofherr)"
                             value={newName}
                             onChange={e => setNewName(e.target.value)}
+                            required
+                        />
+                        <input
+                            type="text"
+                            className={styles.input}
+                            aria-label="Staff login username"
+                            placeholder="Username (e.g. butcher)"
+                            value={newUsername}
+                            onChange={e => setNewUsername(e.target.value.toLowerCase().replace(/[^a-z0-9._-]/g, ''))}
                             required
                         />
                         <select
@@ -258,6 +274,7 @@ export default function StaffAuditPanel() {
                             <div key={member._id} className={styles.staffRow}>
                                 <div className={styles.staffInfo}>
                                     <span className={styles.staffName}>{member.name}</span>
+                                    {member.username && <span className={styles.rolePerms}>@{member.username}</span>}
                                     <span className={styles.rolePill}>{member.role}</span>
                                     <span className={styles.rolePerms}>{ROLE_PERMISSIONS[member.role]}</span>
                                 </div>

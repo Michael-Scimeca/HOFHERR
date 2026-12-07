@@ -12,7 +12,7 @@ export interface StaffActor {
 export const STAFF_ACTOR_COOKIE = 'hofherr_staff_actor';
 
 export function hashStaffPin(pin: string): string {
-    const salt = process.env.AUTH_SECRET || process.env.NEXTAUTH_SECRET || 'hofherr-staff-pin-salt';
+    const salt = process.env.STAFF_PIN_SALT || 'hofherr-staff-pin-v1';
     return createHash('sha256').update(`${salt}:${pin.trim()}`).digest('hex');
 }
 

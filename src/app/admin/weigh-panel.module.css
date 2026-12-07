@@ -560,6 +560,225 @@
     color: #f87171;
 }
 
+.typoWarn {
+    display: block;
+    margin-top: 6px;
+    padding: 6px 8px;
+    border-radius: var(--radius-sm);
+    background: rgba(239, 68, 68, 0.14);
+    border: 1px solid rgba(248, 113, 113, 0.45);
+    color: #fca5a5;
+    font-size: 11px;
+    font-weight: 700;
+    line-height: 1.4;
+}
+
+.shortWarn {
+    display: block;
+    margin-top: 6px;
+    padding: 6px 8px;
+    border-radius: var(--radius-sm);
+    background: rgba(245, 158, 11, 0.12);
+    border: 1px solid rgba(251, 191, 36, 0.45);
+    color: #fde68a;
+    font-size: 11px;
+    font-weight: 700;
+    line-height: 1.4;
+}
+
+.shortConfirmLabel {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 10px;
+    border-radius: var(--radius-sm);
+    background: rgba(245, 158, 11, 0.12);
+    border: 1px solid rgba(251, 191, 36, 0.45);
+    color: #fde68a;
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.manualLockRow {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    width: 100%;
+    padding-top: 8px;
+    border-top: 1px solid rgba(255, 255, 255, 0.08);
+    font-size: 11.5px;
+    color: var(--fg-3);
+}
+
+.manualOverrideForm {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    width: 100%;
+    padding: 10px;
+    border-radius: var(--radius-sm);
+    background: rgba(245, 158, 11, 0.08);
+    border: 1px solid rgba(251, 191, 36, 0.35);
+}
+
+.manualUnlockedBadge {
+    font-size: 11.5px;
+    font-weight: 700;
+    color: #fde68a;
+}
+
+.itemQtyControls {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    margin-top: 6px;
+}
+
+.itemQtyBtn {
+    min-width: 24px;
+    height: 24px;
+    padding: 0 6px;
+    border-radius: var(--radius-sm);
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    background: rgba(255, 255, 255, 0.05);
+    color: var(--fg-2);
+    font-size: 12px;
+    font-weight: 800;
+    cursor: pointer;
+}
+
+.itemQtyBtn:hover:not(:disabled) {
+    border-color: var(--gold);
+    color: var(--fg);
+}
+
+.itemRemoveBtn {
+    margin-left: 4px;
+    padding: 2px 7px;
+    border-radius: var(--radius-sm);
+    border: 1px solid rgba(248, 113, 113, 0.3);
+    background: transparent;
+    color: #f87171;
+    font-size: 11px;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.itemRemoveBtn:hover:not(:disabled) {
+    background: rgba(248, 113, 113, 0.14);
+}
+
+.addItemBar {
+    margin-top: 14px;
+    padding: 12px;
+    border-radius: var(--radius-sm);
+    background: rgba(255, 255, 255, 0.03);
+    border: 1px dashed rgba(201, 169, 110, 0.35);
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.addItemHead {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+.addItemTitle {
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--gold);
+}
+
+.addItemSearchRow {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.addItemInput {
+    flex: 1 1 200px;
+    padding: 8px 10px;
+    border-radius: var(--radius-sm);
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    background: rgba(0, 0, 0, 0.6);
+    color: var(--fg);
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.addItemInput:focus {
+    outline: none;
+    border-color: var(--gold);
+}
+
+.addItemResults {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    max-height: 180px;
+    overflow-y: auto;
+}
+
+.addItemResultBtn {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    width: 100%;
+    padding: 8px 10px;
+    text-align: left;
+    border-radius: var(--radius-sm);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    background: #141416;
+    color: var(--fg);
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.addItemResultBtn:hover {
+    border-color: var(--gold);
+    background: #1d1a16;
+}
+
+.addItemPrice {
+    color: var(--gold);
+    font-size: 12px;
+    font-weight: 800;
+    white-space: nowrap;
+}
+
+.addItemPills {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.addItemPill {
+    padding: 5px 10px;
+    border-radius: 999px;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    background: rgba(255, 255, 255, 0.05);
+    color: var(--fg-2);
+    font-size: 11px;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.addItemPill:hover:not(:disabled) {
+    border-color: var(--gold);
+    color: var(--fg);
+    background: rgba(201, 169, 110, 0.14);
+}
+
 .warn {
     display: block;
     margin-top: 4px;

@@ -35,8 +35,7 @@ const RATE_SCHEDULE: Record<TaxStore, Record<TaxCategory, DatedRate[]>> = {
     // 300 Happ Road, Northfield, IL 60093
     northfield: {
         grocery: [
-            { from: '2018-07-01', rate: 0.0225 }, // 1.00% + 1.25% RTA
-            { from: '2026-08-01', rate: 0.025 }, // 1.00% village grocery + 1.50% NITA
+            { from: '2018-07-01', rate: 0.0225 }, // 2.25% Cook County / RTA qualifying groceries & raw meat
         ],
         general: [
             { from: '2018-07-01', rate: 0.1 }, // 6.25 + 1.75 Cook + 1.00 RTA + 1.00 home rule
@@ -46,8 +45,7 @@ const RATE_SCHEDULE: Record<TaxStore, Record<TaxCategory, DatedRate[]>> = {
     // The Depot — 754 Elm Street, Winnetka, IL 60093
     winnetka: {
         grocery: [
-            { from: '2018-07-01', rate: 0.0225 },
-            { from: '2026-08-01', rate: 0.025 },
+            { from: '2018-07-01', rate: 0.0225 }, // 2.25% qualifying groceries & raw meat
         ],
         general: [
             { from: '2018-07-01', rate: 0.09 },
@@ -121,9 +119,9 @@ export interface TaxableItemLike {
 const MERCH_RE =
     /\b(hat|cap|shirt|tee|t-shirt|hoodie|sweatshirt|koozie|apron|tote|mug|tumbler|sticker|charcoal|bar-b-qubes|mojobricks|wood chunks?|knife|knives|cutting board|gift (?:box|crate|basket))\b/i;
 
-// Sold hot / prepared for immediate consumption / catering → general rate.
+// Sold hot / prepared foods department / ready-to-eat / catering → full general rate.
 const HOT_PREPARED_RE =
-    /\b(italian beef|rotisserie|sandwich(?:es)?|combo|hot lunch|lunch special|plate lunch|catering|pig roast|beef bar|chicken dinner|cooked beef tenderloin|hot soup|soup of the day|by the cup|by the bowl)\b/i;
+    /\b(italian beef|rotisserie|sandwich(?:es)?|combo|hot lunch|lunch special|plate lunch|catering|pig roast|beef bar|chicken dinner|cooked beef tenderloin|hot soup|soup of the day|by the cup|by the bowl|pot pie|baked beans|mac\s*(?:&|and)\s*cheese|pulled pork|pulled chicken|rib tips|meatballs|tetrazzini|chicken salad|tuna salad|potato salad|coleslaw|slaw|chili|lasagna|meatloaf|shepherd'?s pie|beef bourguignon|braised short rib|smoked turkey breast|charcuterie tray)\b/i;
 
 // Drinks the shop prepares (hot or cold) → general rate.
 const PREPARED_DRINK_RE =

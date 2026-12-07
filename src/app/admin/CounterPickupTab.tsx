@@ -40,6 +40,11 @@ interface CounterPickupTabProps {
     onMarkReady: (orderId: string) => void;
     onCompleteOrder: (orderId: string) => void;
     onSaveWeightAndReady: (orderId: string, weights: Record<string, string>, finalTotal: number) => Promise<void>;
+    onUpdateOrderItems: (
+        orderId: string,
+        nextItems: CounterPickupOrder['items'],
+        summaryNote: string
+    ) => Promise<void>;
 }
 
 function getWeightStatus(order: CounterPickupOrder): {
@@ -97,6 +102,7 @@ export default function CounterPickupTab({
     onMarkReady,
     onCompleteOrder,
     onSaveWeightAndReady,
+    onUpdateOrderItems,
 }: CounterPickupTabProps) {
     const [query, setQuery] = useState('');
     const [statusView, setStatusView] = useState<'open' | 'all'>('open');
@@ -349,6 +355,21 @@ export default function CounterPickupTab({
                                         activeOrder.status !== 'completed'
                                             ? (weights, finalTotal) =>
                                                   onSaveWeightAndReady(activeOrder._id, weights, finalTotal)
+                                            : undefined
+                                    }
+                                    onUpdateItems={
+                                        activeOrder.status !== 'completed'
+                                            ? (nextItems, summaryNote) =>
+                                                  onUpdateOrderItems(
+                                                      activeOrder._id,
+                                                      nextItems.map(it => ({
+                                                          name: it.name || 'Item',
+                                                          qty: it.qty ?? it.quantity ?? 1,
+                                                          price: it.price,
+                                                          note: it.note,
+                                                      })),
+                                                      summaryNote
+                                                  )
                                             : undefined
                                     }
                                     onMarkReady={() => onMarkReady(activeOrder._id)}

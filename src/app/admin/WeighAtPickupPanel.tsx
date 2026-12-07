@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
+    MINI_CART_UPSELLS,
     WEIGHT_TOLERANCE,
     estimateStandardLb,
     formatPounds,
@@ -9,6 +10,8 @@ import {
     isWeightedPrice,
     round2,
 } from '@/app/online-orders/storefrontData';
+import { BUTCHER_SHOP_CATEGORIES } from '@/app/online-orders/butcherCatalogData';
+import { DEPOT_CATEGORIES } from '@/app/online-orders/fallbackCatalogData';
 import { computeOrderTax } from '@/lib/tax';
 import {
     connectHidScale,
@@ -43,6 +46,7 @@ interface WeighAtPickupPanelProps {
     balancePayment?: { status?: string; failureMessage?: string };
     initialWeights?: Record<string, string>;
     onSaveWeightAndReady?: (weights: Record<string, string>, finalTotal: number) => Promise<void> | void;
+    onUpdateItems?: (nextItems: OrderItemInput[], summaryNote: string) => Promise<void> | void;
     onStartCutting?: () => void;
     onMarkReady: () => void;
     onCompleteOrder: () => void;
@@ -93,6 +97,7 @@ export default function WeighAtPickupPanel({
     balancePayment,
     initialWeights,
     onSaveWeightAndReady,
+    onUpdateItems,
     onStartCutting,
     onMarkReady,
     onCompleteOrder,
@@ -111,7 +116,114 @@ export default function WeighAtPickupPanel({
     const [refundReason, setRefundReason] = useState('');
     const [refundWorking, setRefundWorking] = useState(false);
     const [refundNotice, setRefundNotice] = useState<{ ok: boolean; text: string } | null>(null);
+    const [addOpen, setAddOpen] = useState(false);
+    const [addSearch, setAddSearch] = useState('');
+    const [customName, setCustomName] = useState('');
+    const [customPrice, setCustomPrice] = useState('');
+    const [itemsSaving, setItemsSaving] = useState(false);
+    const [shortWeightConfirmed, setShortWeightConfirmed] = useState(false);
+    const [manualUnlocked, setManualUnlocked] = useState(false);
+    const [manualModalOpen, setManualModalOpen] = useState(false);
+    const [manualReason, setManualReason] = useState('');
+    const [manualPin, setManualPin] = useState('');
+    const [manualBusy, setManualBusy] = useState(false);
+    const [manualError, setManualError] = useState<string | null>(null);
+    const [manualActorNote, setManualActorNote] = useState<string | null>(null);
     const scaleConnRef = useRef<ScaleConnection | null>(null);
+
+    const handleUnlockManual = async () => {
+        if (manualBusy) return;
+        if (!manualReason.trim()) {
+            setManualError('Enter a reason for manual weight entry (e.g. Scale offline, pre-cut pack).');
+            return;
+        }
+        setManualBusy(true);
+        setManualError(null);
+        try {
+            const res = await fetch('/api/admin/staff-audit', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    action: 'manual_weight_override',
+                    reason: manualReason.trim(),
+                    pin: manualPin,
+                    orderNumber,
+                }),
+            });
+            if (!res.ok) {
+                const errData: { error?: string } = await res.json().catch(() => ({}));
+                setManualError(errData.error || 'Could not unlock manual weight entry.');
+                return;
+            }
+            const data: { actor?: { name: string; role: string }; reason?: string } = await res.json();
+            setManualUnlocked(true);
+            setManualModalOpen(false);
+            setManualPin('');
+            setManualActorNote(
+                `Manual entry unlocked by ${data.actor?.name || 'Admin'} (${data.reason || manualReason.trim()})`
+            );
+        } catch {
+            setManualError('Could not reach server. Please try again.');
+        } finally {
+            setManualBusy(false);
+        }
+    };
+
+    const catalogSearchResults = useMemo(() => {
+        const q = addSearch.trim().toLowerCase();
+        if (q.length < 2) return [];
+        const seen = new Set<string>();
+        const matches: { name: string; price: string }[] = [];
+        for (const cat of [...BUTCHER_SHOP_CATEGORIES, ...DEPOT_CATEGORIES]) {
+            for (const item of cat.items) {
+                const key = item.name.toLowerCase();
+                if (seen.has(key)) continue;
+                if (key.includes(q)) {
+                    seen.add(key);
+                    matches.push({ name: item.name, price: item.price });
+                    if (matches.length >= 8) return matches;
+                }
+            }
+        }
+        return matches;
+    }, [addSearch]);
+
+    const applyTicketItems = async (nextItems: OrderItemInput[], summaryNote: string) => {
+        if (!onUpdateItems || nextItems.length === 0 || itemsSaving) return;
+        setItemsSaving(true);
+        try {
+            await onUpdateItems(nextItems, summaryNote);
+        } finally {
+            setItemsSaving(false);
+        }
+    };
+
+    const handleAddCatalogItem = async (name: string, price: string) => {
+        const idx = items.findIndex(it => (it.name || '').toLowerCase() === name.toLowerCase());
+        const nextItems =
+            idx >= 0
+                ? items.map((it, i) =>
+                      i === idx ? { ...it, qty: (it.qty ?? it.quantity ?? 1) + 1 } : it
+                  )
+                : [...items, { name, price, qty: 1 }];
+        await applyTicketItems(nextItems, `Added ${name} (${price}) at counter`);
+        setAddSearch('');
+    };
+
+    const handleChangeLineQty = async (itemIndex: number, delta: number) => {
+        const target = items[itemIndex];
+        if (!target) return;
+        const currentQty = target.qty ?? target.quantity ?? 1;
+        const nextQty = currentQty + delta;
+        if (nextQty <= 0) {
+            if (items.length <= 1) return;
+            const nextItems = items.filter((_, i) => i !== itemIndex);
+            await applyTicketItems(nextItems, `Removed ${target.name} from ticket`);
+            return;
+        }
+        const nextItems = items.map((it, i) => (i === itemIndex ? { ...it, qty: nextQty } : it));
+        await applyTicketItems(nextItems, `Updated ${target.name} qty to ${nextQty}`);
+    };
     const inputRefs = useRef<Record<string, HTMLInputElement | null>>({});
 
     useEffect(() => {
@@ -258,6 +370,7 @@ export default function WeighAtPickupPanel({
     const summary = useMemo(() => {
         const weightedLines: {
             key: string;
+            itemIndex: number;
             name: string;
             qty: number;
             note?: string;
@@ -269,9 +382,14 @@ export default function WeighAtPickupPanel({
             billedLb: number;
             finalPrice: number;
             over: boolean;
+            typoSuspected: boolean;
+            shortPct: number;
+            severeShort: boolean;
+            moderateShort: boolean;
         }[] = [];
         const fixedLines: {
             key: string;
+            itemIndex: number;
             name: string;
             qty: number;
             note?: string;
@@ -293,8 +411,15 @@ export default function WeighAtPickupPanel({
                 const actual = actualParsed > 0 ? actualParsed : null;
                 const billedLb = actual !== null ? Math.min(actual, maxLb) : 0;
                 const finalPrice = actual !== null ? round2(billedLb * unit) : 0;
+                const shortPct =
+                    actual !== null && orderedLb > 0 && actual < orderedLb
+                        ? Math.round(((orderedLb - actual) / orderedLb) * 100)
+                        : 0;
+                const severeShort = actual !== null && orderedLb > 0 && actual < orderedLb * 0.5;
+                const moderateShort = actual !== null && orderedLb > 0 && !severeShort && actual < orderedLb * 0.9;
                 weightedLines.push({
                     key,
+                    itemIndex: idx,
                     name,
                     qty,
                     note: item.note,
@@ -306,10 +431,15 @@ export default function WeighAtPickupPanel({
                     billedLb,
                     finalPrice,
                     over: actual !== null && actual > maxLb,
+                    typoSuspected: actual !== null && actual > Math.max(orderedLb * 3, orderedLb + 20),
+                    shortPct,
+                    severeShort,
+                    moderateShort,
                 });
             } else {
                 fixedLines.push({
                     key,
+                    itemIndex: idx,
                     name,
                     qty,
                     note: item.note,
@@ -350,6 +480,8 @@ export default function WeighAtPickupPanel({
         const finalBalance = round2(finalTotalWithTax - depositInfo.deposit);
         const estBalanceWithTax = round2(Math.max(0, estTotalWithTax - depositInfo.deposit));
         const anyOver = weightedLines.some(w => w.over);
+        const anyTypo = weightedLines.some(w => w.typoSuspected);
+        const anyShort = weightedLines.some(w => w.severeShort || w.moderateShort);
 
         return {
             weightedLines,
@@ -368,6 +500,8 @@ export default function WeighAtPickupPanel({
             finalBalance,
             estBalanceWithTax,
             anyOver,
+            anyTypo,
+            anyShort,
         };
     }, [items, weights, storeId, storeName]);
 
@@ -779,6 +913,58 @@ export default function WeighAtPickupPanel({
                             </div>
                             {barcodeFeedback && <div className={styles.barcodeOk}>{barcodeFeedback}</div>}
                             {scaleError && <div className={styles.scaleError}>{scaleError}</div>}
+                            <div className={styles.manualLockRow}>
+                                {manualUnlocked ? (
+                                    <span className={styles.manualUnlockedBadge}>
+                                        🔓 {manualActorNote || 'Manual weight override unlocked (logged in Audit Log)'}
+                                    </span>
+                                ) : (
+                                    <>
+                                        <span>🔒 Manual typing locked — use USB Scale, Barcode Scan, or unlock override</span>
+                                        <button
+                                            type="button"
+                                            className={styles.scaleBtn}
+                                            onClick={() => {
+                                                setManualModalOpen(prev => !prev);
+                                                setManualError(null);
+                                            }}
+                                        >
+                                            {manualModalOpen ? 'Cancel' : '🔓 Unlock Manual Entry'}
+                                        </button>
+                                    </>
+                                )}
+                            </div>
+                            {manualModalOpen && !manualUnlocked && (
+                                <div className={styles.manualOverrideForm}>
+                                    <input
+                                        type="text"
+                                        className={styles.barcodeInput}
+                                        aria-label="Reason for manual weight entry"
+                                        placeholder="Reason (required, e.g. Scale offline, pre-cut pack)…"
+                                        value={manualReason}
+                                        onChange={e => setManualReason(e.target.value)}
+                                    />
+                                    <input
+                                        type="password"
+                                        inputMode="numeric"
+                                        maxLength={6}
+                                        className={styles.refundInput}
+                                        aria-label="Staff PIN for manual weight override"
+                                        placeholder="Staff PIN (if set)"
+                                        value={manualPin}
+                                        onChange={e => setManualPin(e.target.value.replace(/\D/g, ''))}
+                                    />
+                                    <button
+                                        type="button"
+                                        className={styles.scaleBtn}
+                                        disabled={manualBusy}
+                                        onClick={() => void handleUnlockManual()}
+                                    >
+                                        {manualBusy ? 'Verifying…' : 'Confirm Override'}
+                                    </button>
+                                    {manualError && <div className={styles.scaleError}>{manualError}</div>}
+                                </div>
+                            )}
                         </div>
                     )}
 
@@ -799,6 +985,38 @@ export default function WeighAtPickupPanel({
                                             {line.qty} × {line.name}
                                             <span className={styles.rowNote}>{money(line.pricePerLb)}/lb</span>
                                             {line.note && <span className={styles.staffNote}>Note: {line.note}</span>}
+                                            {!completed && onUpdateItems && (
+                                                <div className={styles.itemQtyControls}>
+                                                    <button
+                                                        type="button"
+                                                        className={styles.itemQtyBtn}
+                                                        disabled={itemsSaving || (line.qty <= 1 && items.length <= 1)}
+                                                        aria-label={`Decrease quantity of ${line.name}`}
+                                                        onClick={() => void handleChangeLineQty(line.itemIndex, -1)}
+                                                    >
+                                                        −
+                                                    </button>
+                                                    <button
+                                                        type="button"
+                                                        className={styles.itemQtyBtn}
+                                                        disabled={itemsSaving}
+                                                        aria-label={`Increase quantity of ${line.name}`}
+                                                        onClick={() => void handleChangeLineQty(line.itemIndex, 1)}
+                                                    >
+                                                        +
+                                                    </button>
+                                                    {items.length > 1 && (
+                                                        <button
+                                                            type="button"
+                                                            className={styles.itemRemoveBtn}
+                                                            disabled={itemsSaving}
+                                                            onClick={() => void handleChangeLineQty(line.itemIndex, -line.qty)}
+                                                        >
+                                                            Remove
+                                                        </button>
+                                                    )}
+                                                </div>
+                                            )}
                                         </td>
                                         <td>
                                             {formatPounds(line.orderedLb)}
@@ -823,7 +1041,8 @@ export default function WeighAtPickupPanel({
                                                             aria-label={`Actual weight in pounds for ${line.name}`}
                                                             placeholder={line.orderedLb.toFixed(2)}
                                                             value={weights[line.key] ?? ''}
-                                                            disabled={completed}
+                                                            disabled={completed || !manualUnlocked}
+                                                            title={!manualUnlocked ? 'Use USB Scale / Barcode Scan, or click Unlock Manual Entry above' : undefined}
                                                             onFocus={e => e.currentTarget.select()}
                                                             onKeyDown={e => {
                                                                 if (e.key === 'Enter') {
@@ -841,7 +1060,7 @@ export default function WeighAtPickupPanel({
                                                                 setWeights(prev => ({ ...prev, [line.key]: e.target.value }))
                                                             }
                                                         />
-                                                        {!completed && (
+                                                        {!completed && manualUnlocked && (
                                                             <button
                                                                 type="button"
                                                                 className={`${styles.padToggleBtn} ${
@@ -873,46 +1092,62 @@ export default function WeighAtPickupPanel({
                                                                     ⚖️ Scale {scaleReading.pounds.toFixed(2)} lb
                                                                 </button>
                                                             )}
-                                                            <button
-                                                                type="button"
-                                                                className={`${styles.quickFillBtn} ${styles.quickFillExact}`}
-                                                                onClick={() =>
-                                                                    setWeights(prev => ({
-                                                                        ...prev,
-                                                                        [line.key]: line.orderedLb.toFixed(2),
-                                                                    }))
-                                                                }
-                                                            >
-                                                                = {line.orderedLb.toFixed(2)} lb
-                                                            </button>
-                                                            <button
-                                                                type="button"
-                                                                className={styles.quickFillBtn}
-                                                                onClick={() => nudgeWeight(line.key, line.orderedLb, -0.1)}
-                                                            >
-                                                                −0.1
-                                                            </button>
-                                                            <button
-                                                                type="button"
-                                                                className={styles.quickFillBtn}
-                                                                onClick={() => nudgeWeight(line.key, line.orderedLb, 0.1)}
-                                                            >
-                                                                +0.1
-                                                            </button>
-                                                            <button
-                                                                type="button"
-                                                                className={styles.quickFillBtn}
-                                                                onClick={() => nudgeWeight(line.key, line.orderedLb, 0.25)}
-                                                            >
-                                                                +0.25
-                                                            </button>
+                                                            {manualUnlocked && (
+                                                                <>
+                                                                    <button
+                                                                        type="button"
+                                                                        className={`${styles.quickFillBtn} ${styles.quickFillExact}`}
+                                                                        onClick={() =>
+                                                                            setWeights(prev => ({
+                                                                                ...prev,
+                                                                                [line.key]: line.orderedLb.toFixed(2),
+                                                                            }))
+                                                                        }
+                                                                    >
+                                                                        = {line.orderedLb.toFixed(2)} lb
+                                                                    </button>
+                                                                    <button
+                                                                        type="button"
+                                                                        className={styles.quickFillBtn}
+                                                                        onClick={() => nudgeWeight(line.key, line.orderedLb, -0.1)}
+                                                                    >
+                                                                        −0.1
+                                                                    </button>
+                                                                    <button
+                                                                        type="button"
+                                                                        className={styles.quickFillBtn}
+                                                                        onClick={() => nudgeWeight(line.key, line.orderedLb, 0.1)}
+                                                                    >
+                                                                        +0.1
+                                                                    </button>
+                                                                    <button
+                                                                        type="button"
+                                                                        className={styles.quickFillBtn}
+                                                                        onClick={() => nudgeWeight(line.key, line.orderedLb, 0.25)}
+                                                                    >
+                                                                        +0.25
+                                                                    </button>
+                                                                </>
+                                                            )}
                                                         </div>
                                                     )}
-                                                    {line.over && (
+                                                    {line.typoSuspected ? (
+                                                        <span className={styles.typoWarn}>
+                                                            ⚠️ Typo check: {line.actual} lb is way over {formatPounds(line.orderedLb)} — double-check the decimal before charging!
+                                                        </span>
+                                                    ) : line.severeShort ? (
+                                                        <span className={styles.typoWarn}>
+                                                            ⚠️ Short-weight typo check: {line.actual?.toFixed(2)} lb is {line.shortPct}% under the {formatPounds(line.orderedLb)} ordered — check for a missing digit!
+                                                        </span>
+                                                    ) : line.moderateShort ? (
+                                                        <span className={styles.shortWarn}>
+                                                            ⚠️ Short weight ({line.shortPct}% under {formatPounds(line.orderedLb)}) — double-check scale or confirm below.
+                                                        </span>
+                                                    ) : line.over ? (
                                                         <span className={styles.warn}>
                                                             Over max — bills at {formatPounds(line.maxLb)}, extra is on us.
                                                         </span>
-                                                    )}
+                                                    ) : null}
                                                 </>
                                             )}
                                         </td>
@@ -936,6 +1171,38 @@ export default function WeighAtPickupPanel({
                                         <td>
                                             {f.qty} × {f.name}
                                             {f.note && <span className={styles.staffNote}>Note: {f.note}</span>}
+                                            {!completed && onUpdateItems && (
+                                                <div className={styles.itemQtyControls}>
+                                                    <button
+                                                        type="button"
+                                                        className={styles.itemQtyBtn}
+                                                        disabled={itemsSaving || (f.qty <= 1 && items.length <= 1)}
+                                                        aria-label={`Decrease quantity of ${f.name}`}
+                                                        onClick={() => void handleChangeLineQty(f.itemIndex, -1)}
+                                                    >
+                                                        −
+                                                    </button>
+                                                    <button
+                                                        type="button"
+                                                        className={styles.itemQtyBtn}
+                                                        disabled={itemsSaving}
+                                                        aria-label={`Increase quantity of ${f.name}`}
+                                                        onClick={() => void handleChangeLineQty(f.itemIndex, 1)}
+                                                    >
+                                                        +
+                                                    </button>
+                                                    {items.length > 1 && (
+                                                        <button
+                                                            type="button"
+                                                            className={styles.itemRemoveBtn}
+                                                            disabled={itemsSaving}
+                                                            onClick={() => void handleChangeLineQty(f.itemIndex, -f.qty)}
+                                                        >
+                                                            Remove
+                                                        </button>
+                                                    )}
+                                                </div>
+                                            )}
                                         </td>
                                         <td>{f.qty}</td>
                                         <td>
@@ -997,6 +1264,100 @@ export default function WeighAtPickupPanel({
                             </div>
                         );
                     })()}
+
+                    {!completed && onUpdateItems && (
+                        <div className={styles.addItemBar}>
+                            <div className={styles.addItemHead}>
+                                <span className={styles.addItemTitle}>➕ Add Extra Cut, Rub, or Side to Ticket</span>
+                                <button
+                                    type="button"
+                                    className={styles.scaleBtn}
+                                    onClick={() => setAddOpen(prev => !prev)}
+                                >
+                                    {addOpen ? 'Hide' : '+ Add Item'}
+                                </button>
+                            </div>
+                            <div className={styles.addItemPills}>
+                                {MINI_CART_UPSELLS.map(u => (
+                                    <button
+                                        key={u.name}
+                                        type="button"
+                                        className={styles.addItemPill}
+                                        disabled={itemsSaving}
+                                        onClick={() => void handleAddCatalogItem(u.name, u.price)}
+                                    >
+                                        + {u.name} ({u.price})
+                                    </button>
+                                ))}
+                            </div>
+                            {addOpen && (
+                                <>
+                                    <div className={styles.addItemSearchRow}>
+                                        <input
+                                            type="search"
+                                            className={styles.addItemInput}
+                                            aria-label="Search butcher catalog to add item to ticket"
+                                            placeholder="Search catalog (e.g. Ribeye, Bratwurst, Butter, Sauce)…"
+                                            value={addSearch}
+                                            onChange={e => setAddSearch(e.target.value)}
+                                        />
+                                    </div>
+                                    {catalogSearchResults.length > 0 && (
+                                        <div className={styles.addItemResults}>
+                                            {catalogSearchResults.map(item => (
+                                                <button
+                                                    key={item.name}
+                                                    type="button"
+                                                    className={styles.addItemResultBtn}
+                                                    disabled={itemsSaving}
+                                                    onClick={() => void handleAddCatalogItem(item.name, item.price)}
+                                                >
+                                                    <span>+ {item.name}</span>
+                                                    <span className={styles.addItemPrice}>{item.price}</span>
+                                                </button>
+                                            ))}
+                                        </div>
+                                    )}
+                                    <div className={styles.addItemSearchRow}>
+                                        <input
+                                            type="text"
+                                            className={styles.addItemInput}
+                                            aria-label="Custom item name"
+                                            placeholder="Or custom item name…"
+                                            value={customName}
+                                            onChange={e => setCustomName(e.target.value)}
+                                        />
+                                        <input
+                                            type="text"
+                                            inputMode="decimal"
+                                            className={styles.refundInput}
+                                            aria-label="Custom item price"
+                                            placeholder="$ Price (e.g. 9.99)"
+                                            value={customPrice}
+                                            onChange={e => setCustomPrice(e.target.value)}
+                                        />
+                                        <button
+                                            type="button"
+                                            className={styles.scaleBtn}
+                                            disabled={itemsSaving || !customName.trim() || !customPrice.trim()}
+                                            onClick={async () => {
+                                                const num = Number.parseFloat(customPrice.replace(/[^0-9.]/g, ''));
+                                                if (!Number.isFinite(num) || num <= 0) return;
+                                                const formatted = customPrice.includes('/lb')
+                                                    ? `$${num.toFixed(2)}/lb`
+                                                    : `$${num.toFixed(2)}`;
+                                                await handleAddCatalogItem(customName.trim(), formatted);
+                                                setCustomName('');
+                                                setCustomPrice('');
+                                            }}
+                                        >
+                                            Add Custom
+                                        </button>
+                                    </div>
+                                </>
+                            )}
+                        </div>
+                    )}
 
                     {orderNote && orderNote.trim() && (
                         <div className={styles.butcherNoteBox}>
@@ -1080,10 +1441,26 @@ export default function WeighAtPickupPanel({
                                     <span>{charge.message}</span>
                                 </div>
                             )}
+                            {summary.anyShort && (
+                                <label className={styles.shortConfirmLabel}>
+                                    <input
+                                        type="checkbox"
+                                        checked={shortWeightConfirmed}
+                                        onChange={e => setShortWeightConfirmed(e.target.checked)}
+                                    />
+                                    <span>Confirm short weight (&gt;10% under ordered) is intentional</span>
+                                </label>
+                            )}
                             <button
                                 type="button"
                                 className={styles.primaryBtn}
-                                disabled={chargeWorking || needsWeights || savingWeight}
+                                disabled={
+                                    chargeWorking ||
+                                    needsWeights ||
+                                    savingWeight ||
+                                    summary.anyTypo ||
+                                    (summary.anyShort && !shortWeightConfirmed)
+                                }
                                 onClick={hasSavedCard ? () => settleBalance('charge') : onCompleteOrder}
                             >
                                 {primaryLabel}

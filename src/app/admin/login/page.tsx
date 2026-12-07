@@ -192,15 +192,15 @@ export default function AdminLoginPage() {
                         <form className={styles.form} onSubmit={handleSubmit}>
                             <div className={styles.inputGroup}>
                                 <label htmlFor="login-email" className={styles.label}>
-                                    Email Address
+                                    Staff Username or Admin Email
                                 </label>
                                 <input
                                     id="login-email"
-                                    type="email"
+                                    type="text"
                                     name="email"
-                                    autoComplete="email"
+                                    autoComplete="username"
                                     className={styles.input}
-                                    placeholder="admin@hofherrmeats.com"
+                                    placeholder="e.g. butcher, sean, or admin@hofherrmeats.com"
                                     value={email}
                                     onChange={e => setEmail(e.target.value)}
                                     required
@@ -210,7 +210,7 @@ export default function AdminLoginPage() {
                             <div className={styles.inputGroup}>
                                 <div className={styles.labelRow}>
                                     <label htmlFor="login-password" className={styles.label}>
-                                        Password
+                                        Staff PIN (4–6 digits) or Password
                                     </label>
                                     <button
                                         type="button"
@@ -229,7 +229,7 @@ export default function AdminLoginPage() {
                                     name="password"
                                     autoComplete="current-password"
                                     className={styles.input}
-                                    placeholder="••••••••"
+                                    placeholder="4–6 digit PIN or password"
                                     value={password}
                                     onChange={e => setPassword(e.target.value)}
                                     required

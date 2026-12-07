@@ -6,6 +6,8 @@ import Facebook from "next-auth/providers/facebook"
 import { adminClient } from '@/sanity/adminClient'
 import { getRandomButcherAvatar } from '@/lib/avatars'
 import { isGodModeAllowedForHost } from '@/lib/godMode'
+import { hashStaffPin, logAdminAudit, STAFF_ACTOR_COOKIE, type StaffRole } from '@/lib/adminAudit'
+import { cookies } from 'next/headers'
 import bcrypt from 'bcryptjs'
 
 declare module "next-auth" {
@@ -73,6 +75,54 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
         if (!credentials?.email || !credentials?.password) return null;
         const enteredEmail = (credentials.email as string).toLowerCase().trim();
         const enteredPassword = (credentials.password as string);
+
+        // Staff Username + 4–6 digit PIN login (e.g. username "butcher" or "sean" + PIN)
+        const cleanPin = enteredPassword.replace(/\D/g, '');
+        if (!enteredEmail.includes('@') && cleanPin.length >= 4 && cleanPin.length <= 6 && cleanPin === enteredPassword.trim()) {
+          const pinHash = hashStaffPin(cleanPin);
+          const staffMatch = await adminClient.fetch<{
+            _id: string;
+            name: string;
+            username: string;
+            role: StaffRole;
+            store?: string;
+          } | null>(
+            `*[_type == "staffMember" && lower(username) == $username && pinHash == $pinHash && active != false][0]{
+              _id, name, username, role, store
+            }`,
+            { username: enteredEmail, pinHash }
+          );
+          if (staffMatch) {
+            const actor = { name: staffMatch.name, role: staffMatch.role };
+            try {
+              const cookieStore = await cookies();
+              cookieStore.set(STAFF_ACTOR_COOKIE, JSON.stringify(actor), {
+                httpOnly: true,
+                sameSite: 'lax',
+                secure: process.env.NODE_ENV === 'production',
+                path: '/',
+                maxAge: 60 * 60 * 12,
+              });
+            } catch {
+              // ignore cookie write errors in non-mutable contexts
+            }
+            await logAdminAudit({
+              actor,
+              action: 'staff_login',
+              target: `@${staffMatch.username}`,
+              details: `Signed in to Admin Console with Staff PIN (${staffMatch.role})`,
+            });
+            return {
+              id: staffMatch._id,
+              email: `${staffMatch.username}@staff.hofherrmeatco.com`,
+              name: staffMatch.name,
+              phone: '847-441-6328',
+              avatar: '/assets/avatars/avatar-angus-bull.jpg',
+              isAdmin: true,
+            };
+          }
+          return null;
+        }
 
         // Development & Netlify staging God Mode instant admin session (disabled on hofherrmeatco.com)
         const requestHost = req?.headers?.get?.('x-forwarded-host') || req?.headers?.get?.('host');
