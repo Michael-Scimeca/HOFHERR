@@ -9,6 +9,8 @@ import {
     buildOrderReadyEmail,
     buildRestockFilledEmail,
     buildNewsletterWelcomeEmail,
+    buildRefundConfirmationEmail,
+    buildFinalReceiptEmail,
 } from '@/lib/email-templates';
 import styles from './TransactionalEmailsSection.module.css';
 
@@ -114,6 +116,42 @@ export default function TransactionalEmailsSection() {
                     // Preview only: real emails carry a signed link unique to each subscriber.
                     previewUnsubscribeUrl
                 ),
+            },
+            {
+                id: 'refund',
+                label: '08 · Refund / Void Receipt',
+                badge: 'REFUND & CANCEL',
+                description: 'Sent automatically (alongside SMS) when a manager issues a partial refund, full refund, or void.',
+                ...buildRefundConfirmationEmail({
+                    customerName: 'Sean Hofherr',
+                    orderNumber: 'A7F3BC21',
+                    action: 'partial_refund',
+                    refundedDollars: 15,
+                    reason: 'Adjusted at counter — swapped out-of-stock cut',
+                    baseUrl: 'https://hofherrmeatco.com',
+                }),
+            },
+            {
+                id: 'final-receipt',
+                label: '09 · Final Weighed Receipt',
+                badge: 'PICKUP SETTLED',
+                description: 'Itemized final purchase receipt emailed automatically when the weighed balance is charged or paid at pickup.',
+                ...buildFinalReceiptEmail({
+                    customerName: 'Sean Hofherr',
+                    orderNumber: 'A7F3BC21',
+                    storeId: 'butcher',
+                    lines: [
+                        { name: 'Pork Chops', qty: 8, weightLabel: '8.12 lb net', unitPrice: '$13.99/lb', lineTotal: 113.6 },
+                        { name: "Uncle Dougie's Rub", qty: 1, weightLabel: 'fixed price', unitPrice: '$8.99', lineTotal: 8.99 },
+                    ],
+                    subtotal: 122.59,
+                    taxLines: [{ label: 'Sales tax · groceries (2.25%)', tax: 2.76 }],
+                    finalTotal: 125.35,
+                    depositApplied: 40,
+                    balanceSettled: 85.35,
+                    paymentMethodLabel: 'Charged to Card on File',
+                    baseUrl: 'https://hofherrmeatco.com',
+                }),
             },
         ];
     }, []);

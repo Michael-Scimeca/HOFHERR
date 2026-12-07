@@ -3,6 +3,8 @@ import { NextResponse } from 'next/server';
 import { adminClient } from '@/sanity/adminClient';
 import { auth } from '@/auth';
 import { getActiveStaffActor, logAdminAudit } from '@/lib/adminAudit';
+import { sendEmail } from '@/lib/email';
+import { buildFinalReceiptEmail, type FinalReceiptLine } from '@/lib/email-templates';
 import { isTestCardKey, settleOrderBalance, type BalanceResult, type TestCardKey } from '@/lib/chargeOrderBalance';
 
 /**
@@ -20,6 +22,9 @@ interface OrderForCharge {
     _id: string;
     orderNumber?: string;
     stripeSessionId?: string;
+    customer?: { name?: string; email?: string };
+    metadata?: { store_id?: string; customer_name?: string; customer_email?: string };
+    items?: { name?: string; qty?: number; quantity?: number; price?: string | number }[];
     consent?: { depositAmount?: number; maxTotalCapped?: number };
     balancePayment?: { status?: string; attempts?: number };
 }
@@ -36,7 +41,18 @@ export async function POST(req: Request) {
         return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
     }
 
-    let body: { orderId?: unknown; finalTotal?: unknown; action?: unknown; testCard?: unknown };
+    let body: {
+        orderId?: unknown;
+        finalTotal?: unknown;
+        action?: unknown;
+        testCard?: unknown;
+        receipt?: {
+            lines?: FinalReceiptLine[];
+            subtotal?: number;
+            taxLines?: { label: string; tax: number }[];
+            depositApplied?: number;
+        };
+    };
     try {
         body = await req.json();
     } catch {
@@ -52,7 +68,10 @@ export async function POST(req: Request) {
 
     try {
         const order = await adminClient.fetch<OrderForCharge | null>(
-            `*[_type == "order" && _id == $orderId][0]{ _id, orderNumber, stripeSessionId, consent, balancePayment }`,
+            `*[_type == "order" && _id == $orderId][0]{
+                _id, orderNumber, stripeSessionId, consent, balancePayment, metadata, items,
+                customer->{ name, email }
+            }`,
             { orderId }
         );
         if (!order) {
@@ -74,6 +93,42 @@ export async function POST(req: Request) {
         const priorAttempts = order.balancePayment?.attempts ?? 0;
         const now = new Date().toISOString();
 
+        const sendFinalReceipt = async (paymentMethodLabel: string, settledCents: number) => {
+            const customerEmail = order.metadata?.customer_email || order.customer?.email || '';
+            if (!customerEmail) return;
+            const customerName = order.metadata?.customer_name || order.customer?.name || '';
+            const receipt = body.receipt;
+            const lines: FinalReceiptLine[] =
+                Array.isArray(receipt?.lines) && receipt.lines.length > 0
+                    ? receipt.lines
+                    : (order.items || []).map(it => ({
+                          name: it.name || 'Item',
+                          qty: it.qty ?? it.quantity ?? 1,
+                          weightLabel: 'weighed at pickup',
+                          unitPrice: String(it.price ?? ''),
+                          lineTotal: 0,
+                      }));
+            const subtotalVal = typeof receipt?.subtotal === 'number' ? receipt.subtotal : totalCents / 100;
+            const taxLinesVal = Array.isArray(receipt?.taxLines) ? receipt.taxLines : [];
+            const depositVal =
+                typeof receipt?.depositApplied === 'number' ? receipt.depositApplied : depositCents / 100;
+            const { subject, html, text } = buildFinalReceiptEmail({
+                customerName,
+                orderNumber: order.orderNumber || orderId.slice(-6).toUpperCase(),
+                storeId: order.metadata?.store_id,
+                lines,
+                subtotal: subtotalVal,
+                taxLines: taxLinesVal,
+                finalTotal: totalCents / 100,
+                depositApplied: depositVal,
+                balanceSettled: settledCents / 100,
+                paymentMethodLabel,
+            });
+            await sendEmail({ to: customerEmail, subject, html, text }).catch(err =>
+                console.error('[Charge Balance] Final receipt email failed:', err)
+            );
+        };
+
         // ── Customer paid at the register instead ─────────────────────────────
         if (action === 'counter') {
             await adminClient
@@ -89,12 +144,15 @@ export async function POST(req: Request) {
                 })
                 .commit();
             const actor = await getActiveStaffActor(session.user.name || session.user.email);
-            await logAdminAudit({
-                actor,
-                action: 'counter_payment',
-                target: `Order #${order.orderNumber || orderId.slice(-6).toUpperCase()}`,
-                details: `Settled $${(Math.max(0, balanceCents) / 100).toFixed(2)} at counter (final total $${(totalCents / 100).toFixed(2)})`,
-            });
+            await Promise.all([
+                logAdminAudit({
+                    actor,
+                    action: 'counter_payment',
+                    target: `Order #${order.orderNumber || orderId.slice(-6).toUpperCase()}`,
+                    details: `Settled $${(Math.max(0, balanceCents) / 100).toFixed(2)} at counter (final total $${(totalCents / 100).toFixed(2)})`,
+                }),
+                sendFinalReceipt('Paid at Counter', Math.max(0, balanceCents)),
+            ]);
             return NextResponse.json({ success: true, outcome: 'counter', amountCents: Math.max(0, balanceCents) });
         }
 
@@ -166,17 +224,26 @@ export async function POST(req: Request) {
         if (result.outcome === 'charged' || result.outcome === 'refunded' || result.outcome === 'nothing_due') {
             const actor = await getActiveStaffActor(session.user.name || session.user.email);
             const settledCents = 'amountCents' in result ? result.amountCents : 0;
-            await logAdminAudit({
-                actor,
-                action: result.outcome === 'refunded' ? 'balance_refund' : 'charge_balance',
-                target: `Order #${order.orderNumber || orderId.slice(-6).toUpperCase()}`,
-                details:
-                    result.outcome === 'charged'
-                        ? `Charged saved card $${(settledCents / 100).toFixed(2)} (final total $${(totalCents / 100).toFixed(2)})`
-                        : result.outcome === 'refunded'
-                          ? `Refunded overpayment $${(settledCents / 100).toFixed(2)} to saved card`
-                          : `Exact credit covered order ($0.00 balance due)`,
-            });
+            const receiptMethodLabel =
+                result.outcome === 'charged'
+                    ? 'Charged to Card on File'
+                    : result.outcome === 'refunded'
+                      ? 'Overpayment Refunded to Card'
+                      : 'Covered by Counter Credit';
+            await Promise.all([
+                logAdminAudit({
+                    actor,
+                    action: result.outcome === 'refunded' ? 'balance_refund' : 'charge_balance',
+                    target: `Order #${order.orderNumber || orderId.slice(-6).toUpperCase()}`,
+                    details:
+                        result.outcome === 'charged'
+                            ? `Charged saved card $${(settledCents / 100).toFixed(2)} (final total $${(totalCents / 100).toFixed(2)})`
+                            : result.outcome === 'refunded'
+                              ? `Refunded overpayment $${(settledCents / 100).toFixed(2)} to saved card`
+                              : `Exact credit covered order ($0.00 balance due)`,
+                }),
+                sendFinalReceipt(receiptMethodLabel, settledCents),
+            ]);
             return NextResponse.json({
                 success: true,
                 outcome: result.outcome,

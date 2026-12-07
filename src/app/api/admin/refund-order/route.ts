@@ -3,6 +3,9 @@ import { NextResponse } from 'next/server';
 import { adminClient } from '@/sanity/adminClient';
 import { auth } from '@/auth';
 import { getActiveStaffActor, logAdminAudit } from '@/lib/adminAudit';
+import { sendEmail } from '@/lib/email';
+import { buildRefundConfirmationEmail } from '@/lib/email-templates';
+import { sendOrderSms } from '@/lib/sms';
 
 /**
  * POST /api/admin/refund-order
@@ -20,6 +23,16 @@ interface RefundOrderDoc {
     orderNumber?: string;
     status?: string;
     stripeSessionId?: string;
+    customer?: {
+        name?: string;
+        email?: string;
+        phone?: string;
+    };
+    metadata?: {
+        customer_name?: string;
+        customer_email?: string;
+        customer_phone?: string;
+    };
     balancePayment?: {
         status?: string;
         paymentIntentId?: string;
@@ -133,7 +146,8 @@ export async function POST(req: Request) {
     try {
         const order = await adminClient.fetch<RefundOrderDoc | null>(
             `*[_type == "order" && _id == $orderId][0]{
-                _id, orderNumber, status, stripeSessionId, balancePayment, refunds
+                _id, orderNumber, status, stripeSessionId, balancePayment, refunds, metadata,
+                customer->{ name, email, phone }
             }`,
             { orderId }
         );
@@ -264,15 +278,62 @@ export async function POST(req: Request) {
                     : `Voided ($0 online)${reason ? ` — ${reason}` : ''}`,
         });
 
+        // Send customer Refund / Void confirmation Email + SMS in parallel
+        const customerName = order.metadata?.customer_name || order.customer?.name || '';
+        const customerEmail = order.metadata?.customer_email || order.customer?.email || '';
+        const customerPhone = order.metadata?.customer_phone || order.customer?.phone || '';
+        const refundedDollars = Math.round(totalRefundedCents) / 100;
+        const orderNum = order.orderNumber || orderId.slice(-6).toUpperCase();
+
+        const notifyTasks: Promise<unknown>[] = [];
+        let emailSent = false;
+        let smsSent = false;
+
+        if (customerEmail) {
+            const { subject, html, text } = buildRefundConfirmationEmail({
+                customerName,
+                orderNumber: orderNum,
+                action,
+                refundedDollars,
+                reason: reason || undefined,
+            });
+            notifyTasks.push(
+                sendEmail({ to: customerEmail, subject, html, text })
+                    .then(r => {
+                        emailSent = r.success;
+                    })
+                    .catch(err => console.error('[refund-order] Email failed:', err))
+            );
+        }
+
+        if (customerPhone) {
+            const smsText =
+                refundedDollars > 0
+                    ? `Hofherr Meat Co.: ${action === 'void' ? `Order #${orderNum} has been cancelled and your ` : `Your ${action === 'partial_refund' ? 'partial ' : ''}`}refund of $${refundedDollars.toFixed(2)} for Order #${orderNum} has been processed back to your card (allow 5-10 business days). Questions? Call (847) 441-MEAT. Reply STOP to opt out.`
+                    : `Hofherr Meat Co.: Your Order #${orderNum} has been cancelled with $0.00 charged. Questions? Call (847) 441-MEAT. Reply STOP to opt out.`;
+            notifyTasks.push(
+                sendOrderSms(customerPhone, smsText)
+                    .then(r => {
+                        smsSent = r.success;
+                    })
+                    .catch(err => console.error('[refund-order] SMS failed:', err))
+            );
+        }
+
+        if (notifyTasks.length > 0) {
+            await Promise.all(notifyTasks);
+        }
+
         return NextResponse.json({
             success: true,
             action,
             refundedCents: totalRefundedCents,
             refunds: createdRefunds,
+            notifications: { emailSent, smsSent },
             message:
                 totalRefundedCents > 0
-                    ? `${action === 'void' ? 'Order voided and ' : ''}Refunded $${(totalRefundedCents / 100).toFixed(2)} to the customer's card.`
-                    : 'Order voided and marked cancelled ($0 charged online).',
+                    ? `${action === 'void' ? 'Order voided and ' : ''}Refunded $${(totalRefundedCents / 100).toFixed(2)} to the customer's card${emailSent || smsSent ? ' (receipt sent)' : ''}.`
+                    : `Order voided and marked cancelled ($0 charged online)${emailSent || smsSent ? ' (notice sent)' : ''}.`,
         });
     } catch (err) {
         console.error('[refund-order] Error:', err);

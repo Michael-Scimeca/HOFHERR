@@ -876,3 +876,219 @@ export function buildOrderReadyEmail(params: {
 
     return { subject, html, text };
 }
+
+/* ═══════════════════════════════════════════════════════════════════════
+   8. REFUND / ORDER VOIDED EMAIL — sent from /api/admin/refund-order
+   ═══════════════════════════════════════════════════════════════════════ */
+
+export function buildRefundConfirmationEmail(params: {
+    customerName?: string;
+    orderNumber?: string;
+    action: 'partial_refund' | 'full_refund' | 'void';
+    refundedDollars: number;
+    reason?: string;
+    baseUrl?: string;
+}): { subject: string; html: string; text: string } {
+    const firstName = safeEsc((params.customerName || 'Neighbor').trim().split(/\s+/)[0]);
+    const orderTag = params.orderNumber ? ` #${params.orderNumber}` : '';
+    const amountStr = `$${params.refundedDollars.toFixed(2)}`;
+    const baseUrl = (params.baseUrl || getBaseUrl()).replace(/\/$/, '');
+    const dashboardUrl = `${baseUrl}/dashboard`;
+
+    const isVoid = params.action === 'void';
+    const isPartial = params.action === 'partial_refund';
+
+    const subject = isVoid
+        ? `Order${orderTag} Cancelled${params.refundedDollars > 0 ? ` & Refunded (${amountStr})` : ''} — Hofherr Meat Co.`
+        : isPartial
+          ? `Partial Refund Issued (${amountStr}) for Order${orderTag} — Hofherr Meat Co.`
+          : `Full Refund Issued (${amountStr}) for Order${orderTag} — Hofherr Meat Co.`;
+
+    const headlineWhite = isVoid ? 'ORDER' : isPartial ? 'PARTIAL REFUND' : 'REFUND';
+    const headlineRed = isVoid ? 'CANCELLED.' : 'PROCESSED.';
+
+    const leadHtml =
+        params.refundedDollars > 0
+            ? `Hi ${firstName} — we&apos;ve ${isVoid ? `cancelled Order${safeEsc(orderTag)} and ` : ''}issued a <strong style="color:#ffffff;">${amountStr}</strong> refund back to your original payment method.`
+            : `Hi ${firstName} — your Order${safeEsc(orderTag)} has been cancelled as requested, with <strong style="color:#ffffff;">$0.00</strong> charged to your card.`;
+
+    const steps: { num: string; title: string; desc: string }[] = [
+        {
+            num: '01',
+            title:
+                params.refundedDollars > 0
+                    ? `${isPartial ? 'Partial' : 'Full'} Refund: ${amountStr}`
+                    : 'Order Cancelled · $0.00 Charged',
+            desc:
+                params.refundedDollars > 0
+                    ? 'Stripe has submitted your refund. Depending on your bank, it typically appears on your statement within 5–10 business days.'
+                    : 'No balance was charged to your saved payment method.',
+        },
+        ...(params.reason
+            ? [
+                  {
+                      num: '02',
+                      title: 'Butcher Counter Note',
+                      desc: safeEsc(params.reason),
+                  },
+              ]
+            : []),
+    ];
+
+    const html = wrapEditorial({
+        title: subject,
+        eyebrow: `HOFHERR MEAT CO. · ${isVoid ? 'ORDER CANCELLATION' : 'REFUND RECEIPT'}`,
+        headlineWhite,
+        headlineRed,
+        leadHtml,
+        bodyRowsHtml: buildNumberedStepsHtml(steps),
+        ctaLabel: 'VIEW YOUR ACCOUNT →',
+        ctaUrl: dashboardUrl,
+        secondaryNoteHtml: `Questions about your refund? Reply to this email or call <strong style="color:#c9a96e;">(847) 441-MEAT</strong>.`,
+    });
+
+    const text = [
+        `${headlineWhite} ${headlineRed} — HOFHERR MEAT CO.`,
+        ``,
+        `Hi ${params.customerName || 'Neighbor'},`,
+        params.refundedDollars > 0
+            ? `We have ${isVoid ? `cancelled Order${orderTag} and ` : ''}issued a ${amountStr} refund back to your original payment method. Please allow 5-10 business days for your bank to post the credit.`
+            : `Your Order${orderTag} has been cancelled with $0.00 charged.`,
+        ...(params.reason ? [``, `Note: ${params.reason}`] : []),
+        ``,
+        `View your account: ${dashboardUrl}`,
+        `Questions? Call (847) 441-MEAT.`,
+        PLAIN_TEXT_FOOTER,
+    ].join('\n');
+
+    return { subject, html, text };
+}
+
+/* ═══════════════════════════════════════════════════════════════════════
+   9. FINAL WEIGHED PURCHASE RECEIPT EMAIL — sent when balance is settled
+   ═══════════════════════════════════════════════════════════════════════ */
+
+export interface FinalReceiptLine {
+    name: string;
+    qty: number;
+    weightLabel: string;
+    unitPrice: string;
+    lineTotal: number;
+}
+
+export function buildFinalReceiptEmail(params: {
+    customerName?: string;
+    orderNumber?: string;
+    storeId?: string;
+    lines: FinalReceiptLine[];
+    subtotal: number;
+    taxLines: { label: string; tax: number }[];
+    finalTotal: number;
+    depositApplied: number;
+    balanceSettled: number;
+    paymentMethodLabel: string;
+    baseUrl?: string;
+}): { subject: string; html: string; text: string } {
+    const firstName = safeEsc((params.customerName || 'Neighbor').trim().split(/\s+/)[0]);
+    const isDepot = params.storeId === 'depot';
+    const storeName = isDepot ? 'The Depot (Winnetka)' : 'The Butcher Shop (Northfield)';
+    const orderTag = params.orderNumber ? ` #${params.orderNumber}` : '';
+    const baseUrl = (params.baseUrl || getBaseUrl()).replace(/\/$/, '');
+    const dashboardUrl = `${baseUrl}/dashboard`;
+    const money = (n: number) => `$${n.toFixed(2)}`;
+
+    const subject = `Final Receipt — Hofherr Meat Co. Order${orderTag} (${money(params.finalTotal)})`;
+
+    const itemRowsHtml = params.lines
+        .map(
+            line => `
+        <tr>
+            <td style="padding:10px 0;border-bottom:1px solid #222222;color:#ffffff;font-size:14px;font-weight:700;">
+                ${safeEsc(line.name)}
+                <br/><span style="font-size:11px;color:#888178;font-weight:400;">${safeEsc(line.weightLabel)} · ${safeEsc(line.unitPrice)}</span>
+            </td>
+            <td style="padding:10px 0;border-bottom:1px solid #222222;color:#999289;font-size:13px;text-align:center;">×${line.qty}</td>
+            <td style="padding:10px 0;border-bottom:1px solid #222222;color:#c9a96e;font-size:14px;text-align:right;font-weight:800;">${money(line.lineTotal)}</td>
+        </tr>`
+        )
+        .join('');
+
+    const taxRowsHtml = params.taxLines
+        .map(
+            t => `
+        <tr>
+            <td style="padding:4px 0;font-size:13px;color:#999289;">${safeEsc(t.label)}</td>
+            <td style="padding:4px 0;font-size:13px;color:#ffffff;text-align:right;">${money(t.tax)}</td>
+        </tr>`
+        )
+        .join('');
+
+    const bodyRowsHtml = `${buildOrderProgressTrackerHtml(3)}
+                <tr>
+                    <td style="padding:22px 34px 18px;background-color:#111111;">
+                        <div style="font-size:10px;font-weight:800;letter-spacing:0.16em;text-transform:uppercase;color:#c9a96e;margin-bottom:10px;">FINAL WEIGHED RECEIPT · ${safeEsc(storeName.toUpperCase())}</div>
+                        <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
+                            <tr>
+                                <th style="text-align:left;font-size:10px;color:#777068;text-transform:uppercase;letter-spacing:0.08em;padding-bottom:8px;border-bottom:1px solid #242424;">Item &amp; Net Weight</th>
+                                <th style="text-align:center;font-size:10px;color:#777068;text-transform:uppercase;letter-spacing:0.08em;padding-bottom:8px;border-bottom:1px solid #242424;">Qty</th>
+                                <th style="text-align:right;font-size:10px;color:#777068;text-transform:uppercase;letter-spacing:0.08em;padding-bottom:8px;border-bottom:1px solid #242424;">Final</th>
+                            </tr>
+                            ${itemRowsHtml}
+                        </table>
+
+                        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin-top:14px;">
+                            <tr>
+                                <td style="padding:4px 0;font-size:13px;color:#999289;">Weighed Subtotal</td>
+                                <td style="padding:4px 0;font-size:13px;color:#ffffff;text-align:right;">${money(params.subtotal)}</td>
+                            </tr>
+                            ${taxRowsHtml}
+                            <tr>
+                                <td style="padding:12px 0 4px;font-size:16px;font-weight:900;color:#ffffff;border-top:1px solid #242424;">Final Total</td>
+                                <td style="padding:12px 0 4px;font-size:20px;font-weight:900;color:#ffffff;text-align:right;border-top:1px solid #242424;">${money(params.finalTotal)}</td>
+                            </tr>
+                            ${
+                                params.depositApplied > 0
+                                    ? `<tr><td style="padding:4px 0;font-size:13px;color:#999289;">Butcher Counter Credit Applied</td><td style="padding:4px 0;font-size:13px;color:#4ade80;text-align:right;">−${money(params.depositApplied)}</td></tr>`
+                                    : ''
+                            }
+                            <tr>
+                                <td style="padding:6px 0 0;font-size:13px;font-weight:700;color:#c9a96e;">${safeEsc(params.paymentMethodLabel)}</td>
+                                <td style="padding:6px 0 0;font-size:14px;font-weight:900;color:#c9a96e;text-align:right;">${money(Math.abs(params.balanceSettled))}</td>
+                            </tr>
+                        </table>
+                    </td>
+                </tr>`;
+
+    const html = wrapEditorial({
+        title: subject,
+        eyebrow: `HOFHERR MEAT CO. · FINAL RECEIPT${safeEsc(orderTag)}`,
+        headlineWhite: 'THANKS FOR',
+        headlineRed: 'STOPPING IN.',
+        leadHtml: `Thank you, ${firstName}. Here is your final scale-weighed receipt from <strong style="color:#ffffff;">${safeEsc(storeName)}</strong>. Enjoy your cuts!`,
+        bodyRowsHtml,
+        ctaLabel: 'REORDER OR VIEW BUTCHER CHART →',
+        ctaUrl: dashboardUrl,
+        secondaryNoteHtml: `Questions about your receipt? Reply to this email or call <strong style="color:#c9a96e;">(847) 441-MEAT</strong>.`,
+    });
+
+    const text = [
+        `FINAL RECEIPT — ${storeName}${orderTag}`,
+        ``,
+        `Thank you, ${params.customerName || 'Neighbor'}! Here is your final scale-weighed receipt:`,
+        ``,
+        ...params.lines.map(
+            l => `• ${l.qty}x ${l.name} (${l.weightLabel} @ ${l.unitPrice}) — ${money(l.lineTotal)}`
+        ),
+        ``,
+        `Weighed Subtotal: ${money(params.subtotal)}`,
+        ...params.taxLines.map(t => `${t.label}: ${money(t.tax)}`),
+        `Final Total: ${money(params.finalTotal)}`,
+        ...(params.depositApplied > 0 ? [`Butcher Counter Credit Applied: -${money(params.depositApplied)}`] : []),
+        `${params.paymentMethodLabel}: ${money(Math.abs(params.balanceSettled))}`,
+        ``,
+        `View your Butcher Chart & reorder: ${dashboardUrl}`,
+        PLAIN_TEXT_FOOTER,
+    ].join('\n');
+
+    return { subject, html, text };
+}

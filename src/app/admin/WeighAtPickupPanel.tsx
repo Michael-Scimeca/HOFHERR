@@ -518,6 +518,22 @@ export default function WeighAtPickupPanel({
         if (!orderId) return;
         setCharge({ phase: 'working' });
         try {
+            const receiptLines = [
+                ...summary.weightedLines.map(w => ({
+                    name: w.name,
+                    qty: w.qty,
+                    weightLabel: `${(w.actual ?? w.orderedLb).toFixed(2)} lb net${w.over ? ` (capped at ${w.maxLb.toFixed(2)} lb)` : ''}`,
+                    unitPrice: `${money(w.pricePerLb)}/lb`,
+                    lineTotal: w.actual !== null ? w.finalPrice : w.estimate,
+                })),
+                ...summary.fixedLines.map(f => ({
+                    name: f.name,
+                    qty: f.qty,
+                    weightLabel: 'fixed price',
+                    unitPrice: money(f.price / Math.max(1, f.qty)),
+                    lineTotal: f.price,
+                })),
+            ];
             const res = await fetch('/api/admin/charge-balance', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
@@ -525,6 +541,15 @@ export default function WeighAtPickupPanel({
                     orderId,
                     finalTotal: summary.finalTotalWithTax,
                     action,
+                    receipt: {
+                        lines: receiptLines,
+                        subtotal: summary.finalTotal,
+                        taxLines: summary.finalTaxBreakdown.buckets.map(b => ({
+                            label: b.label,
+                            tax: b.tax,
+                        })),
+                        depositApplied: summary.depositInfo.deposit,
+                    },
                     ...(IS_DEV && testCard ? { testCard } : {}),
                 }),
             });
