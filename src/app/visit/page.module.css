@@ -313,12 +313,14 @@
     display: grid;
     grid-template-columns: 1fr 380px;
     gap: 24px;
-    align-items: stretch;
+    align-items: start;
 }
 
 .mapCol {
     display: flex;
     flex-direction: column;
+    position: sticky;
+    top: 104px;
 }
 
 .mapWrap {
@@ -327,8 +329,7 @@
     border-radius: 16px;
     overflow: hidden;
     border: 1px solid var(--border);
-    flex: 1;
-    min-height: 360px;
+    height: 480px;
 }
 
 .mapLayer {
@@ -731,6 +732,14 @@
 
     .grid {
         grid-template-columns: 1fr;
+    }
+
+    .mapCol {
+        position: static;
+    }
+
+    .mapWrap {
+        height: 360px;
     }
 
     .directionsGrid {
