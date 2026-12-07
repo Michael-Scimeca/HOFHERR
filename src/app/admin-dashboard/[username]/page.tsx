@@ -5,6 +5,7 @@ import { redirect } from 'next/navigation';
 import { auth } from '@/auth';
 import { adminClient } from '@/sanity/adminClient';
 import AdminDashboardClient, { type AdminInitialData } from '@/app/admin/AdminDashboardClient';
+import { getActiveStaffActor } from '@/lib/adminAudit';
 
 export const metadata: Metadata = {
     title: 'Admin Console | Hofherr Meat Co.',
@@ -30,7 +31,7 @@ export default async function AdminDashboardUserPage({ params }: Props) {
         redirect('/admin/login');
     }
 
-    const [orders, products, restocks, users] = await Promise.all([
+    const [orders, products, restocks, users, activeOperator] = await Promise.all([
         adminClient
             .fetch<AdminInitialData['orders']>(
                 `*[_type == "order"] | order(createdAt desc) {
@@ -74,6 +75,7 @@ export default async function AdminDashboardUserPage({ params }: Props) {
                 }`
             )
             .catch(() => []),
+        getActiveStaffActor(session?.user?.name || session?.user?.email),
     ]);
 
     const initialData: AdminInitialData = {
@@ -81,6 +83,7 @@ export default async function AdminDashboardUserPage({ params }: Props) {
         products: Array.isArray(products) ? products : [],
         restocks: Array.isArray(restocks) ? restocks : [],
         users: Array.isArray(users) ? users : [],
+        activeOperator,
     };
 
     return (

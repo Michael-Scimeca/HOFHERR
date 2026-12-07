@@ -18,6 +18,7 @@ const loadGoogleSeo = () => import('@/components/admin/GoogleSeoEditorPanel');
 const loadTransactionalEmails = () => import('@/components/admin/TransactionalEmailsSection');
 const loadSmsTemplates = () => import('@/components/admin/SmsTemplatesSection');
 const loadStaffAudit = () => import('@/components/admin/StaffAuditPanel');
+const loadCloseOut = () => import('@/components/admin/CloseOutPanel');
 
 const PrintStudioInline = dynamic(loadPrintStudio, {
     ssr: false,
@@ -47,6 +48,11 @@ const SmsTemplatesInline = dynamic(loadSmsTemplates, {
 const StaffAuditInline = dynamic(loadStaffAudit, {
     ssr: false,
     loading: () => <div className={styles.tabPanelInner}>Loading Staff PINs &amp; Audit Log…</div>,
+});
+
+const CloseOutInline = dynamic(loadCloseOut, {
+    ssr: false,
+    loading: () => <div className={styles.tabPanelInner}>Loading End-of-Day Close-Out &amp; Reports…</div>,
 });
 
 interface OrderItem {
@@ -132,6 +138,7 @@ export interface AdminInitialData {
     products: ProductItem[];
     restocks: RestockRequestItem[];
     users: User[];
+    activeOperator?: { name: string; role: string };
 }
 
 export interface CustomerSpendBadge {
@@ -406,7 +413,8 @@ export default function AdminDashboard({
     const [moveClockMs, setMoveClockMs] = useState<number>(0);
     const moveTimersRef = useRef<Map<string, number>>(new Map());
     const searchParams = useSearchParams();
-    const [activeTab, setActiveTab] = useState<'pickup' | 'orders' | 'users' | 'restocks' | 'subscribers' | 'emails' | 'sms' | 'print' | 'identity' | 'google' | 'staff'>('pickup');
+    const [activeTab, setActiveTab] = useState<'pickup' | 'orders' | 'users' | 'restocks' | 'subscribers' | 'emails' | 'sms' | 'print' | 'identity' | 'google' | 'staff' | 'closeout'>('pickup');
+    const activeOperator = initialData?.activeOperator ?? null;
 
     useEffect(() => {
         const tabParam = searchParams.get('tab');
@@ -421,7 +429,8 @@ export default function AdminDashboard({
             tabParam === 'print' ||
             tabParam === 'identity' ||
             tabParam === 'google' ||
-            tabParam === 'staff'
+            tabParam === 'staff' ||
+            tabParam === 'closeout'
         ) {
             setActiveTab(tabParam);
         }
@@ -1757,12 +1766,23 @@ export default function AdminDashboard({
                     </button>
                     <button
                         type="button"
+                        onClick={() => setActiveTab('closeout')}
+                        onMouseEnter={() => { void loadCloseOut(); }}
+                        onFocus={() => { void loadCloseOut(); }}
+                        className={`${styles.headerBtn} ${activeTab === 'closeout' ? styles.headerBtnGold : ''}`}
+                    >
+                        📊 Close-Out
+                    </button>
+                    <button
+                        type="button"
                         onClick={() => setActiveTab('staff')}
                         onMouseEnter={() => { void loadStaffAudit(); }}
                         onFocus={() => { void loadStaffAudit(); }}
                         className={`${styles.headerBtn} ${activeTab === 'staff' ? styles.headerBtnGold : ''}`}
                     >
-                        🔐 Staff &amp; Audit
+                        {activeOperator && activeOperator.name !== 'Hofherr God Mode' && activeOperator.name !== 'Admin'
+                            ? `🟢 ${activeOperator.name} (${activeOperator.role})`
+                            : '🔐 Staff & Audit · Switch PIN'}
                     </button>
                 </div>
             </header>
@@ -1842,7 +1862,7 @@ export default function AdminDashboard({
             </div>
 
             {/* ── KPI Summary Row (Interactive Progress Filters — hidden on Pickup & Pay / Staff tabs for clean view) ── */}
-            {activeTab !== 'pickup' && activeTab !== 'staff' && (
+            {activeTab !== 'pickup' && activeTab !== 'staff' && activeTab !== 'closeout' && (
             <div className={styles.statsGrid}>
                 <button
                     type="button"
@@ -2090,6 +2110,10 @@ export default function AdminDashboard({
             ) : activeTab === 'staff' ? (
                 <div className={styles.tabPanelInner}>
                     <StaffAuditInline />
+                </div>
+            ) : activeTab === 'closeout' ? (
+                <div className={styles.tabPanelInner}>
+                    <CloseOutInline orders={rawOrders} />
                 </div>
             ) : (
                 <div className={styles.tableContainer}>

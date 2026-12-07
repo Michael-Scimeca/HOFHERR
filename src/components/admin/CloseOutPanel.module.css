@@ -1,0 +1,207 @@
+.wrap {
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+}
+
+.toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 14px 16px;
+    background: #141416;
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    border-radius: var(--radius);
+}
+
+.pillGroup {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.pill {
+    padding: 8px 14px;
+    border-radius: var(--radius-sm);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    background: #0b0b0d;
+    color: var(--fg-2);
+    font-size: 12px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    cursor: pointer;
+}
+
+.pillActive {
+    background: rgba(204, 14, 29, 0.18);
+    border-color: var(--red);
+    color: var(--fg);
+}
+
+.exportBtn {
+    padding: 10px 16px;
+    border-radius: var(--radius-sm);
+    border: 1px solid rgba(201, 169, 110, 0.5);
+    background: rgba(201, 169, 110, 0.16);
+    color: var(--gold);
+    font-size: 12px;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    cursor: pointer;
+}
+
+.exportBtn:hover {
+    background: rgba(201, 169, 110, 0.28);
+    color: #fff;
+}
+
+.kpiGrid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 14px;
+}
+
+.kpiCard {
+    padding: 16px;
+    background: #141416;
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    border-radius: var(--radius);
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.kpiLabel {
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--fg-3);
+}
+
+.kpiVal {
+    font-size: 24px;
+    font-weight: 900;
+    font-variant-numeric: tabular-nums;
+    color: var(--fg);
+}
+
+.kpiSub {
+    font-size: 12px;
+    color: var(--fg-3);
+}
+
+.splitGrid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
+}
+
+.card {
+    padding: 20px;
+    background: #141416;
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    border-radius: var(--radius);
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.cardTitle {
+    margin: 0;
+    font-size: 15px;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--fg);
+}
+
+.lineRow {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 8px 0;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+    font-size: 13px;
+    color: var(--fg-2);
+}
+
+.lineRowStrong {
+    font-weight: 800;
+    color: var(--fg);
+    font-size: 15px;
+}
+
+.drawerForm {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.fieldRow {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    font-size: 13px;
+    color: var(--fg-2);
+}
+
+.input {
+    width: 140px;
+    padding: 8px 10px;
+    border-radius: var(--radius-sm);
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    background: #0b0b0d;
+    color: var(--fg);
+    font-size: 14px;
+    font-weight: 800;
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+}
+
+.input:focus {
+    outline: none;
+    border-color: var(--gold);
+}
+
+.varianceOk {
+    color: #4ade80;
+    font-weight: 800;
+}
+
+.varianceWarn {
+    color: #fbbf24;
+    font-weight: 800;
+}
+
+.saveBtn {
+    padding: 11px 16px;
+    border-radius: var(--radius-sm);
+    border: 0;
+    background: var(--red);
+    color: #fff;
+    font-size: 13px;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    cursor: pointer;
+}
+
+.saveBtn:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+@media (max-width: 960px) {
+    .kpiGrid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .splitGrid {
+        grid-template-columns: 1fr;
+    }
+}

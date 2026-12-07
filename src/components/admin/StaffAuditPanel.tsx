@@ -34,6 +34,8 @@ const ACTION_LABELS: Record<string, string> = {
     charge_balance: '💳 Charged Card',
     balance_refund: '↩️ Overpayment Refund',
     counter_payment: '🏪 Paid at Counter',
+    pay_link_sent: '📱 Pay Link Sent',
+    closeout_logged: '📊 End-of-Day Close-Out',
     partial_refund: '↩️ Partial Refund',
     full_refund: '↩️ Full Refund',
     void: '🚫 Voided Order',

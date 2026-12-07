@@ -104,7 +104,14 @@ export default function WeighAtPickupPanel({
     onCompleteOrder,
 }: WeighAtPickupPanelProps) {
     const [weights, setWeights] = useState<Record<string, string>>(() => initialWeights || {});
+    const [pkgWeights, setPkgWeights] = useState<Record<string, string[]>>({});
+    const [weightSources, setWeightSources] = useState<Record<string, 'scale' | 'barcode' | 'manual'>>({});
     const [savingWeight, setSavingWeight] = useState(false);
+    const [splitPayOpen, setSplitPayOpen] = useState(false);
+    const [splitMethod, setSplitMethod] = useState<'cash' | 'gift_card'>('cash');
+    const [splitCashInput, setSplitCashInput] = useState('');
+    const [payLinkBusy, setPayLinkBusy] = useState(false);
+    const [payLinkNotice, setPayLinkNotice] = useState<{ ok: boolean; text: string } | null>(null);
     const [activePadKey, setActivePadKey] = useState<string | null>(null);
     const [scaleConn, setScaleConn] = useState<ScaleConnection | null>(null);
     const [scaleReading, setScaleReading] = useState<ScaleReading | null>(null);
@@ -280,6 +287,7 @@ export default function WeighAtPickupPanel({
         }
 
         setWeights(prev => ({ ...prev, [targetLine.key]: parsed.pounds.toFixed(2) }));
+        setWeightSources(prev => ({ ...prev, [targetLine.key]: 'barcode' }));
         setBarcodeInput('');
         setCameraScanOpen(false);
         setBarcodeFeedback(
@@ -334,6 +342,7 @@ export default function WeighAtPickupPanel({
     };
 
     const nudgeWeight = (lineKey: string, orderedLb: number, delta: number) => {
+        setWeightSources(prev => ({ ...prev, [lineKey]: 'manual' }));
         setWeights(prev => {
             const parsed = Number.parseFloat(prev[lineKey] ?? '');
             const base = Number.isFinite(parsed) && parsed > 0 ? parsed : orderedLb;
@@ -344,6 +353,7 @@ export default function WeighAtPickupPanel({
 
     const pressPadKey = (key: string) => {
         if (!activePadKey) return;
+        setWeightSources(prev => ({ ...prev, [activePadKey]: 'manual' }));
         setWeights(prev => {
             const current = prev[activePadKey] ?? '';
             if (key === 'BACK') return { ...prev, [activePadKey]: current.slice(0, -1) };
@@ -404,8 +414,15 @@ export default function WeighAtPickupPanel({
                 const orderedLb = round2(qty * stdLb);
                 const maxLb = round2(orderedLb * (1 + WEIGHT_TOLERANCE));
                 const estimate = round2(orderedLb * unit);
-                const actualParsed = Number.parseFloat(weights[key] ?? '');
-                const actual = actualParsed > 0 ? actualParsed : null;
+        const totalParsed = pkgWeights[key]?.length
+            ? round2(
+                  pkgWeights[key].reduce((sum, v) => {
+                      const n = Number.parseFloat(v);
+                      return sum + (Number.isFinite(n) && n > 0 ? n : 0);
+                  }, 0)
+              )
+            : Number.parseFloat(weights[key] ?? '');
+        const actual = Number.isFinite(totalParsed) && totalParsed > 0 ? totalParsed : null;
                 const billedLb = actual !== null ? Math.min(actual, maxLb) : 0;
                 const finalPrice = actual !== null ? round2(billedLb * unit) : 0;
                 const shortPct =
@@ -500,13 +517,17 @@ export default function WeighAtPickupPanel({
             anyTypo,
             anyShort,
         };
-    }, [items, weights, storeId, storeName]);
+    }, [items, weights, pkgWeights, storeId, storeName]);
 
     if (items.length === 0) return null;
 
     const weighed = ready && summary.allWeighed && summary.weightedLines.length > 0;
-    const refundDue = weighed && summary.finalBalance < 0;
-    const balanceLabel = money(Math.abs(summary.finalBalance));
+    const splitCashDollars = splitPayOpen
+        ? Math.max(0, Math.min(Math.max(0, summary.finalBalance), Number.parseFloat(splitCashInput) || 0))
+        : 0;
+    const netCardBalance = round2(summary.finalBalance - splitCashDollars);
+    const refundDue = weighed && netCardBalance < 0;
+    const balanceLabel = money(Math.abs(netCardBalance));
 
     // Orders placed with a card are settled through Stripe; pay-at-store and demo orders are not
     const hasSavedCard = Boolean(orderId) && cardOnFile;
@@ -541,6 +562,7 @@ export default function WeighAtPickupPanel({
                     orderId,
                     finalTotal: summary.finalTotalWithTax,
                     action,
+                    ...(splitCashDollars > 0 ? { splitCashDollars, splitMethod } : {}),
                     receipt: {
                         lines: receiptLines,
                         subtotal: summary.finalTotal,
@@ -577,6 +599,55 @@ export default function WeighAtPickupPanel({
         } catch {
             setCharge({ phase: 'failed', message: 'Could not reach the server. Check the connection and try again.' });
         }
+    };
+
+    const handleSendPayLink = async () => {
+        if (!orderId || payLinkBusy || netCardBalance < 0.5) return;
+        setPayLinkBusy(true);
+        setPayLinkNotice(null);
+        try {
+            const res = await fetch('/api/admin/send-pay-link', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ orderId, balanceDollars: netCardBalance }),
+            });
+            if (!res.ok) {
+                const errData: { error?: string } = await res.json().catch(() => ({}));
+                setPayLinkNotice({ ok: false, text: errData.error || 'Could not send payment link.' });
+                return;
+            }
+            const data: { message?: string } = await res.json().catch(() => ({}));
+            setPayLinkNotice({ ok: true, text: data.message || 'Payment link sent to customer.' });
+        } catch {
+            setPayLinkNotice({ ok: false, text: 'Could not reach server.' });
+        } finally {
+            setPayLinkBusy(false);
+        }
+    };
+
+    const addSplitPackage = (lineKey: string, currentVal: string) => {
+        setWeightSources(prev => ({ ...prev, [lineKey]: 'manual' }));
+        setPkgWeights(prev => {
+            const existing = prev[lineKey];
+            if (!existing || existing.length === 0) {
+                return { ...prev, [lineKey]: [currentVal || '', ''] };
+            }
+            return { ...prev, [lineKey]: [...existing, ''] };
+        });
+    };
+
+    const updateSplitPackage = (lineKey: string, pkgIdx: number, val: string) => {
+        const nextList = [...(pkgWeights[lineKey] || [])];
+        nextList[pkgIdx] = val;
+        const sum = round2(
+            nextList.reduce((s, v) => {
+                const n = Number.parseFloat(v);
+                return s + (Number.isFinite(n) && n > 0 ? n : 0);
+            }, 0)
+        );
+        setWeightSources(prev => ({ ...prev, [lineKey]: 'manual' }));
+        setPkgWeights(prev => ({ ...prev, [lineKey]: nextList }));
+        setWeights(wPrev => ({ ...wPrev, [lineKey]: sum > 0 ? sum.toFixed(2) : '' }));
     };
 
     const completeLabel = summary.allWeighed
@@ -655,6 +726,27 @@ export default function WeighAtPickupPanel({
             )
             .join('');
 
+        const allFromConnectedScale =
+            summary.weightedLines.length > 0 &&
+            summary.allWeighed &&
+            summary.weightedLines.every(w => weightSources[w.key] === 'scale');
+        const anyManualWeight = summary.weightedLines.some(w => weightSources[w.key] === 'manual');
+        const certBoxHtml = allFromConnectedScale
+            ? `<div class="cert">
+    <strong>SCALE WEIGHT RECEIPT</strong><br />
+    All by-the-pound weights read directly from the connected counter scale. Net weight, price/lb, sales tax by rate, counter credit applied, and final balance shown above.
+  </div>`
+            : `<div class="cert">
+    <strong>ITEMIZED COUNTER RECEIPT</strong><br />
+    ${
+        !isFinal
+            ? 'Estimated receipt — final total is set when cuts are weighed at pickup.'
+            : anyManualWeight
+              ? 'Includes manually entered weight(s) recorded at the counter. Price/lb, sales tax by rate, counter credit applied, and final balance shown above.'
+              : 'Price/lb, sales tax by rate, counter credit applied, and final balance shown above.'
+    }
+  </div>`;
+
         const html = `<!doctype html>
 <html>
 <head>
@@ -697,10 +789,7 @@ export default function WeighAtPickupPanel({
       <tr class="totRow"><td>${bal < 0 ? 'Refund Due' : isFinal ? 'Final Balance Charged' : 'Est. Balance Due'}</td><td class="num">${money(Math.abs(bal))}</td></tr>
     </tbody>
   </table>
-  <div class="cert">
-    <strong>CERTIFIED SCALE WEIGHT RECEIPT</strong><br />
-    All by-the-pound items weighed on an Illinois Dept. of Agriculture NTEP Legal-for-Trade certified counter scale. Net weight (packaging tare deducted), price/lb, sales tax by rate, counter credit applied, and final charge shown above.
-  </div>
+  ${certBoxHtml}
   <script>window.onload = function(){ window.print(); };</script>
 </body>
 </html>`;
@@ -710,6 +799,7 @@ export default function WeighAtPickupPanel({
     };
 
     const handlePrintPackageLabels = () => {
+        if (summary.weightedLines.length > 0 && !summary.allWeighed) return;
         const win = window.open('', '_blank', 'width=480,height=640');
         if (!win) return;
 
@@ -722,19 +812,30 @@ export default function WeighAtPickupPanel({
             ? '754 Elm St, Winnetka, IL 60093'
             : '300 Happ Rd, Northfield, IL 60093';
 
-        const weightedLabels = summary.weightedLines.map(line => {
-            const hasActual = line.actual !== null;
-            const netWt = hasActual ? `${line.actual!.toFixed(2)} lb` : `~${line.orderedLb.toFixed(2)} lb (EST)`;
-            const total = hasActual ? money(line.finalPrice) : `~${money(line.estimate)}`;
-            return {
-                name: line.name,
-                qty: line.qty,
-                note: line.note,
-                netWt,
-                unitPrice: `${money(line.pricePerLb)}/lb`,
-                total,
-                isEstimated: !hasActual,
-            };
+        const weightedLabels = summary.weightedLines.flatMap(line => {
+            const pkgs = (pkgWeights[line.key] || [])
+                .map(v => Number.parseFloat(v))
+                .filter(n => Number.isFinite(n) && n > 0);
+            if (pkgs.length > 1) {
+                return pkgs.map((pkgLb, pIdx) => ({
+                    name: `${line.name} (Pkg ${pIdx + 1} of ${pkgs.length})`,
+                    qty: 1,
+                    note: line.note,
+                    netWt: `${pkgLb.toFixed(2)} lb`,
+                    unitPrice: `${money(line.pricePerLb)}/lb`,
+                    total: money(round2(pkgLb * line.pricePerLb)),
+                }));
+            }
+            return [
+                {
+                    name: line.name,
+                    qty: line.qty,
+                    note: line.note,
+                    netWt: `${(line.actual ?? 0).toFixed(2)} lb`,
+                    unitPrice: `${money(line.pricePerLb)}/lb`,
+                    total: money(line.finalPrice),
+                },
+            ];
         });
 
         const fixedLabels = summary.fixedLines.map(f => ({
@@ -744,7 +845,6 @@ export default function WeighAtPickupPanel({
             netWt: `Qty ${f.qty} (Fixed)`,
             unitPrice: money(f.price / Math.max(1, f.qty)),
             total: money(f.price),
-            isEstimated: false,
         }));
 
         const allLabels = [...weightedLabels, ...fixedLabels];
@@ -769,7 +869,7 @@ export default function WeighAtPickupPanel({
                             <div class="v">${escHtml(lbl.unitPrice)}</div>
                         </div>
                         <div class="cell cellTotal">
-                            <div class="k">${lbl.isEstimated ? 'EST. TOTAL' : 'TOTAL PRICE'}</div>
+                            <div class="k">TOTAL PRICE</div>
                             <div class="vTotal">${escHtml(lbl.total)}</div>
                         </div>
                     </div>
@@ -1064,7 +1164,7 @@ export default function WeighAtPickupPanel({
                                             )}
                                         </td>
                                         <td>
-                                            {formatPounds(line.orderedLb)}
+                                            {line.qty} {line.qty === 1 ? 'pc' : 'pcs'} · est. {formatPounds(line.orderedLb)}
                                             <span className={styles.rowNote}>max {formatPounds(line.maxLb)}</span>
                                         </td>
                                         <td>
@@ -1113,9 +1213,10 @@ export default function WeighAtPickupPanel({
                                                                         }
                                                                     }
                                                                 }}
-                                                                onChange={e =>
-                                                                    setWeights(prev => ({ ...prev, [line.key]: e.target.value }))
-                                                                }
+                                                                onChange={e => {
+                                                                    setWeightSources(prev => ({ ...prev, [line.key]: 'manual' }));
+                                                                    setWeights(prev => ({ ...prev, [line.key]: e.target.value }));
+                                                                }}
                                                             />
                                                         )}
                                                         {!completed && manualUnlocked && (
@@ -1140,12 +1241,13 @@ export default function WeighAtPickupPanel({
                                                                 <button
                                                                     type="button"
                                                                     className={`${styles.quickFillBtn} ${styles.quickFillScale}`}
-                                                                    onClick={() =>
+                                                                    onClick={() => {
+                                                                        setWeightSources(prev => ({ ...prev, [line.key]: 'scale' }));
                                                                         setWeights(prev => ({
                                                                             ...prev,
                                                                             [line.key]: scaleReading.pounds.toFixed(2),
-                                                                        }))
-                                                                    }
+                                                                        }));
+                                                                    }}
                                                                 >
                                                                     ⚖️ Scale {scaleReading.pounds.toFixed(2)} lb
                                                                 </button>
@@ -1155,12 +1257,13 @@ export default function WeighAtPickupPanel({
                                                                     <button
                                                                         type="button"
                                                                         className={`${styles.quickFillBtn} ${styles.quickFillExact}`}
-                                                                        onClick={() =>
+                                                                        onClick={() => {
+                                                                            setWeightSources(prev => ({ ...prev, [line.key]: 'manual' }));
                                                                             setWeights(prev => ({
                                                                                 ...prev,
                                                                                 [line.key]: line.orderedLb.toFixed(2),
-                                                                            }))
-                                                                        }
+                                                                            }));
+                                                                        }}
                                                                     >
                                                                         = {line.orderedLb.toFixed(2)} lb
                                                                     </button>
@@ -1185,8 +1288,33 @@ export default function WeighAtPickupPanel({
                                                                     >
                                                                         +0.25
                                                                     </button>
+                                                                    <button
+                                                                        type="button"
+                                                                        className={styles.quickFillBtn}
+                                                                        onClick={() => addSplitPackage(line.key, weights[line.key] ?? '')}
+                                                                    >
+                                                                        + Split Pkg
+                                                                    </button>
                                                                 </>
                                                             )}
+                                                        </div>
+                                                    )}
+                                                    {!completed && manualUnlocked && (pkgWeights[line.key]?.length ?? 0) > 0 && (
+                                                        <div className={styles.pkgList}>
+                                                            {(pkgWeights[line.key] || []).map((val, pIdx) => (
+                                                                <div key={`${line.key}-pkg-${pIdx}`} className={styles.pkgRow}>
+                                                                    <span className={styles.pkgTag}>Pkg {pIdx + 1}</span>
+                                                                    <input
+                                                                        type="text"
+                                                                        inputMode="decimal"
+                                                                        className={styles.pkgInput}
+                                                                        aria-label={`Package ${pIdx + 1} weight for ${line.name}`}
+                                                                        placeholder="0.00 lb"
+                                                                        value={val}
+                                                                        onChange={e => updateSplitPackage(line.key, pIdx, e.target.value)}
+                                                                    />
+                                                                </div>
+                                                            ))}
                                                         </div>
                                                     )}
                                                     {line.typoSuspected ? (
@@ -1547,15 +1675,78 @@ export default function WeighAtPickupPanel({
                                     {savingWeight ? 'Saving Weight…' : '💾 Save Weight & Mark Ready (Pay Later)'}
                                 </button>
                             )}
+                            {hasSavedCard && !needsWeights && summary.finalBalance > 0 && (
+                                <div className={styles.splitPayBox}>
+                                    <button
+                                        type="button"
+                                        className={styles.scaleBtn}
+                                        onClick={() => setSplitPayOpen(prev => !prev)}
+                                    >
+                                        {splitPayOpen ? 'Cancel Split Payment' : '💵 Split Payment (Cash / Gift Card + Card)'}
+                                    </button>
+                                    {splitPayOpen && (
+                                        <>
+                                            <div className={styles.refundRow}>
+                                                <button
+                                                    type="button"
+                                                    className={`${styles.barcodeModeBtn} ${splitMethod === 'cash' ? styles.barcodeModeBtnActive : ''}`}
+                                                    onClick={() => setSplitMethod('cash')}
+                                                >
+                                                    Cash
+                                                </button>
+                                                <button
+                                                    type="button"
+                                                    className={`${styles.barcodeModeBtn} ${splitMethod === 'gift_card' ? styles.barcodeModeBtnActive : ''}`}
+                                                    onClick={() => setSplitMethod('gift_card')}
+                                                >
+                                                    Gift Card
+                                                </button>
+                                                <input
+                                                    type="text"
+                                                    inputMode="decimal"
+                                                    className={styles.refundInput}
+                                                    aria-label="Counter cash or gift card amount"
+                                                    placeholder="$ Collected now"
+                                                    value={splitCashInput}
+                                                    onChange={e => setSplitCashInput(e.target.value)}
+                                                />
+                                            </div>
+                                            {splitCashDollars > 0 && (
+                                                <span className={styles.rowNote}>
+                                                    {money(splitCashDollars)} {splitMethod === 'gift_card' ? 'Gift Card' : 'Cash'} at counter ·{' '}
+                                                    <strong>{money(Math.max(0, netCardBalance))}</strong> charged to card on file
+                                                </span>
+                                            )}
+                                        </>
+                                    )}
+                                </div>
+                            )}
                             {chargeFailed && (
-                                <button
-                                    type="button"
-                                    className={styles.printReceiptBtn}
-                                    disabled={chargeWorking}
-                                    onClick={() => settleBalance('counter')}
-                                >
-                                    ✓ Paid at Counter · Complete
-                                </button>
+                                <>
+                                    <button
+                                        type="button"
+                                        className={styles.payLinkBtn}
+                                        disabled={payLinkBusy || netCardBalance < 0.5}
+                                        onClick={() => void handleSendPayLink()}
+                                    >
+                                        {payLinkBusy
+                                            ? 'Sending Stripe Pay Link…'
+                                            : `📱 Text & Email Pay Link (${balanceLabel})`}
+                                    </button>
+                                    <button
+                                        type="button"
+                                        className={styles.printReceiptBtn}
+                                        disabled={chargeWorking}
+                                        onClick={() => settleBalance('counter')}
+                                    >
+                                        ✓ Paid at Counter · Complete
+                                    </button>
+                                </>
+                            )}
+                            {payLinkNotice && (
+                                <div className={payLinkNotice.ok ? styles.refundMsgOk : styles.refundMsgErr}>
+                                    {payLinkNotice.text}
+                                </div>
                             )}
                             <p className={styles.note}>{readyNote}</p>
                         </>
@@ -1616,9 +1807,12 @@ export default function WeighAtPickupPanel({
                     <button
                         type="button"
                         className={styles.printReceiptBtn}
+                        disabled={(summary.weightedLines.length > 0 && !summary.allWeighed) || summary.anyTypo}
                         onClick={handlePrintPackageLabels}
                     >
-                        🏷️ Print Package Labels (USDA)
+                        {summary.weightedLines.length > 0 && !summary.allWeighed
+                            ? '🏷️ Weigh All Cuts to Print Labels'
+                            : '🏷️ Print Package Labels (USDA)'}
                     </button>
                     {orderId && (
                         <>

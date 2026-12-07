@@ -233,6 +233,22 @@ export async function POST(req: Request) {
         });
     }
 
+    if (action === 'log_closeout') {
+        const summary =
+            typeof (body as { summary?: unknown }).summary === 'string'
+                ? String((body as { summary?: unknown }).summary).trim().slice(0, 400)
+                : '';
+        const storeLabel = typeof body.store === 'string' ? body.store : 'all';
+        const actor = await getActiveStaffActor(session.user.name || session.user.email);
+        await logAdminAudit({
+            actor,
+            action: 'closeout_logged',
+            target: `Close-Out (${storeLabel})`,
+            details: summary || 'End-of-day close-out logged',
+        });
+        return NextResponse.json({ success: true });
+    }
+
     if (action === 'delete_staff') {
         const staffId = typeof body.staffId === 'string' ? body.staffId : '';
         if (!staffId) {

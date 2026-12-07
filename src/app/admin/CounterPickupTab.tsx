@@ -92,6 +92,8 @@ function formatStatusLabel(status: string): string {
             return 'Cutting';
         case 'no_show':
             return 'No-Show';
+        case 'payment_failed':
+            return '⚠️ Payment Failed';
         default:
             return 'Placed';
     }

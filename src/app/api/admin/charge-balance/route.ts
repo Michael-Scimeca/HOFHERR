@@ -46,6 +46,8 @@ export async function POST(req: Request) {
         finalTotal?: unknown;
         action?: unknown;
         testCard?: unknown;
+        splitCashDollars?: unknown;
+        splitMethod?: unknown;
         receipt?: {
             lines?: FinalReceiptLine[];
             subtotal?: number;
@@ -84,12 +86,21 @@ export async function POST(req: Request) {
             );
         }
 
+        const splitCashDollars =
+            typeof body.splitCashDollars === 'number' && Number.isFinite(body.splitCashDollars) && body.splitCashDollars > 0
+                ? body.splitCashDollars
+                : 0;
+        const splitMethod = body.splitMethod === 'gift_card' ? 'gift_card' : 'cash';
+        const splitCashCents = toCents(splitCashDollars);
+
         // The customer agreed to a maximum at checkout. Never bill past it, whatever the scale says.
         const depositCents = toCents(order.consent?.depositAmount ?? 0);
         const capCents = toCents(order.consent?.maxTotalCapped ?? 0);
         const totalCents = capCents > 0 ? Math.min(toCents(finalTotal), capCents) : toCents(finalTotal);
         const cappedAtMax = capCents > 0 && toCents(finalTotal) > capCents;
-        const balanceCents = totalCents - depositCents;
+        const rawBalanceCents = totalCents - depositCents;
+        const appliedSplitCents = Math.min(Math.max(0, rawBalanceCents), splitCashCents);
+        const balanceCents = rawBalanceCents - appliedSplitCents;
         const priorAttempts = order.balancePayment?.attempts ?? 0;
         const now = new Date().toISOString();
 
@@ -215,21 +226,33 @@ export async function POST(req: Request) {
         } else {
             Object.assign(record, { status: 'needs_counter', attempts: priorAttempts });
         }
+        if (appliedSplitCents > 0) {
+            Object.assign(record, { splitCashCents: appliedSplitCents, splitMethod });
+        }
         await adminClient
             .patch(orderId)
-            .set({ balancePayment: record })
+            .set({
+                balancePayment: record,
+                ...(result.outcome === 'failed' ? { status: 'payment_failed' } : {}),
+            })
             .commit()
             .catch((err: unknown) => console.error('[Charge Balance] Could not record result on order:', err));
 
         if (result.outcome === 'charged' || result.outcome === 'refunded' || result.outcome === 'nothing_due') {
             const actor = await getActiveStaffActor(session.user.name || session.user.email);
             const settledCents = 'amountCents' in result ? result.amountCents : 0;
+            const splitLabel =
+                appliedSplitCents > 0
+                    ? ` + $${(appliedSplitCents / 100).toFixed(2)} ${splitMethod === 'gift_card' ? 'Gift Card' : 'Cash'}`
+                    : '';
             const receiptMethodLabel =
                 result.outcome === 'charged'
-                    ? 'Charged to Card on File'
+                    ? `Charged to Card on File${splitLabel}`
                     : result.outcome === 'refunded'
                       ? 'Overpayment Refunded to Card'
-                      : 'Covered by Counter Credit';
+                      : appliedSplitCents > 0
+                        ? `Paid via ${splitMethod === 'gift_card' ? 'Gift Card' : 'Cash'} at Counter`
+                        : 'Covered by Counter Credit';
             await Promise.all([
                 logAdminAudit({
                     actor,
