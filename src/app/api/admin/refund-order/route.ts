@@ -63,24 +63,24 @@ async function resolveRefundablePaymentIntents(
         }
     }
 
-    const results: { id: string; refundableCents: number }[] = [];
-    for (const piId of candidateIds) {
-        try {
-            const pi = await stripe.paymentIntents.retrieve(piId, { expand: ['latest_charge'] });
-            if (pi.status !== 'succeeded') continue;
-            const charge =
-                typeof pi.latest_charge === 'object' && pi.latest_charge ? pi.latest_charge : null;
-            const amountCaptured = charge ? charge.amount_captured : pi.amount_received;
-            const amountRefunded = charge ? charge.amount_refunded : 0;
-            const refundableCents = Math.max(0, amountCaptured - amountRefunded);
-            if (refundableCents > 0) {
-                results.push({ id: pi.id, refundableCents });
+    const inspected = await Promise.all(
+        candidateIds.map(async piId => {
+            try {
+                const pi = await stripe.paymentIntents.retrieve(piId, { expand: ['latest_charge'] });
+                if (pi.status !== 'succeeded') return null;
+                const charge =
+                    typeof pi.latest_charge === 'object' && pi.latest_charge ? pi.latest_charge : null;
+                const amountCaptured = charge ? charge.amount_captured : pi.amount_received;
+                const amountRefunded = charge ? charge.amount_refunded : 0;
+                const refundableCents = Math.max(0, amountCaptured - amountRefunded);
+                return refundableCents > 0 ? { id: pi.id, refundableCents } : null;
+            } catch (err) {
+                console.error(`[refund-order] Could not inspect PaymentIntent ${piId}:`, err);
+                return null;
             }
-        } catch (err) {
-            console.error(`[refund-order] Could not inspect PaymentIntent ${piId}:`, err);
-        }
-    }
-    return results;
+        })
+    );
+    return inspected.filter((item): item is { id: string; refundableCents: number } => item !== null);
 }
 
 export async function POST(req: Request) {
@@ -173,52 +173,62 @@ export async function POST(req: Request) {
                     );
                 }
 
+                const allocations: { piId: string; take: number }[] = [];
                 let remaining = targetCents;
                 for (const pi of refundablePis) {
                     if (remaining <= 0) break;
                     const take = Math.min(remaining, pi.refundableCents);
-                    const refund = await stripe.refunds.create({
-                        payment_intent: pi.id,
-                        amount: take,
-                        reason: 'requested_by_customer',
-                        metadata: {
-                            orderId,
-                            orderNumber: order.orderNumber || '',
-                            staffNote: reason || 'Partial refund from Admin',
-                        },
-                    });
-                    createdRefunds.push({
-                        refundId: refund.id,
-                        amountCents: take,
-                        action,
-                        reason: reason || 'Partial refund',
-                        createdAt: new Date().toISOString(),
-                    });
-                    totalRefundedCents += take;
+                    allocations.push({ piId: pi.id, take });
                     remaining -= take;
                 }
+                const partialResults = await Promise.all(
+                    allocations.map(async ({ piId, take }) => {
+                        const refund = await stripe.refunds.create({
+                            payment_intent: piId,
+                            amount: take,
+                            reason: 'requested_by_customer',
+                            metadata: {
+                                orderId,
+                                orderNumber: order.orderNumber || '',
+                                staffNote: reason || 'Partial refund from Admin',
+                            },
+                        });
+                        return {
+                            refundId: refund.id,
+                            amountCents: take,
+                            action,
+                            reason: reason || 'Partial refund',
+                            createdAt: new Date().toISOString(),
+                        };
+                    })
+                );
+                createdRefunds.push(...partialResults);
+                totalRefundedCents += partialResults.reduce((sum, r) => sum + r.amountCents, 0);
             } else {
                 // 'void' or 'full_refund': refund every refundable PaymentIntent in full
-                for (const pi of refundablePis) {
-                    const refund = await stripe.refunds.create({
-                        payment_intent: pi.id,
-                        amount: pi.refundableCents,
-                        reason: 'requested_by_customer',
-                        metadata: {
-                            orderId,
-                            orderNumber: order.orderNumber || '',
-                            staffNote: reason || (action === 'void' ? 'Order voided' : 'Full refund'),
-                        },
-                    });
-                    createdRefunds.push({
-                        refundId: refund.id,
-                        amountCents: pi.refundableCents,
-                        action,
-                        reason: reason || (action === 'void' ? 'Order voided' : 'Full refund'),
-                        createdAt: new Date().toISOString(),
-                    });
-                    totalRefundedCents += pi.refundableCents;
-                }
+                const fullResults = await Promise.all(
+                    refundablePis.map(async pi => {
+                        const refund = await stripe.refunds.create({
+                            payment_intent: pi.id,
+                            amount: pi.refundableCents,
+                            reason: 'requested_by_customer',
+                            metadata: {
+                                orderId,
+                                orderNumber: order.orderNumber || '',
+                                staffNote: reason || (action === 'void' ? 'Order voided' : 'Full refund'),
+                            },
+                        });
+                        return {
+                            refundId: refund.id,
+                            amountCents: pi.refundableCents,
+                            action,
+                            reason: reason || (action === 'void' ? 'Order voided' : 'Full refund'),
+                            createdAt: new Date().toISOString(),
+                        };
+                    })
+                );
+                createdRefunds.push(...fullResults);
+                totalRefundedCents += fullResults.reduce((sum, r) => sum + r.amountCents, 0);
             }
         } else if (action === 'partial_refund') {
             return NextResponse.json(
