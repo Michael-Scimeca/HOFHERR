@@ -479,7 +479,7 @@ export async function POST(req: Request) {
             estimated_total: consentRecord.estimatedTotal.toFixed(2),
         };
 
-        // ── Dark-themed in-page Stripe PaymentElement (PaymentIntent / SetupIntent) ──
+        // ── Dark-themed in-page Stripe PaymentElement (Pre-Auth Hold <=5d / Deposit >5d) ──
         if (usePaymentElement) {
             const stripeCustomer = await stripe.customers.create({
                 name: name || undefined,
@@ -487,6 +487,45 @@ export async function POST(req: Request) {
                 phone: phone || undefined,
                 metadata: { customer_id: customerId || '', store_id: storeId },
             });
+
+            // Use Stripe manual-capture pre-authorization hold for pickups within 5 days
+            // (Stripe card holds expire after 7 days, so holiday pre-orders >5 days out use deposit + off_session card).
+            const isWithinFiveDays = (() => {
+                const raw = String(pickup || '').trim();
+                if (!raw || /asap|today|tomorrow/i.test(raw)) return true;
+                const parsed = Date.parse(raw.replace(/\s+at\s+/i, ' '));
+                if (Number.isNaN(parsed)) return true;
+                const diffDays = (parsed - Date.now()) / (1000 * 60 * 60 * 24);
+                return diffDays <= 5;
+            })();
+
+            const holdCents = Math.round(consentRecord.maxTotalCapped * 100);
+            if (isWithinFiveDays && holdCents >= 50) {
+                const pi = await stripe.paymentIntents.create({
+                    amount: holdCents,
+                    currency: 'usd',
+                    customer: stripeCustomer.id,
+                    capture_method: 'manual',
+                    setup_future_usage: 'off_session',
+                    payment_method_types: ['card'],
+                    receipt_email: email || undefined,
+                    description: `Hofherr Meat Co. Pickup Hold (Max $${consentRecord.maxTotalCapped.toFixed(2)}) — ${name}`,
+                    metadata: {
+                        ...sessionMetadata,
+                        payment_flow: 'manual_capture_hold',
+                        hold_amount: consentRecord.maxTotalCapped.toFixed(2),
+                        deposit_amount: '0.00',
+                    },
+                });
+                return NextResponse.json({
+                    clientSecret: pi.client_secret,
+                    intentId: pi.id,
+                    intentType: 'payment',
+                    paymentFlow: 'manual_capture_hold',
+                    holdAmount: consentRecord.maxTotalCapped,
+                    depositAmount: 0,
+                });
+            }
 
             if (depositSummary.hasDeposit) {
                 const pi = await stripe.paymentIntents.create({

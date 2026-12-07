@@ -139,6 +139,8 @@ function formatStatusLabel(status: string): string {
             return 'No-Show';
         case 'payment_failed':
             return '⚠️ Payment Failed';
+        case 'cancelled':
+            return '🚫 Cancelled';
         default:
             return 'Placed';
     }
@@ -153,8 +155,12 @@ export default function CounterPickupTab({
     onUpdateOrderItems,
 }: CounterPickupTabProps) {
     const [query, setQuery] = useState('');
-    const [statusView, setStatusView] = useState<'open' | 'all'>('open');
+    const [statusView, setStatusView] = useState<'open' | 'failed' | 'all'>('open');
     const [selectedOrderId, setSelectedOrderId] = useState<string | null>(null);
+    const failedCount = useMemo(
+        () => orders.filter(o => o.status === 'payment_failed' || o.balancePayment?.status === 'failed').length,
+        [orders]
+    );
 
     const filteredOrders = useMemo(() => {
         const q = query.trim().toLowerCase();
@@ -162,7 +168,17 @@ export default function CounterPickupTab({
 
         return orders
             .filter(order => {
-                if (statusView === 'open' && (order.status === 'completed' || order.status === 'no_show')) {
+                if (
+                    statusView === 'open' &&
+                    (order.status === 'completed' || order.status === 'no_show' || order.status === 'cancelled')
+                ) {
+                    return false;
+                }
+                if (
+                    statusView === 'failed' &&
+                    order.status !== 'payment_failed' &&
+                    order.balancePayment?.status !== 'failed'
+                ) {
                     return false;
                 }
                 if (!q) return true;
@@ -228,8 +244,23 @@ export default function CounterPickupTab({
                         className={`${styles.filterBtn} ${statusView === 'open' ? styles.filterBtnActive : ''}`}
                         onClick={() => setStatusView('open')}
                     >
-                        Awaiting Pickup ({orders.filter(o => o.status !== 'completed' && o.status !== 'no_show').length})
+                        Awaiting Pickup (
+                        {
+                            orders.filter(
+                                o => o.status !== 'completed' && o.status !== 'no_show' && o.status !== 'cancelled'
+                            ).length
+                        }
+                        )
                     </button>
+                    {failedCount > 0 && (
+                        <button
+                            type="button"
+                            className={`${styles.filterBtn} ${statusView === 'failed' ? styles.filterBtnActive : ''}`}
+                            onClick={() => setStatusView('failed')}
+                        >
+                            ⚠️ Payment Failed ({failedCount})
+                        </button>
+                    )}
                     <button
                         type="button"
                         className={`${styles.filterBtn} ${statusView === 'all' ? styles.filterBtnActive : ''}`}

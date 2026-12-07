@@ -137,6 +137,8 @@ export default function WeighAtPickupPanel({
 }: WeighAtPickupPanelProps) {
     const [weights, setWeights] = useState<Record<string, string>>(() => initialWeights || {});
     const [pkgWeights, setPkgWeights] = useState<Record<string, string[]>>({});
+    const [tareLb, setTareLb] = useState<number>(0);
+    const [customTare, setCustomTare] = useState('');
     const [weightSources, setWeightSources] = useState<Record<string, 'scale' | 'barcode' | 'manual'>>({});
     const [savingWeight, setSavingWeight] = useState(false);
     const [saveWeightError, setSaveWeightError] = useState<string | null>(null);
@@ -476,7 +478,8 @@ export default function WeighAtPickupPanel({
                   }, 0)
               )
             : Number.parseFloat(weights[key] ?? '');
-        const actual = Number.isFinite(totalParsed) && totalParsed > 0 ? totalParsed : null;
+        const gross = Number.isFinite(totalParsed) && totalParsed > 0 ? totalParsed : null;
+        const actual = gross !== null ? round2(Math.max(0.01, gross - tareLb)) : null;
                 const billedLb = actual !== null ? Math.min(actual, maxLb) : 0;
                 const finalPrice = actual !== null ? round2(billedLb * unit) : 0;
                 const shortPct =
@@ -580,7 +583,7 @@ export default function WeighAtPickupPanel({
             anyTypo,
             anyShort,
         };
-    }, [items, weights, pkgWeights, storeId, storeName, depositPaid]);
+    }, [items, weights, pkgWeights, tareLb, storeId, storeName, depositPaid]);
 
     if (items.length === 0) return null;
 
@@ -1210,6 +1213,46 @@ export default function WeighAtPickupPanel({
                             )}
                             {barcodeFeedback && <div className={styles.barcodeOk}>{barcodeFeedback}</div>}
                             {scaleError && <div className={styles.scaleError}>{scaleError}</div>}
+                            <div className={styles.barcodeRow}>
+                                <span className={styles.scaleBarLabel}>📦 Tare:</span>
+                                {[
+                                    { label: '0.00 lb (Scale Tared)', val: 0 },
+                                    { label: 'Paper (0.04 lb)', val: 0.04 },
+                                    { label: 'Foam Tray (0.06 lb)', val: 0.06 },
+                                    { label: 'Deli Tub (0.08 lb)', val: 0.08 },
+                                ].map(preset => (
+                                    <button
+                                        key={preset.label}
+                                        type="button"
+                                        className={`${styles.barcodeModeBtn} ${Math.abs(tareLb - preset.val) < 0.001 && !customTare ? styles.barcodeModeBtnActive : ''}`}
+                                        onClick={() => {
+                                            setTareLb(preset.val);
+                                            setCustomTare('');
+                                        }}
+                                    >
+                                        {preset.label}
+                                    </button>
+                                ))}
+                                <input
+                                    type="text"
+                                    inputMode="decimal"
+                                    className={styles.pkgInput}
+                                    aria-label="Custom tare weight in pounds"
+                                    placeholder="Custom lb"
+                                    value={customTare}
+                                    onChange={e => {
+                                        const raw = e.target.value;
+                                        setCustomTare(raw);
+                                        const n = Number.parseFloat(raw);
+                                        setTareLb(Number.isFinite(n) && n >= 0 && n <= 5 ? round2(n) : 0);
+                                    }}
+                                />
+                                {tareLb > 0 && (
+                                    <span className={styles.manualUnlockedBadge}>
+                                        −{tareLb.toFixed(2)} lb deducted per line
+                                    </span>
+                                )}
+                            </div>
                             <div className={styles.manualLockRow}>
                                 {manualUnlocked ? (
                                     <span className={styles.manualUnlockedBadge}>

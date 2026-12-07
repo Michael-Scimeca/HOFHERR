@@ -231,6 +231,57 @@ export async function settleOrderBalance(stripe: Stripe, input: SettleBalanceInp
         };
     }
 
+    // ── Pre-authorization hold (`capture_method: 'manual'`): capture exact weighed total ──
+    if (depositIntent && depositIntent.capture_method === 'manual' && depositIntent.status === 'requires_capture') {
+        if (balanceCents <= 0) {
+            await stripe.paymentIntents.cancel(depositIntent.id).catch(() => undefined);
+            return { outcome: 'nothing_due' };
+        }
+        if (balanceCents < STRIPE_MIN_CHARGE_CENTS) {
+            return {
+                outcome: 'below_minimum',
+                amountCents: balanceCents,
+                message: 'The balance is under $0.50, which is too small to capture. Collect it at the counter or waive it.',
+            };
+        }
+        try {
+            if (balanceCents <= depositIntent.amount) {
+                const captured = await stripe.paymentIntents.capture(depositIntent.id, {
+                    amount_to_capture: balanceCents,
+                });
+                return { outcome: 'charged', amountCents: balanceCents, paymentIntentId: captured.id };
+            }
+            // Counter add-ons exceeded the original hold: capture the full hold and charge the delta off-session
+            await stripe.paymentIntents.capture(depositIntent.id, {
+                amount_to_capture: depositIntent.amount,
+            });
+            const extraCents = balanceCents - depositIntent.amount;
+            if (extraCents >= STRIPE_MIN_CHARGE_CENTS && customer && paymentMethod) {
+                const extraRes = await chargeOffSession(stripe, {
+                    amountCents: extraCents,
+                    paymentMethod,
+                    customer,
+                    description: `Hofherr Meat Co. counter add-ons${input.orderNumber ? ` — order ${input.orderNumber}` : ''}`,
+                    receiptEmail,
+                    metadata: { order_id: orderId, kind: 'pickup_addons_delta', hold_intent: depositIntent.id },
+                    idempotencyKey: `pickup-addons-${orderId}-${extraCents}-${input.priorAttempts ?? 0}`,
+                });
+                if (extraRes.outcome === 'charged') {
+                    return { outcome: 'charged', amountCents: balanceCents, paymentIntentId: depositIntent.id };
+                }
+                return extraRes;
+            }
+            return { outcome: 'charged', amountCents: depositIntent.amount, paymentIntentId: depositIntent.id };
+        } catch (err) {
+            return {
+                outcome: 'failed',
+                amountCents: balanceCents,
+                failure: classifyCardError(err),
+                paymentIntentId: depositIntent.id,
+            };
+        }
+    }
+
     // ── Weighed under the deposit: give the difference back ────────────────────
     if (balanceCents < 0) {
         const refundCents = Math.abs(balanceCents);

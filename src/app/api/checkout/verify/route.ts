@@ -31,7 +31,8 @@ export async function GET(req: Request) {
             sessionLike = await stripe.checkout.sessions.retrieve(sessionId);
         } else if (paymentIntentId && paymentIntentId.startsWith('pi_')) {
             const pi = await stripe.paymentIntents.retrieve(paymentIntentId);
-            const succeeded = pi.status === 'succeeded' || pi.status === 'processing';
+            const succeeded =
+                pi.status === 'succeeded' || pi.status === 'processing' || pi.status === 'requires_capture';
             sessionLike = {
                 id: pi.id,
                 mode: 'payment',

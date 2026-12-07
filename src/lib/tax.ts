@@ -29,13 +29,16 @@ interface DatedRate {
     /** First day (America/Chicago, YYYY-MM-DD) this rate applies. */
     from: string;
     rate: number;
+    /** Municipal local grocery tax portion reported on its own ST-1 line (effective Jan 1, 2026 in IL). */
+    localGroceryRate?: number;
 }
 
 const RATE_SCHEDULE: Record<TaxStore, Record<TaxCategory, DatedRate[]>> = {
     // 300 Happ Road, Northfield, IL 60093
     northfield: {
         grocery: [
-            { from: '2018-07-01', rate: 0.0225 }, // 2.25% Cook County / RTA qualifying groceries & raw meat
+            { from: '2018-07-01', rate: 0.0225, localGroceryRate: 0 }, // Pre-2026: 1.00% State + 1.25% RTA/Cook
+            { from: '2026-01-01', rate: 0.0225, localGroceryRate: 0.01 }, // 2026+: 1.00% Village Local Grocery Tax + 1.25% Cook/NITA
         ],
         general: [
             { from: '2018-07-01', rate: 0.1 }, // 6.25 + 1.75 Cook + 1.00 RTA + 1.00 home rule
@@ -45,7 +48,8 @@ const RATE_SCHEDULE: Record<TaxStore, Record<TaxCategory, DatedRate[]>> = {
     // The Depot — 754 Elm Street, Winnetka, IL 60093
     winnetka: {
         grocery: [
-            { from: '2018-07-01', rate: 0.0225 }, // 2.25% qualifying groceries & raw meat
+            { from: '2018-07-01', rate: 0.0225, localGroceryRate: 0 }, // Pre-2026: 1.00% State + 1.25% RTA/Cook
+            { from: '2026-01-01', rate: 0.0225, localGroceryRate: 0.01 }, // 2026+: 1.00% Village Local Grocery Tax + 1.25% Cook/NITA
         ],
         general: [
             { from: '2018-07-01', rate: 0.09 },
@@ -99,6 +103,21 @@ export function getTaxRate(
         if (row.from <= day) rate = row.rate;
     }
     return rate;
+}
+
+/** Municipal local grocery tax rate in effect on a given sale date (1.00% in IL starting Jan 1, 2026). */
+export function getLocalGroceryTaxRate(
+    storeId: string | null | undefined,
+    at: Date | string = new Date()
+): number {
+    const date = typeof at === 'string' ? new Date(at) : at;
+    const day = chicagoDateString(Number.isNaN(date.getTime()) ? new Date() : date);
+    const rows = RATE_SCHEDULE[resolveTaxStore(storeId)].grocery;
+    let localRate = rows[0].localGroceryRate ?? 0;
+    for (const row of rows) {
+        if (row.from <= day) localRate = row.localGroceryRate ?? 0;
+    }
+    return localRate;
 }
 
 /** "2.50%" / "10.25%" */
@@ -185,10 +204,15 @@ export interface TaxBucket {
 export interface TaxBreakdown {
     store: TaxStore;
     groceryRate: number;
+    localGroceryRate: number;
     generalRate: number;
     groceryBase: number;
     generalBase: number;
     groceryTax: number;
+    /** Municipal 1.00% local grocery tax (subset of groceryTax, reported on its own IL ST-1 line). */
+    localGroceryTax: number;
+    /** Remaining Cook County / NITA transit grocery tax portion (groceryTax - localGroceryTax). */
+    countyTransitGroceryTax: number;
     generalTax: number;
     /** Total tax in dollars (sum of the per-category amounts). */
     tax: number;
@@ -212,6 +236,7 @@ export function computeOrderTax(
 ): TaxBreakdown {
     const store = resolveTaxStore(storeId);
     const groceryRate = getTaxRate(store, 'grocery', at);
+    const localGroceryRate = getLocalGroceryTaxRate(store, at);
     const generalRate = getTaxRate(store, 'general', at);
 
     let groceryCents = 0;
@@ -223,6 +248,8 @@ export function computeOrderTax(
     }
 
     const groceryTaxCents = Math.round(groceryCents * groceryRate);
+    const localGroceryTaxCents = Math.min(groceryTaxCents, Math.round(groceryCents * localGroceryRate));
+    const countyTransitGroceryTaxCents = Math.max(0, groceryTaxCents - localGroceryTaxCents);
     const generalTaxCents = Math.round(generalCents * generalRate);
 
     const buckets: TaxBucket[] = [];
@@ -250,10 +277,13 @@ export function computeOrderTax(
     return {
         store,
         groceryRate,
+        localGroceryRate,
         generalRate,
         groceryBase: groceryCents / 100,
         generalBase: generalCents / 100,
         groceryTax: groceryTaxCents / 100,
+        localGroceryTax: localGroceryTaxCents / 100,
+        countyTransitGroceryTax: countyTransitGroceryTaxCents / 100,
         generalTax: generalTaxCents / 100,
         tax: (groceryTaxCents + generalTaxCents) / 100,
         buckets,

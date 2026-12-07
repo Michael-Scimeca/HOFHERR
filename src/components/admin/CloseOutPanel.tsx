@@ -80,6 +80,8 @@ export default function CloseOutPanel({ orders }: CloseOutPanelProps) {
 
         let grossSubtotal = 0;
         let groceryTax = 0;
+        let localGroceryTax = 0;
+        let countyTransitGroceryTax = 0;
         let generalTax = 0;
         let cardSettled = 0;
         let counterCash = 0;
@@ -103,7 +105,7 @@ export default function CloseOutPanel({ orders }: CloseOutPanelProps) {
             });
             const hasWeightedItem = (o.items || []).some(it => isWeightedPrice(String(it.price ?? '')));
             const estSub = round2(lineAmounts.reduce((s, l) => s + l.amount, 0));
-            const taxBreak = computeOrderTax(lineAmounts, storeId);
+            const taxBreak = computeOrderTax(lineAmounts, storeId, o.createdAt);
             const estGTax = taxBreak.buckets.find(b => b.category === 'grocery')?.tax ?? 0;
             const estGenTax = taxBreak.buckets.find(b => b.category === 'general')?.tax ?? 0;
             const estWithTax = round2(estSub + taxBreak.tax);
@@ -120,6 +122,9 @@ export default function CloseOutPanel({ orders }: CloseOutPanelProps) {
                 typeof o.weighedData?.groceryTax === 'number'
                     ? round2(o.weighedData.groceryTax)
                     : round2(estGTax * ratio);
+            const localShare = taxBreak.groceryRate > 0 ? taxBreak.localGroceryRate / taxBreak.groceryRate : 0;
+            const localGTax = round2(gTax * localShare);
+            const countyGTax = round2(Math.max(0, gTax - localGTax));
             const genTax =
                 typeof o.weighedData?.generalTax === 'number'
                     ? round2(o.weighedData.generalTax)
@@ -146,6 +151,8 @@ export default function CloseOutPanel({ orders }: CloseOutPanelProps) {
             let collectedAmount = 0;
             let rowUnpaid = 0;
             let rowGroceryTax = 0;
+            let rowLocalGroceryTax = 0;
+            let rowCountyGroceryTax = 0;
             let rowGeneralTax = 0;
 
             if (isSettled) {
@@ -153,9 +160,13 @@ export default function CloseOutPanel({ orders }: CloseOutPanelProps) {
                 const netOrderTotal = round2(Math.max(0, finalTotal - orderRefunded));
                 collectedAmount = netOrderTotal;
                 rowGroceryTax = gTax;
+                rowLocalGroceryTax = localGTax;
+                rowCountyGroceryTax = countyGTax;
                 rowGeneralTax = genTax;
                 grossSubtotal = round2(grossSubtotal + actualSub);
                 groceryTax = round2(groceryTax + gTax);
+                localGroceryTax = round2(localGroceryTax + localGTax);
+                countyTransitGroceryTax = round2(countyTransitGroceryTax + countyGTax);
                 generalTax = round2(generalTax + genTax);
                 totalRefunds = round2(totalRefunds + orderRefunded);
 
@@ -191,6 +202,8 @@ export default function CloseOutPanel({ orders }: CloseOutPanelProps) {
                 status: o.status,
                 subtotal: isSettled ? actualSub : 0,
                 groceryTax: rowGroceryTax,
+                localGroceryTax: rowLocalGroceryTax,
+                countyGroceryTax: rowCountyGroceryTax,
                 generalTax: rowGeneralTax,
                 refunded: orderRefunded,
                 collected: collectedAmount,
@@ -208,6 +221,8 @@ export default function CloseOutPanel({ orders }: CloseOutPanelProps) {
             unsettledCount,
             grossSubtotal,
             groceryTax,
+            localGroceryTax,
+            countyTransitGroceryTax,
             generalTax,
             totalTax,
             grossTotal,
@@ -236,7 +251,9 @@ export default function CloseOutPanel({ orders }: CloseOutPanelProps) {
             'Customer',
             'Status',
             'Subtotal (Settled)',
-            'Grocery Tax (2.25%)',
+            'Local Municipal Grocery Tax (1.00%)',
+            'County/Transit Grocery Tax (1.25%)',
+            'Total Grocery Tax (2.25%)',
             'Prepared/General Tax (10.25%)',
             'Refunded',
             'Net Collected',
@@ -253,6 +270,8 @@ export default function CloseOutPanel({ orders }: CloseOutPanelProps) {
                     r.customer,
                     r.status,
                     r.subtotal.toFixed(2),
+                    r.localGroceryTax.toFixed(2),
+                    r.countyGroceryTax.toFixed(2),
                     r.groceryTax.toFixed(2),
                     r.generalTax.toFixed(2),
                     r.refunded.toFixed(2),
@@ -377,8 +396,12 @@ export default function CloseOutPanel({ orders }: CloseOutPanelProps) {
                         <strong>{money(report.depotTotal)}</strong>
                     </div>
                     <div className={styles.lineRow}>
-                        <span>Illinois Qualifying Groceries Tax (2.25%)</span>
-                        <strong>{money(report.groceryTax)}</strong>
+                        <span>Local Municipal Grocery Tax (1.00% · IL ST-1)</span>
+                        <strong>{money(report.localGroceryTax)}</strong>
+                    </div>
+                    <div className={styles.lineRow}>
+                        <span>County / NITA Transit Grocery Tax (1.25%)</span>
+                        <strong>{money(report.countyTransitGroceryTax)}</strong>
                     </div>
                     <div className={styles.lineRow}>
                         <span>Prepared Foods &amp; General Tax (10.25%)</span>

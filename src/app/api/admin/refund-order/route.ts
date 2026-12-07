@@ -80,6 +80,11 @@ async function resolveRefundablePaymentIntents(
         candidateIds.map(async piId => {
             try {
                 const pi = await stripe.paymentIntents.retrieve(piId, { expand: ['latest_charge'] });
+                if (pi.status === 'requires_capture') {
+                    // Release uncaptured pre-auth hold cleanly so $0 is charged to the customer
+                    await stripe.paymentIntents.cancel(pi.id).catch(() => undefined);
+                    return null;
+                }
                 if (pi.status !== 'succeeded') return null;
                 const charge =
                     typeof pi.latest_charge === 'object' && pi.latest_charge ? pi.latest_charge : null;
