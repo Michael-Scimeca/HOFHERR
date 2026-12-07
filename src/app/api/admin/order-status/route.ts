@@ -32,7 +32,7 @@ export async function POST(req: Request) {
             return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
         }
 
-        const { orderId, status } = await req.json();
+        const { orderId, status, weighedData } = await req.json();
 
         if (!orderId || !status) {
             return NextResponse.json({ error: 'Order ID and Status required' }, { status: 400 });
@@ -51,9 +51,18 @@ export async function POST(req: Request) {
             { orderId }
         );
 
+        const patchFields: Record<string, unknown> = { status };
+        if (weighedData && typeof weighedData === 'object') {
+            patchFields.weighedData = {
+                weights: weighedData.weights || {},
+                finalTotal: Number(weighedData.finalTotal) || 0,
+                weighedAt: new Date().toISOString(),
+            };
+        }
+
         const updatedOrder = await adminClient
             .patch(orderId)
-            .set({ status })
+            .set(patchFields)
             .commit();
 
         const isNowReady = status === 'ready_paid' || status === 'ready_pending';

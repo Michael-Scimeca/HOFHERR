@@ -1,0 +1,437 @@
+.pickupWrap {
+    display: flex;
+    flex-direction: column;
+    gap: 24px;
+}
+
+.searchBar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 12px;
+    padding: 16px;
+    background: #141416;
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    border-radius: var(--radius);
+}
+
+.searchInputWrap {
+    flex: 1 1 320px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 0 14px;
+    background: #0b0b0d;
+    border: 1px solid rgba(201, 169, 110, 0.35);
+    border-radius: var(--radius-sm);
+}
+
+.searchInputWrap:focus-within {
+    border-color: var(--gold);
+}
+
+.searchIcon {
+    font-size: 16px;
+    color: var(--gold);
+    flex-shrink: 0;
+}
+
+.searchInput {
+    width: 100%;
+    padding: 12px 0;
+    background: transparent;
+    border: 0;
+    color: var(--fg);
+    font-size: 15px;
+    outline: none;
+}
+
+.searchInput::placeholder {
+    color: var(--fg-muted);
+}
+
+.clearBtn {
+    padding: 6px 10px;
+    background: rgba(255, 255, 255, 0.08);
+    border: 0;
+    border-radius: var(--radius-sm);
+    color: var(--fg-2);
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.clearBtn:hover {
+    background: rgba(255, 255, 255, 0.14);
+    color: var(--fg);
+}
+
+.filterGroup {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.filterBtn {
+    padding: 10px 14px;
+    background: #0b0b0d;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    border-radius: var(--radius-sm);
+    color: var(--fg-2);
+    font-size: 12px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    cursor: pointer;
+}
+
+.filterBtnActive {
+    background: rgba(204, 14, 29, 0.18);
+    border-color: var(--red);
+    color: var(--fg);
+}
+
+.splitGrid {
+    display: grid;
+    grid-template-columns: minmax(300px, 400px) minmax(0, 1fr);
+    gap: 24px;
+    align-items: start;
+}
+
+.orderList {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    max-height: 760px;
+    overflow-y: auto;
+}
+
+.listMeta {
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--fg-muted);
+}
+
+.orderRow {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    width: 100%;
+    padding: 14px 16px;
+    text-align: left;
+    background: #141416;
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    border-radius: var(--radius);
+    color: var(--fg);
+    cursor: pointer;
+    transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.orderRow:hover {
+    border-color: rgba(201, 169, 110, 0.5);
+    background: #19191d;
+}
+
+.orderRowSelected {
+    border-color: var(--gold);
+    background: #1c1814;
+}
+
+.rowTop {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+.rowName {
+    font-size: 15px;
+    font-weight: 800;
+    color: var(--fg);
+}
+
+.statusBadge {
+    padding: 3px 8px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    background: rgba(201, 169, 110, 0.14);
+    color: var(--gold);
+    border: 1px solid rgba(201, 169, 110, 0.35);
+    white-space: nowrap;
+}
+
+.statusBadgeReady {
+    background: rgba(34, 197, 94, 0.14);
+    color: #4ade80;
+    border-color: rgba(34, 197, 94, 0.35);
+}
+
+.statusBadgeDone {
+    background: rgba(255, 255, 255, 0.08);
+    color: var(--fg-3);
+    border-color: rgba(255, 255, 255, 0.16);
+}
+
+.rowPhone {
+    font-size: 14px;
+    font-weight: 700;
+    color: var(--gold);
+}
+
+.rowSub {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    font-size: 12px;
+    color: var(--fg-3);
+}
+
+.cardTag {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 2px 8px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 700;
+    background: rgba(34, 197, 94, 0.12);
+    color: #4ade80;
+    border: 1px solid rgba(34, 197, 94, 0.3);
+}
+
+.counterTag {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 2px 8px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 700;
+    background: rgba(255, 255, 255, 0.06);
+    color: var(--fg-2);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+}
+
+.detailPane {
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+    padding: 24px;
+    background: #141416;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    border-radius: var(--radius);
+}
+
+.detailHeader {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 16px;
+    padding-bottom: 16px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.detailIdentity {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.detailKicker {
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--gold);
+}
+
+.detailTitle {
+    margin: 0;
+    font-size: 24px;
+    font-weight: 800;
+    color: var(--fg);
+}
+
+.detailContacts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 4px;
+}
+
+.contactPill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 12px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.06);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    color: var(--fg);
+    font-size: 13px;
+    font-weight: 700;
+    text-decoration: none;
+}
+
+.contactPill:hover {
+    border-color: var(--gold);
+    color: var(--gold);
+}
+
+.detailMetaCol {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 6px;
+    font-size: 13px;
+    color: var(--fg-2);
+}
+
+.itemsSection {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.itemsHeading {
+    margin: 0;
+    font-size: 12px;
+    font-weight: 800;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--fg-3);
+}
+
+.itemsList {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.itemRow {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 10px 14px;
+    background: #0d0d0f;
+    border: 1px solid rgba(255, 255, 255, 0.07);
+    border-radius: var(--radius-sm);
+}
+
+.itemMain {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.itemName {
+    font-size: 14px;
+    font-weight: 700;
+    color: var(--fg);
+}
+
+.itemNote {
+    font-size: 12px;
+    color: var(--gold);
+}
+
+.itemPrice {
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--fg-2);
+    white-space: nowrap;
+}
+
+.orderNoteBox {
+    padding: 10px 14px;
+    background: rgba(201, 169, 110, 0.08);
+    border: 1px solid rgba(201, 169, 110, 0.28);
+    border-radius: var(--radius-sm);
+    font-size: 13px;
+    color: var(--fg-2);
+}
+
+.emptyState {
+    padding: 40px 24px;
+    text-align: center;
+    background: #141416;
+    border: 1px dashed rgba(255, 255, 255, 0.16);
+    border-radius: var(--radius);
+    color: var(--fg-3);
+    font-size: 14px;
+}
+
+.readinessRow {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: center;
+}
+
+.weightReadyBadge {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 10px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: 0.04em;
+    background: rgba(34, 197, 94, 0.14);
+    color: #4ade80;
+    border: 1px solid rgba(34, 197, 94, 0.35);
+}
+
+.weightNeededBadge {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 10px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: 0.04em;
+    background: rgba(245, 158, 11, 0.14);
+    color: #fbbf24;
+    border: 1px solid rgba(245, 158, 11, 0.35);
+}
+
+.readinessBannerReady {
+    padding: 12px 16px;
+    border-radius: var(--radius-sm);
+    background: rgba(34, 197, 94, 0.1);
+    border: 1px solid rgba(34, 197, 94, 0.35);
+    color: #bbf7d0;
+    font-size: 13px;
+    line-height: 1.5;
+}
+
+.readinessBannerNeeded {
+    padding: 12px 16px;
+    border-radius: var(--radius-sm);
+    background: rgba(245, 158, 11, 0.1);
+    border: 1px solid rgba(245, 158, 11, 0.35);
+    color: #fde68a;
+    font-size: 13px;
+    line-height: 1.5;
+}
+
+@media (max-width: 960px) {
+    .splitGrid {
+        grid-template-columns: 1fr;
+    }
+
+    .detailMetaCol {
+        align-items: flex-start;
+    }
+}

@@ -32,6 +32,8 @@ interface WeighAtPickupPanelProps {
     orderId?: string;
     cardOnFile?: boolean;
     balancePayment?: { status?: string; failureMessage?: string };
+    initialWeights?: Record<string, string>;
+    onSaveWeightAndReady?: (weights: Record<string, string>, finalTotal: number) => Promise<void> | void;
     onStartCutting?: () => void;
     onMarkReady: () => void;
     onCompleteOrder: () => void;
@@ -80,11 +82,14 @@ export default function WeighAtPickupPanel({
     orderId,
     cardOnFile = false,
     balancePayment,
+    initialWeights,
+    onSaveWeightAndReady,
     onStartCutting,
     onMarkReady,
     onCompleteOrder,
 }: WeighAtPickupPanelProps) {
-    const [weights, setWeights] = useState<Record<string, string>>({});
+    const [weights, setWeights] = useState<Record<string, string>>(() => initialWeights || {});
+    const [savingWeight, setSavingWeight] = useState(false);
     const [charge, setCharge] = useState<ChargeState>(() =>
         balancePayment?.status === 'failed'
             ? { phase: 'failed', message: balancePayment.failureMessage || DEFAULT_FAILURE }
@@ -574,11 +579,28 @@ export default function WeighAtPickupPanel({
                             <button
                                 type="button"
                                 className={styles.primaryBtn}
-                                disabled={chargeWorking || needsWeights}
+                                disabled={chargeWorking || needsWeights || savingWeight}
                                 onClick={hasSavedCard ? () => settleBalance('charge') : onCompleteOrder}
                             >
                                 {primaryLabel}
                             </button>
+                            {onSaveWeightAndReady && !needsWeights && (
+                                <button
+                                    type="button"
+                                    className={styles.printReceiptBtn}
+                                    disabled={chargeWorking || savingWeight}
+                                    onClick={async () => {
+                                        setSavingWeight(true);
+                                        try {
+                                            await onSaveWeightAndReady(weights, summary.finalTotalWithTax);
+                                        } finally {
+                                            setSavingWeight(false);
+                                        }
+                                    }}
+                                >
+                                    {savingWeight ? 'Saving Weight…' : '💾 Save Weight & Mark Ready (Pay Later)'}
+                                </button>
+                            )}
                             {chargeFailed && (
                                 <button
                                     type="button"

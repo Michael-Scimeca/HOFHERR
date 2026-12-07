@@ -9,6 +9,7 @@ import Pagination from '@/components/shared/Pagination';
 import { usePageTransition } from '@/components/PageTransition';
 import SubscribersPanel from '@/components/admin/SubscribersPanel';
 import WeighAtPickupPanel from './WeighAtPickupPanel';
+import CounterPickupTab from './CounterPickupTab';
 import { getDepositSummary } from '@/app/online-orders/storefrontData';
 
 const loadPrintStudio = () => import('@/components/admin/print-studio/PrintStudioClient');
@@ -64,6 +65,11 @@ interface Order {
     behindReason?: string;
     stripeSessionId?: string;
     balancePayment?: { status?: string; failureMessage?: string };
+    weighedData?: {
+        weights?: Record<string, string>;
+        finalTotal?: number;
+        weighedAt?: string;
+    };
     metadata?: {
         store_id?: string;
         customer_name?: string;
@@ -405,12 +411,13 @@ export default function AdminDashboard({
         }));
     };
     const searchParams = useSearchParams();
-    const [activeTab, setActiveTab] = useState<'orders' | 'users' | 'restocks' | 'subscribers' | 'emails' | 'sms' | 'print' | 'identity' | 'google'>('orders');
+    const [activeTab, setActiveTab] = useState<'orders' | 'pickup' | 'users' | 'restocks' | 'subscribers' | 'emails' | 'sms' | 'print' | 'identity' | 'google'>('orders');
 
     useEffect(() => {
         const tabParam = searchParams.get('tab');
         if (
             tabParam === 'orders' ||
+            tabParam === 'pickup' ||
             tabParam === 'users' ||
             tabParam === 'restocks' ||
             tabParam === 'subscribers' ||
@@ -1782,6 +1789,16 @@ export default function AdminDashboard({
                     </button>
                     <button
                         type="button"
+                        className={`${styles.tab} ${activeTab === 'pickup' ? styles.activeTab : ''}`}
+                        onClick={() => setActiveTab('pickup')}
+                    >
+                        💳 Pickup &amp; Pay
+                        <span className={styles.tabCountBadge}>
+                            {orders.filter(o => o.status !== 'completed' && o.status !== 'no_show').length}
+                        </span>
+                    </button>
+                    <button
+                        type="button"
                         className={`${styles.tab} ${activeTab === 'users' ? styles.activeTab : ''}`}
                         onClick={() => setActiveTab('users')}
                     >
@@ -1800,7 +1817,8 @@ export default function AdminDashboard({
                 </div>
             </div>
 
-            {/* ── KPI Summary Row (Interactive Progress Filters) ── */}
+            {/* ── KPI Summary Row (Interactive Progress Filters — hidden on Pickup & Pay tab for clean counter view) ── */}
+            {activeTab !== 'pickup' && (
             <div className={styles.statsGrid}>
                 <button
                     type="button"
@@ -1859,6 +1877,7 @@ export default function AdminDashboard({
                     <span className={styles.statSub}>Green bar • Auto-archives after 1 day</span>
                 </button>
             </div>
+            )}
 
             {activeTab === 'orders' && (
                 <>
@@ -2055,6 +2074,39 @@ export default function AdminDashboard({
                 <PrintStudioInline embedded />
             ) : activeTab === 'identity' ? (
                 <ProductIdentityInline />
+            ) : activeTab === 'pickup' ? (
+                <div className={styles.tabPanelInner}>
+                    <CounterPickupTab
+                        orders={orders}
+                        onMarkReady={(orderId) => scheduleStageMove(orderId, 'ready_paid')}
+                        onCompleteOrder={(orderId) => scheduleStageMove(orderId, 'completed')}
+                        onSaveWeightAndReady={async (orderId, weights, finalTotal) => {
+                            const weighedAt = new Date().toISOString();
+                            const res = await fetch('/api/admin/order-status', {
+                                method: 'POST',
+                                headers: { 'Content-Type': 'application/json' },
+                                body: JSON.stringify({
+                                    orderId,
+                                    status: 'ready_paid',
+                                    weighedData: { weights, finalTotal, weighedAt },
+                                }),
+                            });
+                            if (res.ok) {
+                                setRawOrders(prev =>
+                                    prev.map(o =>
+                                        o._id === orderId
+                                            ? {
+                                                  ...o,
+                                                  status: 'ready_paid',
+                                                  weighedData: { weights, finalTotal, weighedAt },
+                                              }
+                                            : o
+                                    )
+                                );
+                            }
+                        }}
+                    />
+                </div>
             ) : activeTab === 'google' ? (
                 <GoogleSeoEditorInline />
             ) : (

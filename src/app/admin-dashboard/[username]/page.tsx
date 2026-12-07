@@ -45,7 +45,8 @@ export default async function AdminDashboardUserPage({ params }: Props) {
                     metadata,
                     noShow,
                     stripeSessionId,
-                    balancePayment
+                    balancePayment,
+                    weighedData
                 }`
             )
             .catch(() => []),
