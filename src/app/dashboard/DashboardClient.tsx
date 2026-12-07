@@ -403,6 +403,7 @@ export default function DashboardClient({
     const { data: sessionData, update: updateSession } = useSession();
     const isAdmin = Boolean(sessionData?.user?.isAdmin);
     const handleLogout = async () => {
+        document.cookie = 'hofherr_god_mode=; path=/; max-age=0; SameSite=Lax';
         await signOut({ callbackUrl: '/' });
     };
 

@@ -668,24 +668,10 @@ export default function CustomOrdersPage({
 
     // ── Session Sync ─────────────────────────────────────────────────────────
     const { data: session } = useSession();
-    const isGodModeClient = useSyncExternalStore(
-        () => () => { },
-        () => document.cookie.includes('hofherr_god_mode=true'),
-        () => false
-    );
     const authUser = useMemo(() => {
         if (session?.user) return session.user;
-        if (isGodModeClient) {
-            return {
-                id: 'god-mode-user',
-                name: 'Michael Scimeca',
-                email: 'mikeyscimeca@gmail.com',
-                phone: '(847) 441-6328',
-                isAdmin: false,
-            };
-        }
         return undefined;
-    }, [session?.user, isGodModeClient]);
+    }, [session?.user]);
     const isLoggedIn = Boolean(authUser);
 
     useEffect(() => {
@@ -875,6 +861,7 @@ export default function CustomOrdersPage({
     };
 
     const handleLogout = async () => {
+        document.cookie = 'hofherr_god_mode=; path=/; max-age=0; SameSite=Lax';
         await signOut({ redirect: false });
         setForm({ name: '', phone: '', email: '', pickup: '' });
     };

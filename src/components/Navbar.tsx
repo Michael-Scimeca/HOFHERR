@@ -529,7 +529,10 @@ export default function Navbar() {
                                 </TransitionLink>
                                 <button
                                     type="button"
-                                    onClick={() => signOut({ callbackUrl: '/' })}
+                                    onClick={() => {
+                                        document.cookie = 'hofherr_god_mode=; path=/; max-age=0; SameSite=Lax';
+                                        void signOut({ callbackUrl: '/' });
+                                    }}
                                     className={styles.signOutInlineBtn}
                                 >
                                     Sign Out
@@ -653,7 +656,8 @@ export default function Navbar() {
                                         className={`btn btn-primary ${styles.authGridBtn}`}
                                         onClick={() => {
                                             setMobileOpen(false);
-                                            signOut({ callbackUrl: '/' });
+                                            document.cookie = 'hofherr_god_mode=; path=/; max-age=0; SameSite=Lax';
+                                            void signOut({ callbackUrl: '/' });
                                         }}
                                     >
                                         Sign Out

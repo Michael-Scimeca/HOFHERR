@@ -18,7 +18,7 @@ interface FeatureCategory {
     title: string;
     route: string;
     routeLabel: string;
-    features: { name: string; detail: string; status: 'live' | 'needs-key' }[];
+    features: { name: string; detail: string; status: 'live' | 'needs-key' | 'needs-fix' }[];
 }
 
 const ALL_FEATURE_CATEGORIES: FeatureCategory[] = [
@@ -114,10 +114,10 @@ const ALL_FEATURE_CATEGORIES: FeatureCategory[] = [
             { name: 'Pickup & Pay Counter Screen', detail: 'Find an order by phone (full or last 4), name, email, or order number, with Awaiting Pickup and All Orders filters for both stores.', status: 'live' },
             { name: 'Scale, Barcode & Camera Weighing', detail: 'Reads USB / Serial / HID scales and embedded-price or embedded-weight meat labels (handheld scanner or iPad/iPhone camera) with a scan-target picker, per-package weights, +5% overweight cap, and short-weight confirmation. Typing a weight is locked behind a Staff PIN and a reason. Still needs a test on the shop’s own scale and scanner.', status: 'live' },
             { name: 'Counter Ticket Edits', detail: 'Add, remove, or change quantity on the ticket and quick-add rubs, butter, tallow, and giardiniera. The Counter Credit stays at the deposit actually paid and the agreed maximum rises for counter add-ons.', status: 'live' },
-            { name: 'Saved-Card Balance Charge & Decline Handling', detail: 'Charges the card on file for the weighed total minus Counter Credit, with double-charge protection. Tested Dec 7 in Stripe test mode: a declined card showed a clear message and other ways to pay, then the charge went through and the order moved to Picked Up · Paid.', status: 'live' },
-            { name: 'Split Payment, Pay Link & Paid at Counter', detail: 'Cash or gift card plus card on one ticket, a text and email pay link when the card fails, and a Paid at Counter close. Built and on screen; not yet run end to end.', status: 'live' },
+            { name: 'Saved-Card Balance Charge & Decline Handling', detail: 'Charges the card on file for the weighed total minus Counter Credit. Declines show a clear message and other ways to pay. Needs a fix: on the Netlify site (Dec 7, 4:51 PM, Stripe test mode) the card was charged but the order was not marked paid, so it could be charged twice. The same flow recorded correctly on localhost at 4:16 PM, before weights were saved with the charge.', status: 'needs-fix' },
+            { name: 'Split Payment, Pay Link & Paid at Counter', detail: 'Cash or gift card plus card on one ticket, a text and email pay link when the card fails, and a Paid at Counter close. Split Payment was run Dec 7 ($20 cash + $58.82 card): the card part charged, but the cash part is missing from the audit log. Pay Link and Paid at Counter have not been run.', status: 'live' },
             { name: 'Refund, Partial Refund & Void', detail: 'Refund with a reason from the ticket; the refund shows on the ticket as “Net kept” and is emailed and texted to the customer. A $10 partial refund was tested Dec 7 in Stripe test mode.', status: 'live' },
-            { name: 'USDA Package Labels & Scale Receipt', detail: 'Prints package labels with net weight, price per lb, total price, sell-by date, store address, and safe handling instructions, plus the itemized scale receipt. Printing itself has not been tested on the shop’s printer.', status: 'live' },
+            { name: 'USDA Package Labels & Scale Receipt', detail: 'Prints package labels with net weight, price per lb, total price, sell-by date, store address, and safe handling instructions, plus the itemized scale receipt. Label and receipt content checked Dec 7 for raw cuts. The cooked Rotisserie Chicken gets a raw-meat label, which needs its own wording. Printing has not been tested on the shop’s printer.', status: 'live' },
             { name: 'Staff PINs, Roles & Audit Log', detail: 'Owner, Manager, Butcher, and Cashier PINs with operator switching. Ticket edits, weights, charges, failed charges, refunds, and status changes are logged with the staff member and time.', status: 'live' },
             { name: 'End-of-Day Close-Out & Accounting CSV', detail: 'Paid orders only, net of refunds, with grocery (2.25%) and prepared-food (10.25%) tax split by store, a cash drawer count, and a CSV export.', status: 'live' },
             { name: 'Final Weighed Receipt & Refund Notices', detail: 'Itemized final receipt email after the charge, and automatic refund / void email and text.', status: 'live' },
@@ -242,6 +242,80 @@ const FEATURE_ROADMAP: RoadmapTier[] = [
 ];
 
 const ROADMAP_BADGE_LABEL: Record<RoadmapTier['id'], string> = { need: 'Need', should: 'Should', can: 'Can' };
+
+type FeatureStatus = FeatureCategory['features'][number]['status'];
+
+const FEATURE_BADGE_LABEL: Record<FeatureStatus, string> = {
+    live: '✓ LIVE',
+    'needs-key': '○ NEEDS KEY',
+    'needs-fix': '✗ NEEDS FIX',
+};
+
+interface TestLogGroup {
+    id: 'pass' | 'fail' | 'not-run';
+    title: string;
+    sub: string;
+    items: { name: string; detail: string }[];
+}
+
+// Hands-on test run of Dec 7, 2026 (Stripe test mode on both sites; scale weights entered as simulated
+// barcode scans). Test orders: #3WEG4SRX and #1UYQ9QQB. Re-run and update after each fix.
+const TEST_LOG: TestLogGroup[] = [
+    {
+        id: 'pass',
+        title: 'Passed',
+        sub: 'Worked as expected when tested.',
+        items: [
+            { name: 'Menu, cart & checkout totals (Netlify)', detail: 'Add and remove items, pickup day and time slots, 2.25% grocery and 10.25% prepared-food tax, the +5% maximum, and the Counter Credit tier all came out right.' },
+            { name: 'Guest checkout with a card (localhost)', detail: 'Order #1UYQ9QQB placed as a guest: consent box, 11:00 AM slot, $20 Counter Credit paid on Stripe’s sandbox card, and the confirmation page showed the right items and totals.' },
+            { name: 'Queue stages (Netlify)', detail: 'Placed → Cutting → Ready from the Live Orders queue, each logged in the audit log.' },
+            { name: 'Weighing by scanned label', detail: 'Weight barcodes filled each cut through the scan-target picker. Ticket math was correct to the cent: $98.82 on #1UYQ9QQB and $228.87 on #3WEG4SRX.' },
+            { name: 'Over-weight cap', detail: '9.6 lb entered against a 9 lb order billed at the 9.45 lb maximum with a clear note.' },
+            { name: 'Declined card (localhost)', detail: 'A simulated decline showed “declined by the bank” with Try Again, Split Payment, Pay Link, and Paid at Counter.' },
+            { name: 'Saved-card charge & completion (localhost, 4:16 PM)', detail: '$188.87 charged on #3WEG4SRX and the order moved to Picked Up · Paid. This was before the 4:23 PM change that saves weights with the charge.' },
+            { name: 'Partial refund', detail: '$10 refunded on #3WEG4SRX; the ticket shows the refund and “Net kept: $218.87”.' },
+            { name: 'Counter Credit after ticket edits', detail: 'The credit stayed at the $40 actually paid after items were added at the counter.' },
+            { name: 'Close-Out', detail: 'Counted paid orders only and showed $218.87 settled after the $10 refund, with $5.04 tax.' },
+            { name: 'Audit log', detail: 'Failed charge, charge, status changes, and refund were all recorded with staff member and time.' },
+            { name: 'Label & receipt content (raw cuts)', detail: 'Net weight, price per lb, total, packed and sell-by dates, store address, and safe handling text were correct for Pork Chops and Bacon; the scale receipt matched the ticket.' },
+        ],
+    },
+    {
+        id: 'fail',
+        title: 'Failed — needs a fix',
+        sub: 'Found during the same run.',
+        items: [
+            { name: 'Card charged but order not marked paid (Netlify)', detail: 'On #1UYQ9QQB the audit log shows “Charged saved card $58.82”, but after a reload the order is back in Awaiting Pickup as unpaid with the weights gone and the charge button live again. A second charge at a different amount would bill the customer twice. Do not charge #1UYQ9QQB again.' },
+            { name: '“Save Weight & Mark Ready” fails with no message (Netlify)', detail: 'The button returned a server error and showed nothing to staff. Marking Ready from the Live Orders queue worked.' },
+            { name: 'Finished ticket does not keep weights', detail: 'Follows from the two above. Likely cause, read from the code and not confirmed in the server log: weights are saved under names with spaces (such as “Pork Chops”), which the database rejects, and the error is swallowed.' },
+            { name: 'Sign Out does not clear God Mode at checkout', detail: 'After signing out, checkout still showed a signed-in account with a name, Gmail address, and the shop’s phone number written into the page code. An order placed that way would text the shop’s line.' },
+            { name: 'God Mode button on the public Netlify login', detail: 'Still visible on meat-hofherr.netlify.app/admin/login. See the pre-launch task above.' },
+            { name: 'Guest orders show as “Guest Customer” on Pickup & Pay', detail: 'The Live Orders queue shows the real name for the same order.' },
+            { name: 'Rotisserie Chicken prints a raw-meat label', detail: 'A cooked item gets “keep raw meat separate, cook thoroughly”, a three-day sell-by date, and “NET WT Qty 1 (Fixed)”.' },
+            { name: 'Cash part of a split payment is not in the audit log', detail: 'The log recorded the $58.82 card charge but not the $20 cash.' },
+            { name: 'Manual weight unlock says PIN “if set” but requires one', detail: 'The override refused without a PIN, and Chrome autofilled a saved email into the Reason box.' },
+        ],
+    },
+    {
+        id: 'not-run',
+        title: 'Not run yet',
+        sub: 'Still to test.',
+        items: [
+            { name: 'Pay Link', detail: 'The button appears only after a failed charge; not sent.' },
+            { name: 'Paid at Counter', detail: 'Cash-only close of a ticket.' },
+            { name: 'Pay at Store order', detail: 'An order placed with no card, start to finish.' },
+            { name: 'Gift card as part of a split', detail: 'Only cash was tested.' },
+            { name: 'The Depot (Winnetka)', detail: 'All test orders were for the Northfield shop.' },
+            { name: 'Emails and texts arriving', detail: 'Confirmation, ready-for-pickup, final receipt, and refund messages were triggered but delivery was not confirmed in the inbox or on the phone.' },
+            { name: 'Real hardware', detail: 'Scale, handheld scanner, camera scan, label printer, and receipt printer. Weights were simulated barcode entries and print output was read on screen.' },
+            { name: 'Staff PIN flows', detail: 'PIN sign-in, the new Counter Staff PIN lock screen, role limits on refunds, and manual weight unlock with a PIN.' },
+            { name: 'Void & Cancel, No-Show', detail: 'Only a partial refund was tested.' },
+            { name: 'Open order #2OFYKHY5', detail: 'Placed by someone else during testing with the shop’s phone number on it; left untouched.' },
+        ],
+    },
+];
+
+const TEST_LOG_BADGE_LABEL: Record<TestLogGroup['id'], string> = { pass: '✓ Pass', fail: '✗ Fail', 'not-run': '○ Not run' };
 
 const MANUAL_TASKS: ManualTask[] = [
     {
@@ -547,11 +621,18 @@ const MANUAL_TASKS: ManualTask[] = [
         hrefLabel: 'Open Close-Out →',
     },
     {
+        id: 'fix-charge-not-recorded',
+        title: 'Fix: card is charged but the order is not marked paid (Netlify)',
+        detail: 'Found Dec 7 on order #1UYQ9QQB: the card charge succeeds but the order stays unpaid in Awaiting Pickup and the weights are lost; “Save Weight & Mark Ready” fails the same way. Check how weights are saved on the order in /api/admin/charge-balance and /api/admin/order-status, stop swallowing the save error, and do not charge #1UYQ9QQB again until it is reconciled in Stripe.',
+        href: '/admin-dashboard/admin?tab=pickup',
+        hrefLabel: 'Open Pickup & Pay →',
+    },
+    {
         id: 'fresh-order-end-to-end',
-        title: 'Place one fresh order and follow it through weigh, charge, labels, and refund',
-        detail: 'The Dec 7 test order was charged before weights were saved on the ticket, so two things are still unconfirmed: that a finished ticket shows each cut’s actual weight, and that package labels can still be printed after the charge. Also not yet run: the confirmation and ready-for-pickup texts, the pay link, Split Payment, and the same flow on the Netlify site.',
-        href: '/online-orders',
-        hrefLabel: 'Open Online Orders →',
+        title: 'After the fix: re-run one order through weigh, charge, labels, and refund',
+        detail: 'See the Test Log below for what passed and failed on Dec 7. Still to confirm: a finished ticket keeps each cut’s weight, labels can be printed after the charge, and Pay Link, Paid at Counter, and a Pay at Store order work on the Netlify site.',
+        href: '/launch-checklist#test-log',
+        hrefLabel: 'Open Test Log →',
     },
     {
         id: 'clean-test-data',
@@ -561,6 +642,18 @@ const MANUAL_TASKS: ManualTask[] = [
         hrefLabel: 'Open Admin Console →',
     },
 ];
+
+const FEATURE_BADGE_CLASS: Record<FeatureStatus, string> = {
+    live: styles.featBadgeLive,
+    'needs-key': styles.featBadgeKey,
+    'needs-fix': styles.featBadgeNeed,
+};
+
+const TEST_LOG_BADGE_CLASS: Record<TestLogGroup['id'], string> = {
+    pass: styles.featBadgeLive,
+    fail: styles.featBadgeNeed,
+    'not-run': styles.featBadgeKey,
+};
 
 export default async function LaunchChecklistPage() {
     let counts = { products: 0, customers: 0, subscribers: 0, socialIdeas: 0, orders: 0 };
@@ -749,6 +842,10 @@ export default async function LaunchChecklistPage() {
     const neededCount = checklist.filter(i => !i.done).length;
     const totalFeatures = ALL_FEATURE_CATEGORIES.reduce((sum, cat) => sum + cat.features.length, 0);
     const totalRoadmap = FEATURE_ROADMAP.reduce((sum, tier) => sum + tier.items.length, 0);
+    const testCount = (id: TestLogGroup['id']) => TEST_LOG.find(group => group.id === id)?.items.length ?? 0;
+    const testPassed = testCount('pass');
+    const testFailed = testCount('fail');
+    const testNotRun = testCount('not-run');
     const liveFeatures = ALL_FEATURE_CATEGORIES.reduce(
         (sum, cat) => sum + cat.features.filter(f => f.status === 'live').length,
         0
@@ -842,12 +939,10 @@ export default async function LaunchChecklistPage() {
                                         <li key={feat.name} className={styles.featureRow}>
                                             <span
                                                 className={
-                                                    feat.status === 'live'
-                                                        ? styles.featBadgeLive
-                                                        : styles.featBadgeKey
+                                                    FEATURE_BADGE_CLASS[feat.status]
                                                 }
                                             >
-                                                {feat.status === 'live' ? '✓ LIVE' : '○ NEEDS KEY'}
+                                                {FEATURE_BADGE_LABEL[feat.status]}
                                             </span>
                                             <div className={styles.featureRowBody}>
                                                 <strong className={styles.featureRowName}>{feat.name}</strong>
@@ -901,11 +996,50 @@ export default async function LaunchChecklistPage() {
                 </div>
             </section>
 
+            <section id="test-log" aria-labelledby="test-log-heading" className="section-sm">
+                <div className="container">
+                    <div className={styles.sectionHead}>
+                        <h2 id="test-log-heading" className={styles.sectionTitle}>
+                            4. Test Log: Dec 7, 2026 ({testPassed} Passed · {testFailed} Failed · {testNotRun} Not Run)
+                        </h2>
+                        <p className={styles.sectionSub}>
+                            Hands-on run of the customer order and butcher counter flow on localhost and the Netlify site,
+                            in Stripe test mode. Scale weights were entered as simulated barcode scans. Re-run and update
+                            after each fix.
+                        </p>
+                    </div>
+
+                    <div className={styles.featureCategories}>
+                        {TEST_LOG.map(group => (
+                            <article key={group.id} className={styles.featureCatCard}>
+                                <div className={styles.featureCatHead}>
+                                    <h3 className={styles.featureCatTitle}>{group.title}</h3>
+                                    <span className={styles.featureRowDetail}>{group.sub}</span>
+                                </div>
+                                <ul className={styles.featureList}>
+                                    {group.items.map(item => (
+                                        <li key={item.name} className={styles.featureRow}>
+                                            <span className={TEST_LOG_BADGE_CLASS[group.id]}>
+                                                {TEST_LOG_BADGE_LABEL[group.id]}
+                                            </span>
+                                            <div className={styles.featureRowBody}>
+                                                <strong className={styles.featureRowName}>{item.name}</strong>
+                                                <span className={styles.featureRowDetail}>{item.detail}</span>
+                                            </div>
+                                        </li>
+                                    ))}
+                                </ul>
+                            </article>
+                        ))}
+                    </div>
+                </div>
+            </section>
+
             <section id="verified-routes" aria-labelledby="verified-routes-heading" className="section-sm">
                 <div className="container">
                     <div className={styles.sectionHead}>
                         <h2 id="verified-routes-heading" className={styles.sectionTitle}>
-                            4. Quick Route Directory
+                            5. Quick Route Directory
                         </h2>
                         <p className={styles.sectionSub}>
                             Every storefront, ordering flow, admin dashboard, and brand tool tested live with zero 404/500 errors.

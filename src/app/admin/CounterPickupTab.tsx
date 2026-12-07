@@ -25,6 +25,7 @@ export interface CounterPickupOrder {
     };
     weighedData?: {
         weights?: Record<string, string>;
+        weightsJson?: string;
         finalTotal?: number;
         subtotal?: number;
         groceryTax?: number;
@@ -48,6 +49,7 @@ export interface CounterPickupOrder {
     metadata?: {
         store_id?: string;
         order_note?: string;
+        customer_name?: string;
         customer_phone?: string;
         customer_email?: string;
     };
@@ -75,6 +77,19 @@ interface CounterPickupTabProps {
     ) => Promise<void>;
 }
 
+function parseSavedWeights(wd?: CounterPickupOrder['weighedData']): Record<string, string> {
+    if (!wd) return {};
+    if (typeof wd.weightsJson === 'string' && wd.weightsJson.trim()) {
+        try {
+            const parsed = JSON.parse(wd.weightsJson);
+            if (parsed && typeof parsed === 'object') return parsed as Record<string, string>;
+        } catch {
+            // fall through
+        }
+    }
+    return wd.weights && typeof wd.weights === 'object' ? wd.weights : {};
+}
+
 function getWeightStatus(order: CounterPickupOrder): {
     hasWeighted: boolean;
     weightComplete: boolean;
@@ -92,9 +107,11 @@ function getWeightStatus(order: CounterPickupOrder): {
         };
     }
 
-    const savedWeights = order.weighedData?.weights || {};
+    const savedWeights = parseSavedWeights(order.weighedData);
     const allWeighed = weightedIndices.every(idx => {
-        const val = Number.parseFloat(savedWeights[`line-${idx}`] || '');
+        const itemName = order.items[idx]?.name || `Item ${idx + 1}`;
+        const raw = savedWeights[`${idx}-${itemName}`] || savedWeights[`line-${idx}`] || '';
+        const val = Number.parseFloat(raw);
         return Number.isFinite(val) && val > 0;
     });
 
@@ -150,7 +167,7 @@ export default function CounterPickupTab({
                 }
                 if (!q) return true;
 
-                const name = (order.customer?.name || '').toLowerCase();
+                const name = (order.metadata?.customer_name || order.customer?.name || '').toLowerCase();
                 const email = (order.customer?.email || order.metadata?.customer_email || '').toLowerCase();
                 const phone = order.customer?.phone || order.metadata?.customer_phone || '';
                 const phoneDigits = digitsOnly(phone);
@@ -254,7 +271,7 @@ export default function CounterPickupTab({
                                 >
                                     <div className={styles.rowTop}>
                                         <span className={styles.rowName}>
-                                            {order.customer?.name || 'Guest Customer'}
+                                            {order.metadata?.customer_name || order.customer?.name || 'Guest Customer'}
                                         </span>
                                         <span
                                             className={`${styles.statusBadge} ${
@@ -322,7 +339,7 @@ export default function CounterPickupTab({
                                             COUNTER PICKUP &amp; SETTLE BILL · #{orderNum}
                                         </span>
                                         <h3 className={styles.detailTitle}>
-                                            {activeOrder.customer?.name || 'Guest Customer'}
+                                            {activeOrder.metadata?.customer_name || activeOrder.customer?.name || 'Guest Customer'}
                                         </h3>
                                         <div className={styles.detailContacts}>
                                             {phone && (
@@ -383,7 +400,7 @@ export default function CounterPickupTab({
                                     depositPaid={activeOrder.consent?.depositAmount}
                                     balancePayment={activeOrder.balancePayment}
                                     refunds={activeOrder.refunds}
-                                    initialWeights={activeOrder.weighedData?.weights}
+                                    initialWeights={parseSavedWeights(activeOrder.weighedData)}
                                     onRefundRecorded={
                                         onRefundRecorded
                                             ? (newRefunds) => onRefundRecorded(activeOrder._id, newRefunds)

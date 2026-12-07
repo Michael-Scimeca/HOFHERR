@@ -54,8 +54,12 @@ export async function POST(req: Request) {
 
         const patchFields: Record<string, unknown> = { status };
         if (weighedData && typeof weighedData === 'object') {
+            const rawWeights =
+                weighedData.weights && typeof weighedData.weights === 'object'
+                    ? (weighedData.weights as Record<string, string>)
+                    : {};
             patchFields.weighedData = {
-                weights: weighedData.weights || {},
+                weightsJson: JSON.stringify(rawWeights),
                 finalTotal: Number(weighedData.finalTotal) || 0,
                 weighedAt: new Date().toISOString(),
             };

@@ -208,7 +208,7 @@
 
 .downloadSvgBtn:hover {
     background: var(--gold);
-    color: var(--bg);
+    color: #0a0a0a;
 }
 
 /* ── Stage Grid ── */
@@ -361,10 +361,11 @@
     color: var(--fg);
 }
 
-.primalPillActive {
+.primalPillActive,
+.primalPillActive:hover {
     background: var(--gold);
     border-color: var(--gold);
-    color: var(--bg);
+    color: #0a0a0a;
     font-weight: 800;
 }
 

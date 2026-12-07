@@ -16,13 +16,13 @@
 }
 
 .statusBanner strong {
-    font-size: 13.5px;
+    font-size: 16px;
     font-weight: 800;
     color: var(--gold-light);
 }
 
 .statusBanner span {
-    font-size: 12px;
+    font-size: 14.5px;
     color: var(--fg-3);
     line-height: 1.45;
 }
@@ -79,16 +79,16 @@
     justify-content: space-between;
     gap: 8px;
     flex-wrap: wrap;
-    font-size: 12.5px;
+    font-size: 16px;
     color: var(--fg);
 }
 
 .tag {
     display: inline-flex;
     align-items: center;
-    padding: 3px 10px;
+    padding: 4px 12px;
     border-radius: 999px;
-    font-size: 10px;
+    font-size: 12px;
     font-weight: 800;
     letter-spacing: 0.08em;
     text-transform: uppercase;
@@ -114,17 +114,17 @@
 .table {
     width: 100%;
     border-collapse: collapse;
-    font-size: 12.5px;
+    font-size: 16px;
 }
 
 .table th {
     text-align: left;
-    font-size: 10px;
+    font-size: 12px;
     font-weight: 800;
     letter-spacing: 0.08em;
     text-transform: uppercase;
     color: var(--fg-muted);
-    padding: 0 8px 8px 0;
+    padding: 0 8px 10px 0;
     border-bottom: 1px solid var(--border);
 }
 
@@ -147,24 +147,24 @@
 
 .rowNote {
     display: block;
-    font-size: 11px;
+    font-size: 13.5px;
     color: var(--fg-muted);
-    margin-top: 2px;
+    margin-top: 3px;
 }
 
 .staffNote {
     display: block;
-    font-size: 11px;
+    font-size: 13.5px;
     color: var(--gold-light);
-    margin-top: 2px;
+    margin-top: 3px;
 }
 
 .pendingCell {
     display: inline-block;
-    padding: 4px 10px;
+    padding: 6px 12px;
     border-radius: var(--radius-sm);
     border: 1px dashed rgba(255, 255, 255, 0.2);
-    font-size: 11px;
+    font-size: 13px;
     font-style: italic;
     color: var(--fg-muted);
 }
@@ -241,12 +241,12 @@
 }
 
 .quickFillBtn {
-    padding: 4px 8px;
+    padding: 6px 10px;
     border-radius: var(--radius-sm);
     border: 1px solid rgba(255, 255, 255, 0.14);
     background: rgba(255, 255, 255, 0.05);
     color: var(--fg-2);
-    font-size: 11px;
+    font-size: 13px;
     font-weight: 700;
     font-variant-numeric: tabular-nums;
     cursor: pointer;
@@ -392,7 +392,7 @@
 }
 
 .scaleBarLabel {
-    font-size: 12px;
+    font-size: 14.5px;
     font-weight: 700;
     color: var(--fg-2);
     display: inline-flex;
@@ -401,7 +401,7 @@
 }
 
 .scaleLiveWeight {
-    font-size: 15px;
+    font-size: 18px;
     font-weight: 900;
     font-variant-numeric: tabular-nums;
     color: #4ade80;
@@ -410,16 +410,16 @@
 .scaleBarActions {
     display: flex;
     flex-wrap: wrap;
-    gap: 6px;
+    gap: 8px;
 }
 
 .scaleBtn {
-    padding: 6px 10px;
+    padding: 8px 13px;
     border-radius: var(--radius-sm);
     border: 1px solid rgba(255, 255, 255, 0.16);
     background: rgba(255, 255, 255, 0.05);
     color: var(--fg);
-    font-size: 11px;
+    font-size: 13.5px;
     font-weight: 700;
     cursor: pointer;
     transition: border-color 0.15s ease, background 0.15s ease;
@@ -432,7 +432,7 @@
 
 .scaleError {
     width: 100%;
-    font-size: 11px;
+    font-size: 13.5px;
     color: #f87171;
 }
 
@@ -454,12 +454,12 @@
 
 .barcodeInput {
     flex: 1 1 200px;
-    padding: 7px 10px;
+    padding: 9px 12px;
     border-radius: var(--radius-sm);
     border: 1px solid rgba(255, 255, 255, 0.16);
     background: rgba(0, 0, 0, 0.55);
     color: var(--fg);
-    font-size: 12px;
+    font-size: 14.5px;
     font-weight: 700;
     font-variant-numeric: tabular-nums;
 }
@@ -470,12 +470,12 @@
 }
 
 .barcodeModeBtn {
-    padding: 6px 9px;
+    padding: 8px 12px;
     border-radius: var(--radius-sm);
     border: 1px solid rgba(255, 255, 255, 0.14);
     background: rgba(255, 255, 255, 0.04);
     color: var(--fg-3);
-    font-size: 11px;
+    font-size: 13.5px;
     font-weight: 700;
     cursor: pointer;
 }
@@ -488,7 +488,7 @@
 
 .barcodeOk {
     width: 100%;
-    font-size: 11.5px;
+    font-size: 14px;
     font-weight: 700;
     color: #4ade80;
 }
@@ -609,23 +609,23 @@
     width: 100%;
     padding-top: 8px;
     border-top: 1px solid rgba(255, 255, 255, 0.08);
-    font-size: 11.5px;
+    font-size: 14px;
     color: var(--fg-3);
 }
 
 .manualOverrideForm {
     display: flex;
     flex-wrap: wrap;
-    gap: 6px;
+    gap: 8px;
     width: 100%;
-    padding: 10px;
+    padding: 12px;
     border-radius: var(--radius-sm);
     background: rgba(245, 158, 11, 0.08);
     border: 1px solid rgba(251, 191, 36, 0.35);
 }
 
 .manualUnlockedBadge {
-    font-size: 11.5px;
+    font-size: 14px;
     font-weight: 700;
     color: #fde68a;
 }
@@ -635,13 +635,13 @@
     align-items: center;
     justify-content: center;
     gap: 6px;
-    min-width: 132px;
-    padding: 10px 12px;
+    min-width: 148px;
+    padding: 11px 14px;
     border-radius: var(--radius-sm);
     border: 2px dashed rgba(251, 191, 36, 0.65);
     background: rgba(251, 191, 36, 0.08);
     color: #fde68a;
-    font-size: 12px;
+    font-size: 14.5px;
     font-weight: 800;
     cursor: pointer;
     transition: background 0.15s ease, border-color 0.15s ease;
@@ -653,12 +653,12 @@
 }
 
 .missingWeightsCallout {
-    padding: 10px 12px;
+    padding: 12px 14px;
     border-radius: var(--radius-sm);
     background: rgba(245, 158, 11, 0.12);
     border: 1px solid rgba(251, 191, 36, 0.45);
     color: #fde68a;
-    font-size: 12px;
+    font-size: 14.5px;
     line-height: 1.45;
 }
 
@@ -775,14 +775,14 @@
 }
 
 .itemQtyBtn {
-    min-width: 24px;
-    height: 24px;
-    padding: 0 6px;
+    min-width: 30px;
+    height: 30px;
+    padding: 0 8px;
     border-radius: var(--radius-sm);
     border: 1px solid rgba(255, 255, 255, 0.16);
     background: rgba(255, 255, 255, 0.05);
     color: var(--fg-2);
-    font-size: 12px;
+    font-size: 15px;
     font-weight: 800;
     cursor: pointer;
 }
@@ -793,13 +793,13 @@
 }
 
 .itemRemoveBtn {
-    margin-left: 4px;
-    padding: 2px 7px;
+    margin-left: 6px;
+    padding: 4px 10px;
     border-radius: var(--radius-sm);
     border: 1px solid rgba(248, 113, 113, 0.3);
     background: transparent;
     color: #f87171;
-    font-size: 11px;
+    font-size: 13px;
     font-weight: 700;
     cursor: pointer;
 }
@@ -827,7 +827,7 @@
 }
 
 .addItemTitle {
-    font-size: 11px;
+    font-size: 13.5px;
     font-weight: 800;
     letter-spacing: 0.1em;
     text-transform: uppercase;
@@ -837,17 +837,17 @@
 .addItemSearchRow {
     display: flex;
     flex-wrap: wrap;
-    gap: 6px;
+    gap: 8px;
 }
 
 .addItemInput {
     flex: 1 1 200px;
-    padding: 8px 10px;
+    padding: 10px 12px;
     border-radius: var(--radius-sm);
     border: 1px solid rgba(255, 255, 255, 0.16);
     background: rgba(0, 0, 0, 0.6);
     color: var(--fg);
-    font-size: 13px;
+    font-size: 15px;
     font-weight: 600;
 }
 
@@ -900,12 +900,12 @@
 }
 
 .addItemPill {
-    padding: 5px 10px;
+    padding: 7px 13px;
     border-radius: 999px;
     border: 1px solid rgba(255, 255, 255, 0.14);
     background: rgba(255, 255, 255, 0.05);
     color: var(--fg-2);
-    font-size: 11px;
+    font-size: 13.5px;
     font-weight: 700;
     cursor: pointer;
 }
@@ -925,13 +925,14 @@
 
 .estPrice {
     display: block;
+    font-size: 17px;
     font-weight: 800;
     color: var(--gold-light);
 }
 
 .estTag {
     display: block;
-    font-size: 9.5px;
+    font-size: 11.5px;
     font-weight: 800;
     letter-spacing: 0.08em;
     text-transform: uppercase;
@@ -940,13 +941,14 @@
 
 .finalPrice {
     display: block;
+    font-size: 17px;
     font-weight: 800;
     color: var(--fg);
 }
 
 .finalTag {
     display: block;
-    font-size: 9.5px;
+    font-size: 11.5px;
     font-weight: 800;
     letter-spacing: 0.08em;
     text-transform: uppercase;
@@ -954,7 +956,7 @@
 }
 
 .kicker {
-    font-size: 10px;
+    font-size: 12.5px;
     font-weight: 800;
     letter-spacing: 0.1em;
     text-transform: uppercase;
@@ -966,30 +968,30 @@
     align-items: center;
     justify-content: space-between;
     gap: 8px;
-    font-size: 12.5px;
+    font-size: 16px;
     color: var(--fg-2);
 }
 
 .rule {
     border: 0;
     border-top: 1px solid var(--border);
-    margin: 2px 0;
+    margin: 4px 0;
 }
 
 .bigEst {
     display: inline-block;
-    padding: 4px 10px;
+    padding: 6px 12px;
     border-radius: var(--radius-sm);
     border: 1px dashed var(--gold);
     color: var(--gold-light);
-    font-size: 16px;
+    font-size: 22px;
     font-weight: 900;
     white-space: nowrap;
     flex-shrink: 0;
 }
 
 .bigFinal {
-    font-size: 18px;
+    font-size: 24px;
     font-weight: 900;
     color: var(--fg);
     white-space: nowrap;
@@ -998,12 +1000,12 @@
 
 .primaryBtn {
     width: 100%;
-    padding: 10px 12px;
+    padding: 13px 16px;
     border-radius: var(--radius-sm);
     border: none;
     background: var(--red);
     color: #fff;
-    font-size: 12.5px;
+    font-size: 16px;
     font-weight: 800;
     white-space: nowrap;
     cursor: pointer;
@@ -1022,12 +1024,12 @@
 
 .completeBadge {
     width: 100%;
-    padding: 10px 12px;
+    padding: 12px 14px;
     border-radius: var(--radius-sm);
     border: 1px solid rgba(34, 197, 94, 0.5);
     background: rgba(34, 197, 94, 0.16);
     color: #4ade80;
-    font-size: 13px;
+    font-size: 16px;
     font-weight: 800;
     text-align: center;
     white-space: nowrap;
@@ -1035,9 +1037,9 @@
 
 .note {
     margin: 0;
-    font-size: 11px;
+    font-size: 13.5px;
     color: var(--fg-muted);
-    line-height: 1.4;
+    line-height: 1.45;
 }
 
 .noteOk {
@@ -1047,12 +1049,12 @@
 
 .printReceiptBtn {
     width: 100%;
-    padding: 9px 12px;
+    padding: 12px 14px;
     border-radius: var(--radius-sm);
     border: 1px solid var(--border);
     background: rgba(255, 255, 255, 0.04);
     color: var(--fg);
-    font-size: 12.5px;
+    font-size: 15px;
     font-weight: 700;
     white-space: nowrap;
     cursor: pointer;
@@ -1086,13 +1088,13 @@
     display: flex;
     flex-direction: column;
     gap: 4px;
-    padding: 8px 16px;
+    padding: 10px 16px;
     border-radius: var(--radius-sm);
     border: 1px solid rgba(239, 68, 68, 0.5);
     background: rgba(239, 68, 68, 0.14);
     color: var(--fg);
-    font-size: 12px;
-    line-height: 1.4;
+    font-size: 14.5px;
+    line-height: 1.45;
 }
 
 .failBox strong {

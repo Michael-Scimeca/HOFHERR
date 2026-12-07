@@ -153,7 +153,7 @@ export async function POST(req: Request) {
         const hasWeights = Object.keys(cleanWeights).length > 0;
         const persistedWeighedData = hasWeights
             ? {
-                  weights: cleanWeights,
+                  weightsJson: JSON.stringify(cleanWeights),
                   finalTotal: totalCents / 100,
                   subtotal: typeof body.receipt?.subtotal === 'number' ? body.receipt.subtotal : undefined,
                   groceryTax: typeof body.receipt?.groceryTax === 'number' ? body.receipt.groceryTax : undefined,
@@ -299,16 +299,30 @@ export async function POST(req: Request) {
         }
         const isSettledOutcome =
             result.outcome === 'charged' || result.outcome === 'refunded' || result.outcome === 'nothing_due';
-        await adminClient
-            .patch(orderId)
-            .set({
-                balancePayment: record,
-                ...(isSettledOutcome ? { status: 'completed' } : {}),
-                ...(isSettledOutcome && persistedWeighedData ? { weighedData: persistedWeighedData } : {}),
-                ...(result.outcome === 'failed' ? { status: 'payment_failed' } : {}),
-            })
-            .commit()
-            .catch((err: unknown) => console.error('[Charge Balance] Could not record result on order:', err));
+        const statusPatch = isSettledOutcome
+            ? { status: 'completed' }
+            : result.outcome === 'failed'
+              ? { status: 'payment_failed' }
+              : {};
+        try {
+            await adminClient
+                .patch(orderId)
+                .set({
+                    balancePayment: record,
+                    ...statusPatch,
+                    ...(isSettledOutcome && persistedWeighedData ? { weighedData: persistedWeighedData } : {}),
+                })
+                .commit();
+        } catch (patchErr) {
+            console.error('[Charge Balance] Primary patch failed, retrying without weighedData:', patchErr);
+            await adminClient
+                .patch(orderId)
+                .set({
+                    balancePayment: record,
+                    ...statusPatch,
+                })
+                .commit();
+        }
 
         if (isSettledOutcome) {
             const actor = await getActiveStaffActor(session.user.name || session.user.email);
@@ -333,10 +347,12 @@ export async function POST(req: Request) {
                     target: `Order #${order.orderNumber || orderId.slice(-6).toUpperCase()}`,
                     details:
                         result.outcome === 'charged'
-                            ? `Charged saved card $${(settledCents / 100).toFixed(2)} (final total $${(totalCents / 100).toFixed(2)})${weightDetailSuffix}`
+                            ? `Charged saved card $${(settledCents / 100).toFixed(2)}${splitLabel} (final total $${(totalCents / 100).toFixed(2)})${weightDetailSuffix}`
                             : result.outcome === 'refunded'
                               ? `Refunded overpayment $${(settledCents / 100).toFixed(2)} to saved card${weightDetailSuffix}`
-                              : `Exact credit covered order ($0.00 balance due)${weightDetailSuffix}`,
+                              : appliedSplitCents > 0
+                                ? `Paid $${(appliedSplitCents / 100).toFixed(2)} ${splitMethod === 'gift_card' ? 'Gift Card' : 'Cash'} at counter (final total $${(totalCents / 100).toFixed(2)})${weightDetailSuffix}`
+                                : `Exact credit covered order ($0.00 balance due)${weightDetailSuffix}`,
                 }),
                 sendFinalReceipt(receiptMethodLabel, settledCents),
             ]);

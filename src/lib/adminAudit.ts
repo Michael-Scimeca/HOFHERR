@@ -16,8 +16,8 @@ export function hashStaffPin(pin: string): string {
     return createHash('sha256').update(`${salt}:${pin.trim()}`).digest('hex');
 }
 
-/** Read the active counter operator from the staff PIN cookie (or fall back to the signed-in admin). */
-export async function getActiveStaffActor(fallbackName?: string | null): Promise<StaffActor> {
+/** Read the explicitly clocked-in staff operator from the PIN cookie, or null if not clocked in yet. */
+export async function getClockedInStaffActor(): Promise<StaffActor | null> {
     try {
         const cookieStore = await cookies();
         const raw = cookieStore.get(STAFF_ACTOR_COOKIE)?.value;
@@ -30,6 +30,13 @@ export async function getActiveStaffActor(fallbackName?: string | null): Promise
     } catch {
         // ignore malformed cookie
     }
+    return null;
+}
+
+/** Read the active counter operator from the staff PIN cookie (or fall back to the signed-in admin). */
+export async function getActiveStaffActor(fallbackName?: string | null): Promise<StaffActor> {
+    const clockedIn = await getClockedInStaffActor();
+    if (clockedIn) return clockedIn;
     return { name: fallbackName || 'Admin', role: 'owner' };
 }
 

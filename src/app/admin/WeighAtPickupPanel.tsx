@@ -139,6 +139,7 @@ export default function WeighAtPickupPanel({
     const [pkgWeights, setPkgWeights] = useState<Record<string, string[]>>({});
     const [weightSources, setWeightSources] = useState<Record<string, 'scale' | 'barcode' | 'manual'>>({});
     const [savingWeight, setSavingWeight] = useState(false);
+    const [saveWeightError, setSaveWeightError] = useState<string | null>(null);
     const [splitPayOpen, setSplitPayOpen] = useState(false);
     const [splitMethod, setSplitMethod] = useState<'cash' | 'gift_card'>('cash');
     const [splitCashInput, setSplitCashInput] = useState('');
@@ -907,7 +908,20 @@ export default function WeighAtPickupPanel({
             ? '754 Elm St, Winnetka, IL 60093'
             : '300 Happ Rd, Northfield, IL 60093';
 
+        const PREPARED_RE =
+            /rotisserie|cooked|prepared|italian\s+beef|sandwich|soup|chili|salad|pot\s+pie|gravy|mac\s*&?\s*cheese|slaw|baked\s+beans|cornbread|buffalo|bbq\s+wings|pulled\s+pork/i;
+        const PANTRY_RE =
+            /rub|seasoning|sauce|butter|tallow|giardiniera|broth|stock|marinade|glaze|mustard|honey|jam|oil|vinegar|spice|salt|pepper|gift\s+card|merch|hat|shirt|apron/i;
+
+        type LabelKind = 'raw_meat' | 'prepared' | 'pantry';
+        const classifyItem = (name: string, isWeighted: boolean): LabelKind => {
+            if (PREPARED_RE.test(name)) return 'prepared';
+            if (PANTRY_RE.test(name)) return 'pantry';
+            return isWeighted ? 'raw_meat' : 'prepared';
+        };
+
         const weightedLabels = summary.weightedLines.flatMap(line => {
+            const kind = classifyItem(line.name, true);
             const pkgs = (pkgWeights[line.key] || [])
                 .map(v => Number.parseFloat(v))
                 .filter(n => Number.isFinite(n) && n > 0);
@@ -916,6 +930,8 @@ export default function WeighAtPickupPanel({
                     name: `${line.name} (Pkg ${pIdx + 1} of ${pkgs.length})`,
                     qty: 1,
                     note: line.note,
+                    kind,
+                    metricLabel: 'NET WT',
                     netWt: `${pkgLb.toFixed(2)} lb`,
                     unitPrice: `${money(line.pricePerLb)}/lb`,
                     total: money(round2(pkgLb * line.pricePerLb)),
@@ -926,6 +942,8 @@ export default function WeighAtPickupPanel({
                     name: line.name,
                     qty: line.qty,
                     note: line.note,
+                    kind,
+                    metricLabel: 'NET WT',
                     netWt: `${(line.actual ?? 0).toFixed(2)} lb`,
                     unitPrice: `${money(line.pricePerLb)}/lb`,
                     total: money(line.finalPrice),
@@ -937,15 +955,40 @@ export default function WeighAtPickupPanel({
             name: f.name,
             qty: f.qty,
             note: f.note,
-            netWt: `Qty ${f.qty} (Fixed)`,
+            kind: classifyItem(f.name, false),
+            metricLabel: 'QTY',
+            netWt: `${f.qty} Each`,
             unitPrice: money(f.price / Math.max(1, f.qty)),
             total: money(f.price),
         }));
 
         const allLabels = [...weightedLabels, ...fixedLabels];
         const labelsHtml = allLabels
-            .map(
-                (lbl, idx) => `
+            .map((lbl, idx) => {
+                const datesHtml =
+                    lbl.kind === 'raw_meat'
+                        ? `<span>PACKED: <strong>${escHtml(packedOn)}</strong></span><span>SELL BY: <strong>${escHtml(sellBy)}</strong></span>`
+                        : lbl.kind === 'prepared'
+                          ? `<span>PREPARED: <strong>${escHtml(packedOn)}</strong></span><span>READY TO EAT</span>`
+                          : `<span>PACKED: <strong>${escHtml(packedOn)}</strong></span><span>PACKAGED ITEM</span>`;
+                const handlingHtml =
+                    lbl.kind === 'raw_meat'
+                        ? `<div class="usda">
+                        <div class="usdaTitle">SAFE HANDLING INSTRUCTIONS</div>
+                        <div class="usdaBody">
+                            This product was prepared from inspected and passed meat and/or poultry. Some food products may contain bacteria that could cause illness if the product is mishandled or cooked improperly. For your protection, follow these safe handling instructions:
+                            Keep refrigerated or frozen. Thaw in refrigerator or microwave. Keep raw meat and poultry separate from other foods. Wash working surfaces (including cutting boards), utensils, and hands after touching raw meat or poultry. Cook thoroughly. Keep hot foods hot. Refrigerate leftovers immediately or discard.
+                        </div>
+                    </div>`
+                        : lbl.kind === 'prepared'
+                          ? `<div class="usda">
+                        <div class="usdaTitle">HOT / READY-TO-EAT HANDLING</div>
+                        <div class="usdaBody">
+                            Keep hot foods hot (above 140°F) or refrigerate below 40°F within 2 hours of pickup. Reheat leftovers to an internal temperature of 165°F before serving.
+                        </div>
+                    </div>`
+                          : '';
+                return `
                 <section class="label${idx < allLabels.length - 1 ? ' break' : ''}">
                     <div class="top">
                         <div class="brand">HOFHERR MEAT CO.</div>
@@ -956,7 +999,7 @@ export default function WeighAtPickupPanel({
                     ${lbl.note ? `<div class="note">Cut Note: ${escHtml(lbl.note)}</div>` : ''}
                     <div class="grid">
                         <div class="cell">
-                            <div class="k">NET WT</div>
+                            <div class="k">${escHtml(lbl.metricLabel)}</div>
                             <div class="v">${escHtml(lbl.netWt)}</div>
                         </div>
                         <div class="cell">
@@ -968,19 +1011,10 @@ export default function WeighAtPickupPanel({
                             <div class="vTotal">${escHtml(lbl.total)}</div>
                         </div>
                     </div>
-                    <div class="dates">
-                        <span>PACKED: <strong>${escHtml(packedOn)}</strong></span>
-                        <span>SELL BY: <strong>${escHtml(sellBy)}</strong></span>
-                    </div>
-                    <div class="usda">
-                        <div class="usdaTitle">SAFE HANDLING INSTRUCTIONS</div>
-                        <div class="usdaBody">
-                            This product was prepared from inspected and passed meat and/or poultry. Some food products may contain bacteria that could cause illness if the product is mishandled or cooked improperly. For your protection, follow these safe handling instructions:
-                            Keep refrigerated or frozen. Thaw in refrigerator or microwave. Keep raw meat and poultry separate from other foods. Wash working surfaces (including cutting boards), utensils, and hands after touching raw meat or poultry. Cook thoroughly. Keep hot foods hot. Refrigerate leftovers immediately or discard.
-                        </div>
-                    </div>
-                </section>`
-            )
+                    <div class="dates">${datesHtml}</div>
+                    ${handlingHtml}
+                </section>`;
+            })
             .join('');
 
         const html = `<!doctype html>
@@ -1849,8 +1883,13 @@ export default function WeighAtPickupPanel({
                                     disabled={chargeWorking || savingWeight}
                                     onClick={async () => {
                                         setSavingWeight(true);
+                                        setSaveWeightError(null);
                                         try {
                                             await onSaveWeightAndReady(weights, summary.finalTotalWithTax);
+                                        } catch (err) {
+                                            setSaveWeightError(
+                                                err instanceof Error ? err.message : 'Could not save weights. Please try again.'
+                                            );
                                         } finally {
                                             setSavingWeight(false);
                                         }
@@ -1858,6 +1897,12 @@ export default function WeighAtPickupPanel({
                                 >
                                     {savingWeight ? 'Saving Weight…' : '💾 Save Weight & Mark Ready (Pay Later)'}
                                 </button>
+                            )}
+                            {saveWeightError && (
+                                <div className={styles.failBox} role="alert">
+                                    <strong>Could not save weights</strong>
+                                    <span>{saveWeightError}</span>
+                                </div>
                             )}
                             {hasSavedCard && !needsWeights && summary.finalBalance > 0 && (
                                 <div className={styles.splitPayBox}>
@@ -1952,8 +1997,13 @@ export default function WeighAtPickupPanel({
                                 onClick={async () => {
                                     if (onSaveWeightAndReady) {
                                         setSavingWeight(true);
+                                        setSaveWeightError(null);
                                         try {
                                             await onSaveWeightAndReady(weights, summary.finalTotalWithTax);
+                                        } catch (err) {
+                                            setSaveWeightError(
+                                                err instanceof Error ? err.message : 'Could not save weights. Please try again.'
+                                            );
                                         } finally {
                                             setSavingWeight(false);
                                         }

@@ -403,26 +403,12 @@ export default function CheckoutClient() {
         () => true,
         () => false
     );
-    const isGodModeClient = useSyncExternalStore(
-        () => () => { },
-        () => document.cookie.includes('hofherr_god_mode=true'),
-        () => false
-    );
-
     const sessionUser = useMemo(() => {
         if (session?.user) {
             return session.user as { id?: string; name?: string | null; email?: string | null; phone?: string | null };
         }
-        if (isGodModeClient) {
-            return {
-                id: 'god-mode-user',
-                name: 'Michael Scimeca',
-                email: 'mikeyscimeca@gmail.com',
-                phone: '847-441-6328',
-            };
-        }
         return undefined;
-    }, [session?.user, isGodModeClient]);
+    }, [session?.user]);
 
     const isAuthenticated = Boolean(sessionUser);
     const [guestProceeded, setGuestProceeded] = useState(false);

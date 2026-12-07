@@ -10,6 +10,7 @@ import { usePageTransition } from '@/components/PageTransition';
 import SubscribersPanel from '@/components/admin/SubscribersPanel';
 import WeighAtPickupPanel from './WeighAtPickupPanel';
 import CounterPickupTab from './CounterPickupTab';
+import StaffPinLockScreen from '@/components/admin/StaffPinLockScreen';
 import { getDepositSummary } from '@/app/online-orders/storefrontData';
 
 const loadPrintStudio = () => import('@/components/admin/print-studio/PrintStudioClient');
@@ -87,6 +88,7 @@ interface Order {
     };
     weighedData?: {
         weights?: Record<string, string>;
+        weightsJson?: string;
         finalTotal?: number;
         subtotal?: number;
         groceryTax?: number;
@@ -432,7 +434,18 @@ export default function AdminDashboard({
     const moveTimersRef = useRef<Map<string, number>>(new Map());
     const searchParams = useSearchParams();
     const [activeTab, setActiveTab] = useState<'pickup' | 'orders' | 'users' | 'restocks' | 'subscribers' | 'emails' | 'sms' | 'print' | 'identity' | 'google' | 'staff' | 'closeout'>('pickup');
-    const activeOperator = initialData?.activeOperator ?? null;
+    const [activeOperator, setActiveOperator] = useState<{ name: string; role: string } | null>(
+        () => initialData?.activeOperator ?? null
+    );
+
+    const handleLockRegister = async () => {
+        setActiveOperator(null);
+        await fetch('/api/admin/staff-audit', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ action: 'lock_register' }),
+        }).catch(() => undefined);
+    };
 
     useEffect(() => {
         const tabParam = searchParams.get('tab');
@@ -655,6 +668,19 @@ export default function AdminDashboard({
         }
     };
 
+    const parseWeighedWeights = (wd?: Order['weighedData']): Record<string, string> => {
+        if (!wd) return {};
+        if (typeof wd.weightsJson === 'string' && wd.weightsJson.trim()) {
+            try {
+                const parsed = JSON.parse(wd.weightsJson);
+                if (parsed && typeof parsed === 'object') return parsed as Record<string, string>;
+            } catch {
+                // fall through
+            }
+        }
+        return wd.weights && typeof wd.weights === 'object' ? wd.weights : {};
+    };
+
     const saveWeightAndMarkReady = async (
         orderId: string,
         weights: Record<string, string>,
@@ -671,19 +697,21 @@ export default function AdminDashboard({
                 weighedData: { weights, finalTotal, weighedAt },
             }),
         });
-        if (res.ok) {
-            setRawOrders(prev =>
-                prev.map(o =>
-                    o._id === orderId
-                        ? {
-                              ...o,
-                              status: 'ready_paid',
-                              weighedData: { weights, finalTotal, weighedAt },
-                          }
-                        : o
-                )
-            );
+        if (!res.ok) {
+            const errBody: { error?: string } = await res.json().catch(() => ({}));
+            throw new Error(errBody.error || `Could not save weights (HTTP ${res.status}). Please try again.`);
         }
+        setRawOrders(prev =>
+            prev.map(o =>
+                o._id === orderId
+                    ? {
+                          ...o,
+                          status: 'ready_paid',
+                          weighedData: { weights, weightsJson: JSON.stringify(weights), finalTotal, weighedAt },
+                      }
+                    : o
+            )
+        );
     };
 
     const completeOrderWithSettlement = (
@@ -1649,7 +1677,7 @@ export default function AdminDashboard({
                     depositPaid={order.consent?.depositAmount}
                     balancePayment={order.balancePayment}
                     refunds={order.refunds}
-                    initialWeights={order.weighedData?.weights}
+                    initialWeights={parseWeighedWeights(order.weighedData)}
                     onRefundRecorded={(newRefunds) => appendOrderRefunds(order._id, newRefunds)}
                     onSaveWeightAndReady={(weights, finalTotal) =>
                         saveWeightAndMarkReady(order._id, weights, finalTotal)
@@ -1744,6 +1772,14 @@ export default function AdminDashboard({
         return <div className="route-loading" aria-busy="true" />;
     }
 
+    if (!activeOperator) {
+        return (
+            <main className={styles.adminContainer}>
+                <StaffPinLockScreen onUnlocked={setActiveOperator} />
+            </main>
+        );
+    }
+
     return (
         <main className={styles.adminContainer}>
             {/* ── Header ── */}
@@ -1756,7 +1792,10 @@ export default function AdminDashboard({
                         </h1>
                         <button
                             type="button"
-                            onClick={() => signOut({ callbackUrl: '/admin/login' })}
+                            onClick={() => {
+                                document.cookie = 'hofherr_god_mode=; path=/; max-age=0; SameSite=Lax';
+                                void signOut({ callbackUrl: '/admin/login' });
+                            }}
                             className={`${styles.headerBtn} ${styles.headerBtnDanger}`}
                         >
                             Sign Out
@@ -1842,9 +1881,14 @@ export default function AdminDashboard({
                         onFocus={() => { void loadStaffAudit(); }}
                         className={`${styles.headerBtn} ${activeTab === 'staff' ? styles.headerBtnGold : ''}`}
                     >
-                        {activeOperator && activeOperator.name !== 'Hofherr God Mode' && activeOperator.name !== 'Admin'
-                            ? `🟢 ${activeOperator.name} (${activeOperator.role})`
-                            : '🔐 Staff & Audit · Switch PIN'}
+                        {`🟢 ${activeOperator.name} (${activeOperator.role})`}
+                    </button>
+                    <button
+                        type="button"
+                        onClick={() => void handleLockRegister()}
+                        className={styles.headerBtn}
+                    >
+                        🔒 Lock / Switch PIN
                     </button>
                 </div>
             </header>

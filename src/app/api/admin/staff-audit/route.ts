@@ -186,6 +186,18 @@ export async function POST(req: Request) {
         return res;
     }
 
+    if (action === 'lock_register') {
+        const res = NextResponse.json({ success: true });
+        res.cookies.set(STAFF_ACTOR_COOKIE, '', {
+            httpOnly: true,
+            sameSite: 'lax',
+            secure: process.env.NODE_ENV === 'production',
+            path: '/',
+            maxAge: 0,
+        });
+        return res;
+    }
+
     if (action === 'manual_weight_override') {
         const pin = typeof body.pin === 'string' ? body.pin.replace(/\D/g, '') : '';
         const reason = typeof (body as { reason?: unknown }).reason === 'string'

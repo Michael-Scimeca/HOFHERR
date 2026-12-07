@@ -1,0 +1,152 @@
+.backdrop {
+    min-height: calc(100vh - 80px);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: var(--sp-6, 24px);
+}
+
+.panel {
+    width: 100%;
+    max-width: 400px;
+    background: #141414;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    border-radius: var(--radius-lg, 16px);
+    padding: 32px 24px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 16px;
+    text-align: center;
+}
+
+.lockIcon {
+    font-size: 28px;
+    line-height: 1;
+}
+
+.heading {
+    margin: 0;
+    font-family: var(--font-display, inherit);
+    font-size: 26px;
+    letter-spacing: 0.04em;
+    color: var(--fg, #f5f2ec);
+    text-transform: uppercase;
+}
+
+.subtext {
+    margin: 0;
+    font-size: 14px;
+    color: var(--fg-3, rgba(245, 242, 236, 0.68));
+    line-height: 1.45;
+}
+
+.dotsRow {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    min-height: 36px;
+    padding: 8px 0;
+}
+
+.dot {
+    width: 16px;
+    height: 16px;
+    border-radius: 999px;
+    border: 2px solid rgba(255, 255, 255, 0.28);
+    background: transparent;
+    transition: background 0.12s ease, border-color 0.12s ease, transform 0.12s ease;
+}
+
+.dotFilled {
+    background: var(--gold, #e5b84b);
+    border-color: var(--gold, #e5b84b);
+    transform: scale(1.08);
+}
+
+.pinInput {
+    width: 100%;
+    max-width: 240px;
+    background: rgba(0, 0, 0, 0.45);
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    border-radius: var(--radius-sm, 8px);
+    color: var(--fg, #f5f2ec);
+    font-size: 20px;
+    font-weight: 700;
+    letter-spacing: 0.35em;
+    text-align: center;
+    padding: 10px 16px;
+}
+
+.pinInput:focus {
+    outline: 2px solid var(--gold, #e5b84b);
+    outline-offset: 2px;
+}
+
+.keypad {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 10px;
+    width: 100%;
+    max-width: 288px;
+}
+
+.keyBtn {
+    height: 56px;
+    border-radius: var(--radius, 10px);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    background: rgba(255, 255, 255, 0.05);
+    color: var(--fg, #f5f2ec);
+    font-size: 22px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: background 0.12s ease, border-color 0.12s ease;
+}
+
+.keyBtn:hover:not(:disabled) {
+    background: rgba(255, 255, 255, 0.12);
+    border-color: rgba(255, 255, 255, 0.28);
+}
+
+.keyBtn:active:not(:disabled) {
+    background: rgba(229, 184, 75, 0.22);
+}
+
+.keyBtnAction {
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--fg-2, rgba(245, 242, 236, 0.8));
+}
+
+.unlockBtn {
+    width: 100%;
+    max-width: 288px;
+    height: 48px;
+    border-radius: var(--radius, 10px);
+    border: none;
+    background: var(--red, #9e1b1b);
+    color: #fff;
+    font-size: 15px;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+    cursor: pointer;
+    transition: opacity 0.15s ease;
+}
+
+.unlockBtn:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+}
+
+.errorBox {
+    width: 100%;
+    max-width: 288px;
+    padding: 10px 12px;
+    border-radius: var(--radius-sm, 8px);
+    background: rgba(185, 28, 28, 0.18);
+    border: 1px solid rgba(248, 113, 113, 0.45);
+    color: #fecaca;
+    font-size: 13px;
+    font-weight: 600;
+}
