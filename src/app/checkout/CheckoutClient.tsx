@@ -11,8 +11,6 @@ import StripePaymentElementBox from './StripePaymentElementBox';
 import {
     buildCardConsentText,
     DEPOSIT_TIERS,
-    FREE_GIFT_NAME,
-    FREE_GIFT_THRESHOLD,
     WEIGHT_TOLERANCE,
     capOrderMaxTotal,
     estimateStandardLb,
@@ -523,7 +521,6 @@ export default function CheckoutClient() {
     const [weightConsentAgreed, setWeightConsentAgreed] = useState(false);
     const [smsMarketingOptIn, setSmsMarketingOptIn] = useState(false);
     const [orderNote, setOrderNote] = useState('');
-    const [substitutionPref, setSubstitutionPref] = useState<'contact' | 'butcher_choice' | 'no_sub'>('contact');
     const [stripeError, setStripeError] = useState('');
     const [giftCardInput, setGiftCardInput] = useState('');
     const [appliedGiftCard, setAppliedGiftCard] = useState<{ code: string; balanceFormatted: string; balanceCents: number } | null>(null);
@@ -857,14 +854,7 @@ export default function CheckoutClient() {
             pickupIsoDate: activeDate ? activeDate.toISOString().slice(0, 10) : undefined,
         };
         const contactPrefPrefix = `[Reach via: ${contactPref === 'phone' ? 'Phone Call' : 'Email'}]`;
-        const subPrefLabel =
-            substitutionPref === 'butcher_choice'
-                ? 'Butcher’s best comparable cut (same or lower price)'
-                : substitutionPref === 'no_sub'
-                  ? 'Refund / remove item — do not substitute'
-                  : 'Call or text me for approval';
-        const subPrefPrefix = `[If out of stock: ${subPrefLabel}]`;
-        const combinedOrderNote = [contactPrefPrefix, subPrefPrefix, orderNote.trim()].filter(Boolean).join(' ');
+        const combinedOrderNote = [contactPrefPrefix, orderNote.trim()].filter(Boolean).join(' ');
 
         let savedConsent: { agreedAt?: string; checkboxText?: string } | null = null;
         try {
@@ -887,7 +877,6 @@ export default function CheckoutClient() {
                         items: cart,
                         contact: contactPayload,
                         orderNote: combinedOrderNote,
-                        substitutionPreference: substitutionPref,
                         customerId: sessionUser?.id,
                         giftCardCode: appliedGiftCard?.code ?? null,
                         storeId: activeStore,
@@ -1039,7 +1028,7 @@ export default function CheckoutClient() {
 
     const depositInfo = getDepositSummary(subtotal);
     const isPreAuthHold = (() => {
-        if (holidayActive) return false;
+        if (holidayActive || depositInfo.hasDeposit) return false;
         if (paymentMethod !== 'stripe' || maxTotalCapped < 0.5) return false;
         if (!activeDate) return true;
         const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
@@ -1053,7 +1042,6 @@ export default function CheckoutClient() {
           ? 0
           : depositInfo.deposit;
     const estBalanceWithTax = round2(Math.max(0, total - effectiveUpfrontDeposit));
-    const freeGiftUnlocked = subtotal >= FREE_GIFT_THRESHOLD;
 
     const thumbVars = {
         '--thumb-left': `${dateThumbLeft}px`,
@@ -1377,6 +1365,17 @@ export default function CheckoutClient() {
                                             : `🟢 Pickup Open · ${effectiveLeadMinutes} min lead time · ${activeStore === 'depot' ? '1:30 PM same-day cutoff' : `${Math.round(kitchenStatus.dailyCutoffMinutesBeforeClose / 60 * 10) / 10}h closing cutoff`} · Book up to ${kitchenStatus.maxDaysAhead} days ahead`}
                                 </div>
 
+                                {/* Step 1: Pick a Day */}
+                                <div className={styles.pickupStepRow}>
+                                    <span className={styles.pickupStepLabel}>
+                                        <span className={styles.pickupStepNum} aria-hidden="true">1</span>
+                                        Choose a Pickup Day
+                                    </span>
+                                    {activeDateLabel && (
+                                        <span className={styles.pickupStepSelected}>✓ {activeDateLabel}</span>
+                                    )}
+                                </div>
+
                                 {/* Date scroll */}
                                 <div className={styles.dateSelectorContainer}>
                                     <div className={styles.dateScrollTrack}>
@@ -1416,6 +1415,17 @@ export default function CheckoutClient() {
                                             })}
                                         </div>
                                     </div>
+                                </div>
+
+                                {/* Step 2: Pick a Time Window */}
+                                <div className={styles.pickupStepRow}>
+                                    <span className={styles.pickupStepLabel}>
+                                        <span className={styles.pickupStepNum} aria-hidden="true">2</span>
+                                        Choose a Pickup Time Window
+                                    </span>
+                                    <span className={effectiveSlotValue ? styles.pickupStepSelected : styles.pickupStepHint}>
+                                        {effectiveSlotValue ? `✓ ${effectiveSlotValue}` : 'Tap an available time below'}
+                                    </span>
                                 </div>
 
                                 {/* Time slots */}
@@ -1495,40 +1505,6 @@ export default function CheckoutClient() {
                                     onChange={e => setOrderNote(e.target.value)}
                                     rows={2}
                                 />
-                            </div>
-
-                            {/* Substitution Preference Capture */}
-                            <div className={styles.section}>
-                                <div className={styles.contactPrefLabel}>If an Item Is Out of Stock (Substitution Preference)</div>
-                                <div className={styles.contactPrefRow} role="radiogroup" aria-label="Substitution preference">
-                                    <button
-                                        type="button"
-                                        role="radio"
-                                        aria-checked={substitutionPref === 'contact'}
-                                        className={`${styles.contactPrefBtn} ${substitutionPref === 'contact' ? styles.contactPrefBtnActive : ''}`}
-                                        onClick={() => setSubstitutionPref('contact')}
-                                    >
-                                        💬 Text / Call Me for Approval
-                                    </button>
-                                    <button
-                                        type="button"
-                                        role="radio"
-                                        aria-checked={substitutionPref === 'butcher_choice'}
-                                        className={`${styles.contactPrefBtn} ${substitutionPref === 'butcher_choice' ? styles.contactPrefBtnActive : ''}`}
-                                        onClick={() => setSubstitutionPref('butcher_choice')}
-                                    >
-                                        🔪 Butcher’s Best Comparable Cut
-                                    </button>
-                                    <button
-                                        type="button"
-                                        role="radio"
-                                        aria-checked={substitutionPref === 'no_sub'}
-                                        className={`${styles.contactPrefBtn} ${substitutionPref === 'no_sub' ? styles.contactPrefBtnActive : ''}`}
-                                        onClick={() => setSubstitutionPref('no_sub')}
-                                    >
-                                        🚫 No Substitutions (Refund Item)
-                                    </button>
-                                </div>
                             </div>
 
                             {/* Gift Card Redemption */}
@@ -1701,11 +1677,6 @@ export default function CheckoutClient() {
                             ))}
                         </div>
                         <div className={styles.summaryDivider} />
-                        {freeGiftUnlocked && (
-                            <div className={styles.summaryPerkBanner}>
-                                ✓ <strong>{FREE_GIFT_NAME}</strong> included, on us.
-                            </div>
-                        )}
                         <div className={styles.summaryRow}><span>Subtotal</span><span>{fmtTotal(subtotal)}</span></div>
                         {taxBreakdown.buckets.length === 0 ? (
                             <div className={styles.summaryRow}><span>Est. sales tax</span><span>{fmtTotal(0)}</span></div>

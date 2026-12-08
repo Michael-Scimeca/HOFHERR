@@ -1495,3 +1495,50 @@
     height: 1px;
     background: rgba(255, 255, 255, 0.12);
 }
+
+/* ── Clear 2-Step Pickup Day & Time Window Prompts ── */
+.pickupStepRow {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+    margin-top: 16px;
+    margin-bottom: 8px;
+}
+
+.pickupStepLabel {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 0.8125rem;
+    font-weight: 800;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--fg);
+}
+
+.pickupStepNum {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 22px;
+    height: 22px;
+    border-radius: 999px;
+    background: var(--red);
+    color: #fff;
+    font-size: 0.75rem;
+    font-weight: 900;
+    letter-spacing: 0;
+}
+
+.pickupStepSelected {
+    font-size: 0.8125rem;
+    font-weight: 700;
+    color: var(--gold);
+}
+
+.pickupStepHint {
+    font-size: 0.8125rem;
+    color: var(--fg-3);
+}

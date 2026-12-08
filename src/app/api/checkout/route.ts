@@ -599,7 +599,9 @@ export async function POST(req: Request) {
 
             const descriptorSuffix = storeId === 'depot' ? 'HOFHERR DEPOT' : 'HOFHERR MEAT';
             const holdCents = Math.round(consentRecord.maxTotalCapped * 100);
-            if (isWithinHoldWindow && holdCents >= 50) {
+            // All $50+ orders charge the flat Order Deposit ($20/$40/$75/$100) + vault card off-session.
+            // Orders under $50 place a temporary manual-capture hold (<=4d) or SetupIntent (5+d).
+            if (!depositSummary.hasDeposit && isWithinHoldWindow && holdCents >= 50) {
                 const pi = await stripe.paymentIntents.create({
                     amount: holdCents,
                     currency: 'usd',

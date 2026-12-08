@@ -277,16 +277,20 @@ export const DEPOSIT_TIERS: DepositTier[] = [
  * Keep the checkbox, the stored record and the server fallback on this one wording.
  */
 export function buildCardConsentText(deposit: number, maxTotalFormatted: string): string {
-    const hasDeposit = deposit > 0;
+    if (deposit > 0) {
+        return (
+            `I authorize Hofherr Meat Co. to charge a $${deposit} Order Deposit today (applied 100% to my order), ` +
+            `save my payment method with Stripe, and make a one-time merchant-initiated charge at pickup for my remaining ` +
+            `scale-weighed total plus tax — never more than ${maxTotalFormatted} total. ` +
+            `Cancel free up to 48 hours before pickup (or before cutting begins) in your dashboard or at (847) 441-MEAT; ` +
+            `no-show orders forfeit the deposit.`
+        );
+    }
     return (
-        `I authorize Hofherr Meat Co. to securely store my payment method with Stripe` +
-        (hasDeposit
-            ? `, charge a $${deposit} Order Deposit today (applied 100% to my order; refundable until 48 hours before pickup or before cutting starts),`
-            : ` (placing a temporary authorization hold up to ${maxTotalFormatted} for pickups within 4 days, which reduces available credit until released; or $0 reserved for orders 5+ days out)`) +
-        ` and initiate a one-time merchant-initiated transaction (MIT) at pickup for the exact scale-weighed total plus applicable sales tax` +
-        (hasDeposit ? `, minus my deposit` : ``) +
-        `. My final total will never exceed ${maxTotalFormatted} without my approval. I may cancel in my dashboard or by calling (847) 441-MEAT before cutting begins; uncollected no-show orders may forfeit the deposit to cover perishable prep. ` +
-        `See our Card-on-File & Weight Policy and Terms of Service.`
+        `I authorize Hofherr Meat Co. to save my payment method with Stripe, place a temporary hold up to ${maxTotalFormatted} ` +
+        `(reduces available credit until released; $0 held for pickups 5+ days out), and make a one-time merchant-initiated charge ` +
+        `at pickup for my exact scale-weighed total plus tax — never more than ${maxTotalFormatted}. ` +
+        `Cancel free before cutting begins in your dashboard or at (847) 441-MEAT.`
     );
 }
 

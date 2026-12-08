@@ -418,55 +418,68 @@ const DevNav = () => {
                             </button>
                         </div>
                     </div>
-                    {visibleSections.map(section => (
-                        <div key={section.label} className={styles.section}>
-                            <div className={styles.sectionLabel}>{section.label}</div>
-                            {section.links.map(link =>
-                                link.action ? (
-                                    <button
-                                        key={`${section.label}-${link.label}`}
-                                        type="button"
-                                        className={styles.navItem}
-                                        onClick={() => handleOverlayAction(link)}
-                                    >
-                                        <span className={styles.navIcon}>{link.icon}</span>
-                                        <span className={styles.navLabel}>{link.label}</span>
-                                    </button>
-                                ) : (
-                                    <div key={`${section.label}-${link.label}`}>
-                                        <Link
-                                            href={link.href}
-                                            data-no-transition={!isGodMode && isProtectedRoute(link.href) ? '' : undefined}
+                    {(() => {
+                        const modalSections = visibleSections.filter(s => s.category === 'modals');
+                        const pageSections = visibleSections.filter(s => s.category === 'pages');
+                        const renderSection = (section: DevSection) => (
+                            <div key={section.label} className={styles.section}>
+                                <div className={styles.sectionLabel}>{section.label}</div>
+                                {section.links.map(link =>
+                                    link.action ? (
+                                        <button
+                                            key={`${section.label}-${link.label}`}
+                                            type="button"
                                             className={styles.navItem}
-                                            onClick={e => handleLinkClick(e, link)}
+                                            onClick={() => handleOverlayAction(link)}
                                         >
                                             <span className={styles.navIcon}>{link.icon}</span>
-                                            <span className={styles.navText}>
-                                                <span className={styles.navLabel}>{link.label}</span>
-                                                <span className={styles.navPath}>{link.href}</span>
-                                            </span>
-                                        </Link>
-                                        {link.children && link.children.length > 0 && (
-                                            <div className={styles.subList}>
-                                                {link.children.map(child => (
-                                                    <Link
-                                                        key={`${section.label}-${link.label}-${child.label}`}
-                                                        href={child.href}
-                                                        data-no-transition={!isGodMode && isProtectedRoute(child.href) ? '' : undefined}
-                                                        className={styles.subItem}
-                                                        onClick={e => handleLinkClick(e, child)}
-                                                    >
-                                                        <span className={styles.subIcon}>{child.icon}</span>
-                                                        <span className={styles.subLabel}>{child.label}</span>
-                                                    </Link>
-                                                ))}
-                                            </div>
-                                        )}
-                                    </div>
-                                )
-                            )}
-                        </div>
-                    ))}
+                                            <span className={styles.navLabel}>{link.label}</span>
+                                        </button>
+                                    ) : (
+                                        <div key={`${section.label}-${link.label}`}>
+                                            <Link
+                                                href={link.href}
+                                                data-no-transition={!isGodMode && isProtectedRoute(link.href) ? '' : undefined}
+                                                className={styles.navItem}
+                                                onClick={e => handleLinkClick(e, link)}
+                                            >
+                                                <span className={styles.navIcon}>{link.icon}</span>
+                                                <span className={styles.navText}>
+                                                    <span className={styles.navLabel}>{link.label}</span>
+                                                    <span className={styles.navPath}>{link.href}</span>
+                                                </span>
+                                            </Link>
+                                            {link.children && link.children.length > 0 && (
+                                                <div className={styles.subList}>
+                                                    {link.children.map(child => (
+                                                        <Link
+                                                            key={`${section.label}-${link.label}-${child.label}`}
+                                                            href={child.href}
+                                                            data-no-transition={!isGodMode && isProtectedRoute(child.href) ? '' : undefined}
+                                                            className={styles.subItem}
+                                                            onClick={e => handleLinkClick(e, child)}
+                                                        >
+                                                            <span className={styles.subIcon}>{child.icon}</span>
+                                                            <span className={styles.subLabel}>{child.label}</span>
+                                                        </Link>
+                                                    ))}
+                                                </div>
+                                            )}
+                                        </div>
+                                    )
+                                )}
+                            </div>
+                        );
+
+                        return (
+                            <>
+                                {modalSections.length > 0 && (
+                                    <div className={styles.colStack}>{modalSections.map(renderSection)}</div>
+                                )}
+                                {pageSections.map(renderSection)}
+                            </>
+                        );
+                    })()}
                 </div>
             )}
         </div>

@@ -146,7 +146,7 @@ export default function TransactionalEmailsSection() {
                         { name: "Uncle Dougie's Rub", qty: 1, weightLabel: 'fixed price', unitPrice: '$8.99', lineTotal: 8.99 },
                     ],
                     subtotal: 122.59,
-                    taxLines: [{ label: 'Sales tax · groceries (2.25%)', tax: 2.76 }],
+                    taxLines: [{ label: 'Sales tax · groceries (2.50%)', tax: 2.76 }],
                     finalTotal: 125.35,
                     estimatedTotal: 128.0,
                     depositApplied: 40,

@@ -8,6 +8,15 @@ type HostingTier = 'starter' | 'pro';
 type EmailTier = 'free' | 'pro' | 'scale';
 type CmsTier = 'free' | 'growth';
 type PaymentMode = 'pay-at-pickup' | 'helcim' | 'helcim-fee-saver';
+type SummaryLayout = 1 | 2 | 3 | 4 | 5;
+
+const SUMMARY_LAYOUTS: { id: SummaryLayout; name: string }[] = [
+    { id: 1, name: '#1 Editorial Hairline Bar' },
+    { id: 2, name: '#2 Split Hero Spotlight' },
+    { id: 3, name: '#3 Butcher Ledger Ribbon' },
+    { id: 4, name: '#4 2×2 Accent Grid' },
+    { id: 5, name: '#5 Executive Receipt Tape' },
+];
 
 const PAYMENT_MODES: Record<
     PaymentMode,
@@ -53,6 +62,7 @@ export default function CostsClient() {
     // Core tiers (default to $0 free launch tiers)
     const [hostingTier, setHostingTier] = useState<HostingTier>('starter');
     const [emailTier, setEmailTier] = useState<EmailTier>('free');
+    const [summaryLayout, setSummaryLayout] = useState<SummaryLayout>(1);
     const [cmsTier, setCmsTier] = useState<CmsTier>('free');
 
     // Online payment calculator (default: Helcim online card rate on $5,000/mo online sales; Pay at Store toggle available for $0)
@@ -120,34 +130,184 @@ export default function CostsClient() {
                         </p>
                     </div>
 
-                    <div className={styles.summaryStrip} aria-label="Estimated operating cost summary">
-                        <div className={`${styles.summaryStat} ${styles.summaryStatHighlight}`}>
-                            <span className={styles.statLabel}>Fixed Cost · Monthly</span>
-                            <span className={`${styles.statValue} ${styles.statValueGold}`}>{fmtMoney(fixedMonthly)}/mo</span>
-                            <span className={styles.statSub}>Flat monthly bill · Hosting, email, CMS &amp; add-ons</span>
-                        </div>
-                        <div className={styles.summaryStat}>
-                            <span className={styles.statLabel}>Fixed Cost · Yearly</span>
-                            <span className={styles.statValue}>{fmtMoney(fixedAnnual)}/yr</span>
-                            <span className={styles.statSub}>Predictable annual software cost (before order fees)</span>
-                        </div>
-                        <div className={styles.summaryStat}>
-                            <span className={styles.statLabel}>
-                                Based on Orders ({fmtMoney(grossMonthlySales)}/mo)
-                            </span>
-                            <span className={styles.statValue}>{fmtMoney(paymentFeesMonthly)}/mo</span>
-                            <span className={styles.statSub}>
-                                Only charged on real online sales · {PAYMENT_MODES[paymentMode].shortRate}
-                            </span>
-                        </div>
-                        <div className={styles.summaryStat}>
-                            <span className={styles.statLabel}>Cost Per Order ({fmtMoney(avgOrderValue)} avg)</span>
-                            <span className={styles.statValue}>{fmtPerOrder(totalPerOrder)}</span>
-                            <span className={styles.statSub}>
-                                2 emails ({fmtPerOrder(emailPerOrder)}) + 2 texts ({fmtPerOrder(smsPerOrder)}) + 1 online payment ({fmtPerOrder(paymentFeePerOrder)})
-                            </span>
-                        </div>
+                    <div className={styles.layoutPicker} role="group" aria-label="Preview KPI summary layouts">
+                        <span className={styles.layoutPickerLabel}>Summary Layout:</span>
+                        {SUMMARY_LAYOUTS.map(opt => (
+                            <button
+                                key={opt.id}
+                                type="button"
+                                className={`${styles.layoutChip} ${summaryLayout === opt.id ? styles.layoutChipActive : ''}`}
+                                onClick={() => setSummaryLayout(opt.id)}
+                            >
+                                {opt.name}
+                            </button>
+                        ))}
                     </div>
+
+                    {summaryLayout === 1 && (
+                        <div className={styles.kpiHairlineBar} aria-label="Estimated operating cost summary">
+                            <div className={styles.kpiHairlineCell}>
+                                <span className={styles.statLabel}>Fixed Cost · Monthly</span>
+                                <span className={`${styles.statValueLg} ${styles.statValueGold}`}>{fmtMoney(fixedMonthly)}/mo</span>
+                                <span className={styles.statSub}>Flat monthly bill · Hosting, email, CMS &amp; add-ons</span>
+                            </div>
+                            <div className={styles.kpiHairlineCell}>
+                                <span className={styles.statLabel}>Fixed Cost · Yearly</span>
+                                <span className={styles.statValueLg}>{fmtMoney(fixedAnnual)}/yr</span>
+                                <span className={styles.statSub}>Predictable annual software cost (before order fees)</span>
+                            </div>
+                            <div className={styles.kpiHairlineCell}>
+                                <span className={styles.statLabel}>Based on Orders ({fmtMoney(grossMonthlySales)}/mo)</span>
+                                <span className={styles.statValueLg}>{fmtMoney(paymentFeesMonthly)}/mo</span>
+                                <span className={styles.statSub}>Only charged on real online sales · {PAYMENT_MODES[paymentMode].shortRate}</span>
+                            </div>
+                            <div className={styles.kpiHairlineCell}>
+                                <span className={styles.statLabel}>Cost Per Order ({fmtMoney(avgOrderValue)} avg)</span>
+                                <span className={styles.statValueLg}>{fmtPerOrder(totalPerOrder)}</span>
+                                <span className={styles.statSub}>
+                                    2 emails ({fmtPerOrder(emailPerOrder)}) + 2 texts ({fmtPerOrder(smsPerOrder)}) + 1 payment ({fmtPerOrder(paymentFeePerOrder)})
+                                </span>
+                            </div>
+                        </div>
+                    )}
+
+                    {summaryLayout === 2 && (
+                        <div className={styles.kpiSplitHero} aria-label="Estimated operating cost summary">
+                            <div className={styles.kpiSpotlightLeft}>
+                                <span className={styles.statLabel}>Fixed Software Cost · Monthly</span>
+                                <span className={`${styles.statValueHero} ${styles.statValueGold}`}>{fmtMoney(fixedMonthly)}/mo</span>
+                                <span className={styles.statSub}>
+                                    Flat monthly bill for hosting, email, CMS &amp; active add-ons — only <strong>{fmtMoney(fixedAnnual)}/yr</strong> predictable overhead.
+                                </span>
+                            </div>
+                            <div className={styles.kpiSpotlightRight}>
+                                <div className={styles.kpiLedgerRow}>
+                                    <div>
+                                        <span className={styles.statLabel}>Fixed Cost · Yearly</span>
+                                        <p className={styles.statSub}>Predictable annual software cost (before order fees)</p>
+                                    </div>
+                                    <strong className={styles.kpiRowNum}>{fmtMoney(fixedAnnual)}/yr</strong>
+                                </div>
+                                <div className={styles.kpiLedgerRow}>
+                                    <div>
+                                        <span className={styles.statLabel}>Based on Orders ({fmtMoney(grossMonthlySales)}/mo)</span>
+                                        <p className={styles.statSub}>{PAYMENT_MODES[paymentMode].shortRate}</p>
+                                    </div>
+                                    <strong className={styles.kpiRowNum}>{fmtMoney(paymentFeesMonthly)}/mo</strong>
+                                </div>
+                                <div className={styles.kpiLedgerRow}>
+                                    <div>
+                                        <span className={styles.statLabel}>Cost Per Order ({fmtMoney(avgOrderValue)} avg)</span>
+                                        <p className={styles.statSub}>
+                                            2 emails ({fmtPerOrder(emailPerOrder)}) + 2 texts ({fmtPerOrder(smsPerOrder)}) + 1 payment ({fmtPerOrder(paymentFeePerOrder)})
+                                        </p>
+                                    </div>
+                                    <strong className={styles.kpiRowNum}>{fmtPerOrder(totalPerOrder)}</strong>
+                                </div>
+                            </div>
+                        </div>
+                    )}
+
+                    {summaryLayout === 3 && (
+                        <div className={styles.kpiRibbon} aria-label="Estimated operating cost summary">
+                            <div className={`${styles.kpiRibbonCell} ${styles.kpiRibbonLead}`}>
+                                <span className={styles.statLabel}>Fixed · Monthly</span>
+                                <span className={`${styles.statValue} ${styles.statValueGold}`}>{fmtMoney(fixedMonthly)}/mo</span>
+                                <span className={styles.statSub}>Hosting, email, CMS &amp; add-ons</span>
+                            </div>
+                            <div className={styles.kpiRibbonCell}>
+                                <span className={styles.statLabel}>Fixed · Yearly</span>
+                                <span className={styles.statValue}>{fmtMoney(fixedAnnual)}/yr</span>
+                                <span className={styles.statSub}>Annual software overhead</span>
+                            </div>
+                            <div className={styles.kpiRibbonCell}>
+                                <span className={styles.statLabel}>Order Fees ({fmtMoney(grossMonthlySales)}/mo)</span>
+                                <span className={styles.statValue}>{fmtMoney(paymentFeesMonthly)}/mo</span>
+                                <span className={styles.statSub}>{PAYMENT_MODES[paymentMode].shortRate}</span>
+                            </div>
+                            <div className={styles.kpiRibbonCell}>
+                                <span className={styles.statLabel}>Per Order ({fmtMoney(avgOrderValue)} avg)</span>
+                                <span className={styles.statValue}>{fmtPerOrder(totalPerOrder)}</span>
+                                <span className={styles.statSub}>
+                                    Email {fmtPerOrder(emailPerOrder)} · SMS {fmtPerOrder(smsPerOrder)} · Card {fmtPerOrder(paymentFeePerOrder)}
+                                </span>
+                            </div>
+                        </div>
+                    )}
+
+                    {summaryLayout === 4 && (
+                        <div className={styles.kpiTwoByTwo} aria-label="Estimated operating cost summary">
+                            <div className={`${styles.kpiAccentTile} ${styles.kpiAccentGold}`}>
+                                <div className={styles.kpiAccentTop}>
+                                    <span className={styles.statLabel}>Fixed Cost · Monthly</span>
+                                    <span className={`${styles.statValue} ${styles.statValueGold}`}>{fmtMoney(fixedMonthly)}/mo</span>
+                                </div>
+                                <span className={styles.statSub}>Flat monthly bill · Hosting, email, CMS &amp; add-ons</span>
+                            </div>
+                            <div className={`${styles.kpiAccentTile} ${styles.kpiAccentGold}`}>
+                                <div className={styles.kpiAccentTop}>
+                                    <span className={styles.statLabel}>Fixed Cost · Yearly</span>
+                                    <span className={styles.statValue}>{fmtMoney(fixedAnnual)}/yr</span>
+                                </div>
+                                <span className={styles.statSub}>Predictable annual software cost (before order fees)</span>
+                            </div>
+                            <div className={`${styles.kpiAccentTile} ${styles.kpiAccentRed}`}>
+                                <div className={styles.kpiAccentTop}>
+                                    <span className={styles.statLabel}>Based on Orders ({fmtMoney(grossMonthlySales)}/mo)</span>
+                                    <span className={styles.statValue}>{fmtMoney(paymentFeesMonthly)}/mo</span>
+                                </div>
+                                <span className={styles.statSub}>Only charged on real online sales · {PAYMENT_MODES[paymentMode].shortRate}</span>
+                            </div>
+                            <div className={`${styles.kpiAccentTile} ${styles.kpiAccentRed}`}>
+                                <div className={styles.kpiAccentTop}>
+                                    <span className={styles.statLabel}>Cost Per Order ({fmtMoney(avgOrderValue)} avg)</span>
+                                    <span className={styles.statValue}>{fmtPerOrder(totalPerOrder)}</span>
+                                </div>
+                                <span className={styles.statSub}>
+                                    2 emails ({fmtPerOrder(emailPerOrder)}) + 2 texts ({fmtPerOrder(smsPerOrder)}) + 1 online payment ({fmtPerOrder(paymentFeePerOrder)})
+                                </span>
+                            </div>
+                        </div>
+                    )}
+
+                    {summaryLayout === 5 && (
+                        <div className={styles.kpiReceipt} aria-label="Estimated operating cost summary">
+                            <div className={styles.kpiReceiptHeader}>
+                                <span>HOFHERR MEAT CO. · OPERATING COST SUMMARY</span>
+                                <span>EST. AT {fmtMoney(grossMonthlySales)}/MO ONLINE SALES</span>
+                            </div>
+                            <div className={styles.kpiReceiptRow}>
+                                <div>
+                                    <strong>Fixed Software Cost · Monthly</strong>
+                                    <span className={styles.statSub}>Hosting, email, CMS &amp; selected add-ons</span>
+                                </div>
+                                <span className={`${styles.kpiReceiptAmt} ${styles.statValueGold}`}>{fmtMoney(fixedMonthly)}/mo</span>
+                            </div>
+                            <div className={styles.kpiReceiptRow}>
+                                <div>
+                                    <strong>Fixed Software Cost · Yearly</strong>
+                                    <span className={styles.statSub}>Predictable annual software cost (before order fees)</span>
+                                </div>
+                                <span className={styles.kpiReceiptAmt}>{fmtMoney(fixedAnnual)}/yr</span>
+                            </div>
+                            <div className={styles.kpiReceiptRow}>
+                                <div>
+                                    <strong>Variable Order Fees ({fmtMoney(grossMonthlySales)}/mo)</strong>
+                                    <span className={styles.statSub}>{PAYMENT_MODES[paymentMode].shortRate}</span>
+                                </div>
+                                <span className={styles.kpiReceiptAmt}>{fmtMoney(paymentFeesMonthly)}/mo</span>
+                            </div>
+                            <div className={`${styles.kpiReceiptRow} ${styles.kpiReceiptTotal}`}>
+                                <div>
+                                    <strong>All-In Cost Per Order ({fmtMoney(avgOrderValue)} avg)</strong>
+                                    <span className={styles.statSub}>
+                                        2 emails ({fmtPerOrder(emailPerOrder)}) + 2 texts ({fmtPerOrder(smsPerOrder)}) + 1 payment ({fmtPerOrder(paymentFeePerOrder)})
+                                    </span>
+                                </div>
+                                <span className={styles.kpiReceiptAmt}>{fmtPerOrder(totalPerOrder)}</span>
+                            </div>
+                        </div>
+                    )}
                 </div>
             </header>
 

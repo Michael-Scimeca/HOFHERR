@@ -12,8 +12,6 @@
 
 import { resolveOrderCutPieces, type OrderCutPiece } from '@/lib/cutCollector';
 import {
-    FREE_GIFT_NAME,
-    FREE_GIFT_THRESHOLD,
     WEIGHT_TOLERANCE,
     capOrderMaxTotal,
     estimateStandardLb,
@@ -533,7 +531,6 @@ export function buildOrderConfirmationEmail(payload: OrderConfirmationEmailPaylo
               }
             : tierDepositInfo;
     const estBalanceWithTax = round2(Math.max(0, total - depositInfo.deposit));
-    const freeGiftUnlocked = subtotal >= FREE_GIFT_THRESHOLD;
 
     const cutPieces = resolveOrderCutPieces(items);
 
@@ -627,8 +624,6 @@ export function buildOrderConfirmationEmail(payload: OrderConfirmationEmailPaylo
 
                         ${orderNote ? `<div style="margin-top:12px;padding:10px 12px;background-color:#181818;border-radius:6px;font-size:12px;color:#b8b2a8;"><strong style="color:#c9a96e;">Order Note:</strong> ${safeEsc(orderNote)}</div>` : ''}
 
-                        ${freeGiftUnlocked ? `<div style="margin-top:12px;padding:10px 12px;background-color:#102216;border:1px solid #1f5c34;border-radius:6px;font-size:12px;color:#4ade80;font-weight:700;">✓ ${safeEsc(FREE_GIFT_NAME)} included, on us ($${FREE_GIFT_THRESHOLD}+ order perk).</div>` : ''}
-
                         <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin-top:14px;">
                             <tr>
                                 <td style="padding:4px 0;font-size:13px;color:#999289;">Estimated Subtotal</td>
@@ -698,7 +693,6 @@ export function buildOrderConfirmationEmail(payload: OrderConfirmationEmailPaylo
             ({ item: i, weighted, orderedLb, maxLb }) =>
                 `• ${i.name} ×${i.qty} — ${i.price} (${weighted ? `about ${formatPounds(orderedLb)}, up to ${formatPounds(maxLb)}` : 'fixed price'})${i.note ? ` [Note: ${i.note}]` : ''}`
         ),
-        ...(freeGiftUnlocked ? [``, `✓ ${FREE_GIFT_NAME} included, on us.`] : []),
         ``,
         `Estimated Subtotal: $${subtotal.toFixed(2)}`,
         ...taxRowsText,

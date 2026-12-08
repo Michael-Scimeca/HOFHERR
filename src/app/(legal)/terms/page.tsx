@@ -150,10 +150,9 @@ export default function TermsPage() {
                                             applicable sales tax). You will never be charged above that stated cap.
                                         </li>
                                         <li className={styles.clauseItem}>
-                                            <strong>Custom Cuts &amp; Complimentary Perks:</strong> Special requests
+                                            <strong>Custom Cuts &amp; Trim Requests:</strong> Special requests
                                             (thickness, trim, vacuum sealing) are honored at no extra charge whenever
-                                            possible. Qualifying orders of <strong>$125 or more</strong> include a
-                                            complimentary House Compound Butter while supplies last.
+                                            possible.
                                         </li>
                                         <li className={styles.clauseItem}>
                                             <strong>Price Changes &amp; Availability:</strong> Market prices fluctuate,
@@ -197,23 +196,20 @@ export default function TermsPage() {
                                     <h3 className={styles.clauseHeading}>3. Deposits, Saved Cards &amp; Payment</h3>
                                     <ul className={styles.clauseItems}>
                                         <li className={styles.clauseItem}>
-                                            <strong>Pre-Authorization Holds (Pickups Within 4 Days):</strong> For
-                                            standard online card, Apple Pay, or Google Pay orders picked up within 4
-                                            days, we place a temporary Stripe manual-capture authorization hold up to
-                                            your &ldquo;Most You Could Pay&rdquo; cap. This temporarily reduces your
-                                            available credit until pickup; only the exact final weighed total is
-                                            charged, and your bank may take 3–7 business days to release any unused
-                                            hold.
+                                            <strong>Flat Order Deposit (All Online Card Orders $50+):</strong> For online
+                                            card, Apple Pay, or Google Pay orders of $50 or more, a flat{' '}
+                                            <strong>Order Deposit (applied 100% to your order)</strong> is collected at
+                                            checkout: <strong>$50–$100: $20</strong>; <strong>$100–$200: $40</strong>;{' '}
+                                            <strong>$200–$400: $75</strong>; <strong>Over $400: $100</strong>. Your card
+                                            is saved with Stripe to settle the exact remaining weighed balance at pickup.
                                         </li>
                                         <li className={styles.clauseItem}>
-                                            <strong>Advance &amp; Holiday Deposits (Pickups 5+ Days Out):</strong>{' '}
-                                            Because Visa merchant-initiated holds expire after ~5 days, advance and
-                                            holiday orders of $50+ collect a flat <strong>Order Deposit (applied to
-                                            your order)</strong> upfront (<strong>$50–$100: $20</strong>;{' '}
-                                            <strong>$100–$200: $40</strong>; <strong>$200–$400: $75</strong>;{' '}
-                                            <strong>Over $400: $100</strong>), 100% applied to your pickup ticket.
-                                            Advance orders under $50 save your card via Stripe SetupIntent with{' '}
-                                            <strong>$0.00 reserved today</strong>.
+                                            <strong>Orders Under $50 ($0 Deposit):</strong> For pickups within 4 days, we
+                                            place a temporary Stripe manual-capture authorization hold up to your
+                                            &ldquo;Most You Could Pay&rdquo; cap (reduces available credit until pickup;
+                                            only the exact weighed total is captured and banks may take 3–7 business days
+                                            to release any unused hold). For pickups 5+ days out, your card is saved via
+                                            Stripe SetupIntent with <strong>$0.00 reserved today</strong>.
                                         </li>
                                         <li className={styles.clauseItem}>
                                             <strong>MIT Saved-Card Authorization, Standing Orders &amp; Wholesale:</strong>{' '}

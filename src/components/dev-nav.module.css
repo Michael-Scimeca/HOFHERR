@@ -287,6 +287,12 @@
     background: #475569;
 }
 
+.colStack {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
 .section {
     display: flex;
     flex-direction: column;

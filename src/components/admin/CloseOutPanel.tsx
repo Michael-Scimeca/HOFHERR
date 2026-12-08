@@ -265,8 +265,8 @@ export default function CloseOutPanel({ orders }: CloseOutPanelProps) {
             'Status',
             'Subtotal (Settled)',
             'Local Municipal Grocery Tax (1.00%)',
-            'County/Transit Grocery Tax (1.25%)',
-            'Total Grocery Tax (2.25%)',
+            'Transit (NITA) Grocery Tax (1.50%, 1.25% before Aug 1, 2026)',
+            'Total Grocery Tax (2.50% from Aug 1, 2026; 2.25% before)',
             'Prepared/General Tax (10.25%)',
             'Refunded',
             'Net Collected',
@@ -468,7 +468,7 @@ export default function CloseOutPanel({ orders }: CloseOutPanelProps) {
                     <span className={styles.kpiLabel}>Sales Tax Collected</span>
                     <span className={styles.kpiVal}>{money(report.totalTax)}</span>
                     <span className={styles.kpiSub}>
-                        2.25% Grocery: {money(report.groceryTax)} · 10.25% Prep: {money(report.generalTax)}
+                        2.50% Grocery: {money(report.groceryTax)} · 10.25% Prep: {money(report.generalTax)}
                     </span>
                 </div>
                 <div className={styles.kpiCard}>

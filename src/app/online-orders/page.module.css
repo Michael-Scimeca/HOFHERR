@@ -1078,10 +1078,11 @@
     color: var(--gold);
 }
 
-.cartRailQtyGroup {
+.cartRailQtyGroup,
+.cartRailQtyWrap {
     display: inline-flex;
     align-items: center;
-    gap: 6px;
+    gap: 10px;
 }
 
 .cartRailQty {

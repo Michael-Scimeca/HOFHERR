@@ -461,3 +461,280 @@
     }
 }
 
+
+/* ── 5 Switchable KPI Summary Layouts ── */
+.layoutPicker {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    margin-top: 24px;
+}
+
+.layoutPickerLabel {
+    font-size: 0.75rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--fg-3);
+    margin-right: 4px;
+}
+
+.layoutChip {
+    padding: 6px 12px;
+    border-radius: 999px;
+    border: 1px solid var(--border);
+    background: rgba(255, 255, 255, 0.03);
+    color: var(--fg-2);
+    font-size: 0.78rem;
+    font-weight: 700;
+    cursor: pointer;
+    transition: border-color 0.15s ease, background-color 0.15s ease, color 0.15s ease;
+}
+
+.layoutChip:hover {
+    border-color: var(--gold);
+    color: var(--fg);
+}
+
+.layoutChipActive {
+    border-color: var(--gold);
+    background: rgba(245, 155, 26, 0.16);
+    color: var(--fg);
+}
+
+/* #1 Editorial Hairline Bar */
+.kpiHairlineBar {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    border-top: 1px solid rgba(255, 255, 255, 0.16);
+    border-bottom: 1px solid rgba(255, 255, 255, 0.16);
+    margin-top: 16px;
+}
+
+.kpiHairlineCell {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 24px 20px;
+    border-right: 1px solid rgba(255, 255, 255, 0.09);
+}
+
+.kpiHairlineCell:first-child {
+    padding-left: 0;
+}
+
+.kpiHairlineCell:last-child {
+    border-right: none;
+    padding-right: 0;
+}
+
+.statValueLg {
+    font-family: var(--font-heading);
+    font-size: clamp(2rem, 3.2vw, 3rem);
+    line-height: 1;
+    letter-spacing: 0.02em;
+    color: var(--fg);
+}
+
+/* #2 Split Hero Spotlight */
+.kpiSplitHero {
+    display: grid;
+    grid-template-columns: minmax(280px, 1.05fr) minmax(320px, 1.45fr);
+    gap: 32px;
+    align-items: center;
+    padding: 24px 0;
+    border-top: 1px solid rgba(255, 255, 255, 0.14);
+    border-bottom: 1px solid rgba(255, 255, 255, 0.14);
+    margin-top: 16px;
+}
+
+.kpiSpotlightLeft {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding-left: 20px;
+    border-left: 3px solid var(--gold);
+}
+
+.statValueHero {
+    font-family: var(--font-heading);
+    font-size: clamp(2.75rem, 4.6vw, 4.25rem);
+    line-height: 0.95;
+    letter-spacing: 0.02em;
+}
+
+.kpiSpotlightRight {
+    display: flex;
+    flex-direction: column;
+}
+
+.kpiLedgerRow {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 16px;
+    padding: 12px 0;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.09);
+}
+
+.kpiLedgerRow:last-child {
+    border-bottom: none;
+}
+
+.kpiLedgerRow p {
+    margin: 2px 0 0;
+}
+
+.kpiRowNum {
+    font-family: var(--font-heading);
+    font-size: 1.75rem;
+    line-height: 1;
+    color: var(--fg);
+    white-space: nowrap;
+}
+
+/* #3 Butcher Ledger Ribbon */
+.kpiRibbon {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    border-radius: var(--radius-lg);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    border-top: 2px solid var(--gold);
+    background: rgba(18, 18, 20, 0.85);
+    overflow: hidden;
+    margin-top: 16px;
+}
+
+.kpiRibbonCell {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 20px 22px;
+    border-right: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.kpiRibbonCell:last-child {
+    border-right: none;
+}
+
+.kpiRibbonLead {
+    background: rgba(245, 155, 26, 0.07);
+}
+
+/* #4 2x2 Accent Grid */
+.kpiTwoByTwo {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
+    margin-top: 16px;
+}
+
+.kpiAccentTile {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 20px 24px;
+    border-radius: var(--radius);
+    border: 1px solid var(--border);
+    border-left-width: 3px;
+    background: rgba(255, 255, 255, 0.02);
+}
+
+.kpiAccentGold {
+    border-left-color: var(--gold);
+}
+
+.kpiAccentRed {
+    border-left-color: var(--red);
+}
+
+.kpiAccentTop {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 16px;
+    flex-wrap: wrap;
+}
+
+/* #5 Executive Receipt Tape */
+.kpiReceipt {
+    display: flex;
+    flex-direction: column;
+    border-radius: var(--radius);
+    border: 1px dashed rgba(255, 255, 255, 0.22);
+    background: rgba(16, 16, 18, 0.9);
+    padding: 20px 24px;
+    margin-top: 16px;
+    max-width: 820px;
+}
+
+.kpiReceiptHeader {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+    font-family: monospace;
+    font-size: 0.75rem;
+    letter-spacing: 0.08em;
+    color: var(--gold);
+    padding-bottom: 12px;
+    border-bottom: 1px dashed rgba(255, 255, 255, 0.16);
+}
+
+.kpiReceiptRow {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 16px;
+    padding: 12px 0;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+}
+
+.kpiReceiptRow > div {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.kpiReceiptRow strong {
+    font-size: 0.92rem;
+    color: var(--fg);
+}
+
+.kpiReceiptAmt {
+    font-family: var(--font-heading);
+    font-size: 1.65rem;
+    line-height: 1;
+    color: var(--fg);
+    white-space: nowrap;
+}
+
+.kpiReceiptTotal {
+    border-bottom: none;
+    border-top: 1px dashed rgba(255, 255, 255, 0.22);
+    padding-top: 16px;
+    padding-bottom: 0;
+}
+
+@media (max-width: 960px) {
+    .kpiHairlineBar,
+    .kpiRibbon {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .kpiSplitHero,
+    .kpiTwoByTwo {
+        grid-template-columns: 1fr;
+    }
+
+    .kpiHairlineCell {
+        padding: 16px;
+        border-right: none;
+        border-bottom: 1px solid rgba(255, 255, 255, 0.09);
+    }
+
+    .kpiHairlineCell:first-child {
+        padding-left: 16px;
+    }
+}
