@@ -48,8 +48,8 @@ export default function RecipeTeasers() {
                         <h2 className={styles.title}>Recipes &amp; <em>Cooking Guides</em></h2>
                         <div className="divider divider-left" />
                         <p className={styles.sub}>
-                            The cut is half the battle. Here's how to actually cook it.
-                            Sean's tested recipes — built around what we stock every week.
+                            The cut is half the battle. Here&apos;s how to actually cook it.
+                            Sean&apos;s tested recipes — built around what we stock every week.
                         </p>
                     </div>
                     <Link href="/specials" className="btn btn-primary" style={{ alignSelf: 'flex-end', flexShrink: 0 }}>

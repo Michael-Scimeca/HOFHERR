@@ -52,10 +52,10 @@ export default function WeeklyPicks() {
                 <div className={styles.header}>
                     <div>
                         <div className="section-label">Weekly Feature</div>
-                        <h2 className={styles.title}>Butcher's<br /><em>Weekly Picks</em></h2>
+                        <h2 className={styles.title}>Butcher&apos;s<br /><em>Weekly Picks</em></h2>
                         <div className="divider divider-left" />
                         <p className={styles.sub}>
-                            Sean's hand-selected cuts this week — what's freshest, what's at peak quality, what you should be cooking right now.
+                            Sean&apos;s hand-selected cuts this week — what&apos;s freshest, what&apos;s at peak quality, what you should be cooking right now.
                         </p>
                     </div>
                     <div className={styles.meta}>

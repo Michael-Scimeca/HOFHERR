@@ -613,7 +613,7 @@ export default function CustomOrdersPage({
         const isToday = date.toDateString() === now.toDateString();
 
         if (activeStore === 'butcher' || activeStore === 'depot') {
-            let start = 10;
+            const start = 10;
             let startMin = 0; // starting minutes (0 = :00, 30 = :30)
             let end = 18; // 6pm
             if (activeStore === 'butcher') {
@@ -2859,7 +2859,7 @@ export default function CustomOrdersPage({
                                             {forgotSuccess ? (
                                                 <div style={{ textAlign: 'center', padding: '20px 0' }}>
                                                     <h4 style={{ color: 'var(--red)', marginBottom: '8px' }}>Check Your Email</h4>
-                                                    <p style={{ color: 'var(--text-muted)' }}>If an account exists for that email, we've sent a password reset link.</p>
+                                                    <p style={{ color: 'var(--text-muted)' }}>If an account exists for that email, we&apos;ve sent a password reset link.</p>
                                                     <button
                                                         type="button"
                                                         className={styles.loginBtn}

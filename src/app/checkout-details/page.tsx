@@ -795,7 +795,6 @@ const TO_CONFIRM: string[] = [
     '[Before Live Cards] Walk-In: try a real card reader at The Butcher Shop and The Depot, then a real $1 sale and refund at each store. Only a simulated reader in Stripe test mode has been tried so far.',
     '[Before Live Cards] Walk-In: send a written question to Illinois Weights & Measures about selling by weight from a price-embedded label, and confirm which card-security category (PCI form) applies to the readers.',
     '[Before Live Cards] Walk-In: have the accountant check the ST-1 and ST-2 tax-line mapping, and the store-specific rates for Northfield and Winnetka, against the close-out report.',
-    '[Before Launch] Walk-In: choose the final counter layout (10 are built), then remove the other nine and the preview bar.',
     '[Before Launch] Confirm the real web address the shops will use.',
     '[Before Live Cards] Lock-down: new Sanity token and a private dataset (needs the Growth plan), new NextAuth, Stripe, Resend and Bird keys, new counter PINs, MASTER_STAFF_PIN set in Netlify, two-step login on every account, and Sean as a second owner. The steps are in the Backups and recovery section above.',
     '[Before Launch] Attorney: have an Illinois attorney review the new counter notice, the privacy-policy paragraph and terms, the texting approach (order texts vs marketing consent, STOP handling, the FCC order effective Nov 25 2026), and confirm no Illinois or Northfield/Winnetka rule limits recording a phone number at a card sale.',

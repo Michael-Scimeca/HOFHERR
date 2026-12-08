@@ -2,6 +2,7 @@ import { auth } from "@/auth";
 import { redirect } from "next/navigation";
 import React from "react";
 import { Metadata } from "next";
+import "./admin-touch.css";
 
 export const metadata: Metadata = {
     title: "Admin Dashboard",
@@ -30,5 +31,5 @@ export default async function AdminLayout({
     // However, since I added middleware.ts, that will handle the redirect 
     // before this layout even executes for most cases.
 
-    return <>{children}</>;
+    return <div className="admin-touch">{children}</div>;
 }

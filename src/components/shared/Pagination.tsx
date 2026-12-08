@@ -8,7 +8,7 @@ type PaginationProps = {
 
 export default function Pagination({ currentPage, totalPages, onPageChange }: PaginationProps) {
     let startPage = Math.max(1, currentPage - 2);
-    let endPage = Math.min(Math.max(1, totalPages), startPage + 4);
+    const endPage = Math.min(Math.max(1, totalPages), startPage + 4);
 
     if (endPage - startPage < 4) {
         startPage = Math.max(1, endPage - 4);

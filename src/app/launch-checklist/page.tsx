@@ -489,13 +489,6 @@ const MANUAL_TASKS: ManualTask[] = [
         hrefLabel: 'Open Paper Mode Steps →',
     },
     {
-        id: 'walk-in-final-layout',
-        title: 'Pick the final Walk-In counter layout, then remove the other nine',
-        detail: 'Ten layouts are built (Quick Order is the default). Try them with staff, choose one, then delete the other nine and the layout preview bar. Layouts #2, #5 and #7 have not been tested, and #3 should be looked at again after its tile fix.',
-        href: '/admin-dashboard/admin?tab=walkin',
-        hrefLabel: 'Open Walk-In →',
-    },
-    {
         id: 'push-and-redeploy',
         title: 'Push the latest code and redeploy the site',
         detail: 'The newest changes (paper ticket entry, nightly report, repeat Stripe notice protection, gift card guess limit, weekly dependency alerts, counter customer history, texted-code linking of old orders, the 24-month name/phone cleanup, the recovery plan on /checkout-details) are saved on the development computer only. Push them to GitHub, confirm the Netlify deploy shows Published, then open /checkout-details on the live site to check.',

@@ -3,7 +3,7 @@
  * Every control is at least 44 x 44 px, the size Apple and WCAG 2.2 recommend, so a finger never misses.
  * Scoped to .admin-touch so the public site is untouched.
  */
-.admin-touch :is(button, [role='button'], summary) {
+.admin-touch :is(button, [role='button'], summary):not([class*='inputClearBtn']):not([class*='inlineQtyBtn']) {
     min-height: 44px;
     min-width: 44px;
 }
@@ -47,4 +47,11 @@
     justify-content: center;
     min-height: 44px;
     min-width: 44px;
+}
+
+/* Standalone text links on the staff sign-in and sign-up pages ("Back to website", "New employee?") */
+.admin-touch :is(a[class*='backLink'], a[class*='BackLink'], a[class*='footerLink'], a[class*='__link']) {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
 }

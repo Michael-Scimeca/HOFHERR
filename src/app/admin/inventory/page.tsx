@@ -14,6 +14,7 @@ import InventoryOperationsPanels, {
 } from '@/components/admin/InventoryOperationsPanels';
 import { computeItemMargin } from '@/lib/stockInventory';
 import styles from './inventory.module.css';
+import '../admin-touch.css';
 
 type SalesData = {
     totalSold: number;
@@ -98,7 +99,6 @@ type SortOption =
     | 'price-desc'
     | 'category';
 
-const LOW_STOCK_ALERT_THRESHOLD = 10;
 const INITIAL_OOS_ALERT_LIMIT = 12;
 const ARCHIVED_INVENTORY_ORDERS_STORAGE_KEY = 'hofherr_archived_inventory_orders_v1';
 const FDA_BIG_9_ALLERGENS = [
@@ -981,9 +981,9 @@ export default function InventoryPage() {
     const lowAlertItems = useMemo(
         () =>
             products
-                .filter(p => p.stockQuantity <= LOW_STOCK_ALERT_THRESHOLD && p.stockQuantity > 0)
+                .filter(p => p.stockQuantity <= threshold && p.stockQuantity > 0)
                 .sort((a, b) => a.stockQuantity - b.stockQuantity),
-        [products]
+        [products, threshold]
     );
     const outOfStockItems = useMemo(
         () =>
@@ -1017,7 +1017,7 @@ export default function InventoryPage() {
     if (loading) return <div className="route-loading" aria-busy="true" />;
 
     return (
-        <main className={styles.page}>
+        <main className={`${styles.page} admin-touch`}>
             <input
                 ref={photoInputRef}
                 type="file"
@@ -1534,7 +1534,7 @@ export default function InventoryPage() {
                                 {nonCriticalLowItems.length > 0 && (
                                     <div className={styles.alertSection}>
                                         <span className={styles.alertSectionTitle}>
-                                            Low Stock (≤{LOW_STOCK_ALERT_THRESHOLD} units)
+                                            Low Stock (≤{threshold} units)
                                         </span>
                                         <div className={styles.alertList}>
                                             {nonCriticalLowItems.map(p => (
@@ -2364,7 +2364,7 @@ export default function InventoryPage() {
                                                                             const isLow =
                                                                                 p.stockQuantity > 0 &&
                                                                                 p.stockQuantity <=
-                                                                                    LOW_STOCK_ALERT_THRESHOLD;
+                                                                                    threshold;
 
                                                                             return (
                                                                                 <tr

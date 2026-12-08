@@ -45,7 +45,7 @@ export default function MenuHighlights() {
                     <div className="section-label">Our Offerings</div>
                     <h2 className={styles.title}>Menu <em>Highlights</em></h2>
                     <div className="divider" />
-                    <p className={styles.sub}>From our rotisserie to our BBQ pit to our custom butcher counter — here's what we do best.</p>
+                    <p className={styles.sub}>From our rotisserie to our BBQ pit to our custom butcher counter — here&apos;s what we do best.</p>
                 </div>
                 <div className={styles.grid}>
                     {MENUS.map((m) => (

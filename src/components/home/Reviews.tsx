@@ -22,7 +22,7 @@ export default function Reviews() {
                 <div className={styles.grid}>
                     {REVIEWS.map((r) => (
                         <div key={r.name} className={`card ${styles.card}`}>
-                            <p className={styles.text}>"{r.text}"</p>
+                            <p className={styles.text}>&quot;{r.text}&quot;</p>
                             <div className={styles.footer}>
                                 <div className={styles.name}>{r.name}</div>
                                 <div className={styles.date}>{r.date}</div>
