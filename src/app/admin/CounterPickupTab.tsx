@@ -403,19 +403,13 @@ export default function CounterPickupTab({
                                     </div>
                                 </div>
 
-                                {activeOrder.status !== 'completed' && (
-                                    weightInfo.weightComplete ? (
-                                        <div className={styles.readinessBannerReady}>
-                                            <strong>✓ Weight Complete{isOrderReady ? ' & Ready for Pickup' : ''}:</strong>{' '}
-                                            {weightInfo.hasWeighted
-                                                ? 'All scale weights are already entered and the exact final price is calculated below — ready to charge the customer.'
-                                                : 'Fixed-price order (no scale weight needed) — exact final price is ready to charge below.'}
-                                        </div>
-                                    ) : (
-                                        <div className={styles.readinessBannerNeeded}>
-                                            <strong>⚖️ Needs Weight on Scale:</strong> Enter the actual net weight (lb) for each cut below to calculate the final price, then either <strong>Charge &amp; Complete</strong> now or <strong>Save Weight &amp; Mark Ready</strong> for pickup.
-                                        </div>
-                                    )
+                                {activeOrder.status !== 'completed' && weightInfo.weightComplete && (
+                                    <div className={styles.readinessBannerReady}>
+                                        <strong>✓ Weight Complete{isOrderReady ? ' & Ready for Pickup' : ''}:</strong>{' '}
+                                        {weightInfo.hasWeighted
+                                            ? 'All scale weights are already entered and the exact final price is calculated below — ready to charge the customer.'
+                                            : 'Fixed-price order (no scale weight needed) — exact final price is ready to charge below.'}
+                                    </div>
                                 )}
 
                                 {activeOrder.metadata?.curbside_arrived_at && (
