@@ -3,6 +3,7 @@ import { NextResponse } from 'next/server';
 import { headers } from 'next/headers';
 import { fulfillStripeOrder, isSessionConfirmed } from '@/lib/fulfillStripeOrder';
 import { sendEmail } from '@/lib/email';
+import { eventAlreadyHandled, markEventHandled } from '@/lib/webhookDedupe';
 
 // App Router route handlers use Web Request API (`await req.text()`) for raw body verification
 export const dynamic = 'force-dynamic';
@@ -58,6 +59,10 @@ export async function POST(req: Request) {
         return NextResponse.json({ error: 'Webhook signature invalid' }, { status: 400 });
     }
 
+    if (await eventAlreadyHandled(event.id)) {
+        return NextResponse.json({ received: true, duplicate: true });
+    }
+
     if (event.type === 'payment_intent.payment_failed') {
         const failedPi = event.data.object as Stripe.PaymentIntent;
         const reason = failedPi.last_payment_error?.message || failedPi.last_payment_error?.code || 'Card declined';
@@ -65,6 +70,7 @@ export async function POST(req: Request) {
             `Payment Failed (${failedPi.id})`,
             `Event: ${event.id}\nPaymentIntent: ${failedPi.id}\nAmount: $${(failedPi.amount / 100).toFixed(2)}\nReason: ${reason}\nCustomer Email: ${failedPi.receipt_email || 'N/A'}`
         );
+        await markEventHandled(event.id, event.type);
         return NextResponse.json({ received: true });
     }
 
@@ -104,5 +110,6 @@ export async function POST(req: Request) {
         return NextResponse.json({ error: 'Order fulfillment failed — Stripe will retry' }, { status: 500 });
     }
 
+    await markEventHandled(event.id, event.type);
     return NextResponse.json({ received: true });
 }

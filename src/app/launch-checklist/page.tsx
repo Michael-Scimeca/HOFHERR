@@ -718,8 +718,8 @@ const MANUAL_TASKS: ManualTask[] = [
     },
     {
         id: 'fix-depot-tax-parity',
-        title: 'Fix: Depot checkout and counter use different tax rates',
-        detail: 'Checkout taxes every Depot item at 2.25%; the counter and the confirmation email tax prepared food at 10.25%. On order #1VNTFVFL the customer was quoted $22.48 and the counter asked for $23.69, so the cap blocked the charge. Make checkout read the same tax category as the counter, and have the accountant confirm which Depot items count as prepared food.',
+        title: 'Confirm: Depot checkout and counter now use the same tax rates',
+        detail: 'Online checkout now works out tax from each item\'s tax category, the same way the counter does, so a Depot order is no longer quoted at the grocery rate and then charged a higher prepared-food rate. This was the cause of order #1VNTFVFL being quoted $22.48 and the counter asking for $23.69. Place a Depot test order with a prepared item and check the quote matches the counter, and have the accountant confirm which Depot items count as prepared food.',
         href: '/online-orders',
         hrefLabel: 'Open Online Orders →',
     },

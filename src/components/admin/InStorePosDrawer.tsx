@@ -1,5 +1,6 @@
 'use client';
 
+import PaperTicketBackfill from './PaperTicketBackfill';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { normalizePhone } from '@/lib/phone';
 import { formatCents, parseUnitPrice, priceWalkInLines, type WalkInLineInput } from '@/lib/walkIn';
@@ -869,6 +870,7 @@ export default function InStorePosDrawer({ alwaysOpen = false, onSaleComplete }:
                     )}
                 </div>
             )}
+            <PaperTicketBackfill />
         </section>
     );
 }

@@ -59,6 +59,8 @@ export default {
             initialValue: 'pending'
         },
         { name: 'source', title: 'Source', type: 'string', readOnly: true },
+        { name: 'paperTicketNumber', title: 'Paper ticket number (sale rung up on paper during an outage)', type: 'string', readOnly: true },
+        { name: 'enteredLateAt', title: 'Entered into the system at (paper ticket)', type: 'datetime', readOnly: true },
         { name: 'channel', title: 'Channel (walk_in = counter sale)', type: 'string', readOnly: true },
         { name: 'subtotalCents', title: 'Subtotal (cents, walk-in)', type: 'number', readOnly: true },
         { name: 'taxCents', title: 'Sales tax (cents, walk-in)', type: 'number', readOnly: true },

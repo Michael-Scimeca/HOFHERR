@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { adminClient } from '@/sanity/adminClient';
+import { rateLimited } from '@/lib/rateLimit';
 
 /**
  * POST /api/gift-cards/validate
@@ -7,6 +8,10 @@ import { adminClient } from '@/sanity/adminClient';
  */
 export async function POST(req: Request) {
     try {
+        // 20 lookups per 10 minutes per address stops anyone from guessing gift card codes.
+        if (await rateLimited(req, 'giftcard', 20, 10 * 60 * 1000)) {
+            return NextResponse.json({ valid: false, error: 'Too many tries. Please wait a few minutes and try again.' }, { status: 429 });
+        }
         const body = await req.json();
         const rawCode = typeof body?.code === 'string' ? body.code : '';
         const code = rawCode.trim().toUpperCase();

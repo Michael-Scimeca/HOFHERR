@@ -93,6 +93,33 @@ export async function POST(req: Request) {
         const note = typeof body?.note === 'string' ? body.note.trim().slice(0, 300) : '';
         const rawItems = Array.isArray(body?.items) ? body.items : [];
 
+        // Paper-ticket backfill: a sale already rung up on a numbered paper ticket while the system was down.
+        // It is saved as completed at the ticket's original time, never charges a card, and is tagged for the audit trail.
+        const isBackfill = body?.backfill === true;
+        const paperTicket = typeof body?.paperTicketNumber === 'string' ? body.paperTicketNumber.trim().slice(0, 40) : '';
+        let occurredAtIso = '';
+        let existingPiId = '';
+        if (isBackfill) {
+            if (!paperTicket) return NextResponse.json({ error: 'Enter the paper ticket number.' }, { status: 400 });
+            const when = Date.parse(String(body?.occurredAt ?? ''));
+            const now = Date.now();
+            if (!Number.isFinite(when) || when > now + 5 * 60 * 1000 || now - when > 14 * 24 * 3600 * 1000) {
+                return NextResponse.json({ error: 'Enter the ticket date and time (within the last 14 days).' }, { status: 400 });
+            }
+            occurredAtIso = new Date(when).toISOString();
+            existingPiId = typeof body?.stripePaymentId === 'string' ? body.stripePaymentId.trim().slice(0, 80) : '';
+            if (existingPiId && !/^pi_[A-Za-z0-9]+$/.test(existingPiId)) {
+                return NextResponse.json({ error: 'The Stripe payment ID should start with pi_.' }, { status: 400 });
+            }
+            const dup = await adminClient.fetch<number>(
+                `count(*[_type == "order" && (paperTicketNumber == $t || ($pi != "" && walkIn.paymentIntentId == $pi))])`,
+                { t: paperTicket, pi: existingPiId }
+            );
+            if (dup > 0) {
+                return NextResponse.json({ error: 'That paper ticket (or card payment) is already in the system.' }, { status: 409 });
+            }
+        }
+
         if (normalizedPhone.length > 0 && !hasPhone) {
             return NextResponse.json({ error: 'Phone number must be 10 digits, or leave it blank.' }, { status: 400 });
         }
@@ -111,7 +138,9 @@ export async function POST(req: Request) {
 
         let cashTenderedCents = 0;
         let changeCents = 0;
-        if (tender === 'cash') {
+        if (tender === 'cash' && isBackfill) {
+            cashTenderedCents = totals.totalCents;
+        } else if (tender === 'cash') {
             cashTenderedCents = Math.round((Number(body?.cashTendered) || 0) * 100);
             if (cashTenderedCents < totals.totalCents) {
                 return NextResponse.json({ error: 'Cash received is less than the total.' }, { status: 400 });
@@ -145,12 +174,14 @@ export async function POST(req: Request) {
             );
         }
 
-        const orderNumber = `POS-${Math.floor(100000 + Math.random() * 900000)}`;
+        const orderNumber = isBackfill
+            ? `PAP-${paperTicket.replace(/[^A-Za-z0-9-]/g, '').slice(0, 24) || Math.floor(100000 + Math.random() * 900000)}`
+            : `POS-${Math.floor(100000 + Math.random() * 900000)}`;
         const resolvedName =
             matchedCustomer?.name || customerName || (hasPhone ? `Walk-In (${formatPhoneDisplay(normalizedPhone)})` : 'Walk-In Customer');
-        const nowIso = new Date().toISOString();
+        const nowIso = isBackfill ? occurredAtIso : new Date().toISOString();
         const actor = await getActiveStaffActor();
-        const paidNow = tender === 'cash';
+        const paidNow = tender === 'cash' || isBackfill;
 
         const orderDoc: Record<string, unknown> = {
             _type: 'order',
@@ -172,10 +203,12 @@ export async function POST(req: Request) {
             items,
             createdAt: nowIso,
             ...(paidNow ? { pickedUpAt: nowIso } : {}),
+            ...(isBackfill ? { paperTicketNumber: paperTicket, enteredLateAt: new Date().toISOString() } : {}),
             walkIn: {
                 tender,
                 cashierName: actor.name,
-                ...(paidNow ? { cashTenderedCents, changeCents, paidAt: nowIso } : {}),
+                ...(paidNow && tender === 'cash' ? { cashTenderedCents, changeCents, paidAt: nowIso } : {}),
+                ...(isBackfill && tender === 'card' ? { paidAt: nowIso, ...(existingPiId ? { paymentIntentId: existingPiId } : {}) } : {}),
             },
             metadata: {
                 customer_name: resolvedName,
@@ -205,9 +238,11 @@ export async function POST(req: Request) {
             );
             await logAdminAudit({
                 actor,
-                action: 'walk_in_cash_sale',
+                action: isBackfill ? 'walk_in_paper_backfill' : 'walk_in_cash_sale',
                 target: orderNumber,
-                details: `Cash sale ${formatCents(totals.totalCents)}, change ${formatCents(changeCents)}`,
+                details: isBackfill
+                    ? `Paper ticket ${paperTicket} entered late: ${tender} ${formatCents(totals.totalCents)}, sale time ${occurredAtIso}${existingPiId ? `, Stripe ${existingPiId}` : ''}`
+                    : `Cash sale ${formatCents(totals.totalCents)}, change ${formatCents(changeCents)}`,
             });
         }
 

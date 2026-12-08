@@ -519,6 +519,26 @@ const RECOVERY_DONE: [string, string][] = [
         "The Walk-In screen checks the health address every minute and shows a red Paper Mode banner when something is down."
     ],
     [
+        "Paper ticket entry",
+        "At the bottom of the Walk-In screen, staff can enter a numbered paper ticket after an outage. It is saved at the ticket's original time, marked as a paper ticket, never charges a card, and refuses a ticket number or Stripe payment already entered."
+    ],
+    [
+        "Daily report email",
+        "Every night the owner gets an email with counter card and cash totals, tax, and online orders, and any card payment Stripe took that has no matching order. It needs SITE_URL and CRON_SECRET added as GitHub secrets, and CRON_SECRET set in Netlify."
+    ],
+    [
+        "Repeat Stripe notices ignored",
+        "Each Stripe event is recorded once it is handled, so a repeat of the same event does nothing."
+    ],
+    [
+        "Gift card guess limit",
+        "A gift card lookup is limited to 20 tries per 10 minutes from one address."
+    ],
+    [
+        "Weekly dependency alerts",
+        "GitHub opens a pull request each week for out-of-date packages."
+    ],
+    [
         "Master PIN default removed",
         "A built-in default master PIN used to exist in the code. It is now off unless a private setting is added in Netlify."
     ],
@@ -542,22 +562,6 @@ const RECOVERY_DONE: [string, string][] = [
 
 const RECOVERY_TODO: [string, string][] = [
     [
-        "Offline cash-sale queue and Backfill Paper Sale",
-        "So paper tickets can be entered with their ticket number and original time."
-    ],
-    [
-        "Nightly Stripe vs orders check",
-        "An emailed list of any paid order missing from the system, or the reverse."
-    ],
-    [
-        "Stripe webhook event de-duplication",
-        "Store processed event IDs for at least 7 days."
-    ],
-    [
-        "Daily close-out emailed to the owner",
-        "A second, human-readable record of cash sales."
-    ],
-    [
         "Stronger PIN storage",
         "Move to a keyed hash with a private setting; today PINs are a salted SHA-256, and the default salt should be replaced."
     ],
@@ -566,17 +570,13 @@ const RECOVERY_TODO: [string, string][] = [
         "Needs careful testing so it doesn't break Stripe or the site."
     ],
     [
-        "Rate limits on gift-card lookup and checkout",
-        "Same lockout idea as the PIN."
+        "Rate limits on checkout",
+        "The gift card lookup is already limited; checkout needs the same."
     ],
     [
         "Audit log copy to the backup bucket",
         "So someone with Sanity admin rights can't erase their tracks."
     ],
-    [
-        "Dependabot and npm audit in CI",
-        "Weekly dependency alerts."
-    ]
 ];
 
 const RECOVERY_HAND: [string, string, string][] = [
