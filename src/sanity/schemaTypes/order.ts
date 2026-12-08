@@ -59,6 +59,9 @@ export default {
             initialValue: 'pending'
         },
         { name: 'source', title: 'Source', type: 'string', readOnly: true },
+        { name: 'linkedAt', title: 'Linked to account at', type: 'datetime', readOnly: true },
+        { name: 'linkedBy', title: 'How it was linked (phone_code = texted code)', type: 'string', readOnly: true },
+        { name: 'anonymizedAt', title: 'Name and phone removed at (retention)', type: 'datetime', readOnly: true },
         { name: 'paperTicketNumber', title: 'Paper ticket number (sale rung up on paper during an outage)', type: 'string', readOnly: true },
         { name: 'enteredLateAt', title: 'Entered into the system at (paper ticket)', type: 'datetime', readOnly: true },
         { name: 'channel', title: 'Channel (walk_in = counter sale)', type: 'string', readOnly: true },

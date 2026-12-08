@@ -144,8 +144,13 @@ export default function PrivacyPolicyPage() {
                                         <li className={styles.clauseItem}>
                                             <strong>Counter Sales:</strong> If you buy at the counter, we record what
                                             you bought, the weight and price, tax, how you paid and the staff member who
-                                            rang it up. A phone number or name is optional and only used to link the sale
-                                            to your account if you have one. Card details go straight to Stripe and are
+                                            rang it up. A phone number or name is optional. We keep them with the order so staff can
+                                            look up your order history and text you about that order (for example, when it&rsquo;s ready). If you later
+                                            create an account, we ask you to confirm your phone number with a one-time texted code before earlier
+                                            counter orders are added to it. We keep your name and phone on counter orders for up to 24 months after
+                                            the sale, then remove them; the sales record itself stays as long as tax law requires. We send marketing
+                                            texts or emails only if you separately opt in, and you can reply STOP at any time. To see or delete your
+                                            information, contact us. Card details go straight to Stripe and are
                                             never stored by us. We keep sales records for the length of time tax law
                                             requires.
                                         </li>

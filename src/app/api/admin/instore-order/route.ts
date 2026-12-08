@@ -42,8 +42,24 @@ export async function GET(req: Request) {
             (c) => c.phoneNormalized === normalized || normalizePhone(c.phone) === normalized
         );
 
+        // Counter-only history for people without a profile yet (last 5 orders; no card data is stored on orders).
+        const history = await adminClient.fetch<{ orderNumber: string; createdAt: string; total: number; store?: string }[]>(
+            `*[_type == "order" && channel == "walk_in" && customerPhoneNormalized == $p && status != "cancelled"] | order(createdAt desc)[0...5]{ orderNumber, createdAt, total, "store": metadata.store_id }`,
+            { p: normalized }
+        );
+        if ((history?.length ?? 0) > 0 || match) {
+            // Every staff lookup that finds a person is logged, so we can see who looked up whom.
+            getActiveStaffActor()
+                .then(actor => logAdminAudit({ actor, action: 'customer_lookup', target: `phone …${normalized.slice(-4)}`, details: match ? 'profile found' : 'counter history found' }))
+                .catch(() => {});
+        }
+
         if (!match) {
-            return NextResponse.json({ customer: null, phoneNormalized: normalized });
+            return NextResponse.json({
+                customer: null,
+                phoneNormalized: normalized,
+                guestHistory: (history ?? []).map(h => ({ orderNumber: h.orderNumber, createdAt: h.createdAt, totalCents: h.total, store: h.store ?? '' })),
+            });
         }
 
         const orderCount = await adminClient.fetch<number>(

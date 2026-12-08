@@ -269,8 +269,8 @@ export default function AuthModal({ initialRequest = null }: AuthModalProps) {
         mode === 'forgot'
             ? 'Reset Password'
             : mode === 'register'
-              ? 'Create Account'
-              : 'Sign In';
+                ? 'Create Account'
+                : 'Sign In';
 
     return createPortal(
         <div

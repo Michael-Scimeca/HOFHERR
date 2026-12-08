@@ -167,6 +167,7 @@ export default function InStorePosDrawer({ alwaysOpen = false, onSaleComplete }:
     const [customPrice, setCustomPrice] = useState('');
     const [cashIn, setCashIn] = useState('');
     const [matched, setMatched] = useState<MatchedCustomer | null>(null);
+    const [guestHistory, setGuestHistory] = useState<{ orderNumber: string; createdAt: string; totalCents: number; store: string }[]>([]);
     const [error, setError] = useState('');
     const [busy, setBusy] = useState(false);
     const [readers, setReaders] = useState<Reader[]>([]);
@@ -211,12 +212,17 @@ export default function InStorePosDrawer({ alwaysOpen = false, onSaleComplete }:
     useEffect(() => {
         if (digits.length < 10) {
             setMatched(null);
+            setGuestHistory([]);
             return;
         }
         const controller = new AbortController();
         fetch(`/api/admin/instore-order?phone=${digits}`, { signal: controller.signal })
             .then(r => (r.ok ? r.json() : null))
-            .then(data => !controller.signal.aborted && setMatched(data?.customer ?? null))
+            .then(data => {
+                if (controller.signal.aborted) return;
+                setMatched(data?.customer ?? null);
+                setGuestHistory(Array.isArray(data?.guestHistory) ? data.guestHistory : []);
+            })
             .catch(() => {});
         return () => controller.abort();
     }, [digits]);
@@ -659,6 +665,18 @@ export default function InStorePosDrawer({ alwaysOpen = false, onSaleComplete }:
                                                 )}
                                             </div>
                                         </div>
+
+                                        {!matched && guestHistory.length > 0 && (
+                                            <div className={styles.fieldGroup} role="status">
+                                                <strong>Seen before at the counter:</strong>{' '}
+                                                {guestHistory.length} recent order{guestHistory.length === 1 ? '' : 's'}, last on{' '}
+                                                {new Date(guestHistory[0].createdAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}
+                                                {' '}(${(guestHistory[0].totalCents / 100).toFixed(2)}). No website account yet.
+                                            </div>
+                                        )}
+                                        <p style={{ fontSize: '0.75rem', opacity: 0.75, margin: '0 0 0.5rem' }}>
+                                            Say: &ldquo;Name and number are optional. We save them with the order so we can find it later and text you when it&rsquo;s ready. No marketing texts unless you sign up for them.&rdquo;
+                                        </p>
 
                                         {!matched && (
                                             <div className={styles.fieldGroup}>

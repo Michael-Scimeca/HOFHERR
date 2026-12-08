@@ -38,6 +38,8 @@ export default {
             title: 'Favorite Butcher Cut',
             type: 'string',
         },
+        { name: 'phoneNormalized', title: 'Phone (10 digits, for matching)', type: 'string', readOnly: true },
+        { name: 'phoneVerifiedAt', title: 'Phone verified by text code', type: 'datetime', readOnly: true },
         {
             name: 'phone',
             title: 'Phone Number',

@@ -555,6 +555,18 @@ const RECOVERY_DONE: [string, string][] = [
         "docs/ARCHITECTURE.md, docs/RUNBOOK.md and docs/VENDORS.md are written. VENDORS.md still has to be filled in."
     ],
     [
+        "Counter customer history",
+        "Name and phone on a counter sale are optional. Staff see \"seen before\" with the last order when the number is typed, and every lookup is written to the audit log. A short spoken notice sits under the phone box."
+    ],
+    [
+        "Old counter orders join a new account safely",
+        "Sign-up no longer attaches old orders on a phone match alone. The customer gets a 6-digit text code (10 minutes, 5 tries), sees only a count, and confirms before orders from the last 24 months are linked. The link is logged."
+    ],
+    [
+        "24-month clean-up of counter names and phones",
+        "A nightly job removes the name and phone from counter orders with no account after 24 months. The sale itself (items, weights, tax, how paid) stays for tax records."
+    ],
+    [
         "Already in place",
         "Security headers including HSTS; open card payments are reused so one sale can't be charged twice; an audit log; a counter outage procedure (docs/COUNTER-OFFLINE-SOP.md); Netlify secret scanning."
     ]
@@ -572,6 +584,22 @@ const RECOVERY_TODO: [string, string][] = [
     [
         "Rate limits on checkout",
         "The gift card lookup is already limited; checkout needs the same."
+    ],
+    [
+        "Marketing text and email opt-in",
+        "Counter phone numbers are used only for order texts and the sign-up code. A separate, unchecked opt-in (with date, source and the wording shown) must exist before any promotional text or email is sent. Not built yet."
+    ],
+    [
+        "Customer data export and delete request",
+        "No legal duty for a shop this size, but cheap trust: verify by texted code, export orders, and on delete remove name and phone while keeping tax data. Today this is done by hand in Sanity Studio."
+    ],
+    [
+        "Staff-only lookup rules",
+        "Counter lookup shows only a count and last order and is logged. Still to do: individual staff logins instead of shared PINs, and a manager-only export."
+    ],
+    [
+        "Check the nightly clean-up works",
+        "The new job needs the SITE_URL and CRON_SECRET GitHub secrets. After deploying, run it with ?dryRun=1 once to see the count before it changes anything."
     ],
     [
         "Audit log copy to the backup bucket",
@@ -762,6 +790,10 @@ const TO_CONFIRM: string[] = [
     '[Before Launch] Walk-In: choose the final counter layout (10 are built), then remove the other nine and the preview bar.',
     '[Before Launch] Confirm the real web address the shops will use.',
     '[Before Live Cards] Lock-down: new Sanity token and a private dataset (needs the Growth plan), new NextAuth, Stripe, Resend and Bird keys, new counter PINs, MASTER_STAFF_PIN set in Netlify, two-step login on every account, and Sean as a second owner. The steps are in the Backups and recovery section above.',
+    '[Before Launch] Attorney: have an Illinois attorney review the new counter notice, the privacy-policy paragraph and terms, the texting approach (order texts vs marketing consent, STOP handling, the FCC order effective Nov 25 2026), and confirm no Illinois or Northfield/Winnetka rule limits recording a phone number at a card sale.',
+    '[Before Launch] Accountant: set how long to keep sales records (Illinois minimum is 3.5 years after filing) and confirm the 24-month name/phone removal fits.',
+    '[Before Launch] Sanity: customer and order data should be in a private dataset (see the lock-down item), and the SMS and hosting vendors should agree to keep data secure (Illinois PIPA section 45).',
+    '[Before Launch] Print the counter notice for the register: "Your name and phone number are optional. If you share them, we save them with this order so we can look up your past orders and text you when it\u2019s ready. We don\u2019t sell your information and won\u2019t send marketing texts unless you sign up separately. Ask us anytime to see or delete your info."',
     '[Before Launch] Backups: create the storage bucket and add the backup job’s keys, then run it once and test a restore.',
 ];
 
@@ -805,13 +837,8 @@ const PRINCIPLES: Principle[] = [
     },
     {
         principle: 'A person, not a website',
-        built: 'Sean’s photo and "Sean Hofherr & his butchers cut this fresh" at checkout. The "Ooo yeah!" cheer is prototype only.',
-        why: 'People feel more obligation to a person than to a company. Putting Sean at the moment of commitment makes the order feel like a promise to someone, which helps pickup rates and loyalty. The cheer also softens the moment of paying.',
-    },
-    {
-        principle: 'Suggest at the moment of decision',
-        built: 'Prototype only (/buy-test): "Goes with your order" one-tap add-ons in the cart.',
-        why: 'The best time to offer a rub or tallow is when the steak is already in the cart. One tap, no leaving the drawer.',
+        built: 'Sean’s photo and "Sean Hofherr & his butchers cut this fresh" at checkout.',
+        why: 'People feel more obligation to a person than to a company. Putting Sean at the moment of commitment makes the order feel like a promise to someone, which helps pickup rates and loyalty.',
     },
     {
         principle: 'Endowed progress',
@@ -1274,138 +1301,6 @@ export default async function CheckoutDetailsPage() {
                 </div>
             </section>
 
-            <section id="depot-social-video" aria-labelledby="depot-social-video-heading" className="section-sm">
-                <div className={`container ${styles.stack}`}>
-                    <div className={styles.sectionHead}>
-                        <h2 id="depot-social-video-heading" className={styles.sectionTitle}>
-                            Social Media &amp; Promo Videos (With Sound)
-                        </h2>
-                        <p className={styles.sectionSub}>
-                            Shown here in widescreen 16×9 with full audio — every spot can be built out and delivered for
-                            every media platform size: vertical 9×16 (Instagram Reels, TikTok, Stories &amp; YouTube Shorts),
-                            portrait 4×5 and square 1×1 (Instagram &amp; Facebook feeds), and widescreen 16×9 (YouTube,
-                            website, and in-store TV screens).
-                        </p>
-                    </div>
-                    <div className={styles.videoGridTwo}>
-                        <div className={styles.videoCol}>
-                            <h3 className={styles.cardTitle}>The Depot — Italian Beef (17s)</h3>
-                            <p className={styles.body}>
-                                Widescreen social spot for Hofherr Meat Co. at The Depot featuring Italian Beef.
-                            </p>
-                            <div className={styles.videoFrame}>
-                                <video
-                                    className={styles.video}
-                                    controls
-                                    playsInline
-                                    preload="metadata"
-                                    poster="/images/checkout-details/italian-beef-depot-poster.jpg"
-                                    aria-label="Hofherr Italian Beef Depot widescreen social media video with sound"
-                                >
-                                    <source src="/videos/italian-beef-depot-social.mp4" type="video/mp4" />
-                                    <track kind="captions" srcLang="en" label="English captions" />
-                                </video>
-                            </div>
-                        </div>
-
-                        <div className={styles.videoCol}>
-                            <h3 className={styles.cardTitle}>Hofherr Specials — Weekly Promo (18s)</h3>
-                            <p className={styles.body}>
-                                Widescreen promotional ad highlighting Hofherr Meat Co.&apos;s weekly specials &amp; rotisserie dinners.
-                            </p>
-                            <div className={styles.videoFrame}>
-                                <video
-                                    className={styles.video}
-                                    controls
-                                    playsInline
-                                    preload="metadata"
-                                    poster="/images/checkout-details/hofherr-specials-ad-poster.jpg"
-                                    aria-label="Hofherr Meat Co. Weekly Specials 16x9 widescreen video ad with sound"
-                                >
-                                    <source src="/videos/hofherr-specials-ad-16x9.mp4" type="video/mp4" />
-                                    <track kind="captions" srcLang="en" label="English captions" />
-                                </video>
-                            </div>
-                        </div>
-                    </div>
-                    <div className={styles.qrGridTwo}>
-                        <div className={styles.qrDemoCard}>
-                            <div className={styles.qrImageWrap}>
-                                {/* eslint-disable-next-line @next/next/no-img-element */}
-                                <img
-                                    src={depotQrDataUrl}
-                                    alt="Scan QR code to open The Depot menu and add Italian Beef Sandwich directly to your cart"
-                                    className={styles.qrImage}
-                                />
-                                <span className={styles.qrImageCaption}>Scan → Order Beef</span>
-                            </div>
-                            <div className={styles.qrBody}>
-                                <h3 className={styles.qrTitle}>
-                                    📱 Live QR: The Depot — Italian Beef
-                                </h3>
-                                <p className={styles.qrDesc}>
-                                    Point your phone camera at this QR code (or click test below) to jump straight to The Depot and add an Italian Beef Sandwich:
-                                </p>
-                                <code className={styles.qrUrlChip}>{depotItalianBeefPath}</code>
-                                <ol className={styles.qrSteps}>
-                                    <li>
-                                        <strong>Switches store automatically</strong> to <strong>The Depot (Winnetka)</strong> via <code>store=depot</code>.
-                                    </li>
-                                    <li>
-                                        <strong>Auto-adds Italian Beef Sandwich ($14.99)</strong> straight into the cart via <code>add=Italian Beef Sandwich</code>.
-                                    </li>
-                                    <li>
-                                        <strong>Opens the cart drawer ready for pickup</strong> — works on videos, posters, table tents, or flyers.
-                                    </li>
-                                </ol>
-                                <div className={styles.qrActions}>
-                                    <Link href={depotItalianBeefPath} className={styles.qrCta}>
-                                        🥖 Test QR Link → Add Italian Beef
-                                    </Link>
-                                </div>
-                            </div>
-                        </div>
-
-                        <div className={styles.qrDemoCard}>
-                            <div className={styles.qrImageWrap}>
-                                {/* eslint-disable-next-line @next/next/no-img-element */}
-                                <img
-                                    src={depotChickenQrDataUrl}
-                                    alt="Scan QR code to open The Depot menu and add Rotisserie Chicken directly to your cart"
-                                    className={styles.qrImage}
-                                />
-                                <span className={styles.qrImageCaption}>Scan → Order Chicken</span>
-                            </div>
-                            <div className={styles.qrBody}>
-                                <h3 className={styles.qrTitle}>
-                                    📱 Live QR: The Depot — Rotisserie Chicken
-                                </h3>
-                                <p className={styles.qrDesc}>
-                                    Point your phone camera at this QR code (or click test below) to jump straight to The Depot and add a whole Rotisserie Chicken:
-                                </p>
-                                <code className={styles.qrUrlChip}>{depotChickenPath}</code>
-                                <ol className={styles.qrSteps}>
-                                    <li>
-                                        <strong>Switches store automatically</strong> to <strong>The Depot (Winnetka)</strong> via <code>store=depot</code>.
-                                    </li>
-                                    <li>
-                                        <strong>Auto-adds Rotisserie Chicken ($22.99)</strong> straight into the cart via <code>add=Rotisserie Chicken</code>.
-                                    </li>
-                                    <li>
-                                        <strong>Opens the cart drawer ready for pickup</strong> — works for any cut, sandwich, rotisserie dinner, or holiday roast.
-                                    </li>
-                                </ol>
-                                <div className={styles.qrActions}>
-                                    <Link href={depotChickenPath} className={styles.qrCta}>
-                                        🍗 Test QR Link → Add Rotisserie Chicken
-                                    </Link>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            </section>
-
             <section id="walk-in" aria-labelledby="walk-in-heading" className="section-sm">
                 <div className={`container ${styles.stack}`}>
                     <div className={styles.sectionHead}>
@@ -1748,6 +1643,138 @@ export default async function CheckoutDetailsPage() {
                         Also planned: giftcards@, jobs@, wholesale@ and billing@ as the need comes up, and an internal
                         address for the security reports. Every address ends in @hofherrmeatco.com.
                     </p>
+                </div>
+            </section>
+
+            <section id="depot-social-video" aria-labelledby="depot-social-video-heading" className="section-sm">
+                <div className={`container ${styles.stack}`}>
+                    <div className={styles.sectionHead}>
+                        <h2 id="depot-social-video-heading" className={styles.sectionTitle}>
+                            Social Media &amp; Promo Videos (With Sound)
+                        </h2>
+                        <p className={styles.sectionSub}>
+                            Shown here in widescreen 16×9 with full audio — every spot can be built out and delivered for
+                            every media platform size: vertical 9×16 (Instagram Reels, TikTok, Stories &amp; YouTube Shorts),
+                            portrait 4×5 and square 1×1 (Instagram &amp; Facebook feeds), and widescreen 16×9 (YouTube,
+                            website, and in-store TV screens).
+                        </p>
+                    </div>
+                    <div className={styles.videoGridTwo}>
+                        <div className={styles.videoCol}>
+                            <h3 className={styles.cardTitle}>The Depot — Italian Beef (17s)</h3>
+                            <p className={styles.body}>
+                                Widescreen social spot for Hofherr Meat Co. at The Depot featuring Italian Beef.
+                            </p>
+                            <div className={styles.videoFrame}>
+                                <video
+                                    className={styles.video}
+                                    controls
+                                    playsInline
+                                    preload="metadata"
+                                    poster="/images/checkout-details/italian-beef-depot-poster.jpg"
+                                    aria-label="Hofherr Italian Beef Depot widescreen social media video with sound"
+                                >
+                                    <source src="/videos/italian-beef-depot-social.mp4" type="video/mp4" />
+                                    <track kind="captions" srcLang="en" label="English captions" />
+                                </video>
+                            </div>
+                        </div>
+
+                        <div className={styles.videoCol}>
+                            <h3 className={styles.cardTitle}>Hofherr Specials — Weekly Promo (18s)</h3>
+                            <p className={styles.body}>
+                                Widescreen promotional ad highlighting Hofherr Meat Co.&apos;s weekly specials &amp; rotisserie dinners.
+                            </p>
+                            <div className={styles.videoFrame}>
+                                <video
+                                    className={styles.video}
+                                    controls
+                                    playsInline
+                                    preload="metadata"
+                                    poster="/images/checkout-details/hofherr-specials-ad-poster.jpg"
+                                    aria-label="Hofherr Meat Co. Weekly Specials 16x9 widescreen video ad with sound"
+                                >
+                                    <source src="/videos/hofherr-specials-ad-16x9.mp4" type="video/mp4" />
+                                    <track kind="captions" srcLang="en" label="English captions" />
+                                </video>
+                            </div>
+                        </div>
+                    </div>
+                    <div className={styles.qrGridTwo}>
+                        <div className={styles.qrDemoCard}>
+                            <div className={styles.qrImageWrap}>
+                                {/* eslint-disable-next-line @next/next/no-img-element */}
+                                <img
+                                    src={depotQrDataUrl}
+                                    alt="Scan QR code to open The Depot menu and add Italian Beef Sandwich directly to your cart"
+                                    className={styles.qrImage}
+                                />
+                                <span className={styles.qrImageCaption}>Scan → Order Beef</span>
+                            </div>
+                            <div className={styles.qrBody}>
+                                <h3 className={styles.qrTitle}>
+                                    📱 Live QR: The Depot — Italian Beef
+                                </h3>
+                                <p className={styles.qrDesc}>
+                                    Point your phone camera at this QR code (or click test below) to jump straight to The Depot and add an Italian Beef Sandwich:
+                                </p>
+                                <code className={styles.qrUrlChip}>{depotItalianBeefPath}</code>
+                                <ol className={styles.qrSteps}>
+                                    <li>
+                                        <strong>Switches store automatically</strong> to <strong>The Depot (Winnetka)</strong> via <code>store=depot</code>.
+                                    </li>
+                                    <li>
+                                        <strong>Auto-adds Italian Beef Sandwich ($14.99)</strong> straight into the cart via <code>add=Italian Beef Sandwich</code>.
+                                    </li>
+                                    <li>
+                                        <strong>Opens the cart drawer ready for pickup</strong> — works on videos, posters, table tents, or flyers.
+                                    </li>
+                                </ol>
+                                <div className={styles.qrActions}>
+                                    <Link href={depotItalianBeefPath} className={styles.qrCta}>
+                                        🥖 Test QR Link → Add Italian Beef
+                                    </Link>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div className={styles.qrDemoCard}>
+                            <div className={styles.qrImageWrap}>
+                                {/* eslint-disable-next-line @next/next/no-img-element */}
+                                <img
+                                    src={depotChickenQrDataUrl}
+                                    alt="Scan QR code to open The Depot menu and add Rotisserie Chicken directly to your cart"
+                                    className={styles.qrImage}
+                                />
+                                <span className={styles.qrImageCaption}>Scan → Order Chicken</span>
+                            </div>
+                            <div className={styles.qrBody}>
+                                <h3 className={styles.qrTitle}>
+                                    📱 Live QR: The Depot — Rotisserie Chicken
+                                </h3>
+                                <p className={styles.qrDesc}>
+                                    Point your phone camera at this QR code (or click test below) to jump straight to The Depot and add a whole Rotisserie Chicken:
+                                </p>
+                                <code className={styles.qrUrlChip}>{depotChickenPath}</code>
+                                <ol className={styles.qrSteps}>
+                                    <li>
+                                        <strong>Switches store automatically</strong> to <strong>The Depot (Winnetka)</strong> via <code>store=depot</code>.
+                                    </li>
+                                    <li>
+                                        <strong>Auto-adds Rotisserie Chicken ($22.99)</strong> straight into the cart via <code>add=Rotisserie Chicken</code>.
+                                    </li>
+                                    <li>
+                                        <strong>Opens the cart drawer ready for pickup</strong> — works for any cut, sandwich, rotisserie dinner, or holiday roast.
+                                    </li>
+                                </ol>
+                                <div className={styles.qrActions}>
+                                    <Link href={depotChickenPath} className={styles.qrCta}>
+                                        🍗 Test QR Link → Add Rotisserie Chicken
+                                    </Link>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
                 </div>
             </section>
         </main>

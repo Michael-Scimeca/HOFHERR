@@ -123,24 +123,9 @@ export async function POST(req: Request) {
             createdAt: new Date().toISOString(),
         });
 
-        // 5b. Retroactively attach any prior in-store walk-in orders placed with this phone number
-        if (phoneNormalized.length === 10) {
-            adminClient
-                .fetch<{ _id: string }[]>(
-                    `*[_type == "order" && !defined(customer) && (customerPhoneNormalized == $p || metadata.customer_phone_normalized == $p)]{ _id }`,
-                    { p: phoneNormalized }
-                )
-                .then((unlinked) => {
-                    for (const ord of unlinked ?? []) {
-                        adminClient
-                            .patch(ord._id)
-                            .set({ customer: { _type: 'reference', _ref: customer._id } })
-                            .commit()
-                            .catch(() => {});
-                    }
-                })
-                .catch(() => {});
-        }
+        // 5b. Earlier counter orders are NOT attached here. A phone number typed into a sign-up form proves nothing
+        //     (numbers get reassigned, and anyone can type a neighbor's number). The customer proves they control the
+        //     number with a texted code in /api/account/claim-orders before any old order is linked.
 
         // 6. Send verification email (awaited so Netlify serverless doesn't kill the fetch early)
         let emailSent = false;

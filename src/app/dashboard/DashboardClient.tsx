@@ -13,6 +13,7 @@ import {
 import { useCartCount } from '@/context/CartContext';
 import RestockAlertsShowcase from './RestockAlertsShowcase';
 import StandingOrdersSection from '@/components/StandingOrdersSection';
+import ClaimCounterOrders from '@/components/ClaimCounterOrders';
 import { computeOrderTax } from '@/lib/tax';
 import { estimateStandardLb, getDepositSummary } from '@/app/online-orders/storefrontData';
 
@@ -1887,6 +1888,8 @@ export default function DashboardClient({
                                 </div>
                             </div>
                         )}
+
+                        <ClaimCounterOrders />
 
                         {/* ── My Usual & Standing Orders (Weekly / Biweekly / Monthly) ── */}
                         <StandingOrdersSection

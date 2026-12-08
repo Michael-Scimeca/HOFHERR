@@ -67,12 +67,29 @@ export async function POST(req: Request) {
             }
         }
 
-        const unmatched: { id: string; amount: number; created: string }[] = [];
+        const candidates: { id: string; amount: number; created: string; sessionId: string }[] = [];
         for await (const pi of stripe.paymentIntents.list({ created: { gte: Math.floor(since.getTime() / 1000) }, limit: 100 })) {
             if (pi.status !== 'succeeded' || knownPis.has(pi.id)) continue;
             const sessions = await stripe.checkout.sessions.list({ payment_intent: pi.id, limit: 1 });
             if (sessions.data[0] && knownSessions.has(sessions.data[0].id)) continue;
-            unmatched.push({ id: pi.id, amount: pi.amount_received || pi.amount, created: new Date(pi.created * 1000).toISOString() });
+            candidates.push({ id: pi.id, amount: pi.amount_received || pi.amount, created: new Date(pi.created * 1000).toISOString(), sessionId: sessions.data[0]?.id ?? '' });
+        }
+
+        // Double-check each candidate against ALL orders (not just the last day) so a payment whose order was saved
+        // earlier or later than the window is not reported by mistake.
+        let unmatched = candidates;
+        if (candidates.length > 0) {
+            const found = await adminClient.fetch<OrderRow[]>(
+                `*[_type == "order" && (stripeSessionId in $s || walkIn.paymentIntentId in $p || balancePayment.paymentIntentId in $p)]{ stripeSessionId, walkIn{paymentIntentId}, balancePayment{paymentIntentId} }`,
+                { s: candidates.map(c => c.sessionId).filter(Boolean), p: candidates.map(c => c.id) }
+            );
+            const have = new Set<string>();
+            for (const o of found) {
+                if (o.stripeSessionId) have.add(o.stripeSessionId);
+                if (o.walkIn?.paymentIntentId) have.add(o.walkIn.paymentIntentId);
+                if (o.balancePayment?.paymentIntentId) have.add(o.balancePayment.paymentIntentId);
+            }
+            unmatched = candidates.filter(c => !have.has(c.id) && !(c.sessionId && have.has(c.sessionId)));
         }
 
         const flag = unmatched.length > 0;
@@ -82,7 +99,7 @@ export async function POST(req: Request) {
             `Online orders: ${online}`,
             flag
                 ? `CHECK: ${unmatched.length} card payment(s) in Stripe have no matching order:\n` +
-                  unmatched.map(u => `  ${u.id}  ${money(u.amount)}  ${u.created}`).join('\n')
+                  unmatched.map(u => `  ${u.id}  ${money(u.amount)}  ${u.created}${u.sessionId ? `  ${u.sessionId}` : ''}`).join('\n')
                 : 'Stripe and the saved orders agree.',
         ];
         const alertTo = process.env.ALERT_EMAIL?.trim() || process.env.SHOP_EMAIL?.trim() || process.env.ADMIN_EMAIL?.trim();
