@@ -261,13 +261,15 @@ export default async function CheckoutDetailsPage() {
                         Online Ordering <span className={styles.accent}>&amp; Checkout Details</span>
                     </h1>
                     <p className={styles.lead}>
-                        How a customer goes from choosing a shop to picking up a wrapped order: what each part of the
-                        online order page does, what the customer is told and agrees to, and why it was built this way.
+                        A complete guide to Hofherr Meat Co.&apos;s online ordering flow: the walkthrough video, flat
+                        Order Deposits and card holds, Illinois grocery vs. prepared-food tax, server-side price
+                        protections, customer MIT consent disclosures, design rationale, promo videos with live QR
+                        ordering, and the shop email setup plan.
                     </p>
                 </div>
             </header>
 
-            <section id="walkthrough" aria-labelledby="walkthrough-heading" className="section">
+            <section id="walkthrough" aria-labelledby="walkthrough-heading" className="section-sm">
                 <div className={`container ${styles.stack}`}>
                     <div className={styles.sectionHead}>
                         <h2 id="walkthrough-heading" className={styles.sectionTitle}>
@@ -294,7 +296,7 @@ export default async function CheckoutDetailsPage() {
                 </div>
             </section>
 
-            <section id="deposit" aria-labelledby="deposit-heading" className="section">
+            <section id="deposit" aria-labelledby="deposit-heading" className="section-sm">
                 <div className={`container ${styles.stack}`}>
                     <div className={styles.sectionHead}>
                         <h2 id="deposit-heading" className={styles.sectionTitle}>
@@ -438,7 +440,7 @@ export default async function CheckoutDetailsPage() {
                 </div>
             </section>
 
-            <section id="tax" aria-labelledby="tax-heading" className="section">
+            <section id="tax" aria-labelledby="tax-heading" className="section-sm">
                 <div className={`container ${styles.stack}`}>
                     <div className={styles.sectionHead}>
                         <h2 id="tax-heading" className={styles.sectionTitle}>
@@ -525,7 +527,7 @@ export default async function CheckoutDetailsPage() {
                 </div>
             </section>
 
-            <section id="prices" aria-labelledby="prices-heading" className="section">
+            <section id="prices" aria-labelledby="prices-heading" className="section-sm">
                 <div className={`container ${styles.stack}`}>
                     <div className={styles.sectionHead}>
                         <h2 id="prices-heading" className={styles.sectionTitle}>
@@ -552,54 +554,7 @@ export default async function CheckoutDetailsPage() {
                 </div>
             </section>
 
-            <section id="email" aria-labelledby="email-heading" className="section">
-                <div className={`container ${styles.stack}`}>
-                    <div className={styles.sectionHead}>
-                        <h2 id="email-heading" className={styles.sectionTitle}>
-                            How email will be set up
-                        </h2>
-                        <p className={styles.sectionSub}>
-                            This is the plan for the shop’s email, from the website’s order emails to every employee’s
-                            inbox. It describes what will be set up. None of it is live yet.
-                        </p>
-                    </div>
-                    <div className={styles.tableWrap}>
-                        <table className={styles.table}>
-                            <thead>
-                                <tr>
-                                    <th scope="col">Address</th>
-                                    <th scope="col">Purpose</th>
-                                    <th scope="col">Where it is used on the site</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                {EMAIL_ADDRESSES.map(row => (
-                                    <tr key={row.address}>
-                                        <th scope="row">{row.address}</th>
-                                        <td>{row.purpose}</td>
-                                        <td>{row.where}</td>
-                                    </tr>
-                                ))}
-                            </tbody>
-                        </table>
-                    </div>
-                    <div className={styles.ledgerList}>
-                        {EMAIL_STEPS.map((point, idx) => (
-                            <article key={point.title} className={styles.ledgerRow}>
-                                <span className={styles.ledgerNum}>{String(idx + 1).padStart(2, '0')}</span>
-                                <h3 className={styles.ledgerTitle}>{point.title}</h3>
-                                <p className={styles.body}>{point.body}</p>
-                            </article>
-                        ))}
-                    </div>
-                    <p className={styles.note}>
-                        Also planned: giftcards@, jobs@, wholesale@ and billing@ as the need comes up, and an internal
-                        address for the security reports. Every address ends in @hofherrmeatco.com.
-                    </p>
-                </div>
-            </section>
-
-            <section id="legal" aria-labelledby="legal-heading" className="section">
+            <section id="legal" aria-labelledby="legal-heading" className="section-sm">
                 <div className={`container ${styles.stack}`}>
                     <div className={styles.sectionHead}>
                         <h2 id="legal-heading" className={styles.sectionTitle}>
@@ -652,7 +607,7 @@ export default async function CheckoutDetailsPage() {
                 </div>
             </section>
 
-            <section id="psychology" aria-labelledby="psychology-heading" className="section">
+            <section id="psychology" aria-labelledby="psychology-heading" className="section-sm">
                 <div className={`container ${styles.stack}`}>
                     <div className={styles.sectionHead}>
                         <h2 id="psychology-heading" className={styles.sectionTitle}>
@@ -684,7 +639,7 @@ export default async function CheckoutDetailsPage() {
                 </div>
             </section>
 
-            <section id="depot-social-video" aria-labelledby="depot-social-video-heading" className="section">
+            <section id="depot-social-video" aria-labelledby="depot-social-video-heading" className="section-sm">
                 <div className={`container ${styles.stack}`}>
                     <div className={styles.sectionHead}>
                         <h2 id="depot-social-video-heading" className={styles.sectionTitle}>
@@ -773,6 +728,53 @@ export default async function CheckoutDetailsPage() {
                             </div>
                         </div>
                     </div>
+                </div>
+            </section>
+
+            <section id="email" aria-labelledby="email-heading" className="section-sm">
+                <div className={`container ${styles.stack}`}>
+                    <div className={styles.sectionHead}>
+                        <h2 id="email-heading" className={styles.sectionTitle}>
+                            How email will be set up
+                        </h2>
+                        <p className={styles.sectionSub}>
+                            This is the plan for the shop’s email, from the website’s order emails to every employee’s
+                            inbox. It describes what will be set up. None of it is live yet.
+                        </p>
+                    </div>
+                    <div className={styles.tableWrap}>
+                        <table className={styles.table}>
+                            <thead>
+                                <tr>
+                                    <th scope="col">Address</th>
+                                    <th scope="col">Purpose</th>
+                                    <th scope="col">Where it is used on the site</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {EMAIL_ADDRESSES.map(row => (
+                                    <tr key={row.address}>
+                                        <th scope="row">{row.address}</th>
+                                        <td>{row.purpose}</td>
+                                        <td>{row.where}</td>
+                                    </tr>
+                                ))}
+                            </tbody>
+                        </table>
+                    </div>
+                    <div className={styles.ledgerList}>
+                        {EMAIL_STEPS.map((point, idx) => (
+                            <article key={point.title} className={styles.ledgerRow}>
+                                <span className={styles.ledgerNum}>{String(idx + 1).padStart(2, '0')}</span>
+                                <h3 className={styles.ledgerTitle}>{point.title}</h3>
+                                <p className={styles.body}>{point.body}</p>
+                            </article>
+                        ))}
+                    </div>
+                    <p className={styles.note}>
+                        Also planned: giftcards@, jobs@, wholesale@ and billing@ as the need comes up, and an internal
+                        address for the security reports. Every address ends in @hofherrmeatco.com.
+                    </p>
                 </div>
             </section>
         </main>
