@@ -641,7 +641,7 @@ export async function POST(req: Request) {
             { catId: categoryId }
         );
 
-        const patch: Record<string, any> = { stockStatus };
+        const patch: Record<string, unknown> = { stockStatus };
         if (typeof stockQuantity === 'number') {
             patch.stockQuantity = Math.max(0, Math.min(99, stockQuantity));
         }
@@ -694,7 +694,7 @@ export async function PUT(req: Request) {
             return NextResponse.json({ error: 'Category is required' }, { status: 400 });
         }
 
-        const doc: { _type: string; [key: string]: any } = {
+        const doc: { _type: string; [key: string]: unknown } = {
             _type: 'product',
             name: name.trim(),
             price: price.trim(),
