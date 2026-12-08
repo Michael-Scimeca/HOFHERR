@@ -1,3 +1,4 @@
+import { joinOrderSummaryMeta } from '@/lib/orderSummaryMeta';
 import type Stripe from 'stripe';
 import { adminClient } from '@/sanity/adminClient';
 import { decrementStock } from '@/lib/decrementStock';
@@ -34,6 +35,7 @@ export interface ParsedOrderItem {
     name: string;
     qty: number;
     price: string;
+    note?: string;
     taxCategory?: TaxCategory;
 }
 
@@ -81,8 +83,22 @@ export async function fulfillStripeOrder(
     }
 
     const orderNumber = session.id.slice(-8).toUpperCase();
-    const orderSummary = meta.order_summary ?? '';
-    const parsedItems = parseOrderSummary(orderSummary);
+    const orderSummary = joinOrderSummaryMeta(meta);
+    // Prefer the full structured checkout payload saved in Sanity (avoids Stripe's 500-char metadata limit on 15–50 item orders)
+    const payloadDocId = `checkout-payload-${session.id}`;
+    const storedPayload = await adminClient
+        .fetch<{ items?: ParsedOrderItem[] } | null>(`*[_id == $id][0]{ items }`, { id: payloadDocId })
+        .catch(() => null);
+    const parsedItems: ParsedOrderItem[] =
+        Array.isArray(storedPayload?.items) && storedPayload.items.length > 0
+            ? storedPayload.items.map(i => ({
+                  name: i.name,
+                  qty: i.qty || 1,
+                  price: i.price,
+                  note: i.note || '',
+                  taxCategory: i.taxCategory,
+              }))
+            : parseOrderSummary(orderSummary);
     const customerName = meta.customer_name || session.customer_details?.name || 'Customer';
     const customerEmail = session.customer_details?.email || session.customer_email || meta.customer_email || '';
     // Prefer the phone the customer typed on Stripe's page, then the one on their account
@@ -94,13 +110,14 @@ export async function fulfillStripeOrder(
     const depositAmount = Number.parseFloat(meta.deposit_amount || '0') || 0;
     const isPaid = session.payment_status === 'paid';
 
-    // Look up CMS taxCategory overrides so saved orders, emails, and the pickup counter match checkout tax 100%
+    // Look up CMS taxCategory overrides only for items missing taxCategory (stored payload already carries resolved taxCategory)
     const cmsTaxCategories: Record<string, TaxCategory> = {};
-    if (parsedItems.length > 0) {
+    const namesMissingTax = parsedItems.filter(i => !i.taxCategory).map(i => i.name);
+    if (namesMissingTax.length > 0) {
         try {
             const rows = await adminClient.fetch<{ name: string; taxCategory?: string }[]>(
                 `*[_type == "product" && name in $names && defined(taxCategory)]{ name, taxCategory }`,
-                { names: parsedItems.map(i => i.name) }
+                { names: namesMissingTax }
             );
             for (const row of rows ?? []) {
                 if (row.taxCategory === 'grocery' || row.taxCategory === 'general') {
@@ -113,7 +130,7 @@ export async function fulfillStripeOrder(
     }
     const enrichedItems: ParsedOrderItem[] = parsedItems.map(i => ({
         ...i,
-        taxCategory: getTaxCategory({ name: i.name, taxCategory: cmsTaxCategories[i.name] }, storeId),
+        taxCategory: i.taxCategory || getTaxCategory({ name: i.name, taxCategory: cmsTaxCategories[i.name] }, storeId),
     }));
 
     // ── 1. Save the order (this create is also the once-only lock) ─────────────
@@ -131,7 +148,7 @@ export async function fulfillStripeOrder(
                       name: i.name,
                       qty: i.qty,
                       price: i.price,
-                      note: '',
+                      note: i.note || '',
                       taxCategory: i.taxCategory,
                   }))
                 : [{ _key: 'item-0', name: orderSummary, qty: 1, price: fallbackPrice, note: '' }],
@@ -180,11 +197,17 @@ export async function fulfillStripeOrder(
         // Carry on so the customer still gets their confirmation
     }
 
-    // ── 2. Decrement stock (awaited so serverless doesn't terminate mid-write) ──
-    if (parsedItems.length > 0 && !result.alreadyFulfilled) {
-        await decrementStock(parsedItems.map(i => ({ name: i.name, qty: i.qty })))
+    // ── 2. Decrement stock (batched transaction — fast even on 50-item orders) ──
+    if (enrichedItems.length > 0 && !result.alreadyFulfilled) {
+        await decrementStock(
+            enrichedItems.map(i => ({ name: i.name, qty: i.qty, price: i.price })),
+            { storeId, orderNumber }
+        )
             .then(r => console.log(`[Fulfill] Stock decremented: ${r.updated} products`))
             .catch(err => console.error('[Fulfill] Stock decrement error:', err));
+        if (storedPayload) {
+            void adminClient.delete(payloadDocId).catch(() => {});
+        }
     }
 
     // ── 3. Confirmation email → customer ───────────────────────────────────────

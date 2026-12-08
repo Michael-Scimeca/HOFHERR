@@ -1097,6 +1097,14 @@ export default function CheckoutClient() {
                         </span>
                     </div>
 
+                    {cart.length > 50 && (
+                        <div className={styles.errorBox} role="alert">
+                            ⚠️ Your cart has <strong>{cart.length}</strong> different items (maximum 50 per online order).
+                            Please remove {cart.length - 50} {cart.length - 50 === 1 ? 'item' : 'items'} in your cart
+                            before completing checkout.
+                        </div>
+                    )}
+
                     {/* ── Store Hours & 2-Hour Same-Day Cutoff Buffer Card ── */}
                     <section aria-labelledby="checkout-hours-heading" className={cutoffCardClass}>
                         <div className={styles.cutoffTopRow}>

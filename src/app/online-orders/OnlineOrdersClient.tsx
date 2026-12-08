@@ -1310,7 +1310,15 @@ export default function CustomOrdersPage({
     }, []);
 
     const handleRowAddClick = useCallback((item: Item, e: React.MouseEvent<HTMLButtonElement>) => {
+        const effectivePrice = item.salePrice || item.price;
+        if (!effectivePrice || /call|quote|market\s*price|ask|tbd|varies/i.test(effectivePrice) || parseItemPrice(effectivePrice) <= 0) {
+            return;
+        }
         const existingItem = cart.find(i => i.name === item.name);
+        if (!existingItem && cart.length >= 50) {
+            showMaxStockToast('50-item order limit reached');
+            return;
+        }
         const currentQty = existingItem ? existingItem.qty : 0;
         if (currentQty + 1 >= ITEM_MAX_QTY) {
             showMaxStockToast(item.name);
@@ -2387,6 +2395,22 @@ export default function CustomOrdersPage({
                                                             )}
                                                         </div>
                                                     ) : (() => {
+                                                        const effectivePrice = item.salePrice || item.price;
+                                                        const isQuoteOnly =
+                                                            !effectivePrice ||
+                                                            /call|quote|market\s*price|ask|tbd|varies/i.test(effectivePrice) ||
+                                                            parseItemPrice(effectivePrice) <= 0;
+                                                        if (isQuoteOnly) {
+                                                            return (
+                                                                <a
+                                                                    href="tel:8474416328"
+                                                                    className={styles.restockBtn}
+                                                                    aria-label={`Call (847) 441-MEAT for quote on ${item.name}`}
+                                                                >
+                                                                    📞 Call for Quote
+                                                                </a>
+                                                            );
+                                                        }
                                                         const inCartItem = mounted ? cart.find(i => i.name === item.name) : undefined;
                                                         const isNoteOpen = expandedNoteItem === item.name;
                                                         return (

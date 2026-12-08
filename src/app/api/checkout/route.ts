@@ -6,6 +6,7 @@ import { decrementStock } from '@/lib/decrementStock';
 import { sendEmail } from '@/lib/email';
 import { buildOrderConfirmationEmail } from '@/lib/email-templates';
 import { getBaseUrl } from '@/lib/getBaseUrl';
+import { splitOrderSummaryMeta } from '@/lib/orderSummaryMeta';
 import { buildOrderConfirmedSmsLive, sendOrderSms } from '@/lib/sms';
 import {
     WEIGHT_TOLERANCE,
@@ -502,7 +503,7 @@ export async function POST(req: Request) {
             tip_amount: (tipAmount / 100).toFixed(2),
             total_amount: (totalCents / 100).toFixed(2),
             order_note: orderNote.slice(0, 500),
-            order_summary: orderSummary.slice(0, 500),
+            ...splitOrderSummaryMeta(orderSummary),
             consent_agreed_at: consentRecord.agreedAt,
             consent_ip: consentRecord.ipAddress,
             consent_policy_version: consentRecord.policyVersion,
@@ -514,6 +515,31 @@ export async function POST(req: Request) {
             tax_timing: 'at_pickup_on_final_weight',
             max_total_capped: consentRecord.maxTotalCapped.toFixed(2),
             estimated_total: consentRecord.estimatedTotal.toFixed(2),
+        };
+
+        const fullStructuredItems = items.map((i, idx) => ({
+            _key: `item-${idx}`,
+            name: i.name,
+            qty: i.qty,
+            price: i.price,
+            note: i.note || '',
+            taxCategory: getTaxCategory({ name: i.name, taxCategory: cmsTaxCategories[i.name] }, storeId),
+        }));
+        // Persist the complete item list in Sanity keyed by Stripe ID so orders with 15–50 items
+        // are never truncated by Stripe's 500-character metadata limit.
+        const saveCheckoutPayload = async (stripeObjId: string) => {
+            try {
+                await adminClient.createOrReplace({
+                    _id: `checkout-payload-${stripeObjId}`,
+                    _type: 'checkoutPayload',
+                    stripeId: stripeObjId,
+                    storeId,
+                    items: fullStructuredItems,
+                    createdAt: new Date().toISOString(),
+                });
+            } catch (err) {
+                console.error('[Checkout] Failed to persist full checkout payload:', err);
+            }
         };
 
         // ── Dark-themed in-page Stripe PaymentElement (Pre-Auth Hold <=5d / Deposit >5d) ──
@@ -555,6 +581,7 @@ export async function POST(req: Request) {
                         deposit_amount: '0.00',
                     },
                 });
+                await saveCheckoutPayload(pi.id);
                 return NextResponse.json({
                     clientSecret: pi.client_secret,
                     intentId: pi.id,
@@ -577,6 +604,7 @@ export async function POST(req: Request) {
                     description: `Hofherr Butcher Counter Credit ($${depositSummary.deposit}) — ${name}`,
                     metadata: sessionMetadata,
                 });
+                await saveCheckoutPayload(pi.id);
                 return NextResponse.json({
                     clientSecret: pi.client_secret,
                     intentId: pi.id,
@@ -592,6 +620,7 @@ export async function POST(req: Request) {
                 description: `Hofherr Meat Co. Card Save ($0 Today) — ${name}`,
                 metadata: sessionMetadata,
             });
+            await saveCheckoutPayload(si.id);
             return NextResponse.json({
                 clientSecret: si.client_secret,
                 intentId: si.id,
@@ -663,6 +692,7 @@ export async function POST(req: Request) {
               };
 
         const session = await stripe.checkout.sessions.create(sessionParams);
+        await saveCheckoutPayload(session.id);
 
         if (useEmbedded) {
             return NextResponse.json({
