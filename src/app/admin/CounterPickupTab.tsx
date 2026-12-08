@@ -282,80 +282,32 @@ export default function CounterPickupTab({
                 </div>
             ) : (
                 <div className={styles.splitGrid}>
-                    <div className={styles.orderList}>
-                        <div className={styles.listMeta}>
-                            {filteredOrders.length} {filteredOrders.length === 1 ? 'Matching Order' : 'Matching Orders'}
-                        </div>
-                        {filteredOrders.map(order => {
-                            const phone = order.customer?.phone || order.metadata?.customer_phone || '';
-                            const isSelected = activeOrder?._id === order._id;
-                            const isReady = order.status === 'ready_paid' || order.status === 'ready_unpaid';
-                            const isDone = order.status === 'completed';
-                            const storeLabel = order.metadata?.store_id === 'depot' ? 'The Depot' : 'Butcher Shop';
-                            const itemCount = (order.items || []).reduce((sum, i) => sum + (i.qty ?? i.quantity ?? 1), 0);
-                            const hasCard = Boolean(order.stripeSessionId);
-                            const weightInfo = getWeightStatus(order);
-
-                            return (
-                                <button
-                                    key={order._id}
-                                    type="button"
-                                    className={`${styles.orderRow} ${isSelected ? styles.orderRowSelected : ''}`}
-                                    onClick={() => setSelectedOrderId(order._id)}
-                                >
-                                    <div className={styles.rowTop}>
-                                        <span className={styles.rowName}>
-                                            {order.metadata?.customer_name || order.customer?.name || 'Guest Customer'}
+                    {filteredOrders.length > 1 && (
+                        <div className={styles.orderStrip} role="tablist" aria-label="Matching pickup orders">
+                            {filteredOrders.map(order => {
+                                const isSelected = activeOrder?._id === order._id;
+                                const itemCount = (order.items || []).reduce((sum, i) => sum + (Number(i.qty ?? i.quantity ?? 1) || 1), 0);
+                                return (
+                                    <button
+                                        key={order._id}
+                                        type="button"
+                                        role="tab"
+                                        aria-selected={isSelected}
+                                        className={`${styles.orderPill} ${isSelected ? styles.orderPillSelected : ''}`}
+                                        onClick={() => setSelectedOrderId(order._id)}
+                                    >
+                                        <span>{order.metadata?.customer_name || order.customer?.name || 'Guest'}</span>
+                                        <span className={styles.orderPillMeta}>
+                                            #{order.orderNumber || order._id.slice(-6).toUpperCase()} · {itemCount} {itemCount === 1 ? 'item' : 'items'}
                                         </span>
-                                        <span
-                                            className={`${styles.statusBadge} ${
-                                                isDone ? styles.statusBadgeDone : isReady ? styles.statusBadgeReady : ''
-                                            }`}
-                                        >
-                                            {formatStatusLabel(order.status)}
-                                        </span>
-                                    </div>
-                                    <div className={styles.rowPhone}>
-                                        {phone ? `📞 ${phone}` : 'No phone on file'}
-                                    </div>
-                                    <div className={styles.rowSub}>
-                                        <span>#{order.orderNumber || order._id.slice(-6).toUpperCase()}</span>
-                                        <span>·</span>
-                                        <span>{storeLabel}</span>
-                                        <span>·</span>
-                                        <span>{itemCount} {itemCount === 1 ? 'item' : 'items'}</span>
-                                        {order.pickupTime && (
-                                            <>
-                                                <span>·</span>
-                                                <span>{order.pickupTime}</span>
-                                            </>
-                                        )}
-                                    </div>
-                                    <div className={styles.readinessRow}>
                                         {order.metadata?.curbside_arrived_at && (
-                                            <span className={styles.readinessPillReady}>🚗 Curbside Here</span>
+                                            <span className={styles.readinessPillReady}>🚗</span>
                                         )}
-                                        {!isDone && (
-                                            weightInfo.weightComplete ? (
-                                                <span className={styles.weightReadyBadge}>
-                                                    ✓ Weight Complete{weightInfo.savedFinalTotal ? ` · $${weightInfo.savedFinalTotal.toFixed(2)}` : ''}
-                                                </span>
-                                            ) : (
-                                                <span className={styles.weightNeededBadge}>
-                                                    ⚖️ Needs Weight
-                                                </span>
-                                            )
-                                        )}
-                                        {hasCard ? (
-                                            <span className={styles.cardTag}>💳 Card on File</span>
-                                        ) : (
-                                            <span className={styles.counterTag}>🏪 Pay at Counter</span>
-                                        )}
-                                    </div>
-                                </button>
-                            );
-                        })}
-                    </div>
+                                    </button>
+                                );
+                            })}
+                        </div>
+                    )}
 
                     {activeOrder && (() => {
                         const phone = activeOrder.customer?.phone || activeOrder.metadata?.customer_phone || '';

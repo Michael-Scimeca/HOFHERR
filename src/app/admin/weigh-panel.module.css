@@ -57,8 +57,32 @@
     align-items: start;
 }
 
+.gridWithTools {
+    display: grid;
+    grid-template-columns: minmax(270px, 340px) minmax(0, 1.4fr) minmax(290px, 360px);
+    gap: 14px;
+    align-items: start;
+}
+
+.toolsCol {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+@media (max-width: 1240px) {
+    .gridWithTools {
+        grid-template-columns: minmax(0, 1.35fr) minmax(280px, 1fr);
+    }
+
+    .toolsCol {
+        grid-column: 1 / -1;
+    }
+}
+
 @media (max-width: 900px) {
-    .grid {
+    .grid,
+    .gridWithTools {
         grid-template-columns: 1fr;
     }
 }

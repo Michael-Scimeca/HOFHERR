@@ -1661,7 +1661,7 @@ export default function CheckoutClient() {
                                 <span>{fmtTotal(maxTotalCapped)}</span>
                             </div>
                         )}
-                        {paymentMethod !== 'instore' && (
+                        {paymentMethod !== 'instore' && !isPreAuthHold && (
                             <ul className={styles.summaryTierList} aria-label="Butcher Counter Credit schedule">
                                 {DEPOSIT_TIERS.map((t) => (
                                     <li

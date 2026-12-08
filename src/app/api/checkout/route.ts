@@ -155,12 +155,21 @@ export async function POST(req: Request) {
         }
 
         // ── Build Stripe line items ───────────────────────────────────────────
+        const estimateItemLineDollars = (item: { name: string; price: string; qty: number }) => {
+            const cents = parsePriceCents(item.price) || 0;
+            const unit = cents / 100;
+            if (!isWeightedPrice(item.price)) return round2(unit * item.qty);
+            return round2(unit * estimateStandardLb(item.name) * item.qty);
+        };
+
         const lineItems: Stripe.Checkout.SessionCreateParams.LineItem[] = items.map(item => {
             const cents = parsePriceCents(item.price);
-            const isPerLb = item.price.includes('/lb');
-            // Per-lb items: charge estimated amount (1 lb at listed price)
-            // as a deposit; final amount adjusted at pickup if needed.
+            const isPerLb = isWeightedPrice(item.price);
+            const stdLb = isPerLb ? estimateStandardLb(item.name) : 1;
             const isVariable = cents === null;
+            const unitCentsForStripe = isVariable
+                ? 100
+                : Math.round(((cents ?? 100) * stdLb));
             return {
                 price_data: {
                     currency: 'usd',
@@ -168,18 +177,19 @@ export async function POST(req: Request) {
                         name: item.name,
                         description: [
                             item.price,
-                            isPerLb ? 'Est. 1 lb — final weight confirmed at pickup' : undefined,
+                            isPerLb ? `Est. ${stdLb} lb each — final weight confirmed at pickup` : undefined,
                             item.note ? `Note: ${item.note}` : undefined,
                         ].filter(Boolean).join(' · '),
                     },
-                    unit_amount: isVariable ? 100 : (cents ?? 100),
+                    unit_amount: unitCentsForStripe,
                 },
                 quantity: item.qty,
             };
         });
 
         // ── Totals & Tax Logic ───────────────────────────────────────────────
-        const subtotalCents = items.reduce((s, i) => s + (parsePriceCents(i.price) || 0) * i.qty, 0);
+        const subtotalDollarsCalc = round2(items.reduce((s, i) => s + estimateItemLineDollars(i), 0));
+        const subtotalCents = Math.round(subtotalDollarsCalc * 100);
         const discountedSubtotal = subtotalCents;
         // Illinois sales tax is per item and per pickup location: qualifying groceries vs
         // prepared/hot food, drinks, catering and merchandise (see src/lib/tax.ts). The server
@@ -205,7 +215,7 @@ export async function POST(req: Request) {
         const taxBreakdown = computeOrderTax(
             items.map(i => ({
                 name: i.name,
-                amount: ((parsePriceCents(i.price) || 0) * i.qty) / 100,
+                amount: estimateItemLineDollars(i),
                 taxCategory: cmsTaxCategories[i.name],
             })),
             storeId

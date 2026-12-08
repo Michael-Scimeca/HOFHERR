@@ -182,6 +182,7 @@ const TO_CONFIRM: string[] = [
     '[Done] The pickup balance charge emails a Stripe receipt, and every order text ends with "Reply STOP to opt out."',
     '[Done] Privacy page updated to cover Stripe saved payment methods, Resend order emails, and Bird SMS updates.',
     '[Done in Admin · Keep Shop Scale Certified] The Admin Weigh-at-Pickup panel prints a Counter Scale Receipt showing actual weight, price/lb, Butcher Counter Credit applied, tax, final balance, and NTEP scale certification — keep the physical shop scale certification current.',
+    '[Ask Owner / Scale Setup] Packaging Tare Weights: Does your physical counter scale already tare out butcher paper, foam trays, and deli tubs automatically (keep default 0.00 lb Scale Tared), or should we adjust the built-in presets to match the exact weights of Hofherr’s paper (0.04 lb), foam trays (0.06 lb), and deli tubs (0.08 lb)?',
 ];
 
 interface Principle {

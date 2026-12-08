@@ -92,10 +92,46 @@
 }
 
 .splitGrid {
-    display: grid;
-    grid-template-columns: minmax(300px, 400px) minmax(0, 1fr);
-    gap: 24px;
-    align-items: start;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+}
+
+.orderStrip {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+}
+
+.orderPill {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 12px;
+    border-radius: var(--radius-sm);
+    background: rgba(255, 255, 255, 0.03);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    color: var(--fg);
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.orderPill:hover {
+    border-color: rgba(201, 169, 110, 0.55);
+}
+
+.orderPillSelected {
+    border-color: var(--gold);
+    background: rgba(201, 169, 110, 0.12);
+}
+
+.orderPillMeta {
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--fg-3);
 }
 
 .orderList {

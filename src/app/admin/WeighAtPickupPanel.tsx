@@ -1120,34 +1120,20 @@ export default function WeighAtPickupPanel({
         win.print();
     };
 
+    const showToolsSidebar = !placed && !completed && summary.weightedLines.length > 0;
+
     return (
         <div className={styles.panel}>
-            <div className={styles.grid}>
-                <div className={styles.card}>
-                    <div className={styles.cardHead}>
-                        <span>
-                            <strong>Order #{orderNumber}</strong> · {storeName}
-                        </span>
-                        <span className={`${styles.tag} ${completed || ready ? styles.tagReady : styles.tagProgress}`}>
-                            {completed
-                                ? 'Picked up · paid'
-                                : ready
-                                  ? weighed
-                                      ? 'Weighed · ready to charge'
-                                      : 'Ready · weigh at pickup'
-                                  : 'In process · not final'}
-                        </span>
-                    </div>
-
-                    {!placed && !completed && summary.weightedLines.length > 0 && (
-                        <>
-                            {/* ── Dedicated Item Barcode Scanning Section ── */}
-                            <section
-                                className={styles.scanSection}
-                                aria-labelledby={`scan-item-heading-${orderId || 'ticket'}`}
-                            >
-                                <div className={styles.scanSectionHeader}>
-                                    <span
+            <div className={showToolsSidebar ? styles.gridWithTools : styles.grid}>
+                {showToolsSidebar && (
+                    <div className={styles.toolsCol}>
+                        {/* ── Dedicated Item Barcode Scanning Section ── */}
+                        <section
+                            className={styles.scanSection}
+                            aria-labelledby={`scan-item-heading-${orderId || 'ticket'}`}
+                        >
+                            <div className={styles.scanSectionHeader}>
+                                <span
                                         id={`scan-item-heading-${orderId || 'ticket'}`}
                                         className={styles.scanSectionTitle}
                                     >
@@ -1380,9 +1366,25 @@ export default function WeighAtPickupPanel({
                                     )}
                                 </>
                             )}
-                            </div>
-                        </>
-                    )}
+                        </div>
+                    </div>
+                )}
+
+                <div className={styles.card}>
+                    <div className={styles.cardHead}>
+                        <span>
+                            <strong>Order #{orderNumber}</strong> · {storeName}
+                        </span>
+                        <span className={`${styles.tag} ${completed || ready ? styles.tagReady : styles.tagProgress}`}>
+                            {completed
+                                ? 'Picked up · paid'
+                                : ready
+                                  ? weighed
+                                      ? 'Weighed · ready to charge'
+                                      : 'Ready · weigh at pickup'
+                                  : 'In process · not final'}
+                        </span>
+                    </div>
 
                     <WeighItemsLayoutView
                         weightedLines={summary.weightedLines}

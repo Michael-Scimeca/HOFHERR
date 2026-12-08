@@ -470,7 +470,7 @@ export function buildOrderConfirmationEmail(payload: OrderConfirmationEmailPaylo
         const orderedLb = weighted ? round2(i.qty * stdLb) : 0;
         const maxLb = weighted ? round2(orderedLb * (1 + WEIGHT_TOLERANCE)) : 0;
         const lineTotal = weighted ? round2(orderedLb * unit) : round2(unit * i.qty);
-        const maxLineTotal = weighted ? round2(maxLb * unit) : lineTotal;
+        const maxLineTotal = weighted ? round2(orderedLb * (1 + WEIGHT_TOLERANCE) * unit) : lineTotal;
         return { item: i, weighted, orderedLb, maxLb, lineTotal, maxLineTotal };
     });
 
@@ -1050,6 +1050,10 @@ export function buildFinalReceiptEmail(params: {
         )
         .join('');
 
+    const totalTaxSum = round2(params.taxLines.reduce((s, t) => s + t.tax, 0));
+    const capTrimDiscount = round2(params.subtotal + totalTaxSum - params.finalTotal);
+    const hasCapTrim = capTrimDiscount >= 0.01;
+
     const bodyRowsHtml = `${buildOrderProgressTrackerHtml(3)}
                 <tr>
                     <td style="padding:22px 34px 18px;background-color:#111111;">
@@ -1069,6 +1073,11 @@ export function buildFinalReceiptEmail(params: {
                                 <td style="padding:4px 0;font-size:13px;color:#ffffff;text-align:right;">${money(params.subtotal)}</td>
                             </tr>
                             ${taxRowsHtml}
+                            ${
+                                hasCapTrim
+                                    ? `<tr><td style="padding:4px 0;font-size:13px;color:#4ade80;">Price-Cap Courtesy Adjustment (Max Cap Honored)</td><td style="padding:4px 0;font-size:13px;color:#4ade80;text-align:right;">−${money(capTrimDiscount)}</td></tr>`
+                                    : ''
+                            }
                             <tr>
                                 <td style="padding:12px 0 4px;font-size:16px;font-weight:900;color:#ffffff;border-top:1px solid #242424;">Final Total</td>
                                 <td style="padding:12px 0 4px;font-size:20px;font-weight:900;color:#ffffff;text-align:right;border-top:1px solid #242424;">${money(params.finalTotal)}</td>
@@ -1126,6 +1135,7 @@ export function buildFinalReceiptEmail(params: {
         ``,
         `Weighed Subtotal: ${money(params.subtotal)}`,
         ...params.taxLines.map(t => `${t.label}: ${money(t.tax)}`),
+        ...(hasCapTrim ? [`Price-Cap Courtesy Adjustment (Max Cap Honored): -${money(capTrimDiscount)}`] : []),
         `Final Total: ${money(params.finalTotal)}`,
         ...(params.depositApplied > 0 ? [`Butcher Counter Credit Applied: -${money(params.depositApplied)}`] : []),
         `${params.paymentMethodLabel}: ${money(Math.abs(params.balanceSettled))}`,
