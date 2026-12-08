@@ -18,6 +18,8 @@ export const CATEGORIES_QUERY = defineQuery(`
       "image": image.asset->url,
       stockStatus,
       stockQuantity,
+      lowStockThreshold,
+      maxPerOrder,
       origin,
       grade,
       preparation,

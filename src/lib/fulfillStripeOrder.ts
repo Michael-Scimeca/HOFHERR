@@ -5,6 +5,7 @@ import { buildOrderConfirmationEmail } from '@/lib/email-templates';
 import { sendEmail } from '@/lib/email';
 import { buildOrderConfirmedSmsLive, sendOrderSms } from '@/lib/sms';
 import { getBaseUrl } from '@/lib/getBaseUrl';
+import { getTaxCategory, type TaxCategory } from '@/lib/tax';
 
 /**
  * Everything that has to happen once after a Stripe Checkout session is confirmed:
@@ -33,6 +34,7 @@ export interface ParsedOrderItem {
     name: string;
     qty: number;
     price: string;
+    taxCategory?: TaxCategory;
 }
 
 /** A paid deposit, or a completed card-save (orders under $50 charge nothing up front). */
@@ -92,6 +94,28 @@ export async function fulfillStripeOrder(
     const depositAmount = Number.parseFloat(meta.deposit_amount || '0') || 0;
     const isPaid = session.payment_status === 'paid';
 
+    // Look up CMS taxCategory overrides so saved orders, emails, and the pickup counter match checkout tax 100%
+    const cmsTaxCategories: Record<string, TaxCategory> = {};
+    if (parsedItems.length > 0) {
+        try {
+            const rows = await adminClient.fetch<{ name: string; taxCategory?: string }[]>(
+                `*[_type == "product" && name in $names && defined(taxCategory)]{ name, taxCategory }`,
+                { names: parsedItems.map(i => i.name) }
+            );
+            for (const row of rows ?? []) {
+                if (row.taxCategory === 'grocery' || row.taxCategory === 'general') {
+                    cmsTaxCategories[row.name] = row.taxCategory;
+                }
+            }
+        } catch (err) {
+            console.error('[Fulfill] Tax category lookup failed (falling back to name rules):', err);
+        }
+    }
+    const enrichedItems: ParsedOrderItem[] = parsedItems.map(i => ({
+        ...i,
+        taxCategory: getTaxCategory({ name: i.name, taxCategory: cmsTaxCategories[i.name] }, storeId),
+    }));
+
     // ── 1. Save the order (this create is also the once-only lock) ─────────────
     const fallbackPrice = `$${((session.amount_total ?? 0) / 100).toFixed(2)}`;
     const orderDoc: Record<string, unknown> = {
@@ -101,8 +125,15 @@ export async function fulfillStripeOrder(
         total: estimatedTotal > 0 ? Math.round(estimatedTotal * 100) : session.amount_total || 0,
         status: isPaid ? 'paid' : 'pending',
         items:
-            parsedItems.length > 0
-                ? parsedItems.map((i, idx) => ({ _key: `item-${idx}`, name: i.name, qty: i.qty, price: i.price, note: '' }))
+            enrichedItems.length > 0
+                ? enrichedItems.map((i, idx) => ({
+                      _key: `item-${idx}`,
+                      name: i.name,
+                      qty: i.qty,
+                      price: i.price,
+                      note: '',
+                      taxCategory: i.taxCategory,
+                  }))
                 : [{ _key: 'item-0', name: orderSummary, qty: 1, price: fallbackPrice, note: '' }],
         stripeSessionId: session.id,
         consent: {
@@ -162,7 +193,7 @@ export async function fulfillStripeOrder(
             const baseUrl = getBaseUrl();
             const { subject, html, text } = buildOrderConfirmationEmail({
                 orderNumber,
-                items: parsedItems.length > 0 ? parsedItems : [{ name: orderSummary || 'Your order', qty: 1, price: fallbackPrice }],
+                items: enrichedItems.length > 0 ? enrichedItems : [{ name: orderSummary || 'Your order', qty: 1, price: fallbackPrice }],
                 contact: { name: customerName, email: customerEmail, phone: customerPhone, pickup: pickupTime },
                 orderNote,
                 storeId,

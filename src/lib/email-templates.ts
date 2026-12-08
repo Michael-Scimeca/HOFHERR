@@ -373,6 +373,7 @@ export interface OrderConfirmationItemInput {
     price: string;
     qty: number;
     note?: string;
+    taxCategory?: 'grocery' | 'general';
 }
 
 export interface OrderConfirmationEmailPayload {
@@ -479,7 +480,11 @@ export function buildOrderConfirmationEmail(payload: OrderConfirmationEmailPaylo
     const hasWeightedItems = lineMeta.some((m) => m.weighted);
     // Per-item, per-location Illinois sales tax (estimate; final tax is calculated on the weighed total).
     const taxBreakdown = computeOrderTax(
-        lineMeta.map((m) => ({ name: m.item.name, amount: m.lineTotal })),
+        lineMeta.map((m) => ({
+            name: m.item.name,
+            amount: m.lineTotal,
+            taxCategory: m.item.taxCategory,
+        })),
         storeId
     );
     const tax = taxBreakdown.tax;

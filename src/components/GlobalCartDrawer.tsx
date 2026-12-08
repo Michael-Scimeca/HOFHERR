@@ -301,7 +301,7 @@ export default function GlobalCartDrawer() {
                                     // ignore storage errors
                                 }
                                 setBurningOut(true);
-                                navigateTo('/checkout');
+                                navigateTo(`/checkout?store=${activeStore}`);
                             }}
                         >
                             Proceed to Checkout →

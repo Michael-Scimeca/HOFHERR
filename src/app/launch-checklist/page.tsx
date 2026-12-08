@@ -59,7 +59,7 @@ const ALL_FEATURE_CATEGORIES: FeatureCategory[] = [
             { name: '15-Minute Pickup Windows & 2-Hour Cutoff Buffer', detail: 'Live slot capacity throttled by Admin Max Pickups / 15-Min Slot, same-day cutoff countdown, and Pickup Window confirmation bar.', status: 'live' },
             { name: 'Butcher Counter Credit & Proof-of-Consent Storage', detail: 'Stripe card checkout default + Pay at Store option; every Sanity order & Stripe session stores consent timestamp, exact checkbox text, Counter Credit amount, and max capped total.', status: 'live' },
             { name: 'Admin Weigh-at-Pickup & Printable Counter Scale Receipt', detail: 'Enter actual cut weights at pickup, enforce +5% weight cap, and print thermal Counter Scale Receipts with weight, price/lb, Counter Credit applied, sales tax by rate, final balance & NTEP scale certification.', status: 'live' },
-            { name: 'Order Confirmed & Order Ready Email + SMS', detail: 'Automatically sends branded emails (Resend) and SMS (Bird) reflecting Butcher Counter Credit, weight caps, free compound butter, and pickup add-ons.', status: 'live' },
+            { name: 'Order Confirmed & Order Ready Email + SMS', detail: 'Branded emails (Resend) were confirmed arriving on Dec 7: order confirmed, ready for pickup, final receipt, refund, and cancellation. The matching texts (Bird) are not being sent: the Bird account shows no messages. Check the Bird API key and sender number.', status: 'needs-fix' },
             { name: 'Updated Legal Terms, Privacy & Checkout Walkthrough', detail: 'Scale-weight pricing, +$15 cap, 5-tier Counter Credit, refund-until-cutting, no-show, catering deposits, and Flat vs. Percentage comparison live on /terms, /privacy & /checkout-details.', status: 'live' },
             { name: 'Production Snag Alert Emails (/api/error-report)', detail: 'Unhandled production errors automatically email browser, OS, route, and stack trace with 5-minute dedup and dev-mode guard.', status: 'live' },
             { name: 'Curbside Trunk Drop-Off (Paused)', detail: 'Paused for now — customers currently pick up at the counter. Ready to re-enable once a handheld reader or card-on-file balance charging is active.', status: 'needs-key' },
@@ -114,13 +114,38 @@ const ALL_FEATURE_CATEGORIES: FeatureCategory[] = [
             { name: 'Pickup & Pay Counter Screen', detail: 'Find an order by phone (full or last 4), name, email, or order number, with Awaiting Pickup and All Orders filters for both stores.', status: 'live' },
             { name: 'Scale, Barcode & Camera Weighing', detail: 'Reads USB / Serial / HID scales and embedded-price or embedded-weight meat labels (handheld scanner or iPad/iPhone camera) with a scan-target picker, per-package weights, +5% overweight cap, and short-weight confirmation. Typing a weight is locked behind a Staff PIN and a reason. Still needs a test on the shop’s own scale and scanner.', status: 'live' },
             { name: 'Counter Ticket Edits', detail: 'Add, remove, or change quantity on the ticket and quick-add rubs, butter, tallow, and giardiniera. The Counter Credit stays at the deposit actually paid and the agreed maximum rises for counter add-ons.', status: 'live' },
-            { name: 'Saved-Card Balance Charge & Decline Handling', detail: 'Charges the card on file for the weighed total minus Counter Credit. Declines show a clear message and other ways to pay. Needs a fix: on the Netlify site (Dec 7, 4:51 PM, Stripe test mode) the card was charged but the order was not marked paid, so it could be charged twice. The same flow recorded correctly on localhost at 4:16 PM, before weights were saved with the charge.', status: 'needs-fix' },
-            { name: 'Split Payment, Pay Link & Paid at Counter', detail: 'Cash or gift card plus card on one ticket, a text and email pay link when the card fails, and a Paid at Counter close. Split Payment was run Dec 7 ($20 cash + $58.82 card): the card part charged, but the cash part is missing from the audit log. Pay Link and Paid at Counter have not been run.', status: 'live' },
+            { name: 'Saved-Card Balance Charge & Decline Handling', detail: 'Captures the weighed total against the card hold. On localhost (Dec 7) charges record as paid, weights are kept, and a decline shows “Card not charged” with other ways to pay. Not re-tested on the Netlify site, where order #1UYQ9QQB was charged but shown as unpaid earlier the same day.', status: 'needs-fix' },
+            { name: 'Split Payment, Pay Link & Paid at Counter', detail: 'Cash or gift card plus card on one ticket, an email pay link when the card fails or the total is over the cap, and a Paid at Counter close. All three were run on Dec 7. Open: Paid at Counter after a cap block recorded $22.48 while the screen showed $23.69, and the audit log says the pay link went by text when only the email was sent.', status: 'needs-fix' },
             { name: 'Refund, Partial Refund & Void', detail: 'Refund with a reason from the ticket; the refund shows on the ticket as “Net kept” and is emailed and texted to the customer. A $10 partial refund was tested Dec 7 in Stripe test mode.', status: 'live' },
             { name: 'USDA Package Labels & Scale Receipt', detail: 'Prints package labels with net weight, price per lb, total price, sell-by date, store address, and safe handling instructions, plus the itemized scale receipt. Label and receipt content checked Dec 7 for raw cuts. The cooked Rotisserie Chicken gets a raw-meat label, which needs its own wording. Printing has not been tested on the shop’s printer.', status: 'live' },
             { name: 'Staff PINs, Roles & Audit Log', detail: 'Owner, Manager, Butcher, and Cashier PINs with operator switching. Ticket edits, weights, charges, failed charges, refunds, and status changes are logged with the staff member and time.', status: 'live' },
             { name: 'End-of-Day Close-Out & Accounting CSV', detail: 'Paid orders only, net of refunds, with grocery (2.25%) and prepared-food (10.25%) tax split by store, a cash drawer count, and a CSV export.', status: 'live' },
             { name: 'Final Weighed Receipt & Refund Notices', detail: 'Itemized final receipt email after the charge, and automatic refund / void email and text.', status: 'live' },
+        ],
+    },
+    {
+        id: 'depot',
+        title: 'The Depot (Winnetka) Ordering',
+        route: '/online-orders',
+        routeLabel: 'Open Online Orders →',
+        features: [
+            { name: 'Depot Menu & Store Switcher', detail: 'Pastries, hot beverages, grab-and-go hot foods, soups and stocks, prepared foods, and pantry items in the blue Depot theme. The Depot cart is kept separate from the Butcher Shop cart.', status: 'live' },
+            { name: 'Depot Pickup Hours & Same-Day Cutoff', detail: 'The menu and checkout both show Mon–Fri 10:30 AM–6:00 PM with a 1:30 PM same-day cutoff (re-checked Dec 7, 8:50 PM).', status: 'live' },
+            { name: 'Depot Checkout & Card Hold', detail: 'Guest checkout, pickup slots, and the card hold were run on orders #2W3FYJZX and #1VNTFVFL; the confirmation email names The Depot and its address.', status: 'live' },
+            { name: 'Depot Tax: Grocery vs. Prepared Food', detail: 'Checkout taxes every Depot item at 2.25%, while the counter and the confirmation email tax prepared food such as Pulled Pork at 10.25%. The customer is quoted less than the counter asks for, and the cap then blocks the charge. Both sides need to read the same tax category, and the accountant should confirm which Depot items are prepared food.', status: 'needs-fix' },
+            { name: 'Depot Orders at the Counter & in Close-Out', detail: 'Depot orders appear on Pickup & Pay under The Depot, fixed-price items need no weighing, and Close-Out reports the Winnetka store on its own line.', status: 'live' },
+        ],
+    },
+    {
+        id: 'inventory',
+        title: 'Inventory (Stock, Sales & Purchases)',
+        route: '/admin/inventory',
+        routeLabel: 'Open Inventory →',
+        features: [
+            { name: 'Stock Board by Category & Store', detail: 'Totals for products, in stock, low stock, out of stock, and hidden cuts, with search, category filter, sort, and a Northfield / Winnetka filter. Described from the page; not yet run through a hands-on test.', status: 'live' },
+            { name: 'Price, Sale Price & Availability Edits', detail: 'Click-to-edit price per lb, an optional sale price, a Featured flag, hide or show, a counter note, and which store carries the item.', status: 'live' },
+            { name: 'Quick Restock & Category Actions', detail: 'Restock an item to 5 or 10 units, or set a whole category in or out of stock. Stock is a whole-unit count set by hand: it is not tracked in pounds and changes carry no reason. See the Inventory items in the Feature Roadmap.', status: 'live' },
+            { name: 'Sales, Purchases & Activity Tabs', detail: 'Orders in the last 7 days, revenue, customer purchase records, and a recent activity list.', status: 'live' },
         ],
     },
     {
@@ -188,6 +213,8 @@ interface RoadmapTier {
 }
 
 // Researched Dec 7, 2026 against Toast, Square, Shopify apps, GrazeCart, Barn2Door, Local Line and Promenade.
+// Inventory items added Dec 7, 2026 from a second pass against Shopify, Square, Toast, WooCommerce, GrazeCart,
+// Local Line, Barn2Door and MarketMan.
 // Legal and tax points are what the sources say, not legal advice — confirm with the accountant, attorney,
 // and the local health department.
 const FEATURE_ROADMAP: RoadmapTier[] = [
@@ -196,9 +223,11 @@ const FEATURE_ROADMAP: RoadmapTier[] = [
         title: 'Need — payment safety and compliance',
         sub: 'Worth finishing before real cards are charged.',
         items: [
+            { name: 'Inventory: stock by weight, reserved when an order is placed', detail: 'Track pounds and pieces on hand. Move stock from Available to Committed when a customer orders, then take off the actual weighed pounds at pickup. GrazeCart, Local Line, and Shopify work this way; it is what stops overselling. Treat the number as the amount set aside for online orders, since the in-store register is not connected. Build size: medium.' },
+            { name: 'Inventory: beef grinding log and Depot date marks', detail: 'If the shop grinds raw beef in-house, federal rule 9 CFR 320.1(b)(4) requires a log of supplier establishment and lot numbers, source materials, and grind and clean-up times, kept for one year. Illinois also requires a 7-day discard date on ready-to-eat refrigerated food held over 24 hours, which covers Depot prepared foods. Add a Receive form, a Grind Batch form, and a made-on / discard-by date. Confirm both with the health department. Build size: small to medium.' },
             { name: 'Payment Failed & Cancelled order states with retries', detail: 'When the pickup charge fails, move the order to Payment Failed, retry on a schedule (skipping hard declines), and send the pay link automatically. Add a Cancelled state that keeps a record and frees the pickup slot. Stripe only retries subscription and invoice payments on its own. Build size: small to medium.' },
-            { name: 'Card hold option at checkout', detail: 'For pickups within about 5 days, hold the agreed maximum on the card and capture only the weighed total, so there is one charge and no deposit. Keep the Counter Credit deposit for holiday orders and anything further out, because card holds expire after about 7 days. Build size: medium.' },
-            { name: 'Tare / container weight presets', detail: 'Saved tares (tray, butcher paper, deli tub) picked per package, with a default per product, so wrap and containers are never charged as meat. Illinois requires pricing on net weight. Build size: small.' },
+            { name: 'Card hold option at checkout', detail: 'Built Dec 7: checkout now places a card hold for the agreed maximum and captures only the weighed total, with $0 charged at order time. Still to decide: a deposit for holiday orders and anything more than about 5 days out, because card holds expire after about 7 days.' },
+            { name: 'Tare / container weight presets', detail: 'Built Dec 7: Paper, Foam Tray, Deli Tub, and custom tares are deducted per line and saved with the order. Still to add: a default tare per product. Illinois requires pricing on net weight.' },
             { name: 'Internet-outage plan for the counter', detail: 'Keep today’s queue and tickets available on the device so staff can still weigh and print, queue weights to sync later, and write down the fallback (cash, or a pay link afterward). A cellular backup router is cheaper than true offline card processing. Build size: medium.' },
             { name: 'Dispute packet per order', detail: 'One click exports the consent wording and time, the deposit, every weighed package, the receipt, the pickup time, and who handed it over, ready to answer a chargeback on a weighed-and-adjusted charge. Build size: small.' },
             { name: 'Marketing-text consent kept separate from order texts', detail: 'Order texts and marketing texts need their own consent, each stamped with the time, source, and exact wording shown. Unregistered business texting has been blocked by carriers since February 2025, so confirm the 10DLC registration covers both uses. Build size: small.' },
@@ -210,6 +239,9 @@ const FEATURE_ROADMAP: RoadmapTier[] = [
         title: 'Should — standard on competing platforms',
         sub: 'What butcher-specific tools sell and regulars ask for.',
         items: [
+            { name: 'Inventory: change log with reasons', detail: 'Replace the silent “restock to 5 / 10” buttons with Add, Remove, and Set To actions that ask for a reason (Received, Count, Waste, Transfer, Correction, Made Today) and record who did it. Square and Shopify both keep this history. Build size: small to medium.' },
+            { name: 'Inventory: separate stock per store, with transfers', detail: 'Turn the Northfield / Winnetka on-off switches into their own stock numbers and add a Transfer action between the two stores. Build size: medium.' },
+            { name: 'Inventory: low-stock level per item, alerts, auto-hide & daily reset', detail: 'A low-stock level on each item with an email digest, automatic sold-out at zero, and a “reset to N each morning” setting for Depot pastries and sandwiches, as Square and Toast do. Build size: small to medium.' },
             { name: 'Saved cut preferences on Buy Again', detail: 'Remember thickness, trim, bone-in, and pack count per customer and product, and apply them automatically on reorder so butchers read fewer free-text notes. Build size: small to medium.' },
             { name: 'Standing weekly orders (not subscriptions)', detail: '“Repeat this every Thursday at 4:00.” Each week the site drafts the order and texts the customer to confirm or skip before a cutoff; nothing renews or charges on its own. Build size: medium.' },
             { name: 'Holiday pre-order program', detail: 'Order windows that open and close on their own, per-day caps (for example 40 turkeys on Dec 23), reminder texts 3 days and 1 day ahead, and a production report by weight range and bone count. Build size: medium.' },
@@ -229,6 +261,7 @@ const FEATURE_ROADMAP: RoadmapTier[] = [
         title: 'Can — differentiators and future lines',
         sub: 'Optional. Each is its own project.',
         items: [
+            { name: 'Inventory: waste log, count sheets & variance', detail: 'A phone-friendly count sheet per store, a waste entry with reasons (trim, spoilage, expired, dropped), and a weekly expected-vs-counted report in pounds and dollars. Build size: medium.' },
             { name: 'Whole, half & quarter animal shares with digital cut sheets', detail: 'Reserve a share with a deposit, fill out a cut sheet online, and price from hanging weight. Build size: large.' },
             { name: 'Local delivery by courier', detail: 'Optional delivery inside a radius, dispatched through DoorDash Drive or Uber Direct rather than a marketplace listing. Build size: medium to large.' },
             { name: 'Cooking guide on the final receipt', detail: 'Add doneness temperatures, rest times, and the matching recipe card for each cut to the weighed receipt email. No competing platform advertises this. Build size: small.' },
@@ -258,42 +291,51 @@ interface TestLogGroup {
     items: { name: string; detail: string }[];
 }
 
-// Hands-on test run of Dec 7, 2026 (Stripe test mode on both sites; scale weights entered as simulated
-// barcode scans). Test orders: #3WEG4SRX and #1UYQ9QQB. Re-run and update after each fix.
+// Hands-on test runs of Dec 7, 2026, last updated 8:50 PM (Stripe test mode; localhost unless marked Netlify;
+// scale weights entered as simulated barcode scans). Thirteen test orders were run through both the customer
+// and the butcher side. Re-run and update after each fix.
 const TEST_LOG: TestLogGroup[] = [
     {
         id: 'pass',
         title: 'Passed',
-        sub: 'Worked as expected when tested.',
+        sub: 'Worked as expected when last tested.',
         items: [
-            { name: 'Menu, cart & checkout totals (Netlify)', detail: 'Add and remove items, pickup day and time slots, 2.25% grocery and 10.25% prepared-food tax, the +5% maximum, and the Counter Credit tier all came out right.' },
-            { name: 'Guest checkout with a card (localhost)', detail: 'Order #1UYQ9QQB placed as a guest: consent box, 11:00 AM slot, $20 Counter Credit paid on Stripe’s sandbox card, and the confirmation page showed the right items and totals.' },
-            { name: 'Queue stages (Netlify)', detail: 'Placed → Cutting → Ready from the Live Orders queue, each logged in the audit log.' },
-            { name: 'Weighing by scanned label', detail: 'Weight barcodes filled each cut through the scan-target picker. Ticket math was correct to the cent: $98.82 on #1UYQ9QQB and $228.87 on #3WEG4SRX.' },
-            { name: 'Over-weight cap', detail: '9.6 lb entered against a 9 lb order billed at the 9.45 lb maximum with a clear note.' },
-            { name: 'Declined card (localhost)', detail: 'A simulated decline showed “declined by the bank” with Try Again, Split Payment, Pay Link, and Paid at Counter.' },
-            { name: 'Saved-card charge & completion (localhost, 4:16 PM)', detail: '$188.87 charged on #3WEG4SRX and the order moved to Picked Up · Paid. This was before the 4:23 PM change that saves weights with the charge.' },
-            { name: 'Partial refund', detail: '$10 refunded on #3WEG4SRX; the ticket shows the refund and “Net kept: $218.87”.' },
-            { name: 'Counter Credit after ticket edits', detail: 'The credit stayed at the $40 actually paid after items were added at the counter.' },
-            { name: 'Close-Out', detail: 'Counted paid orders only and showed $218.87 settled after the $10 refund, with $5.04 tax.' },
-            { name: 'Audit log', detail: 'Failed charge, charge, status changes, and refund were all recorded with staff member and time.' },
-            { name: 'Label & receipt content (raw cuts)', detail: 'Net weight, price per lb, total, packed and sell-by dates, store address, and safe handling text were correct for Pork Chops and Bacon; the scale receipt matched the ticket.' },
+            { name: 'Account sign-up & email verification', detail: 'A new customer account, the verification email and link, automatic sign-in, and the welcome email all worked.' },
+            { name: 'Guest checkout with a card hold (Butcher Shop)', detail: 'Checkout shows “Card Hold Only · $0 Charged Today”. The estimate and the most-you-could-pay figure matched the cart, the confirmation email, and the counter on #06Y6176W ($93.00).' },
+            { name: 'Pay at Store order', detail: '#5C1A0CC was placed with no card and closed at the counter for $48.62.' },
+            { name: 'Staff sign-in & Counter PIN pad', detail: 'Username and PIN sign-in works; the PIN pad unlocks on the fourth digit and locks again on every page load.' },
+            { name: 'Weighing by scanned label, with tare', detail: 'Weight barcodes filled each cut through the scan-target picker. Paper and Foam Tray tares came off each line, and the net weights survived Save Weight & Mark Ready, the charge, and a reload.' },
+            { name: 'Over-weight cap & over-cap guardrail', detail: 'A heavy cut bills at its +5% maximum. A total above the amount the customer authorized is refused, with Trim to Cap & Charge and Send Customer Approval Pay Link as the two choices.' },
+            { name: 'Saved-card charge & completion (localhost)', detail: 'Charges recorded as paid and Picked Up on every localhost order, including a $0-today hold order.' },
+            { name: 'Split payment', detail: '$40 cash plus $53.00 card on #06Y6176W; Close-Out put the cash under Counter Cash / Split.' },
+            { name: 'Declined card', detail: 'Re-tested at 8:06 PM: the screen shows “Card not charged” with other ways to pay, and the audit log records the failed charge.' },
+            { name: 'Customer approval pay link', detail: 'Sent from the over-cap panel on #1VNTFVFL; the “Complete Payment” email arrived.' },
+            { name: 'Paid at Counter', detail: 'Closes a ticket with no card charge and sends the final receipt.' },
+            { name: 'Partial refund & Void', detail: '$0.57 partial refund on #0YFMVR22 shows “Net kept”. Void & Cancel on #3KBNGBRC released the hold with $0 charged and sent the cancellation email.' },
+            { name: 'Emails arriving', detail: 'Verification, welcome, order confirmed, ready for pickup, final receipt, partial refund, cancellation, and pay link emails were all read in the inbox.' },
+            { name: 'Close-Out', detail: 'Reconciled after each run. At 7:46 PM: $901.99 net = $765.17 card + $136.82 counter, The Depot $85.00, with grocery tax split into the local 1.00% and county 1.25% lines.' },
+            { name: 'Audit log', detail: 'Sign-ins, weights, charges, failed charges, pay links, counter payments, refunds, and status changes are recorded with the staff member.' },
+            { name: 'Store carts kept separate', detail: 'A Depot cart checks out at The Depot and a Butcher Shop cart at the Butcher Shop, and opening /checkout directly works for both (re-checked 8:50 PM).' },
+            { name: 'Signed-out state', detail: 'Sign Out clears God Mode, and signed-out visitors no longer see Buy Again.' },
+            { name: 'Whole-site page check', detail: '115 internal links and 188 images load, the main pages show no console errors, the custom 404 page works, and the newsletter signup submits.' },
         ],
     },
     {
         id: 'fail',
         title: 'Failed — needs a fix',
-        sub: 'Found during the same run.',
+        sub: 'Open as of the last run.',
         items: [
-            { name: 'Card charged but order not marked paid (Netlify)', detail: 'On #1UYQ9QQB the audit log shows “Charged saved card $58.82”, but after a reload the order is back in Awaiting Pickup as unpaid with the weights gone and the charge button live again. A second charge at a different amount would bill the customer twice. Do not charge #1UYQ9QQB again.' },
-            { name: '“Save Weight & Mark Ready” fails with no message (Netlify)', detail: 'The button returned a server error and showed nothing to staff. Marking Ready from the Live Orders queue worked.' },
-            { name: 'Finished ticket does not keep weights', detail: 'Follows from the two above. Likely cause, read from the code and not confirmed in the server log: weights are saved under names with spaces (such as “Pork Chops”), which the database rejects, and the error is swallowed.' },
-            { name: 'Sign Out does not clear God Mode at checkout', detail: 'After signing out, checkout still showed a signed-in account with a name, Gmail address, and the shop’s phone number written into the page code. An order placed that way would text the shop’s line.' },
-            { name: 'God Mode button on the public Netlify login', detail: 'Still visible on meat-hofherr.netlify.app/admin/login. See the pre-launch task above.' },
-            { name: 'Guest orders show as “Guest Customer” on Pickup & Pay', detail: 'The Live Orders queue shows the real name for the same order.' },
-            { name: 'Rotisserie Chicken prints a raw-meat label', detail: 'A cooked item gets “keep raw meat separate, cook thoroughly”, a three-day sell-by date, and “NET WT Qty 1 (Fixed)”.' },
-            { name: 'Cash part of a split payment is not in the audit log', detail: 'The log recorded the $58.82 card charge but not the $20 cash.' },
-            { name: 'Manual weight unlock says PIN “if set” but requires one', detail: 'The override refused without a PIN, and Chrome autofilled a saved email into the Reason box.' },
+            { name: 'Depot checkout under-quotes tax', detail: 'Checkout taxes every Depot item at 2.25%; the counter and the confirmation email tax Pulled Pork at 10.25%. On #1VNTFVFL checkout said $22.48 and the counter asked for $23.69, so the cap blocked the charge. Still 2.25% at checkout at 8:50 PM. Every Depot order with prepared food will stall at the counter until both use the same tax category.' },
+            { name: 'Order texts are not being sent', detail: 'The Bird account shows no messages at all, and the refund and void responses report the text as not sent. The admin badge says “Bird Live”. Check the Bird API key and sender number in the server log.' },
+            { name: 'Paid at Counter recorded a different amount than the screen showed', detail: 'After the cap block on #1VNTFVFL the screen showed a $23.69 balance, but the order was settled and receipted at $22.48.' },
+            { name: 'Audit log says the pay link went by “SMS + Email”', detail: 'Only the email was sent. The screen correctly said “sent via Email”.' },
+            { name: 'Quick weight buttons skip the scale and the PIN', detail: 'The “= 1.00 lb” buttons mark a weight as final with no scale reading, no PIN, and no reason, which sidesteps the lock on typed weights.' },
+            { name: 'Card charged but order not marked paid (Netlify)', detail: 'Found on #1UYQ9QQB earlier on Dec 7. The same flow now works on localhost, but the Netlify site has not been re-tested. Do not charge #1UYQ9QQB again until it is reconciled in Stripe.' },
+            { name: 'God Mode button on the admin login', detail: 'Still on the localhost login page. A 5:57 PM change says it is hidden in production; the Netlify site has not been re-checked.' },
+            { name: '/pitch-deck returns 404', detail: 'This checklist links to /pitch-deck, which does not load.' },
+            { name: 'Small text errors', detail: '“Kougn Amman” on the Depot menu (Kouign-Amann), the cart button reads “1 items”, and the Pay at Store order number is 7 characters where the others are 8.' },
+            { name: 'Shared page titles and missing main headings', detail: '/login and /register use the home page title, /bbq shares one with /catering, and /selections with /cut-guide. /login, /dashboard, /checkout, and /order/success have no main heading.' },
+            { name: 'GitHub checks failing', detail: 'The Continuous Integration run failed on every commit through 5:28 PM. Not re-checked after the later fixes.' },
         ],
     },
     {
@@ -301,15 +343,16 @@ const TEST_LOG: TestLogGroup[] = [
         title: 'Not run yet',
         sub: 'Still to test.',
         items: [
-            { name: 'Pay Link', detail: 'The button appears only after a failed charge; not sent.' },
-            { name: 'Paid at Counter', detail: 'Cash-only close of a ticket.' },
-            { name: 'Pay at Store order', detail: 'An order placed with no card, start to finish.' },
+            { name: 'Netlify site with today’s fixes', detail: 'Every run after 5:00 PM was on localhost.' },
+            { name: 'Text delivery to a phone', detail: 'Blocked until texts send at all.' },
+            { name: 'Google sign-in', detail: 'Only guest checkout and email sign-up were tested.' },
+            { name: 'Label and scale receipt printouts', detail: 'Not read since the counter layout changed; the Rotisserie Chicken raw-meat label has not been re-checked.' },
+            { name: 'Pay link after the order is settled another way', detail: 'Check that an old pay link stops working, so a customer cannot pay twice.' },
             { name: 'Gift card as part of a split', detail: 'Only cash was tested.' },
-            { name: 'The Depot (Winnetka)', detail: 'All test orders were for the Northfield shop.' },
-            { name: 'Emails and texts arriving', detail: 'Confirmation, ready-for-pickup, final receipt, and refund messages were triggered but delivery was not confirmed in the inbox or on the phone.' },
-            { name: 'Real hardware', detail: 'Scale, handheld scanner, camera scan, label printer, and receipt printer. Weights were simulated barcode entries and print output was read on screen.' },
-            { name: 'Staff PIN flows', detail: 'PIN sign-in, the new Counter Staff PIN lock screen, role limits on refunds, and manual weight unlock with a PIN.' },
-            { name: 'Void & Cancel, No-Show', detail: 'Only a partial refund was tested.' },
+            { name: 'No-Show', detail: 'Void & Cancel was tested; No-Show was not.' },
+            { name: 'Role limits', detail: 'Only the owner PIN was used. Butcher and Cashier limits on refunds and manual weights are untested.' },
+            { name: 'Inventory page', detail: 'The page loads; restock, price edits, and whether orders reduce stock were not tested.' },
+            { name: 'Real hardware', detail: 'Scale, handheld scanner, camera scan, label printer, and receipt printer. Weights were simulated barcode entries.' },
             { name: 'Open order #2OFYKHY5', detail: 'Placed by someone else during testing with the shop’s phone number on it; left untouched.' },
         ],
     },
@@ -622,15 +665,43 @@ const MANUAL_TASKS: ManualTask[] = [
     },
     {
         id: 'fix-charge-not-recorded',
-        title: 'Fix: card is charged but the order is not marked paid (Netlify)',
-        detail: 'Found Dec 7 on order #1UYQ9QQB: the card charge succeeds but the order stays unpaid in Awaiting Pickup and the weights are lost; “Save Weight & Mark Ready” fails the same way. Check how weights are saved on the order in /api/admin/charge-balance and /api/admin/order-status, stop swallowing the save error, and do not charge #1UYQ9QQB again until it is reconciled in Stripe.',
+        title: 'Re-test on Netlify: card charged but order not marked paid',
+        detail: 'Found Dec 7 on order #1UYQ9QQB. The same flow now records correctly on localhost, including weights. Push the fixes, run one order through weigh and charge on the Netlify site, and reconcile #1UYQ9QQB in Stripe before anyone charges it again.',
         href: '/admin-dashboard/admin?tab=pickup',
         hrefLabel: 'Open Pickup & Pay →',
     },
     {
         id: 'fresh-order-end-to-end',
-        title: 'After the fix: re-run one order through weigh, charge, labels, and refund',
-        detail: 'See the Test Log below for what passed and failed on Dec 7. Still to confirm: a finished ticket keeps each cut’s weight, labels can be printed after the charge, and Pay Link, Paid at Counter, and a Pay at Store order work on the Netlify site.',
+        title: 'Clear the open items in the Test Log',
+        detail: 'Thirteen test orders were run on Dec 7. See the Test Log below for what passed, what still fails, and what has not been run: the Netlify site, Google sign-in, printouts, role limits, and real hardware.',
+        href: '/launch-checklist#test-log',
+        hrefLabel: 'Open Test Log →',
+    },
+    {
+        id: 'fix-depot-tax-parity',
+        title: 'Fix: Depot checkout and counter use different tax rates',
+        detail: 'Checkout taxes every Depot item at 2.25%; the counter and the confirmation email tax prepared food at 10.25%. On order #1VNTFVFL the customer was quoted $22.48 and the counter asked for $23.69, so the cap blocked the charge. Make checkout read the same tax category as the counter, and have the accountant confirm which Depot items count as prepared food.',
+        href: '/online-orders',
+        hrefLabel: 'Open Online Orders →',
+    },
+    {
+        id: 'fix-order-texts',
+        title: 'Fix: order texts are not being sent',
+        detail: 'The Bird account shows no messages, sent or failed, after thirteen test orders, while emails arrive. Read the “[Bird SMS v1]” or “[SMS]” line in the server log, then check BIRD_API_KEY and the sender number. Also correct the audit log entry that says a pay link went by “SMS + Email” when only the email was sent.',
+        href: '/admin-dashboard/admin',
+        hrefLabel: 'Open Admin Console →',
+    },
+    {
+        id: 'fix-counter-open-items',
+        title: 'Fix: three counter items from the Dec 7 runs',
+        detail: 'Paid at Counter after a cap block recorded $22.48 while the screen showed $23.69. The “= 1.00 lb” quick buttons mark a weight as final with no scale reading or PIN. An old pay link should stop working once the order is settled another way; this has not been checked.',
+        href: '/admin-dashboard/admin?tab=pickup',
+        hrefLabel: 'Open Pickup & Pay →',
+    },
+    {
+        id: 'fix-small-site-items',
+        title: 'Fix: small site items from the page check',
+        detail: 'The /pitch-deck link on this page returns 404. “Kougn Amman” on the Depot menu should be Kouign-Amann, the cart button reads “1 items”, and /login, /register, /bbq, and /cut-guide reuse another page’s title.',
         href: '/launch-checklist#test-log',
         hrefLabel: 'Open Test Log →',
     },
@@ -1003,9 +1074,9 @@ export default async function LaunchChecklistPage() {
                             4. Test Log: Dec 7, 2026 ({testPassed} Passed · {testFailed} Failed · {testNotRun} Not Run)
                         </h2>
                         <p className={styles.sectionSub}>
-                            Hands-on run of the customer order and butcher counter flow on localhost and the Netlify site,
-                            in Stripe test mode. Scale weights were entered as simulated barcode scans. Re-run and update
-                            after each fix.
+                            Hands-on runs of the customer order and butcher counter flow, last updated 8:50 PM. Thirteen
+                            test orders in Stripe test mode, on localhost unless marked Netlify. Scale weights were entered
+                            as simulated barcode scans. Re-run and update after each fix.
                         </p>
                     </div>
 

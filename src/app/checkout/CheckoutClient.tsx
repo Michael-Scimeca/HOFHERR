@@ -49,6 +49,7 @@ type DaySchedule = {
     openMin: number;
     closeHour: number;
     cutoffHour: number;
+    cutoffMin: number;
     openLabel: string;
     closeLabel: string;
     cutoffLabel: string;
@@ -98,7 +99,7 @@ const STORE_WEEKLY_GROUPS: Record<StoreId, WeeklyScheduleGroup[]> = {
             daysLabel: 'Mon – Fri',
             dayNums: [1, 2, 3, 4, 5],
             hoursLabel: '10:30 AM – 6:00 PM',
-            cutoffLabel: 'Cutoff 4:00 PM',
+            cutoffLabel: 'Cutoff 1:30 PM',
             isClosed: false,
         },
         {
@@ -173,6 +174,7 @@ function getStoreHoursForDay(dayOfWeek: number, activeStore: StoreId): DaySchedu
                 openMin: 0,
                 closeHour: 18,
                 cutoffHour: 16,
+                cutoffMin: 0,
                 openLabel: '',
                 closeLabel: '',
                 cutoffLabel: '',
@@ -186,36 +188,40 @@ function getStoreHoursForDay(dayOfWeek: number, activeStore: StoreId): DaySchedu
             openMin: 0,
             closeHour,
             cutoffHour,
+            cutoffMin: 0,
             openLabel: '10:00 AM',
             closeLabel: formatHour12(closeHour, 0),
             cutoffLabel: formatHour12(cutoffHour, 0),
         };
     }
 
-    // The Depot (Winnetka) — Mon–Fri 10:30 AM – 6:00 PM
+    // The Depot (Winnetka) — Mon–Fri 10:30 AM – 6:00 PM (1:30 PM same-day cutoff)
     if (dayOfWeek === 0 || dayOfWeek === 6) {
         return {
             isClosed: true,
             openHour: 10,
             openMin: 30,
             closeHour: 18,
-            cutoffHour: 16,
+            cutoffHour: 13,
+            cutoffMin: 30,
             openLabel: '',
             closeLabel: '',
             cutoffLabel: '',
         };
     }
     const closeHour = 18;
-    const cutoffHour = closeHour - CUTOFF_BUFFER_HOURS;
+    const cutoffHour = 13;
+    const cutoffMin = 30;
     return {
         isClosed: false,
         openHour: 10,
         openMin: 30,
         closeHour,
         cutoffHour,
+        cutoffMin,
         openLabel: '10:30 AM',
         closeLabel: formatHour12(closeHour, 0),
-        cutoffLabel: formatHour12(cutoffHour, 0),
+        cutoffLabel: formatHour12(cutoffHour, cutoffMin),
     };
 }
 
@@ -254,10 +260,13 @@ function getAvailablePickupDates(
         if (sched.isClosed) continue;
         if (isBlackoutDay(d, blackoutDates)) continue;
 
-        // Enforce configurable same-day cutoff buffer before store closing
+        // Enforce same-day cutoff (1:30 PM at The Depot; configurable buffer before close at The Butcher Shop)
         if (i === 0) {
             const closeTotalMins = sched.closeHour * 60;
-            const cutoffTotalMins = closeTotalMins - Math.max(0, dailyCutoffMinutesBeforeClose);
+            const schedCutoffMins = sched.cutoffHour * 60 + sched.cutoffMin;
+            const bufferCutoffMins = closeTotalMins - Math.max(0, dailyCutoffMinutesBeforeClose);
+            const cutoffTotalMins =
+                activeStore === 'depot' ? Math.min(schedCutoffMins, bufferCutoffMins) : bufferCutoffMins;
             const nowTotalMins = now.getHours() * 60 + now.getMinutes();
             if (nowTotalMins >= cutoffTotalMins) {
                 continue;
@@ -338,7 +347,7 @@ function getCutoffStatusInfo(activeStore: StoreId, now: Date, firstAvailableDate
 
     const nowMinutes = now.getHours() * 60 + now.getMinutes();
     const openMinutes = todaySched.openHour * 60 + todaySched.openMin;
-    const cutoffMinutes = todaySched.cutoffHour * 60;
+    const cutoffMinutes = todaySched.cutoffHour * 60 + todaySched.cutoffMin;
     const closeMinutes = todaySched.closeHour * 60;
 
     if (todaySched.isClosed) {
@@ -363,7 +372,9 @@ function getCutoffStatusInfo(activeStore: StoreId, now: Date, firstAvailableDate
 
         const isBeforeOpen = nowMinutes < openMinutes;
         const headline = isBeforeOpen
-            ? `Opens today at ${todaySched.openLabel} — same-day orders close at ${todaySched.cutoffLabel} (${CUTOFF_BUFFER_HOURS} hours before our ${todaySched.closeLabel} close).`
+            ? activeStore === 'depot'
+                ? `Opens today at ${todaySched.openLabel} — order by ${todaySched.cutoffLabel} for same-day pickup (open until ${todaySched.closeLabel}).`
+                : `Opens today at ${todaySched.openLabel} — same-day orders close at ${todaySched.cutoffLabel} (${CUTOFF_BUFFER_HOURS} hours before our ${todaySched.closeLabel} close).`
             : `You have ${cutoffCountdown} left to order for same-day pickup (${closeCountdown} until store closes at ${todaySched.closeLabel}).`;
 
         const countdownLabel = isBeforeOpen
@@ -441,12 +452,21 @@ function readInitialCheckoutState(): { store: StoreId; items: CartItem[] } {
         return { store: 'butcher', items: [] };
     }
     try {
-        const rawStore = localStorage.getItem('hofherr_active_store');
+        const urlStore = new URLSearchParams(window.location.search).get('store');
+        const rawStore =
+            urlStore === 'depot' || urlStore === 'butcher'
+                ? urlStore
+                : localStorage.getItem('hofherr_active_store');
         const preferred: StoreId = rawStore === 'depot' ? 'depot' : 'butcher';
         const other: StoreId = preferred === 'depot' ? 'butcher' : 'depot';
 
         const preferredItems = readStoreCart(preferred);
         if (preferredItems.length > 0) {
+            try {
+                localStorage.setItem('hofherr_active_store', preferred);
+            } catch {
+                // ignore storage errors
+            }
             return { store: preferred, items: preferredItems };
         }
         const otherItems = readStoreCart(other);
@@ -460,7 +480,7 @@ function readInitialCheckoutState(): { store: StoreId; items: CartItem[] } {
         }
         const legacyRaw = localStorage.getItem('hofherr_cart');
         const legacyItems: CartItem[] = legacyRaw ? JSON.parse(legacyRaw) : [];
-        return { store: preferred, items: Array.isArray(legacyItems) ? legacyItems : [] };
+        return { store: 'butcher', items: Array.isArray(legacyItems) ? legacyItems : [] };
     } catch {
         return { store: 'butcher', items: [] };
     }
@@ -1310,7 +1330,12 @@ export default function CheckoutClient() {
 
                                 {!cutoffInfo.isSameDayAvailable && (
                                     <div className={styles.nextBizBanner}>
-                                        📅 <strong>Scheduled for Next Business Day:</strong> Because today&apos;s {CUTOFF_BUFFER_HOURS}-hour closing cutoff has passed (or the store is closed), your earliest pickup is <strong>{cutoffInfo.nextDateLabel} starting at {cutoffInfo.nextOpenLabel}</strong>.
+                                        📅 <strong>Scheduled for Next Business Day:</strong> Because today&apos;s{' '}
+                                        {activeStore === 'depot'
+                                            ? '1:30 PM same-day cutoff'
+                                            : `${CUTOFF_BUFFER_HOURS}-hour closing cutoff`}{' '}
+                                        has passed (or the store is closed), your earliest pickup is{' '}
+                                        <strong>{cutoffInfo.nextDateLabel} starting at {cutoffInfo.nextOpenLabel}</strong>.
                                     </div>
                                 )}
 
@@ -1341,7 +1366,7 @@ export default function CheckoutClient() {
                                         ? `🔴 Online Ordering Snoozed${kitchenStatus.pauseUntil ? ` until ${formatIsoTime12(kitchenStatus.pauseUntil)}` : ''} · Schedule a later pickup window`
                                         : kitchenStatus.kitchenLoad === 'busy'
                                             ? `🟡 Rush Active · ${effectiveLeadMinutes} min lead time · Max ${kitchenStatus.maxOrdersPerSlot}/slot · ${kitchenStatus.maxDaysAhead}-day window`
-                                            : `🟢 Pickup Open · ${effectiveLeadMinutes} min lead time · ${Math.round(kitchenStatus.dailyCutoffMinutesBeforeClose / 60 * 10) / 10}h closing cutoff · Book up to ${kitchenStatus.maxDaysAhead} days ahead`}
+                                            : `🟢 Pickup Open · ${effectiveLeadMinutes} min lead time · ${activeStore === 'depot' ? '1:30 PM same-day cutoff' : `${Math.round(kitchenStatus.dailyCutoffMinutesBeforeClose / 60 * 10) / 10}h closing cutoff`} · Book up to ${kitchenStatus.maxDaysAhead} days ahead`}
                                 </div>
 
                                 {/* Date scroll */}

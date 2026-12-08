@@ -6,6 +6,13 @@ import { useSession } from 'next-auth/react';
 import Toggle from '@/components/Toggle';
 import BurnModalShell from '@/components/BurnModalShell';
 import { usePageTransition } from '@/components/PageTransition';
+import InventoryOperationsPanels, {
+    type GrindLogEntry,
+    type ReceivedLotEntry,
+    type StockLedgerEntry,
+    type StockTransferEntry,
+} from '@/components/admin/InventoryOperationsPanels';
+import { computeItemMargin } from '@/lib/stockInventory';
 import styles from './inventory.module.css';
 
 type SalesData = {
@@ -19,10 +26,27 @@ type SalesData = {
 type Product = {
     _id: string;
     name: string;
+    description?: string | null;
     price: string;
     salePrice?: string | null;
+    unitCost?: number | null;
     stockStatus: string;
     stockQuantity: number;
+    committedQty?: number;
+    availableQty?: number;
+    stockUnit?: 'each' | 'lb';
+    stockLbs?: number | null;
+    onHandLbs?: number;
+    avgWeightLb?: number | null;
+    butcherStock?: number | null;
+    depotStock?: number | null;
+    incomingDepotStock?: number | null;
+    lowStockThreshold?: number | null;
+    autoHideWhenOut?: boolean;
+    dailyResetQty?: number | null;
+    maxPerOrder?: number | null;
+    madeOnDate?: string | null;
+    isRteTcs?: boolean;
     isFeatured?: boolean;
     isNew?: boolean;
     hiddenFromShop?: boolean;
@@ -60,7 +84,7 @@ type Summary = {
 };
 
 type SavingState = 'idle' | 'saving' | 'saved';
-type ViewTab = 'stock' | 'sales' | 'purchases' | 'activity';
+type ViewTab = 'stock' | 'ledger' | 'counts' | 'compliance' | 'sales' | 'purchases' | 'activity';
 type CategoryInfo = { _id: string; label: string; id: string; store: string };
 type SortOption =
     | 'name-asc'
@@ -75,10 +99,13 @@ const LOW_STOCK_ALERT_THRESHOLD = 10;
 const INITIAL_OOS_ALERT_LIMIT = 12;
 const ARCHIVED_INVENTORY_ORDERS_STORAGE_KEY = 'hofherr_archived_inventory_orders_v1';
 
-const VIEW_TAB_ORDER: ViewTab[] = ['stock', 'sales', 'purchases', 'activity'];
+const VIEW_TAB_ORDER: ViewTab[] = ['stock', 'ledger', 'counts', 'compliance', 'sales', 'purchases', 'activity'];
 
 const VIEW_TAB_LABELS: Record<ViewTab, string> = {
-    stock: 'Stock & Status',
+    stock: 'Online Allocation',
+    ledger: 'Ledger & Transfers',
+    counts: 'Count & Waste',
+    compliance: 'Compliance Logs',
     sales: 'Sales Analytics',
     purchases: 'Purchases',
     activity: 'Activity',
@@ -149,19 +176,26 @@ export default function InventoryPage() {
     const [alertDismissed, setAlertDismissed] = useState(false);
     const [showAllOOSAlerts, setShowAllOOSAlerts] = useState(false);
     const [deadStockLimit, setDeadStockLimit] = useState(12);
-    const [editingNote, setEditingNote] = useState<string | null>(null);
-    const [noteValue, setNoteValue] = useState('');
+    const [editingDescId, setEditingDescId] = useState<string | null>(null);
+    const [descValue, setDescValue] = useState('');
+    const [expandedRulesId, setExpandedRulesId] = useState<string | null>(null);
+    const [stockLedger, setStockLedger] = useState<StockLedgerEntry[]>([]);
+    const [transferOrders, setTransferOrders] = useState<StockTransferEntry[]>([]);
+    const [grindLogs, setGrindLogs] = useState<GrindLogEntry[]>([]);
+    const [receivedLots, setReceivedLots] = useState<ReceivedLotEntry[]>([]);
     const [toastMessage, setToastMessage] = useState<string | null>(null);
     const [highlightedProductId, setHighlightedProductId] = useState<string | null>(null);
 
     const priceInputRef = useRef<HTMLInputElement>(null);
-    const noteInputRef = useRef<HTMLTextAreaElement>(null);
     const addDialogRef = useRef<HTMLDialogElement>(null);
     const deleteDialogRef = useRef<HTMLDialogElement>(null);
     const addSavingRef = useRef(false);
     const deleteBusyRef = useRef(false);
     const tabRefs = useRef<Record<ViewTab, HTMLButtonElement | null>>({
         stock: null,
+        ledger: null,
+        counts: null,
+        compliance: null,
         sales: null,
         purchases: null,
         activity: null,
@@ -291,12 +325,6 @@ export default function InventoryPage() {
         }
     }, [editingPrice]);
 
-    useEffect(() => {
-        if (editingNote && noteInputRef.current) {
-            noteInputRef.current.focus();
-        }
-    }, [editingNote]);
-
     const fetchInventory = useCallback(async () => {
         try {
             const res = await fetch('/api/admin/inventory');
@@ -310,6 +338,10 @@ export default function InventoryPage() {
             const data = await res.json();
             setProducts(data.products || []);
             setThreshold(data.threshold ?? 3);
+            setStockLedger(Array.isArray(data.stockLedger) ? data.stockLedger : []);
+            setTransferOrders(Array.isArray(data.transferOrders) ? data.transferOrders : []);
+            setGrindLogs(Array.isArray(data.grindLogs) ? data.grindLogs : []);
+            setReceivedLots(Array.isArray(data.receivedLots) ? data.receivedLots : []);
 
             let localArchivedOrders: Purchase[] = [];
             try {
@@ -1542,6 +1574,41 @@ export default function InventoryPage() {
                             )}
                         </div>
 
+                        {/* ═══════════════ LEDGER, COUNT & COMPLIANCE TAB PANELS ═══════════════ */}
+                        {(viewTab === 'ledger' || viewTab === 'counts' || viewTab === 'compliance') && (
+                            <div
+                                role="tabpanel"
+                                id={`inventory-panel-${viewTab}`}
+                                aria-labelledby={`inventory-tab-${viewTab}`}
+                            >
+                                <InventoryOperationsPanels
+                                    mode={viewTab}
+                                    products={products.map(p => ({
+                                        _id: p._id,
+                                        name: p.name,
+                                        price: p.price,
+                                        store: p.store,
+                                        categoryName: p.categoryName,
+                                        stockQuantity: p.stockQuantity,
+                                        stockUnit: p.stockUnit,
+                                        stockLbs: p.stockLbs ?? undefined,
+                                        avgWeightLb: p.avgWeightLb ?? undefined,
+                                        butcherStock: p.butcherStock ?? undefined,
+                                        depotStock: p.depotStock ?? undefined,
+                                        incomingDepotStock: p.incomingDepotStock ?? undefined,
+                                        unitCost: p.unitCost ?? undefined,
+                                        madeOnDate: p.madeOnDate ?? undefined,
+                                        isRteTcs: p.isRteTcs,
+                                    }))}
+                                    stockLedger={stockLedger}
+                                    transferOrders={transferOrders}
+                                    grindLogs={grindLogs}
+                                    receivedLots={receivedLots}
+                                    onRefresh={fetchInventory}
+                                />
+                            </div>
+                        )}
+
                         {/* ═══════════════ STOCK & SALES TAB PANEL ═══════════════ */}
                         <div
                             role="tabpanel"
@@ -2113,149 +2180,218 @@ export default function InventoryPage() {
                                                                                                     </span>
                                                                                                 )}
                                                                                             </div>
-                                                                                            <div
-                                                                                                className={
-                                                                                                    styles.metaToolsRow
-                                                                                                }
-                                                                                            >
-                                                                                                <input
-                                                                                                    type="date"
-                                                                                                    aria-label={`Expiry date for ${p.name}`}
-                                                                                                    className={
-                                                                                                        styles.expiryInput
-                                                                                                    }
-                                                                                                    value={
-                                                                                                        p.expiryDate ||
-                                                                                                        ''
-                                                                                                    }
-                                                                                                    onChange={e =>
-                                                                                                        updateProduct(
-                                                                                                            p._id,
-                                                                                                            {
-                                                                                                                expiryDate:
-                                                                                                                    e
-                                                                                                                        .target
-                                                                                                                        .value ||
-                                                                                                                    null,
-                                                                                                            }
-                                                                                                        )
-                                                                                                    }
-                                                                                                    title={
-                                                                                                        p.expiryDate
-                                                                                                            ? `Expires ${new Date(p.expiryDate).toLocaleDateString()}`
-                                                                                                            : 'Set expiry date'
-                                                                                                    }
-                                                                                                />
-                                                                                                {editingNote ===
-                                                                                                p._id ? (
-                                                                                                    <textarea
-                                                                                                        ref={
-                                                                                                            noteInputRef
-                                                                                                        }
-                                                                                                        className={
-                                                                                                            styles.noteInput
-                                                                                                        }
-                                                                                                        value={
-                                                                                                            noteValue
-                                                                                                        }
-                                                                                                        onChange={e =>
-                                                                                                            setNoteValue(
-                                                                                                                e.target
-                                                                                                                    .value
-                                                                                                            )
-                                                                                                        }
+
+                                                                                            {/* Inline Storefront Description */}
+                                                                                            <div className={styles.descRow}>
+                                                                                                {editingDescId === p._id ? (
+                                                                                                    <input
+                                                                                                        type="text"
+                                                                                                        className={styles.descInput}
+                                                                                                        aria-label={`Description for ${p.name}`}
+                                                                                                        placeholder="Storefront description…"
+                                                                                                        value={descValue}
+                                                                                                        onChange={e => setDescValue(e.target.value)}
                                                                                                         onKeyDown={e => {
-                                                                                                            if (
-                                                                                                                e.key ===
-                                                                                                                    'Enter' &&
-                                                                                                                !e.shiftKey
-                                                                                                            ) {
+                                                                                                            if (e.key === 'Enter') {
                                                                                                                 e.preventDefault();
-                                                                                                                const trimmed =
-                                                                                                                    noteValue.trim();
-                                                                                                                if (
-                                                                                                                    trimmed !==
-                                                                                                                    (
-                                                                                                                        p.adminNotes ||
-                                                                                                                        ''
-                                                                                                                    ).trim()
-                                                                                                                ) {
-                                                                                                                    updateProduct(
-                                                                                                                        p._id,
-                                                                                                                        {
-                                                                                                                            adminNotes:
-                                                                                                                                trimmed ||
-                                                                                                                                null,
-                                                                                                                        }
-                                                                                                                    );
-                                                                                                                }
-                                                                                                                setEditingNote(
-                                                                                                                    null
-                                                                                                                );
-                                                                                                            } else if (
-                                                                                                                e.key ===
-                                                                                                                'Escape'
-                                                                                                            ) {
-                                                                                                                setEditingNote(
-                                                                                                                    null
-                                                                                                                );
+                                                                                                                updateProduct(p._id, { description: descValue.trim() });
+                                                                                                                setEditingDescId(null);
+                                                                                                            } else if (e.key === 'Escape') {
+                                                                                                                setEditingDescId(null);
                                                                                                             }
                                                                                                         }}
                                                                                                         onBlur={() => {
-                                                                                                            const trimmed =
-                                                                                                                noteValue.trim();
-                                                                                                            if (
-                                                                                                                trimmed !==
-                                                                                                                (
-                                                                                                                    p.adminNotes ||
-                                                                                                                    ''
-                                                                                                                ).trim()
-                                                                                                            ) {
-                                                                                                                updateProduct(
-                                                                                                                    p._id,
-                                                                                                                    {
-                                                                                                                        adminNotes:
-                                                                                                                            trimmed ||
-                                                                                                                            null,
-                                                                                                                    }
-                                                                                                                );
-                                                                                                            }
-                                                                                                            setEditingNote(
-                                                                                                                null
-                                                                                                            );
+                                                                                                            updateProduct(p._id, { description: descValue.trim() });
+                                                                                                            setEditingDescId(null);
                                                                                                         }}
-                                                                                                        placeholder="Add counter note…"
-                                                                                                        rows={2}
                                                                                                     />
                                                                                                 ) : (
                                                                                                     <button
                                                                                                         type="button"
-                                                                                                        className={`${styles.noteDisplay} ${p.adminNotes ? styles.noteHasContent : ''}`}
+                                                                                                        className={`${styles.descBtn} ${p.description ? styles.descBtnPopulated : ''}`}
                                                                                                         onClick={() => {
-                                                                                                            setEditingNote(
-                                                                                                                p._id
-                                                                                                            );
-                                                                                                            setNoteValue(
-                                                                                                                p.adminNotes ||
-                                                                                                                    ''
-                                                                                                            );
+                                                                                                            setEditingDescId(p._id);
+                                                                                                            setDescValue(p.description || '');
                                                                                                         }}
-                                                                                                        title={
-                                                                                                            p.adminNotes ||
-                                                                                                            'Add counter note'
-                                                                                                        }
                                                                                                     >
-                                                                                                        {p.adminNotes
-                                                                                                            ? p
-                                                                                                                  .adminNotes
-                                                                                                                  .length >
-                                                                                                              38
-                                                                                                                ? `${p.adminNotes.slice(0, 38)}…`
-                                                                                                                : p.adminNotes
-                                                                                                            : '+ Note'}
+                                                                                                        {p.description || '+ Description'}
                                                                                                     </button>
                                                                                                 )}
                                                                                             </div>
+
+                                                                                            {/* On Hand / Committed / Available · Weight · Margin · Rules */}
+                                                                                            {(() => {
+                                                                                                const margin = computeItemMargin({
+                                                                                                    price: p.price,
+                                                                                                    unitCost: p.unitCost,
+                                                                                                    stockQuantity: p.stockQuantity,
+                                                                                                    stockLbs: p.stockLbs ?? undefined,
+                                                                                                    stockUnit: p.stockUnit,
+                                                                                                });
+                                                                                                const committed = p.committedQty ?? 0;
+                                                                                                const available = p.availableQty ?? Math.max(0, p.stockQuantity - committed);
+                                                                                                const isRulesOpen = expandedRulesId === p._id;
+                                                                                                return (
+                                                                                                    <>
+                                                                                                        <div className={styles.allocMetaRow}>
+                                                                                                            <span className={styles.allocPill}>
+                                                                                                                Avail {available}
+                                                                                                                {committed > 0 ? ` · Comm ${committed}` : ''}
+                                                                                                            </span>
+                                                                                                            {p.stockUnit === 'lb' && (
+                                                                                                                <span className={`${styles.allocPill} ${styles.allocPillGold}`}>
+                                                                                                                    {(p.stockLbs ?? p.onHandLbs ?? 0).toFixed(1)} lb
+                                                                                                                </span>
+                                                                                                            )}
+                                                                                                            {margin.marginPercent > 0 && (
+                                                                                                                <span className={`${styles.allocPill} ${styles.allocPillGreen}`}>
+                                                                                                                    {margin.marginPercent.toFixed(0)}% margin
+                                                                                                                </span>
+                                                                                                            )}
+                                                                                                            {typeof p.dailyResetQty === 'number' && p.dailyResetQty > 0 && (
+                                                                                                                <span className={styles.allocPill}>
+                                                                                                                    6am → {p.dailyResetQty}
+                                                                                                                </span>
+                                                                                                            )}
+                                                                                                            {typeof p.maxPerOrder === 'number' && p.maxPerOrder > 0 && (
+                                                                                                                <span className={styles.allocPill}>
+                                                                                                                    Max {p.maxPerOrder}/ord
+                                                                                                                </span>
+                                                                                                            )}
+                                                                                                            <button
+                                                                                                                type="button"
+                                                                                                                className={styles.rulesToggleBtn}
+                                                                                                                onClick={() =>
+                                                                                                                    setExpandedRulesId(isRulesOpen ? null : p._id)
+                                                                                                                }
+                                                                                                            >
+                                                                                                                {isRulesOpen ? '✕ Rules' : '⚙ Rules'}
+                                                                                                            </button>
+                                                                                                        </div>
+                                                                                                        {isRulesOpen && (
+                                                                                                            <div className={styles.rulesPopover}>
+                                                                                                                <label className={styles.rulesField}>
+                                                                                                                    <span className={styles.rulesLabel}>Track Unit</span>
+                                                                                                                    <select
+                                                                                                                        className={styles.rulesInput}
+                                                                                                                        value={p.stockUnit || 'each'}
+                                                                                                                        onChange={e =>
+                                                                                                                            updateProduct(p._id, {
+                                                                                                                                stockUnit: e.target.value as 'each' | 'lb',
+                                                                                                                            })
+                                                                                                                        }
+                                                                                                                    >
+                                                                                                                        <option value="each">Each / Pieces</option>
+                                                                                                                        <option value="lb">Pounds (lb)</option>
+                                                                                                                    </select>
+                                                                                                                </label>
+                                                                                                                <label className={styles.rulesField}>
+                                                                                                                    <span className={styles.rulesLabel}>lb On Hand</span>
+                                                                                                                    <input
+                                                                                                                        type="number"
+                                                                                                                        step="0.1"
+                                                                                                                        min="0"
+                                                                                                                        className={styles.rulesInput}
+                                                                                                                        defaultValue={p.stockLbs ?? ''}
+                                                                                                                        onBlur={e =>
+                                                                                                                            updateProduct(p._id, {
+                                                                                                                                stockLbs: e.target.value ? Number(e.target.value) : null,
+                                                                                                                            })
+                                                                                                                        }
+                                                                                                                    />
+                                                                                                                </label>
+                                                                                                                <label className={styles.rulesField}>
+                                                                                                                    <span className={styles.rulesLabel}>Avg lb/pc</span>
+                                                                                                                    <input
+                                                                                                                        type="number"
+                                                                                                                        step="0.1"
+                                                                                                                        min="0.1"
+                                                                                                                        className={styles.rulesInput}
+                                                                                                                        defaultValue={p.avgWeightLb ?? ''}
+                                                                                                                        onBlur={e =>
+                                                                                                                            updateProduct(p._id, {
+                                                                                                                                avgWeightLb: e.target.value ? Number(e.target.value) : null,
+                                                                                                                            })
+                                                                                                                        }
+                                                                                                                    />
+                                                                                                                </label>
+                                                                                                                <label className={styles.rulesField}>
+                                                                                                                    <span className={styles.rulesLabel}>Unit Cost ($)</span>
+                                                                                                                    <input
+                                                                                                                        type="number"
+                                                                                                                        step="0.01"
+                                                                                                                        min="0"
+                                                                                                                        className={styles.rulesInput}
+                                                                                                                        defaultValue={p.unitCost ?? ''}
+                                                                                                                        onBlur={e =>
+                                                                                                                            updateProduct(p._id, {
+                                                                                                                                unitCost: e.target.value ? Number(e.target.value) : null,
+                                                                                                                            })
+                                                                                                                        }
+                                                                                                                    />
+                                                                                                                </label>
+                                                                                                                <label className={styles.rulesField}>
+                                                                                                                    <span className={styles.rulesLabel}>Par Alert</span>
+                                                                                                                    <input
+                                                                                                                        type="number"
+                                                                                                                        min="1"
+                                                                                                                        className={styles.rulesInput}
+                                                                                                                        defaultValue={p.lowStockThreshold ?? ''}
+                                                                                                                        placeholder={String(threshold)}
+                                                                                                                        onBlur={e =>
+                                                                                                                            updateProduct(p._id, {
+                                                                                                                                lowStockThreshold: e.target.value ? Number(e.target.value) : null,
+                                                                                                                            })
+                                                                                                                        }
+                                                                                                                    />
+                                                                                                                </label>
+                                                                                                                <label className={styles.rulesField}>
+                                                                                                                    <span className={styles.rulesLabel}>6 AM Reset</span>
+                                                                                                                    <input
+                                                                                                                        type="number"
+                                                                                                                        min="0"
+                                                                                                                        className={styles.rulesInput}
+                                                                                                                        defaultValue={p.dailyResetQty ?? ''}
+                                                                                                                        placeholder="Off"
+                                                                                                                        onBlur={e =>
+                                                                                                                            updateProduct(p._id, {
+                                                                                                                                dailyResetQty: e.target.value ? Number(e.target.value) : null,
+                                                                                                                            })
+                                                                                                                        }
+                                                                                                                    />
+                                                                                                                </label>
+                                                                                                                <label className={styles.rulesField}>
+                                                                                                                    <span className={styles.rulesLabel}>Max / Order</span>
+                                                                                                                    <input
+                                                                                                                        type="number"
+                                                                                                                        min="0"
+                                                                                                                        className={styles.rulesInput}
+                                                                                                                        defaultValue={p.maxPerOrder ?? ''}
+                                                                                                                        placeholder="No cap"
+                                                                                                                        onBlur={e =>
+                                                                                                                            updateProduct(p._id, {
+                                                                                                                                maxPerOrder: e.target.value ? Number(e.target.value) : null,
+                                                                                                                            })
+                                                                                                                        }
+                                                                                                                    />
+                                                                                                                </label>
+                                                                                                                <label className={styles.rulesCheckRow}>
+                                                                                                                    <input
+                                                                                                                        type="checkbox"
+                                                                                                                        checked={Boolean(p.autoHideWhenOut)}
+                                                                                                                        onChange={e =>
+                                                                                                                            updateProduct(p._id, {
+                                                                                                                                autoHideWhenOut: e.target.checked,
+                                                                                                                            })
+                                                                                                                        }
+                                                                                                                    />
+                                                                                                                    Auto-hide at 0
+                                                                                                                </label>
+                                                                                                            </div>
+                                                                                                        )}
+                                                                                                    </>
+                                                                                                );
+                                                                                            })()}
                                                                                         </div>
                                                                                     </th>
 

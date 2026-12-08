@@ -12,6 +12,8 @@ export type FallbackItem = {
     inStock?: boolean;
     stockStatus?: string;
     stockQuantity?: number;
+    lowStockThreshold?: number;
+    maxPerOrder?: number;
     origin?: string;
     grade?: string;
     preparation?: string[];

@@ -40,16 +40,30 @@ export async function POST(req: Request) {
         const order = await adminClient.fetch<{
             _id: string;
             orderNumber?: string;
+            status?: string;
+            balancePayment?: { status?: string; payLinkSessionId?: string };
             metadata?: { customer_name?: string; customer_email?: string; customer_phone?: string; store_id?: string };
             customer?: { name?: string; email?: string; phone?: string };
         } | null>(
             `*[_type == "order" && _id == $orderId][0]{
-                _id, orderNumber, metadata, customer->{ name, email, phone }
+                _id, orderNumber, status, balancePayment, metadata, customer->{ name, email, phone }
             }`,
             { orderId }
         );
         if (!order) {
             return NextResponse.json({ error: 'Order not found' }, { status: 404 });
+        }
+
+        const SETTLED = new Set(['succeeded', 'refunded', 'counter', 'nothing_due']);
+        if (
+            order.status === 'completed' ||
+            order.status === 'cancelled' ||
+            (order.balancePayment?.status && SETTLED.has(order.balancePayment.status))
+        ) {
+            return NextResponse.json(
+                { error: 'This order is already settled or cancelled — cannot send a payment link.' },
+                { status: 409 }
+            );
         }
 
         const orderNum = order.orderNumber || orderId.slice(-6).toUpperCase();
@@ -60,6 +74,13 @@ export async function POST(req: Request) {
         const baseUrl = getBaseUrl(req);
 
         const stripe = new Stripe(stripeKey);
+
+        // Expire any previous open pay link on this order so the customer can never pay an old amount twice
+        if (order.balancePayment?.payLinkSessionId) {
+            await stripe.checkout.sessions
+                .expire(order.balancePayment.payLinkSessionId)
+                .catch(() => {});
+        }
         const checkoutSession = await stripe.checkout.sessions.create({
             mode: 'payment',
             ...(customerEmail ? { customer_email: customerEmail } : {}),
@@ -96,6 +117,7 @@ export async function POST(req: Request) {
                 status: 'payment_failed',
                 'balancePayment.status': 'failed',
                 'balancePayment.payLinkUrl': payUrl,
+                'balancePayment.payLinkSessionId': checkoutSession.id,
                 'balancePayment.payLinkSentAt': new Date().toISOString(),
             })
             .commit();
@@ -105,21 +127,14 @@ export async function POST(req: Request) {
         let emailSent = false;
         let smsSent = false;
 
-        const tasks: Promise<unknown>[] = [
-            logAdminAudit({
-                actor,
-                action: 'pay_link_sent',
-                target: `Order #${orderNum}`,
-                details: `Sent Stripe Pay Link for ${amountStr} (${customerPhone ? 'SMS' : ''}${customerPhone && customerEmail ? ' + ' : ''}${customerEmail ? 'Email' : ''})`,
-            }),
-        ];
+        const deliveryTasks: Promise<unknown>[] = [];
 
         if (customerPhone) {
             const smsText = `Hofherr Meat Co.: Your saved card declined for Order #${orderNum} (${amountStr} balance). Pay with another card or Apple Pay here: ${payUrl} — Reply STOP to opt out.`;
-            tasks.push(
+            deliveryTasks.push(
                 sendOrderSms(customerPhone, smsText)
                     .then(r => {
-                        smsSent = r.success;
+                        smsSent = r.success && r.provider !== 'dry-run';
                     })
                     .catch(err => console.error('[send-pay-link] SMS failed:', err))
             );
@@ -136,7 +151,7 @@ export async function POST(req: Request) {
                 <p style="margin:18px 0 0;padding-top:12px;border-top:1px solid #2b2620;font-size:11px;color:#8e867c;">Hofherr Meat Co. · 300 Happ Road, Northfield, IL 60093 · (847) 441-MEAT</p>
             </div>`;
             const text = `Hi ${customerName},\n\nYour card on file could not be charged for the remaining balance of ${amountStr} on Order #${orderNum}.\n\nPay securely here: ${payUrl}\n\n— Hofherr Meat Co. · 300 Happ Road, Northfield, IL 60093 · (847) 441-MEAT`;
-            tasks.push(
+            deliveryTasks.push(
                 sendEmail({ to: customerEmail, subject, html, text })
                     .then(r => {
                         emailSent = r.success;
@@ -145,7 +160,18 @@ export async function POST(req: Request) {
             );
         }
 
-        await Promise.all(tasks);
+        await Promise.all(deliveryTasks);
+
+        // Log only the channels that actually succeeded
+        const deliveredChannels = [smsSent ? 'SMS' : null, emailSent ? 'Email' : null].filter(Boolean);
+        const deliveredLabel =
+            deliveredChannels.length > 0 ? deliveredChannels.join(' + ') : 'link generated only';
+        await logAdminAudit({
+            actor,
+            action: 'pay_link_sent',
+            target: `Order #${orderNum}`,
+            details: `Sent Stripe Pay Link for ${amountStr} (${deliveredLabel})`,
+        });
 
         return NextResponse.json({
             success: true,

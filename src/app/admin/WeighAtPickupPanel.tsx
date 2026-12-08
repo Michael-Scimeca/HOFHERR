@@ -33,6 +33,7 @@ interface OrderItemInput {
     qty?: number;
     quantity?: number;
     note?: string;
+    taxCategory?: 'grocery' | 'general';
 }
 
 interface OrderRefundRecord {
@@ -119,6 +120,8 @@ function escHtml(raw: string): string {
         .replace(/"/g, '&quot;')
         .replace(/'/g, '&#39;');
 }
+
+const SHOW_HARDWARE_SCALE_PANEL = false;
 
 export default function WeighAtPickupPanel({
     orderNumber,
@@ -447,6 +450,7 @@ export default function WeighAtPickupPanel({
             name: string;
             qty: number;
             note?: string;
+            taxCategory?: 'grocery' | 'general';
             pricePerLb: number;
             orderedLb: number;
             maxLb: number;
@@ -466,6 +470,7 @@ export default function WeighAtPickupPanel({
             name: string;
             qty: number;
             note?: string;
+            taxCategory?: 'grocery' | 'general';
             price: number;
         }[] = [];
 
@@ -505,6 +510,7 @@ export default function WeighAtPickupPanel({
                     name,
                     qty,
                     note: item.note,
+                    taxCategory: item.taxCategory,
                     pricePerLb: unit,
                     orderedLb,
                     maxLb,
@@ -525,6 +531,7 @@ export default function WeighAtPickupPanel({
                     name,
                     qty,
                     note: item.note,
+                    taxCategory: item.taxCategory,
                     price: round2(unit * qty),
                 });
             }
@@ -552,16 +559,31 @@ export default function WeighAtPickupPanel({
         // Illinois sales tax is per item and per pickup location (groceries vs prepared food & other items),
         // calculated on the final weighed amounts.
         const taxStore = storeId || (/depot|winnetka/i.test(storeName) ? 'depot' : 'butcher');
-        const fixedTaxLines = fixedLines.map(f => ({ name: f.name, amount: f.price }));
+        const fixedTaxLines = fixedLines.map(f => ({
+            name: f.name,
+            amount: f.price,
+            taxCategory: f.taxCategory,
+        }));
         const finalTaxBreakdown = computeOrderTax(
             [
-                ...weightedLines.map(w => ({ name: w.name, amount: w.actual !== null ? w.finalPrice : w.estimate })),
+                ...weightedLines.map(w => ({
+                    name: w.name,
+                    amount: w.actual !== null ? w.finalPrice : w.estimate,
+                    taxCategory: w.taxCategory,
+                })),
                 ...fixedTaxLines,
             ],
             taxStore
         );
         const estTaxBreakdown = computeOrderTax(
-            [...weightedLines.map(w => ({ name: w.name, amount: w.estimate })), ...fixedTaxLines],
+            [
+                ...weightedLines.map(w => ({
+                    name: w.name,
+                    amount: w.estimate,
+                    taxCategory: w.taxCategory,
+                })),
+                ...fixedTaxLines,
+            ],
             taxStore
         );
         const finalTax = finalTaxBreakdown.tax;
@@ -1221,9 +1243,11 @@ export default function WeighAtPickupPanel({
                                     />
                                 )}
                                 {barcodeFeedback && <div className={styles.barcodeOk}>{barcodeFeedback}</div>}
+                                {scaleError && <div className={styles.scaleError}>{scaleError}</div>}
                             </section>
 
-                            {/* ── Hardware Scale, Tare & Manual Override Section ── */}
+                            {/* ── Hardware Scale Section (hidden until shop adopts a USB/Serial scale) ── */}
+                            {SHOW_HARDWARE_SCALE_PANEL && (
                             <div className={`${styles.scaleBar} ${scaleConn ? styles.scaleBarConnected : ''}`}>
                                 <div className={styles.scaleBarLabel}>
                                     {scaleConn ? (
@@ -1327,6 +1351,7 @@ export default function WeighAtPickupPanel({
                                 </>
                             )}
                         </div>
+                        )}
                     </div>
                 )}
 
@@ -1914,26 +1939,16 @@ export default function WeighAtPickupPanel({
                     )}
                     <button
                         type="button"
-                        className={styles.printReceiptBtn}
+                        className={`${styles.printReceiptBtn} ${styles.printReceiptBtnGold}`}
                         onClick={handlePrintCounterReceipt}
                     >
                         🖨️ Print Scale Receipt
-                    </button>
-                    <button
-                        type="button"
-                        className={styles.printReceiptBtn}
-                        disabled={(summary.weightedLines.length > 0 && !summary.allWeighed) || summary.anyTypo}
-                        onClick={handlePrintPackageLabels}
-                    >
-                        {summary.weightedLines.length > 0 && !summary.allWeighed
-                            ? '🏷️ Weigh All Cuts to Print Labels'
-                            : '🏷️ Print Package Labels (USDA)'}
                     </button>
                     {orderId && (
                         <>
                             <button
                                 type="button"
-                                className={styles.printReceiptBtn}
+                                className={`${styles.printReceiptBtn} ${styles.printReceiptBtnDanger}`}
                                 aria-expanded={refundOpen}
                                 onClick={() => {
                                     setRefundOpen(prev => !prev);

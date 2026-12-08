@@ -39,11 +39,29 @@ export async function GET() {
                 refunds
             }`),
             adminClient.fetch(`*[_type == "category"]`),
-            adminClient.fetch(`*[_type == "product"] { _id, name, category->{name} }`),
+            adminClient.fetch(`*[_type == "product"] { _id, name, taxCategory, category->{name} }`),
             adminClient.fetch(`*[_type == "restockRequest"] | order(createdAt desc)`)
         ]);
 
-        return NextResponse.json({ orders, categories, products, restocks });
+        // Backfill CMS taxCategory onto any legacy order items that were saved before per-item taxCategory persistence
+        const productTaxMap = new Map<string, 'grocery' | 'general'>();
+        for (const p of (products || []) as { name?: string; taxCategory?: string }[]) {
+            if (p.name && (p.taxCategory === 'grocery' || p.taxCategory === 'general')) {
+                productTaxMap.set(p.name, p.taxCategory);
+            }
+        }
+        const enrichedOrders = ((orders || []) as { items?: { name?: string; taxCategory?: string }[] }[]).map(o => ({
+            ...o,
+            items: Array.isArray(o.items)
+                ? o.items.map(it => {
+                      if (it.taxCategory === 'grocery' || it.taxCategory === 'general') return it;
+                      const cmsCat = it.name ? productTaxMap.get(it.name) : undefined;
+                      return cmsCat ? { ...it, taxCategory: cmsCat } : it;
+                  })
+                : o.items,
+        }));
+
+        return NextResponse.json({ orders: enrichedOrders, categories, products, restocks });
 
     } catch (error: any) {
         console.error('Admin data fetch error:', error);

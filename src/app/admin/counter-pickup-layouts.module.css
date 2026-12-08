@@ -1,0 +1,767 @@
+/* ═══════════════════════════════════════════════════════════════════════════
+   20 Counter Pickup & Settle Bill Layouts — Switchable Live Preview Styles
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+/* ── Layout Switcher Bar ────────────────────────────────────────────────── */
+.switcherBar {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 12px 16px;
+    background: linear-gradient(180deg, rgba(201, 169, 110, 0.1) 0%, rgba(20, 20, 22, 0.96) 100%);
+    border: 1px solid rgba(201, 169, 110, 0.35);
+    border-radius: var(--radius);
+}
+
+.switcherTop {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+}
+
+.switcherMeta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 10px;
+}
+
+.switcherBadge {
+    padding: 3px 8px;
+    border-radius: 999px;
+    background: rgba(201, 169, 110, 0.2);
+    border: 1px solid rgba(201, 169, 110, 0.45);
+    color: var(--gold);
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+}
+
+.switcherTitle {
+    font-size: 15px;
+    font-weight: 800;
+    color: var(--fg);
+}
+
+.switcherDesc {
+    font-size: 12px;
+    color: var(--fg-3);
+}
+
+.switcherNav {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.switcherNavBtn {
+    padding: 6px 12px;
+    background: #0b0b0d;
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    border-radius: var(--radius-sm);
+    color: var(--fg);
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.switcherNavBtn:hover {
+    border-color: var(--gold);
+    background: rgba(201, 169, 110, 0.12);
+}
+
+.switcherGrid {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.switcherChip {
+    padding: 5px 9px;
+    background: #0b0b0d;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    border-radius: var(--radius-sm);
+    color: var(--fg-2);
+    font-size: 11px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: border-color 0.15s ease, background 0.15s ease, color 0.15s ease;
+}
+
+.switcherChip:hover {
+    border-color: rgba(201, 169, 110, 0.5);
+    color: var(--fg);
+}
+
+.switcherChipActive {
+    background: rgba(201, 169, 110, 0.22);
+    border-color: var(--gold);
+    color: var(--fg);
+}
+
+/* ── Shared Structural Primitives ───────────────────────────────────────── */
+.shellStack {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+}
+
+.shellSidebarLeft {
+    display: grid;
+    grid-template-columns: 300px minmax(0, 1fr);
+    gap: 20px;
+    align-items: start;
+}
+
+.shellSidebarRight {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 300px;
+    gap: 20px;
+    align-items: start;
+}
+
+.shellWideSidebarLeft {
+    display: grid;
+    grid-template-columns: 370px minmax(0, 1fr);
+    gap: 20px;
+    align-items: start;
+}
+
+.shellSlimSidebarLeft {
+    display: grid;
+    grid-template-columns: 224px minmax(0, 1fr);
+    gap: 18px;
+    align-items: start;
+}
+
+@media (max-width: 1100px) {
+    .shellSidebarLeft,
+    .shellSidebarRight,
+    .shellWideSidebarLeft,
+    .shellSlimSidebarLeft {
+        grid-template-columns: 1fr;
+    }
+}
+
+.sidebarRail {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 12px;
+    background: #111114;
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    border-radius: var(--radius);
+    max-height: 820px;
+    overflow-y: auto;
+}
+
+.sidebarRailHeader {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding-bottom: 8px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--gold);
+}
+
+.sidebarCard {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    width: 100%;
+    padding: 12px;
+    text-align: left;
+    background: #0b0b0d;
+    border: 1px solid rgba(255, 255, 255, 0.09);
+    border-radius: var(--radius-sm);
+    color: var(--fg);
+    cursor: pointer;
+    transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.sidebarCard:hover {
+    border-color: rgba(201, 169, 110, 0.45);
+    background: #16161a;
+}
+
+.sidebarCardActive {
+    border-color: var(--gold);
+    background: rgba(201, 169, 110, 0.12);
+}
+
+.sidebarCardTop {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+}
+
+.sidebarCardName {
+    font-size: 14px;
+    font-weight: 800;
+    color: var(--fg);
+}
+
+.sidebarCardMeta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    font-size: 12px;
+    color: var(--fg-3);
+}
+
+/* ── #4 Compact Single-Line Ribbon ──────────────────────────────────────── */
+.ribbonTop {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 14px;
+    background: #111114;
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    border-radius: var(--radius);
+}
+
+.horizontalScrollStrip {
+    display: flex;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    gap: 8px;
+    padding-bottom: 4px;
+}
+
+.compactHeaderStrip {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 10px 16px;
+    background: #141417;
+    border: 1px solid rgba(201, 169, 110, 0.3);
+    border-radius: var(--radius-sm);
+}
+
+.compactHeaderLeft {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 12px;
+}
+
+.compactTitle {
+    margin: 0;
+    font-size: 20px;
+    font-weight: 900;
+    letter-spacing: 0.02em;
+    color: var(--fg);
+}
+
+/* ── #5 Butcher Ticket Board ────────────────────────────────────────────── */
+.ticketGrid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+    gap: 10px;
+}
+
+.ticketCard {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 12px 14px;
+    text-align: left;
+    background: #141312;
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    border-top: 3px solid var(--red);
+    border-radius: var(--radius-sm);
+    color: var(--fg);
+    cursor: pointer;
+    transition: transform 0.12s ease, border-color 0.15s ease;
+}
+
+.ticketCardDepot {
+    border-top-color: var(--gold);
+}
+
+.ticketCard:hover {
+    transform: translateY(-1px);
+    border-color: rgba(201, 169, 110, 0.5);
+}
+
+.ticketCardActive {
+    background: rgba(201, 169, 110, 0.13);
+    border-color: var(--gold);
+}
+
+.ticketNumRow {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: 0.08em;
+    color: var(--gold);
+}
+
+/* ── #6 Split Store Lanes ───────────────────────────────────────────────── */
+.storeLanesGrid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+}
+
+@media (max-width: 900px) {
+    .storeLanesGrid {
+        grid-template-columns: 1fr;
+    }
+}
+
+.storeLaneBox {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 12px;
+    background: #111114;
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    border-radius: var(--radius);
+}
+
+.storeLaneTitleButcher {
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--red);
+}
+
+.storeLaneTitleDepot {
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--gold);
+}
+
+.storeLanePills {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+/* ── #7 Touch Kiosk Tiles ───────────────────────────────────────────────── */
+.kioskGrid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+    gap: 12px;
+}
+
+.kioskTile {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 10px;
+    min-height: 92px;
+    padding: 16px;
+    text-align: left;
+    background: #141418;
+    border: 2px solid rgba(255, 255, 255, 0.12);
+    border-radius: var(--radius);
+    color: var(--fg);
+    cursor: pointer;
+    transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.kioskTileActive {
+    border-color: var(--gold);
+    background: rgba(201, 169, 110, 0.16);
+}
+
+.kioskName {
+    font-size: 17px;
+    font-weight: 900;
+    color: var(--fg);
+}
+
+.kioskFooter {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 13px;
+    color: var(--fg-2);
+}
+
+/* ── #8 Ultra-Dense POS Table ───────────────────────────────────────────── */
+.tableWrap {
+    overflow-x: auto;
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    border-radius: var(--radius);
+    background: #111114;
+    max-height: 260px;
+    overflow-y: auto;
+}
+
+.posTable {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13px;
+}
+
+.posTable th {
+    position: sticky;
+    top: 0;
+    background: #18181c;
+    padding: 8px 12px;
+    text-align: left;
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--fg-3);
+    border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.posTable td {
+    padding: 8px 12px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+    color: var(--fg);
+}
+
+.posRow {
+    cursor: pointer;
+}
+
+.posRow:hover td {
+    background: rgba(255, 255, 255, 0.04);
+}
+
+.posRowActive td {
+    background: rgba(201, 169, 110, 0.14);
+}
+
+/* ── #9 Dropdown Quick-Switcher ─────────────────────────────────────────── */
+.dropdownRow {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+    padding: 12px 14px;
+    background: #141416;
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    border-radius: var(--radius);
+}
+
+.orderSelect {
+    flex: 1 1 280px;
+    padding: 10px 12px;
+    background: #0b0b0d;
+    border: 1px solid rgba(201, 169, 110, 0.45);
+    border-radius: var(--radius-sm);
+    color: var(--fg);
+    font-size: 14px;
+    font-weight: 700;
+}
+
+/* ── #10 Framed Dossier Header ──────────────────────────────────────────── */
+.dossierCard {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 18px 20px;
+    background: #151412;
+    border: 1px solid rgba(201, 169, 110, 0.35);
+    border-left: 4px solid var(--gold);
+    border-radius: var(--radius);
+}
+
+/* ── #11 Hero Banner Header ─────────────────────────────────────────────── */
+.heroBanner {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 20px 24px;
+    background: linear-gradient(120deg, #1b1113 0%, #141416 55%, #1a160f 100%);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    border-radius: var(--radius-lg);
+}
+
+.heroOrderBig {
+    font-size: 13px;
+    font-weight: 900;
+    letter-spacing: 0.14em;
+    color: var(--gold);
+    padding: 4px 10px;
+    border-radius: var(--radius-sm);
+    background: rgba(201, 169, 110, 0.14);
+    border: 1px solid rgba(201, 169, 110, 0.35);
+}
+
+/* ── #12 Sticky Command Top ─────────────────────────────────────────────── */
+.stickyCommand {
+    position: sticky;
+    top: 12px;
+    z-index: 10;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 12px 14px;
+    background: rgba(14, 14, 16, 0.96);
+    border: 1px solid rgba(201, 169, 110, 0.3);
+    border-radius: var(--radius);
+    backdrop-filter: blur(8px);
+}
+
+/* ── #14 Status Kanban Strip ────────────────────────────────────────────── */
+.kanbanGrid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 10px;
+}
+
+@media (max-width: 960px) {
+    .kanbanGrid {
+        grid-template-columns: 1fr;
+    }
+}
+
+.kanbanCol {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 10px;
+    background: #111114;
+    border: 1px solid rgba(255, 255, 255, 0.09);
+    border-radius: var(--radius);
+}
+
+.kanbanColTitle {
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: 0.09em;
+    text-transform: uppercase;
+    color: var(--fg-3);
+    padding-bottom: 4px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+}
+
+/* ── #15 Minimalist Butcher Block ───────────────────────────────────────── */
+.minimalSearch {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 12px;
+    padding: 4px 0 12px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+/* ── #16 Command Center KPI Strip ───────────────────────────────────────── */
+.kpiStrip {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 10px;
+}
+
+@media (max-width: 820px) {
+    .kpiStrip {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+.kpiCard {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: 10px 14px;
+    background: #131316;
+    border: 1px solid rgba(255, 255, 255, 0.09);
+    border-radius: var(--radius-sm);
+}
+
+.kpiLabel {
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--fg-3);
+}
+
+.kpiValue {
+    font-size: 22px;
+    font-weight: 900;
+    color: var(--fg);
+}
+
+/* ── #17 High-Contrast Counter Mode ─────────────────────────────────────── */
+.highContrastHeader {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 20px;
+    background: #09090b;
+    border: 2px solid var(--gold);
+    border-radius: var(--radius);
+}
+
+.highContrastName {
+    margin: 0;
+    font-size: 52px;
+    line-height: 1;
+    font-weight: 900;
+    color: #ffffff;
+}
+
+.highContrastPhone {
+    font-size: 18px;
+    font-weight: 800;
+    color: var(--gold);
+    text-decoration: none;
+}
+
+/* ── #18 Collapsible Queue Drawer Bar ───────────────────────────────────── */
+.drawerToggleBar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 10px 14px;
+    background: #141416;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    border-radius: var(--radius);
+}
+
+.drawerToggleBtn {
+    padding: 8px 14px;
+    background: rgba(201, 169, 110, 0.14);
+    border: 1px solid rgba(201, 169, 110, 0.45);
+    border-radius: var(--radius-sm);
+    color: var(--gold);
+    font-size: 12px;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    cursor: pointer;
+}
+
+/* ── #19 Slim Rail + Bordered Sheet ─────────────────────────────────────── */
+.slimItem {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    width: 100%;
+    padding: 8px 10px;
+    text-align: left;
+    background: transparent;
+    border: 1px solid transparent;
+    border-radius: var(--radius-sm);
+    color: var(--fg-2);
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.slimItem:hover {
+    background: rgba(255, 255, 255, 0.05);
+    color: var(--fg);
+}
+
+.slimItemActive {
+    background: rgba(201, 169, 110, 0.16);
+    border-color: var(--gold);
+    color: var(--fg);
+}
+
+.ticketSheet {
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+    padding: 20px;
+    background: #121215;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    border-radius: var(--radius-lg);
+}
+
+/* ── #20 Focus Mode Pager ───────────────────────────────────────────────── */
+.focusPagerBar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 12px 16px;
+    background: #141416;
+    border: 1px solid rgba(201, 169, 110, 0.35);
+    border-radius: var(--radius);
+}
+
+.focusPagerControls {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.focusPagerBtn {
+    padding: 10px 16px;
+    background: #0b0b0d;
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    border-radius: var(--radius-sm);
+    color: var(--fg);
+    font-size: 13px;
+    font-weight: 800;
+    cursor: pointer;
+}
+
+.focusPagerBtn:hover {
+    border-color: var(--gold);
+    background: rgba(201, 169, 110, 0.14);
+}
+
+.focusPagerCounter {
+    font-size: 13px;
+    font-weight: 800;
+    color: var(--gold);
+    padding: 0 6px;
+}
+
+/* ── Small Status Dots ──────────────────────────────────────────────────── */
+.dotOpen {
+    display: inline-block;
+    width: 8px;
+    height: 8px;
+    border-radius: 999px;
+    background: var(--gold);
+    flex-shrink: 0;
+}
+
+.dotDone {
+    display: inline-block;
+    width: 8px;
+    height: 8px;
+    border-radius: 999px;
+    background: #4ade80;
+    flex-shrink: 0;
+}
+
+.dotFailed {
+    display: inline-block;
+    width: 8px;
+    height: 8px;
+    border-radius: 999px;
+    background: var(--red);
+    flex-shrink: 0;
+}

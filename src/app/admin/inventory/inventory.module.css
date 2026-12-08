@@ -2567,3 +2567,135 @@
         grid-template-columns: 1fr;
     }
 }
+
+/* ── Online Allocation: Description, Stock States, Margin & Per-Item Rules ── */
+.descRow {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    margin-top: 4px;
+}
+
+.descBtn {
+    padding: 2px 0;
+    background: transparent;
+    border: 0;
+    color: var(--fg-3);
+    font-size: 12px;
+    text-align: left;
+    cursor: pointer;
+}
+
+.descBtn:hover {
+    color: var(--gold);
+}
+
+.descBtnPopulated {
+    color: var(--fg-2);
+}
+
+.descInput {
+    width: 100%;
+    max-width: 340px;
+    padding: 5px 8px;
+    background: #0b0b0d;
+    border: 1px solid var(--gold);
+    border-radius: var(--radius-sm);
+    color: var(--fg);
+    font-size: 12px;
+}
+
+.allocMetaRow {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    margin-top: 4px;
+}
+
+.allocPill {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 2px 7px;
+    border-radius: 999px;
+    font-size: 10px;
+    font-weight: 700;
+    background: rgba(255, 255, 255, 0.05);
+    color: var(--fg-3);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.allocPillGold {
+    background: rgba(201, 169, 110, 0.14);
+    color: var(--gold);
+    border-color: rgba(201, 169, 110, 0.35);
+}
+
+.allocPillGreen {
+    background: rgba(34, 197, 94, 0.12);
+    color: #4ade80;
+    border-color: rgba(34, 197, 94, 0.3);
+}
+
+.rulesToggleBtn {
+    padding: 2px 7px;
+    border-radius: var(--radius-sm);
+    background: rgba(255, 255, 255, 0.04);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    color: var(--fg-2);
+    font-size: 11px;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.rulesToggleBtn:hover {
+    border-color: var(--gold);
+    color: var(--gold);
+}
+
+.rulesPopover {
+    margin-top: 8px;
+    padding: 10px 12px;
+    background: #0e0e11;
+    border: 1px solid rgba(201, 169, 110, 0.35);
+    border-radius: var(--radius-sm);
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+    gap: 8px;
+}
+
+.rulesField {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+}
+
+.rulesLabel {
+    font-size: 10px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--fg-3);
+}
+
+.rulesInput {
+    width: 100%;
+    padding: 5px 7px;
+    background: #17171b;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    border-radius: var(--radius-sm);
+    color: var(--fg);
+    font-size: 12px;
+}
+
+.rulesCheckRow {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 11px;
+    color: var(--fg-2);
+    align-self: end;
+    padding-bottom: 4px;
+}

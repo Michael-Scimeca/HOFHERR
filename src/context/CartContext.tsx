@@ -77,6 +77,8 @@ const CartContext = createContext<CartCtx>({
 
 const STORAGE_KEY = 'hofherr_cart';
 const BUTCHER_KEY = 'hofherr_cart_butcher';
+const DEPOT_KEY = 'hofherr_cart_depot';
+const ACTIVE_STORE_KEY = 'hofherr_active_store';
 
 /* ── Fly-to-cart animation helper ── */
 function createFlyingDot(source: FlyAnimationSource, onLand?: () => void) {
@@ -462,10 +464,24 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     const itemsRef = useRef<CartItem[]>([]);
     const openerRef = useRef<(() => void) | null>(null);
 
-    // Sync items from localStorage whenever count changes, and initialize on mount
+    const [activeStore, setActiveStoreState] = useState<'butcher' | 'depot'>('butcher');
+    const activeStoreRef = useRef<'butcher' | 'depot'>('butcher');
+
+    const setActiveStore = useCallback((store: 'butcher' | 'depot') => {
+        activeStoreRef.current = store;
+        setActiveStoreState(store);
+        try {
+            localStorage.setItem(ACTIVE_STORE_KEY, store);
+        } catch {
+            // ignore storage errors
+        }
+    }, []);
+
+    // Sync items from localStorage whenever count, drawer, or activeStore changes
     useEffect(() => {
         try {
-            const saved = localStorage.getItem(STORAGE_KEY) || localStorage.getItem(BUTCHER_KEY);
+            const storeKey = activeStoreRef.current === 'depot' ? DEPOT_KEY : BUTCHER_KEY;
+            const saved = localStorage.getItem(storeKey) || localStorage.getItem(STORAGE_KEY);
             const parsed: CartItem[] = saved ? JSON.parse(saved) : [];
             itemsRef.current = parsed;
             setItems(parsed);
@@ -478,15 +494,20 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
             itemsRef.current = [];
             setItems([]);
         }
-    }, [count, isCartOpen]);
+    }, [count, isCartOpen, activeStore]);
 
     const persistCart = useCallback((updated: CartItem[]) => {
         itemsRef.current = updated;
         setItems(updated);
         try {
             const raw = JSON.stringify(updated);
+            const store = activeStoreRef.current;
+            const storeKey = store === 'depot' ? DEPOT_KEY : BUTCHER_KEY;
             localStorage.setItem(STORAGE_KEY, raw);
-            localStorage.setItem(BUTCHER_KEY, raw);
+            localStorage.setItem(storeKey, raw);
+            if (updated.length > 0) {
+                localStorage.setItem(ACTIVE_STORE_KEY, store);
+            }
         } catch { }
         setCount(updated.reduce((s, i) => s + i.qty, 0));
     }, []);
@@ -616,17 +637,18 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
             localStorage.removeItem('hofherr_cart_butcher');
             localStorage.removeItem('hofherr_cart_depot');
             localStorage.removeItem('hofherr_cart');
+            localStorage.removeItem(ACTIVE_STORE_KEY);
         } catch {
             // ignore storage errors
         }
+        activeStoreRef.current = 'butcher';
+        setActiveStoreState('butcher');
         void fetch('/api/cart', {
             method: 'PUT',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ items: [] }),
         }).catch(() => {});
     }, [persistCart]);
-
-    const [activeStore, setActiveStore] = useState<'butcher' | 'depot'>('butcher');
 
     const contextValue = useMemo(() => ({
         count,
@@ -644,7 +666,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
         triggerFlyAnimation,
         activeStore,
         setActiveStore,
-    }), [count, badgeCount, items, addItem, removeItem, changeQty, clearCart, isCartOpen, openCart, closeCart, registerCartOpener, triggerFlyAnimation, activeStore]);
+    }), [count, badgeCount, items, addItem, removeItem, changeQty, clearCart, isCartOpen, openCart, closeCart, registerCartOpener, triggerFlyAnimation, activeStore, setActiveStore]);
 
     return (
         <CartContext.Provider value={contextValue}>

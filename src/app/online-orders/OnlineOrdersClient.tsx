@@ -81,6 +81,8 @@ type Item = {
     inStock?: boolean;
     stockStatus?: string;
     stockQuantity?: number;
+    lowStockThreshold?: number;
+    maxPerOrder?: number;
     origin?: string;
     grade?: string;
     preparation?: string[];
@@ -455,6 +457,9 @@ export default function CustomOrdersPage({
         const isMobileViewport = typeof window !== 'undefined' && window.innerWidth <= 820;
         const savedScrollY = isMobileViewport ? window.scrollY : 0;
         setActiveStore(store);
+        try {
+            localStorage.setItem('hofherr_active_store', store);
+        } catch { }
         setSearchQuery('');
         const firstCat = store === 'butcher' ? butcherCategories[0].id : depotCategories[0].id;
         activeCatRef.current = firstCat;
@@ -510,7 +515,7 @@ export default function CustomOrdersPage({
         } else {
             try { localStorage.setItem('hofherr_active_store', activeStore); } catch { }
             setRailBurningOut(true);
-            navigateTo('/checkout');
+            navigateTo(`/checkout?store=${activeStore}`);
         }
     }, [checkoutCheering, railBurningOut, testRunMode, activeStore, navigateTo]);
     const [checkoutOpen, setCheckoutOpen] = useState(false);
@@ -987,6 +992,9 @@ export default function CustomOrdersPage({
 
     useEffect(() => {
         setGlobalActiveStore(activeStore);
+        try {
+            localStorage.setItem('hofherr_active_store', activeStore);
+        } catch { }
     }, [activeStore, setGlobalActiveStore]);
 
 
@@ -1013,8 +1021,11 @@ export default function CustomOrdersPage({
         try {
             const key = activeStore === 'butcher' ? 'hofherr_cart_butcher' : 'hofherr_cart_depot';
             localStorage.setItem(key, JSON.stringify(cart));
-            // Keep legacy key in sync for the global count context
+            // Keep legacy key & active store pointer in sync so /checkout never mixes stores
             localStorage.setItem('hofherr_cart', JSON.stringify(cart));
+            if (cart.length > 0) {
+                localStorage.setItem('hofherr_active_store', activeStore);
+            }
         } catch { /* storage full or unavailable */ }
     }, [cart, activeStore]);
 
@@ -1333,7 +1344,12 @@ export default function CustomOrdersPage({
     const removeItem = (name: string) => setCart(prev => prev.filter(i => i.name !== name));
     const changeQty = (name: string, delta: number) => {
         const target = cart.find(i => i.name === name);
-        if (delta > 0 && target && target.qty >= ITEM_MAX_QTY) {
+        const catalogItem = categories.flatMap(c => c.items).find(it => it.name === name);
+        const effectiveCap =
+            typeof catalogItem?.maxPerOrder === 'number' && catalogItem.maxPerOrder > 0
+                ? Math.min(ITEM_MAX_QTY, catalogItem.maxPerOrder)
+                : ITEM_MAX_QTY;
+        if (delta > 0 && target && target.qty >= effectiveCap) {
             showMaxStockToast(name);
             return;
         }
@@ -1342,7 +1358,7 @@ export default function CustomOrdersPage({
                 if (i.name !== name) return [i];
                 const nextQty = i.qty + delta;
                 if (nextQty <= 0) return [];
-                return [{ ...i, qty: Math.min(ITEM_MAX_QTY, nextQty) }];
+                return [{ ...i, qty: Math.min(effectiveCap, nextQty) }];
             })
         );
     };
@@ -2181,7 +2197,22 @@ export default function CustomOrdersPage({
                                                             </button>
                                                             {flagshipBeefName === item.name && <span className={styles.flagshipBadge}>★ Butcher&apos;s Reserve</span>}
                                                             {item.isNew && <span className={styles.stockBadge} data-status="new">✨ NEW</span>}
-                                                            {item.stockStatus === 'low-stock' && <span className={styles.stockBadge} data-status="low">🔥 Almost Gone</span>}
+                                                            {typeof item.stockQuantity === 'number' &&
+                                                            item.stockQuantity > 0 &&
+                                                            item.stockQuantity <= (item.lowStockThreshold || 5) ? (
+                                                                <span className={styles.stockBadge} data-status="low">
+                                                                    🔥 Only {item.stockQuantity} left
+                                                                </span>
+                                                            ) : item.stockStatus === 'low-stock' ? (
+                                                                <span className={styles.stockBadge} data-status="low">
+                                                                    🔥 Almost Gone
+                                                                </span>
+                                                            ) : null}
+                                                            {typeof item.maxPerOrder === 'number' && item.maxPerOrder > 0 && (
+                                                                <span className={styles.stockBadge} data-status="preorder">
+                                                                    Limit {item.maxPerOrder}/order
+                                                                </span>
+                                                            )}
                                                             {item.stockStatus === 'pre-order' && <span className={styles.stockBadge} data-status="preorder">📦 Pre-Order</span>}
                                                             {item.stockStatus === 'seasonal' && <span className={styles.stockBadge} data-status="seasonal">🌿 Seasonal</span>}
                                                         </div>

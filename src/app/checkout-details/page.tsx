@@ -184,6 +184,7 @@ const TO_CONFIRM: string[] = [
     '[Done] Privacy page updated to cover Stripe saved payment methods, Resend order emails, and Bird SMS updates.',
     '[Done in Admin · Keep Shop Scale Certified] The Admin Weigh-at-Pickup panel prints a Counter Scale Receipt showing actual weight, price/lb, Butcher Counter Credit applied, tax, final balance, and NTEP scale certification — keep the physical shop scale certification current.',
     '[Ask Owner / Scale Setup] Packaging Tare Weights: Does your physical counter scale already tare out butcher paper, foam trays, and deli tubs automatically (keep default 0.00 lb Scale Tared), or should we adjust the built-in presets to match the exact weights of Hofherr’s paper (0.04 lb), foam trays (0.06 lb), and deli tubs (0.08 lb)?',
+    '[Ask Owner / Hardware Scale] Live USB / Serial Scale Connector: Do you already have a USB/Serial legal-for-trade digital scale (like a Brecknell 6710U or CAS SW-RS), and do you want to use live 1-click weight streaming on the counter screen (drop a cut on the platter → weight fills automatically, zero typing)? Software support is already built in ($0/mo); if you need new hardware, an NTEP legal-for-trade USB POS scale runs ~$300–$450 one-time — or we can hide the USB Scale buttons if you prefer scanning printed Hobart/CAS stickers or typing weights.',
 ];
 
 interface Principle {

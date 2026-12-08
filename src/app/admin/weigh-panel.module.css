@@ -1122,6 +1122,28 @@
     border-color: rgba(255, 255, 255, 0.24);
 }
 
+.printReceiptBtnGold {
+    border-color: rgba(var(--gold-rgb), 0.5);
+    background: rgba(var(--gold-rgb), 0.12);
+    color: var(--gold);
+}
+
+.printReceiptBtnGold:hover {
+    border-color: var(--gold);
+    background: rgba(var(--gold-rgb), 0.2);
+}
+
+.printReceiptBtnDanger {
+    border-color: rgba(239, 68, 68, 0.45);
+    background: rgba(239, 68, 68, 0.1);
+    color: #f87171;
+}
+
+.printReceiptBtnDanger:hover {
+    border-color: rgba(239, 68, 68, 0.75);
+    background: rgba(239, 68, 68, 0.18);
+}
+
 .butcherNoteBox {
     margin-top: 4px;
     padding: 10px 12px;

@@ -23,6 +23,7 @@ interface IncomingItem {
     qty?: unknown;
     quantity?: unknown;
     note?: unknown;
+    taxCategory?: unknown;
 }
 
 export async function POST(req: Request) {
@@ -59,12 +60,15 @@ export async function POST(req: Request) {
                       ? `$${it.price.toFixed(2)}`
                       : '$0.00';
             const note = typeof it.note === 'string' ? it.note.trim().slice(0, 200) : '';
+            const taxCategory: 'grocery' | 'general' | undefined =
+                it.taxCategory === 'grocery' || it.taxCategory === 'general' ? it.taxCategory : undefined;
             return {
                 _key: `item-${Date.now()}-${idx}`,
                 name,
                 qty,
                 price,
                 ...(note ? { note } : {}),
+                ...(taxCategory ? { taxCategory } : {}),
             };
         })
         .filter((it): it is NonNullable<typeof it> => it !== null);
@@ -114,9 +118,9 @@ export async function POST(req: Request) {
             const unit = parseNum(it.price);
             if (isWeightedPrice(it.price) && unit > 0) {
                 const maxLb = round2(it.qty * estimateStandardLb(it.name) * (1 + WEIGHT_TOLERANCE));
-                return { name: it.name, amount: round2(maxLb * unit) };
+                return { name: it.name, amount: round2(maxLb * unit), taxCategory: it.taxCategory };
             }
-            return { name: it.name, amount: round2(unit * it.qty) };
+            return { name: it.name, amount: round2(unit * it.qty), taxCategory: it.taxCategory };
         });
         const newMaxSubtotal = round2(newTaxLines.reduce((s, l) => s + l.amount, 0));
         const newMaxTax = computeOrderTax(newTaxLines, storeId).tax;

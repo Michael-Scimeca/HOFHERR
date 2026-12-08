@@ -7,6 +7,7 @@ import { sendEmail } from '@/lib/email';
 import { buildFinalReceiptEmail, type FinalReceiptLine } from '@/lib/email-templates';
 import { isTestCardKey, settleOrderBalance, type BalanceResult, type TestCardKey } from '@/lib/chargeOrderBalance';
 import { computeOrderTax } from '@/lib/tax';
+import { trueUpWeighedStock } from '@/lib/stockInventory';
 import { estimateStandardLb, isWeightedPrice, round2, WEIGHT_TOLERANCE } from '@/app/online-orders/storefrontData';
 
 /**
@@ -26,9 +27,15 @@ interface OrderForCharge {
     stripeSessionId?: string;
     customer?: { name?: string; email?: string };
     metadata?: { store_id?: string; customer_name?: string; customer_email?: string };
-    items?: { name?: string; qty?: number; quantity?: number; price?: string | number }[];
+    items?: {
+        name?: string;
+        qty?: number;
+        quantity?: number;
+        price?: string | number;
+        taxCategory?: 'grocery' | 'general';
+    }[];
     consent?: { depositAmount?: number; maxTotalCapped?: number; estimatedTotal?: number };
-    balancePayment?: { status?: string; attempts?: number };
+    balancePayment?: { status?: string; attempts?: number; payLinkSessionId?: string };
 }
 
 const SETTLED = new Set(['succeeded', 'refunded', 'counter', 'nothing_due']);
@@ -45,7 +52,15 @@ function parsePriceNum(raw?: string | number): number {
 
 /** Max billable total (tax included) for the current ticket items, respecting the +5% cap per weighted cut. */
 function computeTicketMaxCents(
-    items: { name?: string; qty?: number; quantity?: number; price?: string | number }[] | undefined,
+    items:
+        | {
+              name?: string;
+              qty?: number;
+              quantity?: number;
+              price?: string | number;
+              taxCategory?: 'grocery' | 'general';
+          }[]
+        | undefined,
     storeId?: string
 ): number {
     if (!items || items.length === 0) return 0;
@@ -56,13 +71,27 @@ function computeTicketMaxCents(
         const priceStr = String(it.price ?? '');
         if (isWeightedPrice(priceStr) && unit > 0) {
             const maxLb = round2(qty * estimateStandardLb(name) * (1 + WEIGHT_TOLERANCE));
-            return { name, amount: round2(maxLb * unit) };
+            return { name, amount: round2(maxLb * unit), taxCategory: it.taxCategory };
         }
-        return { name, amount: round2(unit * qty) };
+        return { name, amount: round2(unit * qty), taxCategory: it.taxCategory };
     });
     const subtotal = round2(taxLines.reduce((s, l) => s + l.amount, 0));
     const taxBreak = computeOrderTax(taxLines, storeId === 'depot' ? 'depot' : 'butcher');
     return toCents(round2(subtotal + taxBreak.tax));
+}
+
+/** Immediately expire any previously sent Stripe Pay Link so a settled order can never be paid twice. */
+async function expireOpenPayLink(payLinkSessionId?: string): Promise<void> {
+    const id = payLinkSessionId?.trim();
+    const stripeKey = process.env.STRIPE_SECRET_KEY?.trim();
+    if (!id || !stripeKey) return;
+    try {
+        const stripe = new Stripe(stripeKey);
+        await stripe.checkout.sessions.expire(id);
+    } catch (err) {
+        // Non-fatal: session may already be expired or completed
+        console.warn(`[Charge Balance] Could not expire pay link ${id}:`, err instanceof Error ? err.message : err);
+    }
 }
 
 export async function POST(req: Request) {
@@ -148,8 +177,9 @@ export async function POST(req: Request) {
             );
         }
 
-        const totalCents = capCents > 0 ? Math.min(requestedCents, capCents) : requestedCents;
-        const cappedAtMax = capCents > 0 && requestedCents > capCents;
+        // Counter settlement records the exact in-person total paid at the register (never silently clamped to the online card-on-file cap)
+        const totalCents = action === 'counter' || capCents <= 0 ? requestedCents : Math.min(requestedCents, capCents);
+        const cappedAtMax = action !== 'counter' && capCents > 0 && requestedCents > capCents;
         const rawBalanceCents = totalCents - depositCents;
         const appliedSplitCents = Math.min(Math.max(0, rawBalanceCents), splitCashCents);
         const balanceCents = rawBalanceCents - appliedSplitCents;
@@ -251,6 +281,16 @@ export async function POST(req: Request) {
                 .commit();
             const actor = await getActiveStaffActor(session.user.name || session.user.email);
             await Promise.all([
+                expireOpenPayLink(order.balancePayment?.payLinkSessionId),
+                hasWeights && order.items
+                    ? trueUpWeighedStock({
+                          items: order.items,
+                          weights: cleanWeights,
+                          storeId: order.metadata?.store_id,
+                          actor: actor.name,
+                          orderNumber: order.orderNumber || orderId.slice(-6).toUpperCase(),
+                      })
+                    : Promise.resolve(),
                 logAdminAudit({
                     actor,
                     action: 'counter_payment',
@@ -375,6 +415,16 @@ export async function POST(req: Request) {
                         : 'Covered by Counter Credit';
             const weightDetailSuffix = weightSummaryList ? ` · Scale weights: ${weightSummaryList}` : '';
             await Promise.all([
+                expireOpenPayLink(order.balancePayment?.payLinkSessionId),
+                hasWeights && order.items
+                    ? trueUpWeighedStock({
+                          items: order.items,
+                          weights: cleanWeights,
+                          storeId: order.metadata?.store_id,
+                          actor: actor.name,
+                          orderNumber: order.orderNumber || orderId.slice(-6).toUpperCase(),
+                      })
+                    : Promise.resolve(),
                 logAdminAudit({
                     actor,
                     action: result.outcome === 'refunded' ? 'balance_refund' : 'charge_balance',

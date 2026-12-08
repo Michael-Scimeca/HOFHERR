@@ -15,7 +15,7 @@ export interface CloseOutOrder {
     status: string;
     createdAt: string;
     stripeSessionId?: string;
-    items: { name: string; qty?: number; quantity?: number; price?: number | string }[];
+    items: { name: string; qty?: number; quantity?: number; price?: number | string; taxCategory?: 'grocery' | 'general' }[];
     metadata?: { store_id?: string };
     consent?: { depositAmount?: number; maxTotalCapped?: number; paymentMethod?: string };
     balancePayment?: {
@@ -104,7 +104,7 @@ export default function CloseOutPanel({ orders }: CloseOutPanelProps) {
                 const unit = parseNum(it.price);
                 const qty = it.qty ?? it.quantity ?? 1;
                 const mult = isWeightedPrice(String(it.price ?? '')) ? estimateStandardLb(it.name) : 1;
-                return { name: it.name, amount: round2(unit * mult * qty) };
+                return { name: it.name, amount: round2(unit * mult * qty), taxCategory: it.taxCategory };
             });
             const hasWeightedItem = (o.items || []).some(it => isWeightedPrice(String(it.price ?? '')));
             const estSub = round2(lineAmounts.reduce((s, l) => s + l.amount, 0));

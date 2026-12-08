@@ -37,6 +37,7 @@ interface RefundOrderDoc {
         status?: string;
         paymentIntentId?: string;
         amountCents?: number;
+        payLinkSessionId?: string;
     };
     refunds?: {
         refundId?: string;
@@ -269,6 +270,13 @@ export async function POST(req: Request) {
                 status: 'refunded',
                 settledAt: new Date().toISOString(),
             };
+        }
+
+        if (action === 'void' && stripeKey && order.balancePayment?.payLinkSessionId) {
+            const stripe = new Stripe(stripeKey);
+            await stripe.checkout.sessions
+                .expire(order.balancePayment.payLinkSessionId)
+                .catch(() => {});
         }
 
         await adminClient.patch(orderId).set(patchFields).commit();

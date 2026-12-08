@@ -3,6 +3,9 @@ import { revalidatePath } from 'next/cache';
 import { adminClient } from '@/sanity/adminClient';
 import { auth } from '@/auth';
 import { sendCustomerRestockFilledEmail } from '@/app/api/restock-request/route';
+import { sendOrderSms } from '@/lib/sms';
+import { computeStockAvailability, recordStockLedger, type StockReasonCode } from '@/lib/stockInventory';
+import { getActiveStaffActor } from '@/lib/adminAudit';
 
 const IS_DEV = process.env.NODE_ENV === 'development';
 
@@ -19,15 +22,39 @@ export async function GET() {
             }
         }
 
-        const [products, settings, orders, categories, pendingRestockRequests] = await Promise.all([
+        const [
+            products,
+            settings,
+            orders,
+            categories,
+            pendingRestockRequests,
+            stockLedger,
+            transferOrders,
+            grindLogs,
+            receivedLots,
+        ] = await Promise.all([
             adminClient.fetch(`
                 *[_type == "product"] | order(category->label asc, sortOrder asc, name asc) {
                     _id,
                     name,
+                    description,
                     price,
                     salePrice,
+                    unitCost,
                     stockStatus,
                     stockQuantity,
+                    stockUnit,
+                    stockLbs,
+                    avgWeightLb,
+                    butcherStock,
+                    depotStock,
+                    incomingDepotStock,
+                    lowStockThreshold,
+                    autoHideWhenOut,
+                    dailyResetQty,
+                    maxPerOrder,
+                    madeOnDate,
+                    isRteTcs,
                     isFeatured,
                     isNew,
                     hiddenFromShop,
@@ -43,7 +70,7 @@ export async function GET() {
                     lowStockThreshold
                 }
             `),
-            // Fetch order items for sales data (last 90 days for velocity)
+            // Fetch order items for sales data (last 90 days for velocity) + committed stock on open orders
             adminClient.fetch(`
                 *[_type == "order" && status != "cancelled"] | order(createdAt desc) {
                     _id,
@@ -69,6 +96,31 @@ export async function GET() {
             adminClient.fetch<{ item?: string }[]>(`
                 *[_type == "restockRequest" && status == "pending"] {
                     item
+                }
+            `).catch(() => []),
+            adminClient.fetch(`
+                *[_type == "stockLedger"] | order(createdAt desc)[0...100] {
+                    _id, productId, productName, store, reason, deltaQty, deltaLbs,
+                    previousQty, newQty, unitCost, actor, note, createdAt
+                }
+            `).catch(() => []),
+            adminClient.fetch(`
+                *[_type == "stockTransfer"] | order(createdAt desc)[0...40] {
+                    _id, productId, productName, fromStore, toStore, qty, status,
+                    createdBy, receivedBy, note, createdAt, receivedAt
+                }
+            `).catch(() => []),
+            adminClient.fetch(`
+                *[_type == "grindLog"] | order(createdAt desc)[0...100] {
+                    _id, batchCode, sourceMaterials, supplierEstNumbers, supplierLotNumbers,
+                    supplierPackDates, carryoverLot, grindStartTime, equipmentCleanTime,
+                    operator, notes, createdAt
+                }
+            `).catch(() => []),
+            adminClient.fetch(`
+                *[_type == "receivedLot"] | order(createdAt desc)[0...60] {
+                    _id, productId, productName, supplier, establishmentNumber, lotNumber,
+                    packDate, qty, lbs, unitCost, store, receivedBy, createdAt
                 }
             `).catch(() => []),
         ]);
@@ -123,12 +175,43 @@ export async function GET() {
             }
         }
 
-        // Merge sales data & pending restock request counts into products
-        const enrichedProducts = products.map((p: any) => ({
-            ...p,
-            restockRequestCount: restockCountMap[(p.name || '').trim().toLowerCase()] || 0,
-            sales: salesMap[p.name] || { totalSold: 0, last30Days: 0, last7Days: 0, lastSoldDate: null, revenue: 0 },
-        }));
+        // Compute Committed quantities from open (unpicked-up) orders
+        const committedMap: Record<string, number> = {};
+        for (const order of orders) {
+            if (
+                order.status === 'completed' ||
+                order.status === 'cancelled' ||
+                order.status === 'no_show' ||
+                !Array.isArray(order.items)
+            ) {
+                continue;
+            }
+            for (const item of order.items) {
+                if (!item.name) continue;
+                committedMap[item.name] = (committedMap[item.name] || 0) + (item.qty || 1);
+            }
+        }
+
+        // Merge sales data, committed/available states & pending restock request counts into products
+        const enrichedProducts = products.map((p: any) => {
+            const committedQty = committedMap[p.name] || 0;
+            const avail = computeStockAvailability({
+                onHand: p.stockQuantity ?? 0,
+                committed: committedQty,
+                onHandLbs: p.stockLbs,
+                avgWeightLb: p.avgWeightLb,
+            });
+            return {
+                ...p,
+                committedQty: avail.committed,
+                availableQty: avail.available,
+                onHandLbs: avail.onHandLbs,
+                committedLbs: avail.committedLbs,
+                availableLbs: avail.availableLbs,
+                restockRequestCount: restockCountMap[(p.name || '').trim().toLowerCase()] || 0,
+                sales: salesMap[p.name] || { totalSold: 0, last30Days: 0, last7Days: 0, lastSoldDate: null, revenue: 0 },
+            };
+        });
 
         // Build activity log from recent orders
         const recentActivity = orders
@@ -169,6 +252,10 @@ export async function GET() {
             threshold: settings?.lowStockThreshold ?? 3,
             activity: recentActivity,
             purchases,
+            stockLedger: stockLedger || [],
+            transferOrders: transferOrders || [],
+            grindLogs: grindLogs || [],
+            receivedLots: receivedLots || [],
             summary: {
                 totalOrders: orders.length,
                 totalRevenue: orders.reduce((sum: number, o: any) => sum + ((o.total || 0) / 100), 0),
@@ -198,17 +285,117 @@ export async function PATCH(req: Request) {
         }
 
         const body = await req.json();
-        const { productId, stockQuantity, stockStatus, isFeatured, isNew, salePrice, hiddenFromShop, price, adminNotes } = body;
+        const {
+            productId,
+            description,
+            stockQuantity,
+            stockUnit,
+            stockLbs,
+            avgWeightLb,
+            butcherStock,
+            depotStock,
+            lowStockThreshold,
+            autoHideWhenOut,
+            dailyResetQty,
+            maxPerOrder,
+            unitCost,
+            madeOnDate,
+            isRteTcs,
+            stockStatus,
+            isFeatured,
+            isNew,
+            salePrice,
+            hiddenFromShop,
+            price,
+            adminNotes,
+            reasonCode,
+            reasonNote,
+        } = body;
 
         if (!productId || typeof productId !== 'string') {
             return NextResponse.json({ error: 'Missing productId' }, { status: 400 });
         }
 
+        const existingProduct = await adminClient.fetch<{
+            name?: string;
+            stockQuantity?: number;
+            lowStockThreshold?: number;
+            autoHideWhenOut?: boolean;
+            store?: string;
+        } | null>(
+            `*[_id == $id && _type == "product"][0]{ name, stockQuantity, lowStockThreshold, autoHideWhenOut, "store": coalesce(category->store, "butcher") }`,
+            { id: productId }
+        );
+
         // Build the patch
         const patch: Record<string, any> = {};
 
+        if (description !== undefined) {
+            patch.description = typeof description === 'string' ? description.trim() : '';
+        }
+
         if (typeof stockQuantity === 'number') {
-            patch.stockQuantity = Math.max(0, Math.min(99, stockQuantity));
+            patch.stockQuantity = Math.max(0, Math.min(999, Math.round(stockQuantity)));
+        }
+
+        if (stockUnit === 'each' || stockUnit === 'lb') {
+            patch.stockUnit = stockUnit;
+        }
+
+        if (stockLbs !== undefined) {
+            patch.stockLbs = typeof stockLbs === 'number' && Number.isFinite(stockLbs) ? Math.max(0, Math.round(stockLbs * 100) / 100) : null;
+        }
+
+        if (avgWeightLb !== undefined) {
+            patch.avgWeightLb = typeof avgWeightLb === 'number' && Number.isFinite(avgWeightLb) && avgWeightLb > 0 ? Math.round(avgWeightLb * 100) / 100 : null;
+        }
+
+        if (butcherStock !== undefined) {
+            patch.butcherStock = typeof butcherStock === 'number' && Number.isFinite(butcherStock) ? Math.max(0, Math.round(butcherStock)) : null;
+        }
+
+        if (depotStock !== undefined) {
+            patch.depotStock = typeof depotStock === 'number' && Number.isFinite(depotStock) ? Math.max(0, Math.round(depotStock)) : null;
+        }
+
+        if (lowStockThreshold !== undefined) {
+            patch.lowStockThreshold =
+                typeof lowStockThreshold === 'number' && Number.isFinite(lowStockThreshold) && lowStockThreshold > 0
+                    ? Math.round(lowStockThreshold)
+                    : null;
+        }
+
+        if (typeof autoHideWhenOut === 'boolean') {
+            patch.autoHideWhenOut = autoHideWhenOut;
+        }
+
+        if (dailyResetQty !== undefined) {
+            patch.dailyResetQty =
+                typeof dailyResetQty === 'number' && Number.isFinite(dailyResetQty) && dailyResetQty > 0
+                    ? Math.round(dailyResetQty)
+                    : null;
+        }
+
+        if (maxPerOrder !== undefined) {
+            patch.maxPerOrder =
+                typeof maxPerOrder === 'number' && Number.isFinite(maxPerOrder) && maxPerOrder > 0
+                    ? Math.round(maxPerOrder)
+                    : null;
+        }
+
+        if (unitCost !== undefined) {
+            patch.unitCost =
+                typeof unitCost === 'number' && Number.isFinite(unitCost) && unitCost >= 0
+                    ? Math.round(unitCost * 100) / 100
+                    : null;
+        }
+
+        if (madeOnDate !== undefined) {
+            patch.madeOnDate = typeof madeOnDate === 'string' && madeOnDate.trim() ? madeOnDate.trim() : null;
+        }
+
+        if (typeof isRteTcs === 'boolean') {
+            patch.isRteTcs = isRteTcs;
         }
 
         if (typeof stockStatus === 'string') {
@@ -251,10 +438,19 @@ export async function PATCH(req: Request) {
         // Auto-derive status from quantity if only quantity was provided
         if (typeof stockQuantity === 'number' && typeof stockStatus !== 'string') {
             const settings = await adminClient.fetch(`*[_type == "siteSettings"][0] { lowStockThreshold }`);
-            const threshold = settings?.lowStockThreshold ?? 3;
+            const itemThreshold =
+                typeof patch.lowStockThreshold === 'number'
+                    ? patch.lowStockThreshold
+                    : existingProduct?.lowStockThreshold;
+            const threshold = itemThreshold ?? settings?.lowStockThreshold ?? 3;
             const qty = patch.stockQuantity;
             if (qty === 0) {
                 patch.stockStatus = 'out-of-stock';
+                const shouldAutoHide =
+                    typeof patch.autoHideWhenOut === 'boolean'
+                        ? patch.autoHideWhenOut
+                        : existingProduct?.autoHideWhenOut === true;
+                if (shouldAutoHide) patch.hiddenFromShop = true;
             } else if (qty <= threshold) {
                 patch.stockStatus = 'low-stock';
             } else {
@@ -267,6 +463,42 @@ export async function PATCH(req: Request) {
         }
 
         await adminClient.patch(productId).set(patch).commit();
+
+        // Record stock-movement ledger entry whenever quantity changes
+        if (typeof patch.stockQuantity === 'number' && existingProduct?.name) {
+            const prevQty = existingProduct.stockQuantity ?? 0;
+            const deltaQty = patch.stockQuantity - prevQty;
+            if (deltaQty !== 0) {
+                const session = await auth().catch(() => null);
+                const actor = await getActiveStaffActor(session?.user?.name || session?.user?.email || 'Admin');
+                const validReasons: StockReasonCode[] = [
+                    'Received',
+                    'Count',
+                    'Waste',
+                    'Transfer',
+                    'Sale',
+                    'Correction',
+                    'Made Today',
+                    'Weight True-Up',
+                ];
+                const reason: StockReasonCode = validReasons.includes(reasonCode)
+                    ? reasonCode
+                    : deltaQty > 0
+                      ? 'Received'
+                      : 'Correction';
+                await recordStockLedger({
+                    productId,
+                    productName: existingProduct.name,
+                    store: existingProduct.store === 'depot' ? 'depot' : 'butcher',
+                    reason,
+                    deltaQty,
+                    previousQty: prevQty,
+                    newQty: patch.stockQuantity,
+                    actor: actor.name,
+                    note: typeof reasonNote === 'string' ? reasonNote : '',
+                });
+            }
+        }
 
         // If the product is now back in stock (in-stock or low-stock, or stockQuantity > 0),
         // automatically fulfill any pending restock requests for this item and email the customers.
@@ -316,6 +548,14 @@ export async function PATCH(req: Request) {
                             qty: reqDoc.qty || 1,
                             store: reqDoc.store || 'butcher',
                         });
+
+                        const toPhone = reqDoc.contactType === 'phone' ? reqDoc.contactValue : '';
+                        if (toPhone) {
+                            await sendOrderSms(
+                                toPhone,
+                                `Hofherr Meat Co.: ${reqDoc.item || productDoc.name} is BACK IN STOCK! Order online now: https://hofherrmeatco.com/online-orders — Reply STOP to opt out.`
+                            ).catch(() => {});
+                        }
                         notifiedRestockCount++;
                     }
                 }

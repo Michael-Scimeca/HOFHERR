@@ -1,0 +1,231 @@
+.panelStack {
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+}
+
+.twoCol {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
+}
+
+@media (max-width: 960px) {
+    .twoCol {
+        grid-template-columns: 1fr;
+    }
+}
+
+.card {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    padding: 18px 20px;
+    background: #141416;
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    border-radius: var(--radius);
+}
+
+.cardHeader {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+}
+
+.cardTitle {
+    margin: 0;
+    font-size: 16px;
+    font-weight: 800;
+    color: var(--fg);
+}
+
+.cardSub {
+    margin: 0;
+    font-size: 12px;
+    color: var(--fg-3);
+}
+
+.formGrid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+    gap: 10px;
+}
+
+.field {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.label {
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--fg-3);
+}
+
+.input,
+.select {
+    width: 100%;
+    padding: 9px 11px;
+    background: #0b0b0d;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    border-radius: var(--radius-sm);
+    color: var(--fg);
+    font-size: 13px;
+}
+
+.input:focus,
+.select:focus {
+    outline: none;
+    border-color: var(--gold);
+}
+
+.actionRow {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+}
+
+.btnPrimary {
+    padding: 9px 16px;
+    background: var(--red);
+    border: 1px solid var(--red);
+    border-radius: var(--radius-sm);
+    color: #fff;
+    font-size: 12px;
+    font-weight: 800;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    cursor: pointer;
+}
+
+.btnPrimary:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+}
+
+.btnGold {
+    padding: 8px 14px;
+    background: rgba(201, 169, 110, 0.16);
+    border: 1px solid rgba(201, 169, 110, 0.5);
+    border-radius: var(--radius-sm);
+    color: var(--gold);
+    font-size: 12px;
+    font-weight: 800;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    cursor: pointer;
+}
+
+.btnGhost {
+    padding: 8px 14px;
+    background: transparent;
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    border-radius: var(--radius-sm);
+    color: var(--fg-2);
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.tableWrap {
+    overflow-x: auto;
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    border-radius: var(--radius-sm);
+}
+
+.table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13px;
+}
+
+.table th {
+    padding: 9px 12px;
+    text-align: left;
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: 0.07em;
+    text-transform: uppercase;
+    color: var(--fg-3);
+    background: #101013;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.table td {
+    padding: 9px 12px;
+    color: var(--fg);
+    border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.deltaPos {
+    color: #4ade80;
+    font-weight: 800;
+}
+
+.deltaNeg {
+    color: #f87171;
+    font-weight: 800;
+}
+
+.badgeOk {
+    display: inline-block;
+    padding: 3px 8px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 800;
+    background: rgba(34, 197, 94, 0.14);
+    color: #4ade80;
+    border: 1px solid rgba(34, 197, 94, 0.35);
+}
+
+.badgeWarn {
+    display: inline-block;
+    padding: 3px 8px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 800;
+    background: rgba(201, 169, 110, 0.16);
+    color: var(--gold);
+    border: 1px solid rgba(201, 169, 110, 0.45);
+}
+
+.badgeDanger {
+    display: inline-block;
+    padding: 3px 8px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 800;
+    background: rgba(204, 14, 29, 0.18);
+    color: #f87171;
+    border: 1px solid rgba(204, 14, 29, 0.5);
+}
+
+.statusMsg {
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--gold);
+}
+
+.countInput {
+    width: 78px;
+    padding: 6px 8px;
+    background: #0b0b0d;
+    border: 1px solid rgba(201, 169, 110, 0.4);
+    border-radius: var(--radius-sm);
+    color: var(--fg);
+    font-size: 13px;
+    font-weight: 700;
+}
+
+.emptyNote {
+    padding: 16px;
+    text-align: center;
+    font-size: 13px;
+    color: var(--fg-3);
+}

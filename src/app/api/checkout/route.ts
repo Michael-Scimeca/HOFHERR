@@ -16,7 +16,7 @@ import {
     isWeightedPrice,
     round2,
 } from '@/app/online-orders/storefrontData';
-import { computeMaxTax, computeOrderTax, formatTaxRate, type TaxCategory } from '@/lib/tax';
+import { computeMaxTax, computeOrderTax, formatTaxRate, getTaxCategory, type TaxCategory } from '@/lib/tax';
 import { isOrderableOnline, priceKey, resolveServerPrices, samePrice } from '@/lib/serverPrices';
 
 type CartItem = { name: string; price: string; qty: number; note?: string };
@@ -374,7 +374,13 @@ export async function POST(req: Request) {
                 orderNumber,
                 total: totalCents,
                 status: 'pending', // Pending means pay at pickup
-                items: items.map(i => ({ name: i.name, qty: i.qty, price: i.price, note: i.note || '' })),
+                items: items.map(i => ({
+                    name: i.name,
+                    qty: i.qty,
+                    price: i.price,
+                    note: i.note || '',
+                    taxCategory: getTaxCategory({ name: i.name, taxCategory: cmsTaxCategories[i.name] }, storeId),
+                })),
                 consent: consentRecord,
                 createdAt: new Date().toISOString(),
                 metadata: {
@@ -427,7 +433,10 @@ export async function POST(req: Request) {
                 const { subject, html, text } = buildOrderConfirmationEmail({
                     orderNumber,
                     contact: { name, email, phone, pickup },
-                    items,
+                    items: items.map(i => ({
+                        ...i,
+                        taxCategory: getTaxCategory({ name: i.name, taxCategory: cmsTaxCategories[i.name] }, storeId),
+                    })),
                     orderNote,
                     tipAmount: tipAmount / 100,
                     depositAmount: 0,
