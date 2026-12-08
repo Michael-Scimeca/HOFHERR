@@ -850,7 +850,8 @@ export default function WeighAtPickupPanel({
             hour: 'numeric',
             minute: '2-digit',
         });
-        const isFinal = weighed || completed;
+        const hasWeightedItems = summary.weightedLines.length > 0;
+        const isFinal = !hasWeightedItems || weighed || completed;
         const sub = isFinal ? summary.finalTotal : summary.estTotal;
         const taxBuckets = (isFinal ? summary.finalTaxBreakdown : summary.estTaxBreakdown).buckets;
         const taxRows =
@@ -951,7 +952,7 @@ export default function WeighAtPickupPanel({
   <h1>Hofherr Meat Co.</h1>
   <div class="center muted">${escHtml(storeName)} · (847) 441-6328</div>
   <div class="center muted">Order #${escHtml(orderNumber)} · ${escHtml(nowStr)}</div>
-  <div class="center"><strong>${isFinal ? 'FINAL SCALE RECEIPT' : 'ESTIMATE TICKET (NOT YET WEIGHED)'}</strong></div>
+  <div class="center"><strong>${!hasWeightedItems ? 'COUNTER RECEIPT' : isFinal ? 'FINAL SCALE RECEIPT' : 'ESTIMATE TICKET (NOT YET WEIGHED)'}</strong></div>
   <hr />
   <table>
     <tbody>
@@ -962,7 +963,7 @@ export default function WeighAtPickupPanel({
   <hr />
   <table>
     <tbody>
-      <tr><td>${isFinal ? 'Weighed Subtotal' : 'Estimated Subtotal'}</td><td class="num">${money(sub)}</td></tr>
+      <tr><td>${!hasWeightedItems ? 'Subtotal' : isFinal ? 'Weighed Subtotal' : 'Estimated Subtotal'}</td><td class="num">${money(sub)}</td></tr>
       ${taxRows}
       <tr class="totRow"><td>${isFinal ? 'Final Total' : 'Estimated Total'}</td><td class="num">${money(grand)}</td></tr>
       <tr><td>Butcher Counter Credit / Deposit Applied</td><td class="num">−${money(summary.depositInfo.deposit)}</td></tr>
