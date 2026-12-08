@@ -1878,7 +1878,9 @@ export default function WeighAtPickupPanel({
                                     >
                                         {payLinkBusy
                                             ? 'Sending Stripe Pay Link…'
-                                            : `📱 Text & Email Pay Link (${balanceLabel})`}
+                                            : process.env.NEXT_PUBLIC_SMS_ENABLED === 'true'
+                                              ? `📱 Text & Email Pay Link (${balanceLabel})`
+                                              : `✉️ Email Pay Link (${balanceLabel})`}
                                     </button>
                                     <button
                                         type="button"

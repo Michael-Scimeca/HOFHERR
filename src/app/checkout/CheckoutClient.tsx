@@ -1045,7 +1045,7 @@ export default function CheckoutClient() {
         const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
         const startOfPickup = new Date(activeDate.getFullYear(), activeDate.getMonth(), activeDate.getDate()).getTime();
         const diffDays = (startOfPickup - startOfToday) / (1000 * 60 * 60 * 24);
-        return diffDays <= 5;
+        return diffDays <= 4;
     })();
     const effectiveUpfrontDeposit = holidayActive
         ? kitchenStatus.holidayPreOrder?.depositDollars ?? depositInfo.deposit
@@ -1578,18 +1578,22 @@ export default function CheckoutClient() {
                                         onChange={e => setPhoneInput(formatPhoneNumber(e.target.value))}
                                     />
                                     <p id="checkout-phone-hint" className={styles.prefHint}>
-                                        We&apos;ll text you about this order only (confirmation and the moment your cuts are weighed &amp; ready), and save this number to your account. Msg &amp; data rates may apply. Reply STOP to opt out or HELP for help.
+                                        {process.env.NEXT_PUBLIC_SMS_ENABLED === 'true'
+                                            ? "We'll text you about this order only (confirmation and the moment your cuts are weighed & ready), and save this number to your account. Msg & data rates may apply. Reply STOP to opt out or HELP for help."
+                                            : 'Used only if our butchers need to call you about your order or substitutions. Order confirmations and ready notices are sent by email.'}
                                     </p>
-                                    <label className={styles.consentCheck}>
-                                        <input
-                                            type="checkbox"
-                                            checked={smsMarketingOptIn}
-                                            onChange={e => setSmsMarketingOptIn(e.target.checked)}
-                                        />
-                                        <span>
-                                            Optional: Text me occasional butcher specials, holiday roast pre-orders &amp; seasonal drops (separate from order status texts — reply STOP anytime).
-                                        </span>
-                                    </label>
+                                    {process.env.NEXT_PUBLIC_SMS_ENABLED === 'true' && (
+                                        <label className={styles.consentCheck}>
+                                            <input
+                                                type="checkbox"
+                                                checked={smsMarketingOptIn}
+                                                onChange={e => setSmsMarketingOptIn(e.target.checked)}
+                                            />
+                                            <span>
+                                                Optional: Text me occasional butcher specials, holiday roast pre-orders &amp; seasonal drops (separate from order status texts — reply STOP anytime).
+                                            </span>
+                                        </label>
+                                    )}
                                 </div>
                             )}
 
@@ -1740,16 +1744,16 @@ export default function CheckoutClient() {
                                         {paymentMethod === 'instore'
                                             ? 'Pay at Store · $0 Due Online'
                                             : isPreAuthHold
-                                              ? 'Card Hold Only · $0 Charged Today'
+                                              ? 'Temporary Card Hold'
                                               : depositInfo.hasDeposit
-                                                ? 'Butcher Counter Credit'
-                                                : 'No upfront credit needed'}
+                                                ? 'Order Deposit (Applied to Order)'
+                                                : 'No upfront deposit needed'}
                                     </strong>
                                     <span className={styles.summaryDepositRule}>
                                         {paymentMethod === 'instore'
                                             ? 'Pay exact scale weight at pickup · no online card fee'
                                             : isPreAuthHold
-                                              ? `Pre-authorized up to ${fmtTotal(maxTotalCapped)} · exact weighed total captured at pickup`
+                                              ? `Temp. authorization hold up to ${fmtTotal(maxTotalCapped)} (reduces available credit) · exact weighed total captured at pickup`
                                               : depositInfo.rule}
                                     </span>
                                 </span>
@@ -1776,10 +1780,10 @@ export default function CheckoutClient() {
                             {paymentMethod === 'instore'
                                 ? '*Final total based on exact scale weight at pickup.'
                                 : isPreAuthHold
-                                  ? '*Temporary card hold only — unused hold amount is automatically released after weighing.'
+                                  ? '*Temporary authorization hold reduces available credit until pickup; only the exact weighed total is captured and your bank may take 3–7 business days to release any unused hold.'
                                   : depositInfo.hasDeposit
-                                    ? '*100% applied to your pickup ticket · refundable until we start cutting.'
-                                    : '*Nothing is charged until your order is weighed.'}
+                                    ? '*Order deposit is 100% applied to your pickup ticket · refundable until 48 hours before pickup (or before cutting begins).'
+                                    : '*No funds are held today; exact scale-weighed total is charged at pickup.'}
                         </p>
                         {pickupString && (
                             <div className={styles.pickupSummaryBar} role="status" aria-live="polite">

@@ -50,7 +50,7 @@ export default function TermsPage() {
                 lead="Welcome to Hofherr Meat Co. — where the steaks are high and the terms are fair. By using our website or placing an order, you agree to these Terms. They're straightforward, we promise."
             >
                 <p className={styles.effective}>
-                    Effective: <time dateTime="2026-12-06">December 6, 2026</time>
+                    Effective: <time dateTime="2026-12-08">December 8, 2026</time>
                 </p>
             </PageHero>
 
@@ -87,6 +87,24 @@ export default function TermsPage() {
                                     <li>
                                         <Link href="/privacy" className={styles.policyLink}>
                                             <span>Privacy Policy</span>
+                                            <svg
+                                                width="14"
+                                                height="14"
+                                                viewBox="0 0 24 24"
+                                                fill="none"
+                                                stroke="currentColor"
+                                                strokeWidth="2"
+                                                strokeLinecap="round"
+                                                strokeLinejoin="round"
+                                                aria-hidden="true"
+                                            >
+                                                <polyline points="9 18 15 12 9 6" />
+                                            </svg>
+                                        </Link>
+                                    </li>
+                                    <li>
+                                        <Link href="/card-on-file-policy" className={styles.policyLink}>
+                                            <span>Card-on-File &amp; Weight Policy</span>
                                             <svg
                                                 width="14"
                                                 height="14"
@@ -179,20 +197,34 @@ export default function TermsPage() {
                                     <h3 className={styles.clauseHeading}>3. Deposits, Saved Cards &amp; Payment</h3>
                                     <ul className={styles.clauseItems}>
                                         <li className={styles.clauseItem}>
-                                            <strong>Flat Deposit Schedule (Online Orders):</strong> For online card
-                                            orders, a flat deposit is collected at checkout based on your estimated
-                                            subtotal: <strong>Under $50 — $0 deposit</strong> (card saved only, nothing
-                                            charged until weighed); <strong>$50 to $100 — $20</strong>;{' '}
-                                            <strong>$100 to $200 — $40</strong>; <strong>$200 to $400 — $75</strong>;{' '}
-                                            <strong>Over $400 — $100</strong>.
+                                            <strong>Pre-Authorization Holds (Pickups Within 4 Days):</strong> For
+                                            standard online card, Apple Pay, or Google Pay orders picked up within 4
+                                            days, we place a temporary Stripe manual-capture authorization hold up to
+                                            your &ldquo;Most You Could Pay&rdquo; cap. This temporarily reduces your
+                                            available credit until pickup; only the exact final weighed total is
+                                            charged, and your bank may take 3–7 business days to release any unused
+                                            hold.
                                         </li>
                                         <li className={styles.clauseItem}>
-                                            <strong>Saved Payment Method &amp; Final Balance Authorization:</strong>{' '}
-                                            When you check the checkout consent box and place an online card order, you
-                                            authorize our PCI-DSS Level 1 payment processor (<strong>Stripe</strong>) to
-                                            securely vault your payment method, charge any applicable flat deposit
-                                            today, and charge the remaining balance once your cuts are weighed — never
-                                            exceeding the &ldquo;Most You Could Pay&rdquo; ceiling shown at checkout.
+                                            <strong>Advance &amp; Holiday Deposits (Pickups 5+ Days Out):</strong>{' '}
+                                            Because Visa merchant-initiated holds expire after ~5 days, advance and
+                                            holiday orders of $50+ collect a flat <strong>Order Deposit (applied to
+                                            your order)</strong> upfront (<strong>$50–$100: $20</strong>;{' '}
+                                            <strong>$100–$200: $40</strong>; <strong>$200–$400: $75</strong>;{' '}
+                                            <strong>Over $400: $100</strong>), 100% applied to your pickup ticket.
+                                            Advance orders under $50 save your card via Stripe SetupIntent with{' '}
+                                            <strong>$0.00 reserved today</strong>.
+                                        </li>
+                                        <li className={styles.clauseItem}>
+                                            <strong>MIT Saved-Card Authorization, Standing Orders &amp; Wholesale:</strong>{' '}
+                                            When you check the checkout consent box, you authorize our PCI-DSS Level 1
+                                            processor (<strong>Stripe</strong>) to store your payment method and
+                                            initiate a merchant-initiated transaction (MIT) for the exact weighed
+                                            balance at pickup (never exceeding your stated cap). See our standalone{' '}
+                                            <Link href="/card-on-file-policy">Card-on-File &amp; Weight Policy</Link>.
+                                            Standing orders in your dashboard can be paused or removed anytime and are
+                                            never auto-billed without an active checkout. Approved wholesale / house
+                                            accounts are billed via Stripe Net-15 or Net-30 invoices.
                                         </li>
                                         <li className={styles.clauseItem}>
                                             <strong>Pay at Store Option:</strong> Where available, you may choose{' '}
@@ -218,9 +250,10 @@ export default function TermsPage() {
                                                 : ` at the Northfield Butcher Shop (${depotGroceryRate} and ${depotPreparedRate} at The Depot in Winnetka)`}
                                             . The tax shown at checkout is an estimate; the tax you pay is calculated
                                             on your <strong>final weighed total</strong> at pickup, at the rates in
-                                            effect that day. Your Butcher Counter Credit is a prepayment, not a
-                                            separate taxed sale. Voluntary tips and gift card purchases are not taxed;
-                                            items you buy with a gift card are taxed like any other purchase.
+                                            effect that day. Your Order Deposit is a prepayment applied to your order,
+                                            not a separate taxed sale or store gift certificate. Voluntary tips and gift
+                                            card purchases are not taxed; items you buy with a gift card are taxed like
+                                            any other purchase.
                                         </li>
                                         <li className={styles.clauseItem}>
                                             <strong>Receipts:</strong> You&apos;ll get an email receipt for any deposit
@@ -317,8 +350,10 @@ export default function TermsPage() {
                                     <h3 className={styles.clauseHeading}>6. Gift Cards</h3>
                                     <ul className={styles.clauseItems}>
                                         <li className={styles.clauseItem}>
-                                            Hofherr gift cards and eGift cards <strong>never expire</strong> and have{' '}
-                                            <strong>no fees</strong> of any kind.
+                                            Hofherr physical gift cards and online eGift cards (delivered instantly by
+                                            email with a unique <code>HMC-XXXX-XXXX</code> code) <strong>never expire</strong>{' '}
+                                            and have <strong>no fees</strong> of any kind. E-Gift Cards are redeemable
+                                            both at online checkout and in person at Northfield or The Depot.
                                         </li>
                                         <li className={styles.clauseItem}>
                                             Gift cards are redeemable for merchandise and food only. They are{' '}

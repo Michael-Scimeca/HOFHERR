@@ -654,7 +654,7 @@ export function buildOrderConfirmationEmail(payload: OrderConfirmationEmailPaylo
                                     <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
                                         <tr>
                                             <td style="font-size:13px;font-weight:800;color:#ffffff;">
-                                                ${depositInfo.hasDeposit ? 'Butcher Counter Credit Loaded' : 'No Upfront Credit Needed'}
+                                                ${depositInfo.hasDeposit ? 'Order Deposit Applied' : 'Temporary Hold / Pay at Pickup'}
                                                 <div style="font-size:11px;font-weight:400;color:#b8b2a8;margin-top:2px;">${safeEsc(depositInfo.rule)}</div>
                                             </td>
                                             <td style="font-size:18px;font-weight:900;color:#cc0e1d;text-align:right;white-space:nowrap;">$${depositInfo.deposit.toFixed(2)}</td>
@@ -666,7 +666,7 @@ export function buildOrderConfirmationEmail(payload: OrderConfirmationEmailPaylo
                                     </table>
                                     <div style="margin-top:10px;font-size:11px;color:#999289;line-height:1.5;">
                                         ${depositInfo.hasDeposit
-                                            ? `Your $${depositInfo.deposit.toFixed(2)} Butcher Counter Credit is already on your ticket (refundable until our butchers start cutting). Feel free to grab extra rubs, sausages, or sides from the case at pickup — we&rsquo;ll add them right to your tab.`
+                                            ? `Your $${depositInfo.deposit.toFixed(2)} Order Deposit is 100% applied to your pickup ticket (refundable until 48 hours before pickup or before cutting begins). Feel free to grab extra rubs, sausages, or sides from the case at pickup — we&rsquo;ll add them right to your tab.`
                                             : 'Nothing is charged today. Your card is saved on file and charged the exact scale weight once your order is cut and weighed.'}
                                     </div>
                                 </td>
@@ -685,7 +685,7 @@ export function buildOrderConfirmationEmail(payload: OrderConfirmationEmailPaylo
         bodyRowsHtml,
         ctaLabel: 'VIEW ORDER & TRACK PICKUP →',
         ctaUrl: `${baseUrl || 'https://hofherrmeatco.com'}/dashboard`,
-        secondaryNoteHtml: `${depositInfo.hasDeposit ? 'Your Butcher Counter Credit is 100% applied to your ticket and refundable until we start cutting. ' : ''}Final balance is based on exact scale weight${hasWeightedItems ? ` (capped at $${maxTotalCapped.toFixed(2)} max)` : ''}. Review our <a href="${baseUrl || 'https://hofherrmeatco.com'}/card-on-file-policy" style="color:#c9a96e;text-decoration:underline;">Card-on-File &amp; Weight-Adjustment Policy</a>. Need Curbside Trunk Drop-Off? Call (847) 441-MEAT when you pull up.`,
+        secondaryNoteHtml: `${depositInfo.hasDeposit ? 'Your Order Deposit is 100% applied to your ticket and refundable until 48 hours before pickup or before cutting begins. ' : ''}Final balance is based on exact scale weight${hasWeightedItems ? ` (capped at $${maxTotalCapped.toFixed(2)} max)` : ''}. Review our <a href="${baseUrl || 'https://hofherrmeatco.com'}/card-on-file-policy" style="color:#c9a96e;text-decoration:underline;">Card-on-File &amp; Weight-Adjustment Policy</a>. Need Curbside Trunk Drop-Off? Call (847) 441-MEAT when you pull up.`,
     });
 
     const text = [
@@ -706,11 +706,11 @@ export function buildOrderConfirmationEmail(payload: OrderConfirmationEmailPaylo
         `Estimated Total: $${total.toFixed(2)}`,
         ...(hasWeightedItems ? [`Most you could pay: $${maxTotalCapped.toFixed(2)}`] : []),
         ``,
-        `${depositInfo.hasDeposit ? 'Butcher Counter Credit Loaded' : 'No Upfront Credit Needed'}: $${depositInfo.deposit.toFixed(2)} (${depositInfo.rule})`,
-        `${depositInfo.hasDeposit ? 'Est. Balance After Credit & Weighing' : 'Est. Balance After Weighing'}: $${estBalanceWithTax.toFixed(2)}`,
+        `${depositInfo.hasDeposit ? 'Order Deposit (Applied to Your Order)' : 'Temporary Hold / Pay at Pickup'}: $${depositInfo.deposit.toFixed(2)} (${depositInfo.rule})`,
+        `${depositInfo.hasDeposit ? 'Est. Balance After Deposit & Weighing' : 'Est. Balance After Weighing'}: $${estBalanceWithTax.toFixed(2)}`,
         depositInfo.hasDeposit
-            ? `Your $${depositInfo.deposit.toFixed(2)} Butcher Counter Credit is already on your ticket (refundable until we start cutting) — grab any extra rubs, sausages, or sides at pickup and we'll add them to your tab.`
-            : `Nothing is charged until your order is weighed.`,
+            ? `Your $${depositInfo.deposit.toFixed(2)} Order Deposit is 100% applied to your ticket (refundable until 48 hours before pickup or before cutting begins).`
+            : `Only the exact scale-weighed total is charged at pickup.`,
         ``,
         `Pickup: ${storeName} (${storeAddr}) · ${contact.pickup}`,
         `Card-on-File & Weight-Adjustment Policy: ${baseUrl || 'https://hofherrmeatco.com'}/card-on-file-policy`,
@@ -1109,7 +1109,7 @@ export function buildFinalReceiptEmail(params: {
                             }
                             ${
                                 params.depositApplied > 0
-                                    ? `<tr><td style="padding:4px 0;font-size:13px;color:#999289;">Butcher Counter Credit Applied</td><td style="padding:4px 0;font-size:13px;color:#4ade80;text-align:right;">−${money(params.depositApplied)}</td></tr>`
+                                    ? `<tr><td style="padding:4px 0;font-size:13px;color:#999289;">Order Deposit Applied</td><td style="padding:4px 0;font-size:13px;color:#4ade80;text-align:right;">−${money(params.depositApplied)}</td></tr>`
                                     : ''
                             }
                             ${
@@ -1155,7 +1155,7 @@ export function buildFinalReceiptEmail(params: {
         ...params.taxLines.map(t => `${t.label}: ${money(t.tax)}`),
         ...(hasCapTrim ? [`Price-Cap Courtesy Adjustment (Max Cap Honored): -${money(capTrimDiscount)}`] : []),
         `Final Total: ${money(params.finalTotal)}`,
-        ...(params.depositApplied > 0 ? [`Butcher Counter Credit Applied: -${money(params.depositApplied)}`] : []),
+        ...(params.depositApplied > 0 ? [`Order Deposit Applied: -${money(params.depositApplied)}`] : []),
         ...(params.splitTender && params.splitTender.amount > 0
             ? [`${params.splitTender.label}: ${money(params.splitTender.amount)}`]
             : []),

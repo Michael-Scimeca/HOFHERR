@@ -102,7 +102,7 @@
 }
 
 .godBanner {
-    column-span: all;
+    grid-column: 1 / -1;
     display: flex;
     flex-wrap: wrap;
     align-items: center;
@@ -258,9 +258,11 @@
     border: 1px solid var(--border);
     border-radius: 12px;
     padding: 12px;
-    width: min(940px, calc(100vw - 32px));
-    columns: 205px 4;
-    column-gap: 16px;
+    width: min(1160px, calc(100vw - 32px));
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(215px, 1fr));
+    gap: 16px;
+    align-items: start;
     box-shadow: 0 12px 40px rgba(0, 0, 0, 0.5);
     max-height: calc(100vh - 100px);
     overflow-y: auto;

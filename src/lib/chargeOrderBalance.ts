@@ -119,6 +119,8 @@ export interface OffSessionChargeInput {
     metadata?: Record<string, string>;
     /** Stops a double-click from charging twice. Must change between real retries. */
     idempotencyKey?: string;
+    /** Store-specific statement descriptor suffix (e.g. HOFHERR MEAT or HOFHERR DEPOT). */
+    statementDescriptorSuffix?: string;
 }
 
 /** One off-session charge. Never throws for a card problem: it returns a `failed` result. */
@@ -133,7 +135,7 @@ export async function chargeOffSession(stripe: Stripe, input: OffSessionChargeIn
                 ...(input.customer ? { customer: input.customer } : {}),
                 off_session: true,
                 confirm: true,
-                statement_descriptor_suffix: 'HOFHERR MEAT',
+                statement_descriptor_suffix: input.statementDescriptorSuffix || 'HOFHERR MEAT',
                 description: input.description,
                 ...(input.receiptEmail ? { receipt_email: input.receiptEmail } : {}),
                 metadata: {
@@ -336,6 +338,13 @@ export async function settleOrderBalance(stripe: Stripe, input: SettleBalanceInp
         return { outcome: 'no_card', message: 'No saved card was found for this order. Take payment at the counter.' };
     }
 
+    const storeIdFromStripe =
+        depositIntent?.metadata?.store_id ||
+        (typeof depositIntent?.description === 'string' && depositIntent.description.toLowerCase().includes('depot')
+            ? 'depot'
+            : undefined);
+    const statementDescriptorSuffix = storeIdFromStripe === 'depot' ? 'HOFHERR DEPOT' : 'HOFHERR MEAT';
+
     // Card-network rules for a saved-card charge made while the customer is not on the site:
     // always send a receipt for it.
     return chargeOffSession(stripe, {
@@ -346,5 +355,6 @@ export async function settleOrderBalance(stripe: Stripe, input: SettleBalanceInp
         receiptEmail,
         metadata,
         idempotencyKey,
+        statementDescriptorSuffix,
     });
 }

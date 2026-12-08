@@ -56,16 +56,41 @@ export function renderSmsTemplate(template: string, vars: Record<string, string>
         .trim();
 }
 
+const CHICAGO_HOUR_FORMATTER = new Intl.DateTimeFormat('en-US', {
+    timeZone: 'America/Chicago',
+    hour: 'numeric',
+    hour12: false,
+});
+
+/** TCPA quiet-hours check: marketing SMS may only be sent between 8:00 AM and 9:00 PM Central Time. */
+export function isWithinTcpaSendingWindow(now: Date = new Date()): boolean {
+    try {
+        const hourStr = CHICAGO_HOUR_FORMATTER.format(now);
+        const hour = Number.parseInt(hourStr, 10);
+        return Number.isFinite(hour) ? hour >= 8 && hour < 21 : true;
+    } catch {
+        return true;
+    }
+}
+
 /**
- * Send a transactional SMS via Bird (formerly MessageBird) Channels API.
- * Enforces STOP opt-out records in Sanity unless `bypassOptOut: true` (used only for mandatory STOP/HELP/START replies).
+ * Send a transactional or marketing SMS via Bird (formerly MessageBird) Channels API.
+ * Enforces STOP opt-out records in Sanity unless `bypassOptOut: true` (used only for mandatory STOP/HELP/START replies),
+ * and enforces TCPA 8:00 AM–9:00 PM Central quiet hours for marketing SMS (`isMarketing: true`).
  * Safely falls back to a dry-run console log if Bird env vars are not configured yet.
  */
 export async function sendOrderSms(
     toRaw: string | undefined | null,
     rawBody: string,
-    opts?: { bypassOptOut?: boolean }
+    opts?: { bypassOptOut?: boolean; isMarketing?: boolean }
 ): Promise<SmsSendResult> {
+    if (opts?.isMarketing && !isWithinTcpaSendingWindow()) {
+        return {
+            success: false,
+            provider: 'dry-run',
+            error: 'Blocked by TCPA quiet hours (marketing SMS allowed 8:00 AM–9:00 PM Central only)',
+        };
+    }
     // Every text tells the customer how to opt out, even if a custom template saved in the admin left it off.
     const body = /\bSTOP\b/.test(rawBody) ? rawBody : `${rawBody.trimEnd()} Reply STOP to opt out.`;
     const to = normalizeUsPhone(toRaw);

@@ -281,12 +281,12 @@ export function buildCardConsentText(deposit: number, maxTotalFormatted: string)
     return (
         `I authorize Hofherr Meat Co. to securely store my payment method with Stripe` +
         (hasDeposit
-            ? `, charge $${deposit} today as Butcher Counter Credit (a deposit, refundable until we start cutting),`
-            : ` ($0 charged today)`) +
-        ` and initiate a merchant-initiated transaction (MIT) to capture or charge my card at pickup for the final scale-weighed price of my order plus applicable sales tax` +
-        (hasDeposit ? `, minus that credit` : ``) +
-        `. My total will never exceed ${maxTotalFormatted} without my approval. I will receive an itemized email receipt. ` +
-        `Weight-adjustment, cancellation, no-show, and refund terms are in our Card-on-File & Weight Policy and Terms of Service. Questions: (847) 441-MEAT.`
+            ? `, charge a $${deposit} Order Deposit today (applied 100% to my order; refundable until 48 hours before pickup or before cutting starts),`
+            : ` (placing a temporary authorization hold up to ${maxTotalFormatted} for pickups within 4 days, which reduces available credit until released; or $0 reserved for orders 5+ days out)`) +
+        ` and initiate a one-time merchant-initiated transaction (MIT) at pickup for the exact scale-weighed total plus applicable sales tax` +
+        (hasDeposit ? `, minus my deposit` : ``) +
+        `. My final total will never exceed ${maxTotalFormatted} without my approval. I may cancel in my dashboard or by calling (847) 441-MEAT before cutting begins; uncollected no-show orders may forfeit the deposit to cover perishable prep. ` +
+        `See our Card-on-File & Weight Policy and Terms of Service.`
     );
 }
 

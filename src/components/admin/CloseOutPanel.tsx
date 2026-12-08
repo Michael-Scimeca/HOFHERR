@@ -368,10 +368,10 @@ export default function CloseOutPanel({ orders }: CloseOutPanelProps) {
             [
                 journalNo,
                 todayStr,
-                'Sales Tax Payable — IL ST-1/ST-2 (RTA/NITA Transit Grocery 1.25%)',
+                'Sales Tax Payable — IL ST-1/ST-2 (RTA/NITA Transit Grocery 1.50%)',
                 '0.00',
                 report.countyTransitGroceryTax.toFixed(2),
-                'RTA / NITA transit grocery tax (1.25%)',
+                'RTA / NITA transit grocery tax (1.50% eff. Aug 1, 2026)',
                 locLabel,
             ],
             [
@@ -505,7 +505,7 @@ export default function CloseOutPanel({ orders }: CloseOutPanelProps) {
                         <strong>{money(report.localGroceryTax)}</strong>
                     </div>
                     <div className={styles.lineRow}>
-                        <span>ST-1 / ST-2 · RTA / NITA Transit Grocery Tax (1.25%)</span>
+                        <span>ST-1 / ST-2 · RTA / NITA Transit Grocery Tax (1.50%)</span>
                         <strong>{money(report.countyTransitGroceryTax)}</strong>
                     </div>
                     <div className={styles.lineRow}>

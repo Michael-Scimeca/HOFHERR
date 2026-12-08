@@ -30,7 +30,7 @@ export default function CardOnFilePolicyPage() {
                 lead="Presented separately from our general Terms of Service per Visa and Mastercard stored-credential guidelines. Here is exactly how your card is authorized, how hand-cut scale weights are settled, and how refunds work."
             >
                 <p className={styles.effective}>
-                    Effective: <time dateTime="2026-12-07">December 7, 2026</time>
+                    Effective: <time dateTime="2026-12-08">December 8, 2026</time>
                 </p>
             </PageHero>
 
@@ -58,7 +58,7 @@ export default function CardOnFilePolicyPage() {
                             <section id="cof-consent" className={styles.sectionBlock}>
                                 <h2>1. Card-on-File Authorization (Stored Credential)</h2>
                                 <p>
-                                    When you check out online with a credit or debit card at Hofherr Meat Co., you authorize us (through our PCI-DSS Level 1 payment processor, Stripe) to store your payment credential solely to settle the final weighed balance of your order when our butchers cut and weigh it on our certified legal-for-trade counter scale.
+                                    When you check out online with a credit/debit card, Apple Pay, or Google Pay at Hofherr Meat Co., you authorize us (through our PCI-DSS Level 1 payment processor, Stripe) to store your payment credential and initiate a <strong>merchant-initiated transaction (MIT)</strong> solely to settle the final weighed balance of your order when our butchers cut and weigh it on our certified legal-for-trade counter scale.
                                 </p>
                                 <p>
                                     We never store your full card number or CVV on Hofherr Meat Co. servers. You will never be charged for recurring subscriptions or unrelated orders without your explicit checkout authorization.
@@ -87,10 +87,10 @@ export default function CardOnFilePolicyPage() {
                                 <h2>3. Pre-Authorization Holds vs. Holiday Pre-Order Deposits</h2>
                                 <ul>
                                     <li>
-                                        <strong>Standard Pickups (Within 5 Days):</strong> We place a temporary pre-authorization hold for your capped maximum estimate. When your order is weighed at pickup, we capture only the exact final weighed total and automatically release the unused hold amount back to your bank.
+                                        <strong>Standard Pickups (Within 4 Days):</strong> We place a temporary authorization hold (Stripe manual-capture) up to your capped maximum estimate, which reduces your available credit until pickup. Only the exact final weighed total is captured; your bank may take 3–7 business days to release any unused hold.
                                     </li>
                                     <li>
-                                        <strong>Advance &amp; Holiday Pre-Orders (6+ Days Ahead):</strong> Because card pre-authorization holds expire after 7 days, advance and holiday orders (e.g. turkeys, prime rib, crown roasts) collect a clearly disclosed Butcher Counter Credit / Deposit upfront and store your card via Stripe SetupIntent to settle the exact remaining balance once weighed.
+                                        <strong>Advance &amp; Holiday Pre-Orders (5+ Days Ahead):</strong> Because Visa merchant-initiated holds expire after ~5 days, advance and holiday orders of $50+ collect a clearly disclosed <strong>Order Deposit (applied to your order)</strong> upfront and store your card for the remaining weighed balance. Advance orders under $50 (5+ days out) save your card via Stripe SetupIntent with <strong>$0.00 reserved today</strong> (no funds are held until weighed at pickup).
                                     </li>
                                     <li>
                                         <strong>Pay at Store Option:</strong> You may also choose Pay at Store at checkout to settle in person with card, cash, or gift card when you pick up.

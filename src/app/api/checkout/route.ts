@@ -566,16 +566,16 @@ export async function POST(req: Request) {
                 metadata: { customer_id: customerId || '', store_id: storeId },
             });
 
-            // Use Stripe manual-capture pre-authorization hold for pickups within 5 days
-            // (Stripe card holds genuinely reserve funds for up to 7 days, so pickups >5 days out
-            // switch to an upfront deposit or saved card so the hold never expires before pickup).
-            const isWithinFiveDays = (() => {
+            // Use Stripe manual-capture pre-authorization hold for pickups within 4 days
+            // (Visa MIT holds expire around 5 days, so pickups >4 days out switch to an
+            // upfront order deposit or saved card to keep a safe 24h+ margin before expiry).
+            const isWithinHoldWindow = (() => {
                 const iso = typeof contact?.pickupIsoDate === 'string' ? contact.pickupIsoDate.trim() : '';
                 if (/^\d{4}-\d{2}-\d{2}$/.test(iso)) {
                     const pickupMs = Date.parse(`${iso}T12:00:00Z`);
                     if (!Number.isNaN(pickupMs)) {
                         const diffDays = (pickupMs - Date.now()) / (1000 * 60 * 60 * 24);
-                        return diffDays <= 5.5;
+                        return diffDays <= 4.5;
                     }
                 }
                 const raw = String(pickup || '').trim();
@@ -591,21 +591,22 @@ export async function POST(req: Request) {
                     }
                     if (!Number.isNaN(candidate)) {
                         const diffDays = (candidate - Date.now()) / (1000 * 60 * 60 * 24);
-                        return diffDays <= 5.5;
+                        return diffDays <= 4.5;
                     }
                 }
                 return true;
             })();
 
+            const descriptorSuffix = storeId === 'depot' ? 'HOFHERR DEPOT' : 'HOFHERR MEAT';
             const holdCents = Math.round(consentRecord.maxTotalCapped * 100);
-            if (isWithinFiveDays && holdCents >= 50) {
+            if (isWithinHoldWindow && holdCents >= 50) {
                 const pi = await stripe.paymentIntents.create({
                     amount: holdCents,
                     currency: 'usd',
                     customer: stripeCustomer.id,
                     capture_method: 'manual',
                     setup_future_usage: 'off_session',
-                    statement_descriptor_suffix: 'HOFHERR MEAT',
+                    statement_descriptor_suffix: descriptorSuffix,
                     automatic_payment_methods: { enabled: true, allow_redirects: 'never' },
                     receipt_email: email || undefined,
                     description: `Hofherr Meat Co. Pickup Hold (Max $${consentRecord.maxTotalCapped.toFixed(2)}) — ${name}`,
@@ -633,10 +634,10 @@ export async function POST(req: Request) {
                     currency: 'usd',
                     customer: stripeCustomer.id,
                     setup_future_usage: 'off_session',
-                    statement_descriptor_suffix: 'HOFHERR MEAT',
+                    statement_descriptor_suffix: descriptorSuffix,
                     automatic_payment_methods: { enabled: true, allow_redirects: 'never' },
                     receipt_email: email || undefined,
-                    description: `Hofherr Butcher Counter Credit ($${depositSummary.deposit}) — ${name}`,
+                    description: `Hofherr Meat Co. Order Deposit ($${depositSummary.deposit}) — ${name}`,
                     metadata: sessionMetadata,
                 });
                 await saveCheckoutPayload(pi.id);
@@ -683,7 +684,7 @@ export async function POST(req: Request) {
                           price_data: {
                               currency: 'usd',
                               product_data: {
-                                  name: `Hofherr Butcher Counter Credit ($${depositSummary.deposit})`,
+                                  name: `Hofherr Meat Co. Order Deposit ($${depositSummary.deposit})`,
                                   description: [
                                       `100% applied to your pickup ticket (${depositSummary.tier.label})`,
                                       `Est. total $${estimatedTotalDollars.toFixed(2)} (max $${maxTotalCappedDollars.toFixed(2)})`,

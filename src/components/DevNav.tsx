@@ -106,6 +106,7 @@ const SECTIONS: DevSection[] = [
             { href: '/online-orders', icon: '🛒', label: '1· Shop' },
             { href: '/checkout', icon: '💳', label: '2· Checkout Page' },
             { href: '/order/success', icon: '✅', label: '3· Order Success' },
+            { href: '/custom-cuts', icon: '🥩', label: 'Custom Cuts & Wholesale' },
             { href: '/dashboard/michaelscimeca', icon: '👤', label: 'Customer Dashboard' },
             { href: '/dashboard/cut-collector', icon: '🐄', label: 'Cut Collector' },
             { href: '/login', icon: '🔑', label: 'Login Page' },
@@ -114,30 +115,35 @@ const SECTIONS: DevSection[] = [
             { href: '/verify-email', icon: '✅', label: 'Verify Email' },
             { href: '/privacy', icon: '📄', label: 'Privacy' },
             { href: '/terms', icon: '⚖️', label: 'Terms' },
+            { href: '/card-on-file-policy', icon: '💳', label: 'Card-on-File & Weight Policy' },
         ],
     },
     {
         label: 'Admin, Identity & Dev',
         category: 'pages',
         links: [
+            { href: '/admin/login', icon: '🔒', label: 'Admin Login' },
             { href: '/launch-checklist', icon: '🚀', label: 'All Features & What’s Left' },
             { href: '/checkout-details', icon: '🧾', label: 'Checkout & Deposit Details' },
             { href: '/customer-onboarding', icon: '📋', label: 'Customer Onboarding (Legal)' },
             { href: '/costs', icon: '💵', label: 'Hosting & Operating Costs' },
+            { href: '/pitch-deck', icon: '📊', label: 'Pitch Deck' },
             {
                 href: '/admin-dashboard/admin',
                 icon: '📊',
                 label: 'Admin Console',
                 children: [
+                    { href: '/admin', icon: '⚖️', label: 'Pickup & Pay Counter' },
                     { href: '/admin-dashboard/admin?tab=orders', icon: '📋', label: 'Live Orders & Queue' },
+                    { href: '/admin-dashboard/admin?tab=closeout', icon: '🧾', label: 'Close-Out & Tax' },
+                    { href: '/admin-dashboard/admin?tab=staff', icon: '🛡️', label: 'Staff & Audit' },
                     { href: '/admin-dashboard/admin?tab=users', icon: '👥', label: 'Customers' },
                     { href: '/admin-dashboard/admin?tab=restocks', icon: '🔔', label: 'Restock Requests' },
-                    { href: '/admin-dashboard/admin?tab=subscribers', icon: '✉️', label: 'Subscribers & Social' },
+                    { href: '/admin-dashboard/admin?tab=subscribers', icon: '✉️', label: 'Subscribers & Segments' },
                     { href: '/admin-dashboard/admin?tab=print', icon: '🖨️', label: 'Print & Sizes' },
                     { href: '/admin-dashboard/admin?tab=identity', icon: '🏷️', label: 'Product Identity' },
                     { href: '/admin-dashboard/admin?tab=google', icon: '🔍', label: 'Google SEO' },
                     { href: '/admin/inventory', icon: '🗃️', label: 'Inventory' },
-                    { href: '/admin/login', icon: '🔒', label: 'Admin Login' },
                 ],
             },
             { href: '/sales-psychology', icon: '🧠', label: 'Sales Psychology' },
@@ -170,11 +176,6 @@ const ADMIN_ONLY_PREFIXES = [
 
 const CUSTOMER_AUTH_PREFIXES = ['/dashboard'] as const;
 
-const ADMIN_ONLY_ACTIONS = new Set<DevOverlayAction>([
-    'admin-customer-modal',
-    'admin-add-product-modal',
-]);
-
 function matchesPrefix(href: string, prefixes: readonly string[]): boolean {
     const path = href.split(/[?#]/)[0];
     return prefixes.some(prefix => path === prefix || path.startsWith(`${prefix}/`));
@@ -183,19 +184,6 @@ function matchesPrefix(href: string, prefixes: readonly string[]): boolean {
 function isProtectedRoute(href: string): boolean {
     if (href === '/admin/login') return false;
     return matchesPrefix(href, ADMIN_ONLY_PREFIXES) || matchesPrefix(href, CUSTOMER_AUTH_PREFIXES);
-}
-
-function canViewLink(link: DevLinkItem, isLoggedIn: boolean, isGodMode: boolean): boolean {
-    if (link.action && ADMIN_ONLY_ACTIONS.has(link.action)) {
-        return isGodMode;
-    }
-    if (link.href !== '/admin/login' && matchesPrefix(link.href, ADMIN_ONLY_PREFIXES)) {
-        return isGodMode;
-    }
-    if (matchesPrefix(link.href, CUSTOMER_AUTH_PREFIXES)) {
-        return isLoggedIn || isGodMode;
-    }
-    return true;
 }
 
 function setGodModeCookie(enabled: boolean) {
@@ -233,23 +221,10 @@ const DevNav = () => {
         return () => window.removeEventListener('keydown', onKey);
     }, []);
 
-    const isLoggedIn = Boolean(session?.user);
     const isGodMode = Boolean(session?.user?.isAdmin) || godCookieActive;
-    const visibleSections = SECTIONS.filter(section => filter === 'all' || section.category === filter)
-        .map(section => ({
-            ...section,
-            links: section.links
-                .filter(link => canViewLink(link, isLoggedIn, isGodMode))
-                .map(link =>
-                    link.children
-                        ? {
-                              ...link,
-                              children: link.children.filter(child => canViewLink(child, isLoggedIn, isGodMode)),
-                          }
-                        : link
-                ),
-        }))
-        .filter(section => section.links.length > 0);
+    // DevNav only renders in dev/staging; show all sections so switching between customer & admin
+    // views (including Checkout & Deposit Details, Launch Checklist, and Admin Console) works in 1 click.
+    const visibleSections = SECTIONS.filter(section => filter === 'all' || section.category === filter);
 
     const ensureGodModeAndNavigate = async (targetHref: string) => {
         if (!isGodMode && isProtectedRoute(targetHref)) {

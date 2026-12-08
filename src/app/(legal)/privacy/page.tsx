@@ -43,7 +43,7 @@ export default function PrivacyPolicyPage() {
                 lead='We take your privacy as seriously as we take our dry-aging process. Hofherr Meat Co. ("we," "us," or "the folks behind the counter") operates hofherrmeatco.com. This Privacy Policy explains how we handle your information — no funny business.'
             >
                 <p className={styles.effective}>
-                    Effective: <time dateTime="2026-12-06">December 6, 2026</time>
+                    Effective: <time dateTime="2026-12-08">December 8, 2026</time>
                 </p>
             </PageHero>
 
@@ -95,6 +95,24 @@ export default function PrivacyPolicyPage() {
                                             <span>Privacy Policy</span>
                                         </Link>
                                     </li>
+                                    <li>
+                                        <Link href="/card-on-file-policy" className={styles.policyLink}>
+                                            <span>Card-on-File &amp; Weight Policy</span>
+                                            <svg
+                                                width="14"
+                                                height="14"
+                                                viewBox="0 0 24 24"
+                                                fill="none"
+                                                stroke="currentColor"
+                                                strokeWidth="2"
+                                                strokeLinecap="round"
+                                                strokeLinejoin="round"
+                                                aria-hidden="true"
+                                            >
+                                                <polyline points="9 18 15 12 9 6" />
+                                            </svg>
+                                        </Link>
+                                    </li>
                                 </ul>
                             </nav>
                         </aside>
@@ -124,17 +142,26 @@ export default function PrivacyPolicyPage() {
                                             who&apos;s picking up that beautiful ribeye and honor your exact terms.
                                         </li>
                                         <li className={styles.clauseItem}>
-                                            <strong>Account &amp; Reorder History:</strong> If you create a member
-                                            account, we save your past orders, favorite cuts, and preferred thickness
-                                            notes to power 1-click &ldquo;Buy Again&rdquo; reordering.
+                                            <strong>Account, Standing Orders &amp; Reorder History:</strong> If you
+                                            create a member account, we save your past orders, favorite cuts, saved
+                                            standing orders, and preferred thickness notes to power 1-tap reordering.
+                                        </li>
+                                        <li className={styles.clauseItem}>
+                                            <strong>E-Gift Cards, Custom Cuts &amp; Wholesale Applications:</strong>{' '}
+                                            When you send an eGift card, submit a custom-cut / dry-age request, or apply
+                                            for a wholesale house account, we collect the recipient or business contact
+                                            details solely to deliver your gift card, prepare your cuts, or issue
+                                            requested Stripe Net-15/Net-30 invoices.
                                         </li>
                                         <li className={styles.clauseItem}>
                                             <strong>Restock Requests:</strong> Name and contact info, so we can let you
                                             know when your favorites are back in the case.
                                         </li>
                                         <li className={styles.clauseItem}>
-                                            <strong>Newsletter:</strong> Email address, if you want the inside scoop on
-                                            specials and seasonal items.
+                                            <strong>Newsletter &amp; Order-Based Announcements:</strong> Email address
+                                            and past order categories, if you opt in to seasonal specials (e.g., holiday
+                                            brisket or prime rib pre-orders). Every marketing email includes a 1-click
+                                            unsubscribe link.
                                         </li>
                                         <li className={styles.clauseItem}>
                                             <strong>Catering Inquiries:</strong> Contact details and event info for BBQ
@@ -293,9 +320,10 @@ export default function PrivacyPolicyPage() {
                                     </p>
                                     <p className={styles.clauseProse}>
                                         <strong>Illinois Residents:</strong> We comply with the Illinois Personal
-                                        Information Protection Act (PIPA), including notifying you without
-                                        unreasonable delay if a security breach exposes your personal information. We
-                                        do not collect biometric data.
+                                        Information Protection Act (PIPA), including notifying affected residents
+                                        without unreasonable delay—and notifying the Illinois Attorney General if more
+                                        than 500 Illinois residents are affected—if a security breach exposes personal
+                                        information. We do not collect biometric data.
                                     </p>
                                     <p className={styles.clauseProse}>
                                         To use any of these rights, email{' '}

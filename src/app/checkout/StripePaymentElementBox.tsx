@@ -116,10 +116,10 @@ function InnerPaymentForm({
 
     const isUpfrontDeposit = intentType === 'payment' && depositAmount > 0;
     const buttonLabel = isUpfrontDeposit
-        ? `Pay $${depositAmount.toFixed(2)} Butcher Counter Credit`
+        ? `Pay $${depositAmount.toFixed(2)} Order Deposit`
         : intentType === 'payment'
-          ? 'Authorize Card Hold ($0.00 Charged Today)'
-          : 'Save Card & Reserve Order ($0 Today)';
+          ? 'Authorize Temporary Card Hold'
+          : 'Save Card & Reserve Order ($0 Reserved Today)';
 
     const normalizedPhone = (() => {
         const digits = (customerPhone || '').replace(/\D/g, '');
@@ -134,16 +134,16 @@ function InnerPaymentForm({
                 <div>
                     <div className={styles.paymentElementTitle}>
                         {isUpfrontDeposit
-                            ? `Butcher Counter Credit — $${depositAmount.toFixed(2)}`
+                            ? `Order Deposit (Applied to Your Order) — $${depositAmount.toFixed(2)}`
                             : intentType === 'payment'
-                              ? 'Card Authorization Hold — $0.00 Charged Today'
+                              ? 'Temporary Card Authorization Hold'
                               : 'Card Saved on File — $0.00 Reserved Today'}
                     </div>
                     <p className={styles.paymentElementDesc}>
                         {isUpfrontDeposit
                             ? `100% applied toward your pickup ticket (est. ${estimatedTotalFormatted}). Remaining balance charged after weighing.`
                             : intentType === 'payment'
-                              ? `A temporary hold reserves funds up to your max total — $0.00 is charged today. We capture only the exact scale-weighed total (est. ${estimatedTotalFormatted}) at pickup and release any unused hold.`
+                              ? `Places a temporary authorization hold up to your capped max total (reduces available credit until released). Only the exact scale-weighed total (est. ${estimatedTotalFormatted}) is charged at pickup; your bank may take 3–7 business days to release any unused hold.`
                               : `No funds are held today. Your card is securely saved with Stripe and charged the exact scale-weighed total (est. ${estimatedTotalFormatted}) at pickup.`}
                     </p>
                 </div>

@@ -38,18 +38,20 @@ const RATE_SCHEDULE: Record<TaxStore, Record<TaxCategory, DatedRate[]>> = {
     northfield: {
         grocery: [
             { from: '2018-07-01', rate: 0.0225, localGroceryRate: 0 }, // Pre-2026: 1.00% State + 1.25% RTA Transit
-            { from: '2026-01-01', rate: 0.0225, localGroceryRate: 0.01 }, // 2026+: 1.00% Municipal Local Grocery Tax (ST-1/ST-2) + 1.25% RTA/NITA Transit
+            { from: '2026-01-01', rate: 0.0225, localGroceryRate: 0.01 }, // Jan 2026: 1.00% Municipal Local Grocery + 1.25% RTA Transit
+            { from: '2026-08-01', rate: 0.025, localGroceryRate: 0.01 }, // Aug 1, 2026 (IDOR FY 2026-34): 1.00% Municipal Local Grocery + 1.50% NITA/RTA Transit
         ],
         general: [
             { from: '2018-07-01', rate: 0.1 }, // 6.25 + 1.75 Cook + 1.00 RTA + 1.00 home rule
-            { from: '2026-08-01', rate: 0.1025 }, // NITA 1.25%
+            { from: '2026-08-01', rate: 0.1025 }, // NITA +0.25%
         ],
     },
     // The Depot — 754 Elm Street, Winnetka, IL 60093
     winnetka: {
         grocery: [
             { from: '2018-07-01', rate: 0.0225, localGroceryRate: 0 }, // Pre-2026: 1.00% State + 1.25% RTA Transit
-            { from: '2026-01-01', rate: 0.0225, localGroceryRate: 0.01 }, // 2026+: 1.00% Municipal Local Grocery Tax (ST-1/ST-2) + 1.25% RTA/NITA Transit
+            { from: '2026-01-01', rate: 0.0225, localGroceryRate: 0.01 }, // Jan 2026: 1.00% Municipal Local Grocery + 1.25% RTA Transit
+            { from: '2026-08-01', rate: 0.025, localGroceryRate: 0.01 }, // Aug 1, 2026 (IDOR FY 2026-34): 1.00% Municipal Local Grocery + 1.50% NITA/RTA Transit
         ],
         general: [
             { from: '2018-07-01', rate: 0.09 },
