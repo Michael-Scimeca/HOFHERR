@@ -68,7 +68,7 @@ export default function NavCartIcon() {
                 className={`${styles.cartIcon} ${iconAnimClass}`}
                 onClick={handleCartClick}
                 data-cart-icon
-                aria-label={`Shopping Cart, ${count} items`}
+                aria-label={`Shopping Cart, ${count} ${count === 1 ? 'item' : 'items'}`}
             >
                 <svg
                     className={styles.cartBagSvg}

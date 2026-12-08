@@ -157,15 +157,6 @@ export default function WeighItemsLayoutView(props: WeighItemsLayoutViewProps) {
                                         <>
                                             <button
                                                 type="button"
-                                                className={`${styles.btn} ${styles.btnGold}`}
-                                                onClick={() =>
-                                                    onWeightChange(line.key, line.orderedLb.toFixed(2), 'manual')
-                                                }
-                                            >
-                                                = {line.orderedLb.toFixed(2)} lb
-                                            </button>
-                                            <button
-                                                type="button"
                                                 className={styles.btn}
                                                 onClick={() => onNudgeWeight(line.key, line.orderedLb, -0.1)}
                                             >
