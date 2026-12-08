@@ -78,7 +78,7 @@ function stageMessage(status: OrderStatus, storeName: string): string {
         case 'processing':
             return 'Your order is on the block — being cut, trimmed, and wrapped to order.';
         case 'ready_paid':
-            return `Wrapped and waiting for you at ${storeName}. Just give your name at the counter.`;
+            return `Wrapped and waiting for you at ${storeName}. Just give your name or phone number at the counter.`;
         case 'ready_pending':
             return `Wrapped and waiting for you at ${storeName}. You’ll pay at the counter.`;
         case 'completed':

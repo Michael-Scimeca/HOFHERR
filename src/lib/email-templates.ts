@@ -865,7 +865,7 @@ export function buildOrderReadyEmail(params: {
         {
             num: '01',
             title: `Pickup at ${safeEsc(storeName)}`,
-            desc: `${safeEsc(storeAddr)} — give your name (<strong style="color:#ffffff;">${safeEsc(params.customerName || 'Guest')}</strong>)${orderTag ? ` or order <strong style="color:#ffffff;">${safeEsc(orderTag.trim())}</strong>` : ''} at the counter. ${safeEsc(readyLoc.pickupInstructions)}`,
+            desc: `${safeEsc(storeAddr)} — give your name (<strong style="color:#ffffff;">${safeEsc(params.customerName || 'Guest')}</strong>), phone number${orderTag ? `, or order <strong style="color:#ffffff;">${safeEsc(orderTag.trim())}</strong>` : ''} at the counter. ${safeEsc(readyLoc.pickupInstructions)}`,
         },
         {
             num: '02',

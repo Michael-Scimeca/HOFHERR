@@ -28,7 +28,7 @@ export const STORE_LOCATIONS: Record<StoreLocationId, StoreLocationInfo> = {
         address: SITE_CONTACT.northfieldAddress,
         hoursSummary: 'Tue–Fri 10 AM – 6 PM · Sat 10 AM – 5 PM · Sun 10 AM – 4 PM · Mon Closed',
         pickupInstructions:
-            'Park in our lot off Happ Rd (just north of Willow Rd). Enter through the main butcher counter doors and give your name at the Online Pickup register — or call (847) 441-MEAT from the lot for Curbside Trunk Drop-Off.',
+            'Park in our Happ Rd lot and give your name or phone number at the counter — or call (847) 441-MEAT for curbside.',
     },
     depot: {
         id: 'depot',
@@ -37,7 +37,7 @@ export const STORE_LOCATIONS: Record<StoreLocationId, StoreLocationInfo> = {
         address: SITE_CONTACT.depotAddress,
         hoursSummary: 'Mon–Fri 10:30 AM – 6 PM · Sat–Sun Closed',
         pickupInstructions:
-            'Located inside the historic Winnetka Metra station at 754 Elm St. Free 15-minute pickup parking is available along Elm St and the Depot lot. Head directly to the Hot Case & Grab-n-Go counter with your order name.',
+            'Inside the Winnetka Metra station (754 Elm St) — give your name or phone number at the counter.',
     },
 };
 

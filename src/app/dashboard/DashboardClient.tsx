@@ -231,7 +231,7 @@ function getTrackerStageMessage(status: TrackerStatus, storeName: string): strin
         case 'processing':
             return 'Your order is on the block — being custom-cut, trimmed, and wrapped in butcher paper to order.';
         case 'ready_paid':
-            return `Wrapped and waiting for you at ${storeName}. Just give your name at the counter.`;
+            return `Wrapped and waiting for you at ${storeName}. Just give your name or phone number at the counter.`;
         case 'ready_pending':
             return `Wrapped and waiting for you at ${storeName}. Ready at the pickup counter.`;
         case 'completed':
