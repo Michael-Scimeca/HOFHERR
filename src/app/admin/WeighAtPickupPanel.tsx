@@ -68,7 +68,7 @@ interface WeighAtPickupPanelProps {
     };
     refunds?: OrderRefundRecord[];
     initialWeights?: Record<string, string>;
-    onRefundRecorded?: (newRefunds: OrderRefundRecord[]) => void;
+    onRefundRecorded?: (newRefunds: OrderRefundRecord[], voided?: boolean) => void;
     onSaveWeightAndReady?: (weights: Record<string, string>, finalTotal: number) => Promise<void> | void;
     onUpdateItems?: (nextItems: OrderItemInput[], summaryNote: string) => Promise<void> | void;
     onStartCutting?: () => void;
@@ -398,8 +398,9 @@ export default function WeighAtPickupPanel({
                 setRefundNotice({ ok: false, text: data.error || 'Refund failed. Please try again.' });
                 return;
             }
-            if (Array.isArray(data.refunds) && data.refunds.length > 0) {
-                onRefundRecorded?.(data.refunds);
+            const recorded = Array.isArray(data.refunds) ? data.refunds : [];
+            if (recorded.length > 0 || action === 'void') {
+                onRefundRecorded?.(recorded, action === 'void');
             }
             setRefundAmount('');
             setRefundReason('');
@@ -873,10 +874,18 @@ export default function WeighAtPickupPanel({
                           }`
                         : `Est. ${line.orderedLb.toFixed(2)} lb @ ${money(line.pricePerLb)}/lb`;
                 const priceText = line.actual !== null ? money(line.finalPrice) : `~${money(line.estimate)}`;
+                const splitPkgs = (pkgWeights[line.key] || [])
+                    .map((v, i) => ({ idx: i + 1, val: Number.parseFloat(v) }))
+                    .filter(p => Number.isFinite(p.val) && p.val > 0);
+                const splitPkgHtml =
+                    splitPkgs.length > 1
+                        ? `<div class="sub">${splitPkgs.map(p => `Pkg ${p.idx}: ${p.val.toFixed(2)} lb`).join(' · ')}</div>`
+                        : '';
                 return `<tr>
                     <td>
                         <strong>${line.qty}× ${escHtml(line.name)}</strong>
                         <div class="sub">${escHtml(wtText)}</div>
+                        ${splitPkgHtml}
                         ${line.note ? `<div class="sub">Note: ${escHtml(line.note)}</div>` : ''}
                     </td>
                     <td class="num">${priceText}</td>
@@ -957,7 +966,7 @@ export default function WeighAtPickupPanel({
       ${taxRows}
       <tr class="totRow"><td>${isFinal ? 'Final Total' : 'Estimated Total'}</td><td class="num">${money(grand)}</td></tr>
       <tr><td>Butcher Counter Credit / Deposit Applied</td><td class="num">−${money(summary.depositInfo.deposit)}</td></tr>
-      <tr class="totRow"><td>${bal < 0 ? 'Refund Due' : isFinal ? 'Final Balance Charged' : 'Est. Balance Due'}</td><td class="num">${money(Math.abs(bal))}</td></tr>
+      <tr class="totRow"><td>${bal < 0 ? 'Refund Due' : !isFinal ? 'Est. Balance Due' : completed || balancePayment?.status === 'succeeded' || balancePayment?.status === 'counter' || balancePayment?.status === 'nothing_due' ? 'Final Balance Charged' : 'Balance Due at Counter'}</td><td class="num">${money(Math.abs(bal))}</td></tr>
     </tbody>
   </table>
   ${certBoxHtml}

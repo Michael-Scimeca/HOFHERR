@@ -282,11 +282,10 @@ export async function POST(req: Request) {
             }
         }
 
-        const totalCents = Math.max(0, discountedSubtotal + taxCents + tipAmount - giftCardAppliedCents);
-
         // ── Authoritative Counter Credit / Deposit & Max Cap Proof of Consent ──
         const subtotalDollars = round2(items.reduce((s, item) => s + estimateItemDollarsWithDesc(item), 0));
         const serverDiscountedSubtotalCents = Math.max(0, Math.round(subtotalDollars * 100) - (subtotalCents - discountedSubtotal));
+        const totalCents = Math.max(0, serverDiscountedSubtotalCents + taxCents + tipAmount - giftCardAppliedCents);
         const estimatedTotalDollars = round2((serverDiscountedSubtotalCents + taxCents) / 100);
         const rawMaxSubtotalDollars = round2(
             items.reduce((s, item) => {

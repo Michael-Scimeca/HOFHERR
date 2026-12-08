@@ -125,7 +125,8 @@ interface CounterPickupTabProps {
     ) => void;
     onRefundRecorded?: (
         orderId: string,
-        newRefunds: NonNullable<CounterPickupOrder['refunds']>
+        newRefunds: NonNullable<CounterPickupOrder['refunds']>,
+        voided?: boolean
     ) => void;
     onSaveWeightAndReady: (orderId: string, weights: Record<string, string>, finalTotal: number) => Promise<void>;
     onUpdateOrderItems: (
@@ -694,7 +695,7 @@ export default function CounterPickupTab({
                     initialWeights={parseSavedWeights(activeOrder.weighedData)}
                     onRefundRecorded={
                         onRefundRecorded
-                            ? (newRefunds) => onRefundRecorded(activeOrder._id, newRefunds)
+                            ? (newRefunds, voided) => onRefundRecorded(activeOrder._id, newRefunds, voided)
                             : undefined
                     }
                     onSaveWeightAndReady={

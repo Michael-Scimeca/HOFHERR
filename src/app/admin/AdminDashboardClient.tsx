@@ -746,13 +746,18 @@ export default function AdminDashboard({
 
     const appendOrderRefunds = (
         orderId: string,
-        newRefunds: NonNullable<Order['refunds']>
+        newRefunds: NonNullable<Order['refunds']>,
+        voided?: boolean
     ) => {
-        if (!newRefunds.length) return;
+        if (!newRefunds.length && !voided) return;
         setRawOrders(prev =>
             prev.map(o =>
                 o._id === orderId
-                    ? { ...o, refunds: [...(o.refunds || []), ...newRefunds] }
+                    ? {
+                          ...o,
+                          ...(voided ? { status: 'cancelled' } : {}),
+                          refunds: [...(o.refunds || []), ...newRefunds],
+                      }
                     : o
             )
         );
@@ -1681,7 +1686,7 @@ export default function AdminDashboard({
                     balancePayment={order.balancePayment}
                     refunds={order.refunds}
                     initialWeights={parseWeighedWeights(order.weighedData)}
-                    onRefundRecorded={(newRefunds) => appendOrderRefunds(order._id, newRefunds)}
+                    onRefundRecorded={(newRefunds, voided) => appendOrderRefunds(order._id, newRefunds, voided)}
                     onSaveWeightAndReady={(weights, finalTotal) =>
                         saveWeightAndMarkReady(order._id, weights, finalTotal)
                     }

@@ -480,9 +480,32 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     // Sync items from localStorage whenever count, drawer, or activeStore changes
     useEffect(() => {
         try {
-            const storeKey = activeStoreRef.current === 'depot' ? DEPOT_KEY : BUTCHER_KEY;
-            const saved = localStorage.getItem(storeKey) || localStorage.getItem(STORAGE_KEY);
-            const parsed: CartItem[] = saved ? JSON.parse(saved) : [];
+            const urlStore = new URLSearchParams(window.location.search).get('store');
+            const storedActive = localStorage.getItem(ACTIVE_STORE_KEY);
+            const effectiveStore: 'butcher' | 'depot' =
+                urlStore === 'depot' || urlStore === 'butcher'
+                    ? urlStore
+                    : storedActive === 'depot' || storedActive === 'butcher'
+                      ? storedActive
+                      : activeStoreRef.current;
+            if (effectiveStore !== activeStoreRef.current) {
+                activeStoreRef.current = effectiveStore;
+                setActiveStoreState(effectiveStore);
+            }
+            const primaryKey = effectiveStore === 'depot' ? DEPOT_KEY : BUTCHER_KEY;
+            const otherKey = effectiveStore === 'depot' ? BUTCHER_KEY : DEPOT_KEY;
+            const readNonEmpty = (key: string): CartItem[] => {
+                const raw = localStorage.getItem(key);
+                if (!raw) return [];
+                const arr = JSON.parse(raw);
+                return Array.isArray(arr) ? arr : [];
+            };
+            let parsed = readNonEmpty(primaryKey);
+            if (parsed.length === 0) {
+                const other = readNonEmpty(otherKey);
+                if (other.length > 0) parsed = other;
+                else parsed = readNonEmpty(STORAGE_KEY);
+            }
             itemsRef.current = parsed;
             setItems(parsed);
 
@@ -598,6 +621,14 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
         let cancelled = false;
         async function hydrateFromCloud() {
             try {
+                // Never resurrect an old cloud cart right after checkout or on the order success page
+                if (window.location.pathname.startsWith('/order/success')) {
+                    return;
+                }
+                const clearedAt = Number(sessionStorage.getItem('hofherr_cart_cleared_at') || '0');
+                if (clearedAt > 0 && Date.now() - clearedAt < 60_000) {
+                    return;
+                }
                 const res = await fetch('/api/cart');
                 if (!res.ok) return;
                 const data = await res.json();
@@ -638,6 +669,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
             localStorage.removeItem('hofherr_cart_depot');
             localStorage.removeItem('hofherr_cart');
             localStorage.removeItem(ACTIVE_STORE_KEY);
+            sessionStorage.setItem('hofherr_cart_cleared_at', String(Date.now()));
         } catch {
             // ignore storage errors
         }
@@ -645,6 +677,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
         setActiveStoreState('butcher');
         void fetch('/api/cart', {
             method: 'PUT',
+            keepalive: true,
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ items: [] }),
         }).catch(() => {});

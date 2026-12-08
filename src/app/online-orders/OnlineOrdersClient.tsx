@@ -2517,7 +2517,7 @@ export default function CustomOrdersPage({
                 const railLineMeta = cart.map(item => {
                     const unitPrice = parseItemPrice(item.price);
                     const weighted = isWeightedPrice(item.price);
-                    const stdLb = weighted ? estimateStandardLb(item.name) : 0;
+                    const stdLb = weighted ? estimateStandardLb(item.name, item.desc) : 0;
                     const orderedLb = weighted ? round2(item.qty * stdLb) : 0;
                     const maxLb = weighted ? round2(orderedLb * (1 + WEIGHT_TOLERANCE)) : 0;
                     const estimate = weighted ? round2(orderedLb * unitPrice) : round2(item.qty * unitPrice);

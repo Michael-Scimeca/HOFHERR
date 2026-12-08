@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { revalidatePath } from 'next/cache';
 import { adminClient } from '@/sanity/adminClient';
 import { auth } from '@/auth';
 import { getActiveStaffActor } from '@/lib/adminAudit';
@@ -490,6 +491,131 @@ export async function POST(req: Request) {
                 .commit();
 
             return NextResponse.json({ success: true, madeOnDate });
+        }
+
+        // ── 8. Duplicate Product Cut ──────────────────────────────────────────
+        if (action === 'duplicate_product') {
+            const productId = String(body.productId || '').trim();
+            if (!productId) {
+                return NextResponse.json({ error: 'productId is required' }, { status: 400 });
+            }
+            const source = await adminClient.fetch<Record<string, unknown> | null>(
+                `*[_id == $id && _type == "product"][0]`,
+                { id: productId }
+            );
+            if (!source) {
+                return NextResponse.json({ error: 'Product not found' }, { status: 404 });
+            }
+            const { _id, _rev, _createdAt, _updatedAt, ...rest } = source;
+            void _id;
+            void _rev;
+            void _createdAt;
+            void _updatedAt;
+            const baseName = String(source.name || 'Item').replace(/\s+\(Copy(?:\s+\d+)?\)$/i, '');
+            const newName = `${baseName} (Copy)`;
+            const created = await adminClient.create({
+                ...rest,
+                _type: 'product',
+                name: newName,
+            });
+            revalidatePath('/online-orders');
+            return NextResponse.json({ success: true, product: created, name: newName });
+        }
+
+        // ── 9. Bulk CSV Price & Stock Import ──────────────────────────────────
+        if (action === 'csv_bulk_import') {
+            const rows = Array.isArray(body.rows)
+                ? (body.rows as {
+                      id?: string;
+                      name?: string;
+                      price?: string;
+                      salePrice?: string;
+                      stockQuantity?: number;
+                      unitCost?: number;
+                      lowStockThreshold?: number;
+                      dailyResetQty?: number;
+                      maxPerOrder?: number;
+                      description?: string;
+                  }[])
+                : [];
+            if (rows.length === 0) {
+                return NextResponse.json({ error: 'CSV contained no valid rows' }, { status: 400 });
+            }
+
+            const existing = await adminClient.fetch<{ _id: string; name: string }[]>(
+                `*[_type == "product"]{ _id, name }`
+            );
+            const byId = new Map<string, string>();
+            const byName = new Map<string, string>();
+            for (const p of existing || []) {
+                byId.set(p._id, p._id);
+                if (p.name) byName.set(p.name.trim().toLowerCase(), p._id);
+            }
+
+            const tx = adminClient.transaction();
+            let updated = 0;
+            let skipped = 0;
+
+            for (const row of rows.slice(0, 600)) {
+                const targetId =
+                    (row.id && byId.get(row.id.trim())) ||
+                    (row.name && byName.get(row.name.trim().toLowerCase()));
+                if (!targetId) {
+                    skipped++;
+                    continue;
+                }
+                const patch: Record<string, unknown> = {};
+                if (typeof row.price === 'string' && row.price.trim()) {
+                    patch.price = row.price.trim();
+                }
+                if (row.salePrice !== undefined) {
+                    patch.salePrice = row.salePrice.trim() || null;
+                }
+                if (typeof row.stockQuantity === 'number' && Number.isFinite(row.stockQuantity)) {
+                    const qty = Math.max(0, Math.min(999, Math.round(row.stockQuantity)));
+                    patch.stockQuantity = qty;
+                    patch.stockStatus = qty === 0 ? 'out-of-stock' : qty <= 3 ? 'low-stock' : 'in-stock';
+                }
+                if (typeof row.unitCost === 'number' && Number.isFinite(row.unitCost) && row.unitCost >= 0) {
+                    patch.unitCost = round2(row.unitCost);
+                }
+                if (
+                    typeof row.lowStockThreshold === 'number' &&
+                    Number.isFinite(row.lowStockThreshold) &&
+                    row.lowStockThreshold > 0
+                ) {
+                    patch.lowStockThreshold = Math.round(row.lowStockThreshold);
+                }
+                if (
+                    typeof row.dailyResetQty === 'number' &&
+                    Number.isFinite(row.dailyResetQty) &&
+                    row.dailyResetQty >= 0
+                ) {
+                    patch.dailyResetQty = row.dailyResetQty > 0 ? Math.round(row.dailyResetQty) : null;
+                }
+                if (
+                    typeof row.maxPerOrder === 'number' &&
+                    Number.isFinite(row.maxPerOrder) &&
+                    row.maxPerOrder >= 0
+                ) {
+                    patch.maxPerOrder = row.maxPerOrder > 0 ? Math.round(row.maxPerOrder) : null;
+                }
+                if (typeof row.description === 'string') {
+                    patch.description = row.description.trim();
+                }
+                if (Object.keys(patch).length > 0) {
+                    tx.patch(targetId, p => p.set(patch));
+                    updated++;
+                } else {
+                    skipped++;
+                }
+            }
+
+            if (updated > 0) {
+                await tx.commit();
+                revalidatePath('/online-orders');
+            }
+            return NextResponse.json({ success: true, updated, skipped });
         }
 
         return NextResponse.json({ error: `Unknown inventory operation: ${action}` }, { status: 400 });

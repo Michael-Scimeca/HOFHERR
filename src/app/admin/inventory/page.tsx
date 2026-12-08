@@ -27,6 +27,9 @@ type Product = {
     _id: string;
     name: string;
     description?: string | null;
+    ingredients?: string | null;
+    allergens?: string[] | null;
+    imageUrl?: string | null;
     price: string;
     salePrice?: string | null;
     unitCost?: number | null;
@@ -98,6 +101,17 @@ type SortOption =
 const LOW_STOCK_ALERT_THRESHOLD = 10;
 const INITIAL_OOS_ALERT_LIMIT = 12;
 const ARCHIVED_INVENTORY_ORDERS_STORAGE_KEY = 'hofherr_archived_inventory_orders_v1';
+const FDA_BIG_9_ALLERGENS = [
+    'Milk',
+    'Eggs',
+    'Fish',
+    'Shellfish',
+    'Tree Nuts',
+    'Peanuts',
+    'Wheat',
+    'Soy',
+    'Sesame',
+] as const;
 
 const VIEW_TAB_ORDER: ViewTab[] = ['stock', 'ledger', 'counts', 'compliance', 'sales', 'purchases', 'activity'];
 
@@ -179,6 +193,9 @@ export default function InventoryPage() {
     const [editingDescId, setEditingDescId] = useState<string | null>(null);
     const [descValue, setDescValue] = useState('');
     const [expandedRulesId, setExpandedRulesId] = useState<string | null>(null);
+    const [uploadingPhotoId, setUploadingPhotoId] = useState<string | null>(null);
+    const [duplicatingId, setDuplicatingId] = useState<string | null>(null);
+    const [csvBusy, setCsvBusy] = useState(false);
     const [stockLedger, setStockLedger] = useState<StockLedgerEntry[]>([]);
     const [transferOrders, setTransferOrders] = useState<StockTransferEntry[]>([]);
     const [grindLogs, setGrindLogs] = useState<GrindLogEntry[]>([]);
@@ -187,6 +204,9 @@ export default function InventoryPage() {
     const [highlightedProductId, setHighlightedProductId] = useState<string | null>(null);
 
     const priceInputRef = useRef<HTMLInputElement>(null);
+    const photoInputRef = useRef<HTMLInputElement>(null);
+    const csvInputRef = useRef<HTMLInputElement>(null);
+    const photoTargetRef = useRef<{ id: string; name: string } | null>(null);
     const addDialogRef = useRef<HTMLDialogElement>(null);
     const deleteDialogRef = useRef<HTMLDialogElement>(null);
     const addSavingRef = useRef(false);
@@ -324,6 +344,209 @@ export default function InventoryPage() {
             priceInputRef.current.select();
         }
     }, [editingPrice]);
+
+    const triggerPhotoPicker = (productId: string, productName: string) => {
+        photoTargetRef.current = { id: productId, name: productName };
+        if (photoInputRef.current) {
+            photoInputRef.current.value = '';
+            photoInputRef.current.click();
+        }
+    };
+
+    const handlePhotoFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+        const file = e.target.files?.[0];
+        const target = photoTargetRef.current;
+        if (!file || !target) return;
+        setUploadingPhotoId(target.id);
+        try {
+            const fd = new FormData();
+            fd.append('productId', target.id);
+            fd.append('file', file);
+            const res = await fetch('/api/admin/inventory/photo', {
+                method: 'POST',
+                body: fd,
+            });
+            if (!res.ok) {
+                const errData = (await res.json().catch(() => ({}))) as { error?: string };
+                setToastMessage(errData.error || 'Photo upload failed');
+                return;
+            }
+            const data = (await res.json()) as { imageUrl?: string };
+            setProducts(prev =>
+                prev.map(item => (item._id === target.id ? { ...item, imageUrl: data.imageUrl } : item))
+            );
+            setToastMessage(`Photo updated for ${target.name} ✓`);
+        } catch {
+            setToastMessage('Photo upload failed — check connection');
+        } finally {
+            setUploadingPhotoId(null);
+            photoTargetRef.current = null;
+        }
+    };
+
+    const handleDuplicateProduct = async (productId: string) => {
+        setDuplicatingId(productId);
+        try {
+            const res = await fetch('/api/admin/inventory/operations', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ action: 'duplicate_product', productId }),
+            });
+            if (!res.ok) {
+                const errData = (await res.json().catch(() => ({}))) as { error?: string };
+                setToastMessage(errData.error || 'Failed to duplicate cut');
+                return;
+            }
+            const data = (await res.json()) as { name?: string };
+            setToastMessage(`Duplicated "${data.name || 'Cut'}" ✓`);
+            await fetchInventory();
+        } catch {
+            setToastMessage('Failed to duplicate cut');
+        } finally {
+            setDuplicatingId(null);
+        }
+    };
+
+    const parseCsvRows = (text: string): string[][] => {
+        const rows: string[][] = [];
+        let row: string[] = [];
+        let cell = '';
+        let inQuotes = false;
+        for (let i = 0; i < text.length; i++) {
+            const ch = text[i];
+            if (inQuotes) {
+                if (ch === '"' && text[i + 1] === '"') {
+                    cell += '"';
+                    i++;
+                } else if (ch === '"') {
+                    inQuotes = false;
+                } else {
+                    cell += ch;
+                }
+            } else if (ch === '"') {
+                inQuotes = true;
+            } else if (ch === ',') {
+                row.push(cell);
+                cell = '';
+            } else if (ch === '\n' || ch === '\r') {
+                if (ch === '\r' && text[i + 1] === '\n') i++;
+                row.push(cell);
+                if (row.some(v => v.trim() !== '')) rows.push(row);
+                row = [];
+                cell = '';
+            } else {
+                cell += ch;
+            }
+        }
+        row.push(cell);
+        if (row.some(v => v.trim() !== '')) rows.push(row);
+        return rows;
+    };
+
+    const handleExportInventoryCsv = () => {
+        const headers = [
+            '_id',
+            'Name',
+            'Store',
+            'Category',
+            'Price',
+            'Sale Price',
+            'Stock Qty',
+            'Unit Cost',
+            'Low Stock Par',
+            '6 AM Reset',
+            'Max Per Order',
+            'Description',
+        ];
+        const esc = (v: unknown) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+        const lines = [
+            headers.map(esc).join(','),
+            ...products.map(p =>
+                [
+                    p._id,
+                    p.name,
+                    p.store === 'depot' ? 'Depot' : 'Butcher',
+                    p.categoryName,
+                    p.price,
+                    p.salePrice ?? '',
+                    p.stockQuantity,
+                    p.unitCost ?? '',
+                    p.lowStockThreshold ?? '',
+                    p.dailyResetQty ?? '',
+                    p.maxPerOrder ?? '',
+                    p.description ?? '',
+                ]
+                    .map(esc)
+                    .join(',')
+            ),
+        ];
+        const blob = new Blob([lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `hofherr-inventory-${new Date().toISOString().slice(0, 10)}.csv`;
+        a.click();
+        URL.revokeObjectURL(url);
+        setToastMessage(`Exported ${products.length} products to CSV ✓`);
+    };
+
+    const handleImportInventoryCsv = async (e: React.ChangeEvent<HTMLInputElement>) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        setCsvBusy(true);
+        try {
+            const text = await file.text();
+            const parsed = parseCsvRows(text);
+            if (parsed.length < 2) {
+                setToastMessage('CSV needs a header row and at least 1 product row');
+                return;
+            }
+            const headerMap = new Map<string, number>();
+            parsed[0].forEach((h, idx) => headerMap.set(h.trim().toLowerCase(), idx));
+            const col = (r: string[], ...keys: string[]) => {
+                for (const k of keys) {
+                    const idx = headerMap.get(k);
+                    if (idx !== undefined && r[idx] !== undefined) return r[idx].trim();
+                }
+                return undefined;
+            };
+            const numOrUndef = (v?: string) => {
+                if (!v) return undefined;
+                const n = Number.parseFloat(v.replace(/[$,]/g, ''));
+                return Number.isFinite(n) ? n : undefined;
+            };
+            const payloadRows = parsed.slice(1).map(r => ({
+                id: col(r, '_id', 'id'),
+                name: col(r, 'name', 'product', 'item'),
+                price: col(r, 'price'),
+                salePrice: col(r, 'sale price', 'saleprice'),
+                stockQuantity: numOrUndef(col(r, 'stock qty', 'stockquantity', 'stock', 'qty')),
+                unitCost: numOrUndef(col(r, 'unit cost', 'unitcost', 'cost')),
+                lowStockThreshold: numOrUndef(col(r, 'low stock par', 'par', 'lowstockthreshold')),
+                dailyResetQty: numOrUndef(col(r, '6 am reset', 'dailyresetqty')),
+                maxPerOrder: numOrUndef(col(r, 'max per order', 'maxperorder')),
+                description: col(r, 'description', 'desc'),
+            }));
+            const res = await fetch('/api/admin/inventory/operations', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ action: 'csv_bulk_import', rows: payloadRows }),
+            });
+            if (!res.ok) {
+                const errData = (await res.json().catch(() => ({}))) as { error?: string };
+                setToastMessage(errData.error || 'CSV import failed');
+                return;
+            }
+            const data = (await res.json()) as { updated?: number; skipped?: number };
+            setToastMessage(`Imported CSV: ${data.updated ?? 0} updated, ${data.skipped ?? 0} skipped ✓`);
+            await fetchInventory();
+        } catch {
+            setToastMessage('Failed to parse or upload CSV');
+        } finally {
+            setCsvBusy(false);
+            if (csvInputRef.current) csvInputRef.current.value = '';
+        }
+    };
 
     const fetchInventory = useCallback(async () => {
         try {
@@ -795,6 +1018,22 @@ export default function InventoryPage() {
 
     return (
         <main className={styles.page}>
+            <input
+                ref={photoInputRef}
+                type="file"
+                accept="image/*"
+                aria-label="Upload product photo"
+                className={styles.hiddenFileInput}
+                onChange={handlePhotoFileChange}
+            />
+            <input
+                ref={csvInputRef}
+                type="file"
+                accept=".csv,text/csv"
+                aria-label="Import inventory CSV"
+                className={styles.hiddenFileInput}
+                onChange={handleImportInventoryCsv}
+            />
             {/* ── Open Hero Header ── */}
             <header className={styles.hero}>
                 <div className="container">
@@ -850,6 +1089,19 @@ export default function InventoryPage() {
                                         <path d="M12 5v14M5 12h14" />
                                     </svg>
                                     Add Product
+                                </span>
+                            </button>
+                            <button type="button" className="btn-hit" onClick={handleExportInventoryCsv}>
+                                <span className="btn btn-secondary btn-sm">⬇ Export CSV</span>
+                            </button>
+                            <button
+                                type="button"
+                                className="btn-hit"
+                                disabled={csvBusy}
+                                onClick={() => csvInputRef.current?.click()}
+                            >
+                                <span className="btn btn-secondary btn-sm">
+                                    {csvBusy ? 'Importing…' : '⬆ Import CSV'}
                                 </span>
                             </button>
                             <button type="button" className="btn-hit" onClick={fetchInventory}>
@@ -2121,11 +2373,48 @@ export default function InventoryPage() {
                                                                                     className={`${p.hiddenFromShop ? styles.rowHidden : ''} ${isOOS ? styles.rowOOS : ''} ${isLow ? styles.rowLowStock : ''} ${isHighlighted ? styles.highlightRow : ''}`}
                                                                                 >
                                                                                     <th scope="row">
-                                                                                        <div
-                                                                                            className={
-                                                                                                styles.productCellStack
-                                                                                            }
-                                                                                        >
+                                                                                        <div className={styles.productHeadRow}>
+                                                                                            <button
+                                                                                                type="button"
+                                                                                                className={`${styles.thumbUploadBtn} ${p.imageUrl ? styles.thumbUploadBtnHasImg : ''}`}
+                                                                                                onClick={() => triggerPhotoPicker(p._id, p.name)}
+                                                                                                disabled={uploadingPhotoId === p._id}
+                                                                                                aria-label={
+                                                                                                    p.imageUrl
+                                                                                                        ? `Replace photo for ${p.name}`
+                                                                                                        : `Upload photo for ${p.name}`
+                                                                                                }
+                                                                                                title={
+                                                                                                    p.imageUrl
+                                                                                                        ? 'Click to replace photo'
+                                                                                                        : 'Click to snap or upload photo'
+                                                                                                }
+                                                                                            >
+                                                                                                {uploadingPhotoId === p._id ? (
+                                                                                                    <span className={styles.thumbEmptyIcon}>…</span>
+                                                                                                ) : p.imageUrl ? (
+                                                                                                    <>
+                                                                                                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                                                                                                        <img
+                                                                                                            src={p.imageUrl}
+                                                                                                            alt={p.name}
+                                                                                                            className={styles.thumbImg}
+                                                                                                        />
+                                                                                                        <span className={styles.thumbHoverOverlay} aria-hidden="true">
+                                                                                                            📷
+                                                                                                        </span>
+                                                                                                    </>
+                                                                                                ) : (
+                                                                                                    <span className={styles.thumbEmptyIcon} aria-hidden="true">
+                                                                                                        📷
+                                                                                                    </span>
+                                                                                                )}
+                                                                                            </button>
+                                                                                            <div
+                                                                                                className={
+                                                                                                    styles.productCellStack
+                                                                                                }
+                                                                                            >
                                                                                             <span
                                                                                                 className={`${styles.productName} ${p.hiddenFromShop ? styles.productNameHidden : ''}`}
                                                                                             >
@@ -2258,6 +2547,11 @@ export default function InventoryPage() {
                                                                                                                     Max {p.maxPerOrder}/ord
                                                                                                                 </span>
                                                                                                             )}
+                                                                                                            {Array.isArray(p.allergens) && p.allergens.length > 0 && (
+                                                                                                                <span className={`${styles.allocPill} ${styles.allocPillGold}`}>
+                                                                                                                    ⚠ {p.allergens.length} {p.allergens.length === 1 ? 'allergen' : 'allergens'}
+                                                                                                                </span>
+                                                                                                            )}
                                                                                                             <button
                                                                                                                 type="button"
                                                                                                                 className={styles.rulesToggleBtn}
@@ -2270,6 +2564,32 @@ export default function InventoryPage() {
                                                                                                         </div>
                                                                                                         {isRulesOpen && (
                                                                                                             <div className={styles.rulesPopover}>
+                                                                                                                <label className={styles.rulesField}>
+                                                                                                                    <span className={styles.rulesLabel}>Category</span>
+                                                                                                                    <select
+                                                                                                                        className={styles.rulesInput}
+                                                                                                                        value={p.categoryId}
+                                                                                                                        onChange={e => {
+                                                                                                                            const nextCatId = e.target.value;
+                                                                                                                            const nextCat = availableCategories.find(c => c._id === nextCatId);
+                                                                                                                            updateProduct(p._id, {
+                                                                                                                                categoryId: nextCatId,
+                                                                                                                                ...(nextCat
+                                                                                                                                    ? {
+                                                                                                                                          categoryName: nextCat.label,
+                                                                                                                                          store: nextCat.store,
+                                                                                                                                      }
+                                                                                                                                    : {}),
+                                                                                                                            });
+                                                                                                                        }}
+                                                                                                                    >
+                                                                                                                        {availableCategories.map(cat => (
+                                                                                                                            <option key={cat._id} value={cat._id}>
+                                                                                                                                {cat.label} ({cat.store === 'depot' ? 'Depot' : 'Butcher'})
+                                                                                                                            </option>
+                                                                                                                        ))}
+                                                                                                                    </select>
+                                                                                                                </label>
                                                                                                                 <label className={styles.rulesField}>
                                                                                                                     <span className={styles.rulesLabel}>Track Unit</span>
                                                                                                                     <select
@@ -2387,11 +2707,68 @@ export default function InventoryPage() {
                                                                                                                     />
                                                                                                                     Auto-hide at 0
                                                                                                                 </label>
+                                                                                                                <div className={styles.rulesField}>
+                                                                                                                    <span className={styles.rulesLabel}>Clone Cut</span>
+                                                                                                                    <button
+                                                                                                                        type="button"
+                                                                                                                        className={styles.rulesToggleBtn}
+                                                                                                                        disabled={duplicatingId === p._id}
+                                                                                                                        onClick={() => handleDuplicateProduct(p._id)}
+                                                                                                                    >
+                                                                                                                        {duplicatingId === p._id ? 'Duplicating…' : '📋 Duplicate Cut'}
+                                                                                                                    </button>
+                                                                                                                </div>
+                                                                                                                <div className={styles.rulesFullSpan}>
+                                                                                                                    <span className={styles.rulesLabel}>
+                                                                                                                        Contains Allergens (FDA Big 9)
+                                                                                                                    </span>
+                                                                                                                    <div className={styles.allergenGrid}>
+                                                                                                                        {FDA_BIG_9_ALLERGENS.map(allergen => {
+                                                                                                                            const current = Array.isArray(p.allergens) ? p.allergens : [];
+                                                                                                                            const active = current.includes(allergen);
+                                                                                                                            return (
+                                                                                                                                <button
+                                                                                                                                    key={allergen}
+                                                                                                                                    type="button"
+                                                                                                                                    className={`${styles.allergenChip} ${active ? styles.allergenChipActive : ''}`}
+                                                                                                                                    aria-pressed={active}
+                                                                                                                                    onClick={() => {
+                                                                                                                                        const next = active
+                                                                                                                                            ? current.filter(a => a !== allergen)
+                                                                                                                                            : [...current, allergen];
+                                                                                                                                        updateProduct(p._id, { allergens: next });
+                                                                                                                                    }}
+                                                                                                                                >
+                                                                                                                                    {active ? '✓ ' : ''}
+                                                                                                                                    {allergen}
+                                                                                                                                </button>
+                                                                                                                            );
+                                                                                                                        })}
+                                                                                                                    </div>
+                                                                                                                </div>
+                                                                                                                <label className={styles.rulesFullSpan}>
+                                                                                                                    <span className={styles.rulesLabel}>
+                                                                                                                        Ingredients Statement (Shown on Menu &amp; Labels)
+                                                                                                                    </span>
+                                                                                                                    <textarea
+                                                                                                                        rows={2}
+                                                                                                                        className={styles.rulesTextarea}
+                                                                                                                        defaultValue={p.ingredients ?? ''}
+                                                                                                                        placeholder="e.g. Pork, salt, black pepper, garlic, fennel seed, red wine…"
+                                                                                                                        onBlur={e => {
+                                                                                                                            const nextVal = e.target.value.trim();
+                                                                                                                            if (nextVal !== (p.ingredients || '').trim()) {
+                                                                                                                                updateProduct(p._id, { ingredients: nextVal });
+                                                                                                                            }
+                                                                                                                        }}
+                                                                                                                    />
+                                                                                                                </label>
                                                                                                             </div>
                                                                                                         )}
                                                                                                     </>
                                                                                                 );
                                                                                             })()}
+                                                                                            </div>
                                                                                         </div>
                                                                                     </th>
 

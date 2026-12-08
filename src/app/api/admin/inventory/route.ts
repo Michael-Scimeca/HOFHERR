@@ -38,6 +38,9 @@ export async function GET() {
                     _id,
                     name,
                     description,
+                    ingredients,
+                    allergens,
+                    "imageUrl": image.asset->url,
                     price,
                     salePrice,
                     unitCost,
@@ -287,7 +290,10 @@ export async function PATCH(req: Request) {
         const body = await req.json();
         const {
             productId,
+            categoryId,
             description,
+            ingredients,
+            allergens,
             stockQuantity,
             stockUnit,
             stockLbs,
@@ -330,8 +336,36 @@ export async function PATCH(req: Request) {
         // Build the patch
         const patch: Record<string, any> = {};
 
+        if (typeof categoryId === 'string' && categoryId.trim()) {
+            patch.category = {
+                _type: 'reference',
+                _ref: categoryId.trim(),
+            };
+        }
+
         if (description !== undefined) {
             patch.description = typeof description === 'string' ? description.trim() : '';
+        }
+
+        if (ingredients !== undefined) {
+            patch.ingredients = typeof ingredients === 'string' ? ingredients.trim() : '';
+        }
+
+        if (allergens !== undefined) {
+            const validAllergens = new Set([
+                'Milk',
+                'Eggs',
+                'Fish',
+                'Shellfish',
+                'Tree Nuts',
+                'Peanuts',
+                'Wheat',
+                'Soy',
+                'Sesame',
+            ]);
+            patch.allergens = Array.isArray(allergens)
+                ? allergens.filter((a: unknown): a is string => typeof a === 'string' && validAllergens.has(a))
+                : [];
         }
 
         if (typeof stockQuantity === 'number') {
