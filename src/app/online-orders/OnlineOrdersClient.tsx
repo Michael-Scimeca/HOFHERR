@@ -1049,10 +1049,33 @@ export default function CustomOrdersPage({
     }, []);
 
     // ── Register cart opener so navbar shopping bag icon toggles the Right Cart Rail ──
+    const switchStoreRef = useRef(switchStore);
     useEffect(() => {
-        registerCartOpener(() => setRailExpanded((prev) => !prev));
+        switchStoreRef.current = switchStore;
+    });
+
+    useEffect(() => {
+        registerCartOpener(() => {
+            setRailBurningOut(false);
+            if (cart.length === 0) {
+                const otherStore: 'butcher' | 'depot' = activeStore === 'butcher' ? 'depot' : 'butcher';
+                try {
+                    const otherKey = otherStore === 'butcher' ? 'hofherr_cart_butcher' : 'hofherr_cart_depot';
+                    const saved = localStorage.getItem(otherKey);
+                    const otherItems = saved ? JSON.parse(saved) : [];
+                    if (Array.isArray(otherItems) && otherItems.length > 0) {
+                        switchStoreRef.current(otherStore);
+                        setRailExpanded(true);
+                        return;
+                    }
+                } catch {
+                    /* ignore */
+                }
+            }
+            setRailExpanded((prev) => !prev);
+        });
         return () => registerCartOpener(null);
-    }, [registerCartOpener]);
+    }, [registerCartOpener, cart.length, activeStore]);
 
     useEffect(() => {
         setCount(cart.reduce((s, i) => s + i.qty, 0));
@@ -1147,12 +1170,41 @@ export default function CustomOrdersPage({
             const offset = navH + mobileH + 16;
             const targetTop = Math.max(0, Math.round(el.getBoundingClientRect().top + window.scrollY - offset));
             const lenis = (window as unknown as { lenis?: { scrollTo: (t: number, opts?: { duration?: number; immediate?: boolean }) => void } }).lenis;
-            // Fade jump with skeleton: the product list fades out while placeholder cards in the
-            // store's theme colour fade in, the page jumps to the section, then the real list returns
-            // Measure the real section so the placeholder cards sit exactly where the real ones will
-            const secRect = el.getBoundingClientRect();
+            const jumpTo = (top: number) => {
+                if (lenis) {
+                    lenis.scrollTo(top, { immediate: true });
+                } else {
+                    window.scrollTo({ top, behavior: 'auto' });
+                }
+            };
             const maxScroll = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
             const landedTop = offset + (targetTop - Math.min(targetTop, maxScroll));
+            // Content above the section can change height once it scrolls into range (late images),
+            // so re-check where the section actually landed and nudge it cleanly into position
+            const settle = () => {
+                const landed = document.getElementById(id)?.getBoundingClientRect().top;
+                if (landed === undefined) return;
+                const drift = landed - landedTop;
+                if (Math.abs(drift) > 1) jumpTo(Math.max(0, window.scrollY + drift));
+            };
+
+            if (isStackedHeader) {
+                // Mobile: no skeleton placeholder cards — just a clean fade out, jump, and fade back in
+                setSkeletonCards([]);
+                setSkeletonCat(null);
+                setFadeJumping(true);
+                window.setTimeout(() => jumpTo(targetTop), 140);
+                window.setTimeout(() => {
+                    settle();
+                    setFadeJumping(false);
+                }, 190);
+                window.setTimeout(settle, 320);
+                return;
+            }
+
+            // Desktop: fade jump with skeleton placeholder cards in the store's theme colour
+            // Measure the real section so the placeholder cards sit exactly where the real ones will
+            const secRect = el.getBoundingClientRect();
             const visibleH = window.innerHeight - landedTop;
             const listEl = el.getElementsByClassName(styles.itemList)[0];
             const measured: SkeletonCard[] = [];
@@ -1182,21 +1234,6 @@ export default function CustomOrdersPage({
             setSkeletonBox({ left: secRect.left, width: secRect.width, top: landedTop });
             setSkeletonCat(id);
             setFadeJumping(true);
-            const jumpTo = (top: number) => {
-                if (lenis) {
-                    lenis.scrollTo(top, { immediate: true });
-                } else {
-                    window.scrollTo({ top, behavior: 'auto' });
-                }
-            };
-            // Content above the section can change height once it scrolls into range (late images),
-            // so re-check where the section actually landed and nudge it under the placeholder
-            const settle = () => {
-                const landed = document.getElementById(id)?.getBoundingClientRect().top;
-                if (landed === undefined) return;
-                const drift = landed - landedTop;
-                if (Math.abs(drift) > 1) jumpTo(Math.max(0, window.scrollY + drift));
-            };
             window.setTimeout(() => jumpTo(targetTop), 180);
             window.setTimeout(settle, 330);
             window.setTimeout(settle, 450);
@@ -1267,26 +1304,24 @@ export default function CustomOrdersPage({
         if (!mounted) return;
         const addName = searchParams.get('add')?.trim();
         if (!addName) return;
-        const storeKey = searchParams.get('store') === 'depot' ? 'depot' : activeStore;
-        const dedupeKey = `${storeKey}:${addName}`;
+        const targetStore = searchParams.get('store') === 'depot' ? 'depot' : searchParams.get('store') === 'butcher' ? 'butcher' : activeStore;
+        if (activeStore !== targetStore) return;
+        const dedupeKey = `${targetStore}:${addName}`;
         if (autoAddedKeyRef.current === dedupeKey) return;
         autoAddedKeyRef.current = dedupeKey;
 
         const itemPrice = searchParams.get('price')?.trim() || '$14.99';
-        const timer = window.setTimeout(() => {
-            handleBulkAddItems([{ name: addName, price: itemPrice, qty: 1, note: '' }]);
-            setRailExpanded(true);
-            try {
-                const nextParams = new URLSearchParams(window.location.search);
-                nextParams.delete('add');
-                nextParams.delete('price');
-                const qs = nextParams.toString();
-                window.history.replaceState(null, '', `${window.location.pathname}${qs ? `?${qs}` : ''}${window.location.hash}`);
-            } catch {
-                /* ignore */
-            }
-        }, 120);
-        return () => window.clearTimeout(timer);
+        handleBulkAddItems([{ name: addName, price: itemPrice, qty: 1, note: '' }]);
+        setRailExpanded(true);
+        try {
+            const nextParams = new URLSearchParams(window.location.search);
+            nextParams.delete('add');
+            nextParams.delete('price');
+            const qs = nextParams.toString();
+            window.history.replaceState(null, '', `${window.location.pathname}${qs ? `?${qs}` : ''}${window.location.hash}`);
+        } catch {
+            /* ignore */
+        }
     }, [mounted, searchParams, activeStore, handleBulkAddItems]);
 
     const [expandedNoteItem, setExpandedNoteItem] = useState<string | null>(null);
@@ -2514,8 +2549,8 @@ export default function CustomOrdersPage({
                 </main>
             </div>
 
-            {/* ── Fixed Right-Edge Mini Cart List (shown when cart has items) ── */}
-            {mounted && cart.length > 0 && createPortal((() => {
+            {/* ── Fixed Right-Edge Mini Cart List (shown when cart has items or rail is opened) ── */}
+            {mounted && (cart.length > 0 || railExpanded) && createPortal((() => {
                 const railLineMeta = cart.map(item => {
                     const unitPrice = parseItemPrice(item.price);
                     const weighted = isWeightedPrice(item.price);
@@ -2568,7 +2603,10 @@ export default function CustomOrdersPage({
                         <button
                             type="button"
                             className={`${styles.cartRailPill} ${tabTheme}`}
-                            onClick={() => setRailExpanded(true)}
+                            onClick={() => {
+                                setRailBurningOut(false);
+                                setRailExpanded(true);
+                            }}
                         >
                             <span className={styles.cartRailCount}>{totalItems(cart)}</span>
                             <span className={styles.cartRailPillInfo}>

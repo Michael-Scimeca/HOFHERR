@@ -226,11 +226,20 @@ const PRINCIPLES: Principle[] = [
 export default async function CheckoutDetailsPage() {
     const depotItalianBeefPath = '/online-orders?store=depot&add=Italian%20Beef%20Sandwich&price=%2414.99';
     const depotItalianBeefPublicUrl = `https://meat-hofherr.netlify.app${depotItalianBeefPath}`;
-    const depotQrDataUrl = await QRCode.toDataURL(depotItalianBeefPublicUrl, {
-        width: 320,
-        margin: 1,
-        color: { dark: '#0b0b0b', light: '#ffffff' },
-    });
+    const depotChickenPath = '/online-orders?store=depot&add=Rotisserie%20Chicken&price=%2422.99';
+    const depotChickenPublicUrl = `https://meat-hofherr.netlify.app${depotChickenPath}`;
+    const [depotQrDataUrl, depotChickenQrDataUrl] = await Promise.all([
+        QRCode.toDataURL(depotItalianBeefPublicUrl, {
+            width: 320,
+            margin: 1,
+            color: { dark: '#0b0b0b', light: '#ffffff' },
+        }),
+        QRCode.toDataURL(depotChickenPublicUrl, {
+            width: 320,
+            margin: 1,
+            color: { dark: '#0b0b0b', light: '#ffffff' },
+        }),
+    ]);
     // Live figures from the same code the checkout uses, so this page can never drift from it.
     const TAX_ROWS = [
         { store: 'Butcher Shop · 300 Happ Rd, Northfield', id: 'butcher' },
@@ -657,7 +666,10 @@ export default async function CheckoutDetailsPage() {
                             Social Media &amp; Promo Videos (With Sound)
                         </h2>
                         <p className={styles.sectionSub}>
-                            Widescreen 16×9 spots produced with full audio for Instagram, Facebook, YouTube, and in-store screens.
+                            Shown here in widescreen 16×9 with full audio — every spot can be built out and delivered for
+                            every media platform size: vertical 9×16 (Instagram Reels, TikTok, Stories &amp; YouTube Shorts),
+                            portrait 4×5 and square 1×1 (Instagram &amp; Facebook feeds), and widescreen 16×9 (YouTube,
+                            website, and in-store TV screens).
                         </p>
                     </div>
                     <div className={styles.videoGridTwo}>
@@ -701,41 +713,78 @@ export default async function CheckoutDetailsPage() {
                             </div>
                         </div>
                     </div>
-                    <div className={styles.qrDemoCard}>
-                        <div className={styles.qrImageWrap}>
-                            {/* eslint-disable-next-line @next/next/no-img-element */}
-                            <img
-                                src={depotQrDataUrl}
-                                alt="Scan QR code to open The Depot menu and add Italian Beef Sandwich directly to your cart"
-                                className={styles.qrImage}
-                            />
-                            <span className={styles.qrImageCaption}>Scan → Order Beef</span>
+                    <div className={styles.qrGridTwo}>
+                        <div className={styles.qrDemoCard}>
+                            <div className={styles.qrImageWrap}>
+                                {/* eslint-disable-next-line @next/next/no-img-element */}
+                                <img
+                                    src={depotQrDataUrl}
+                                    alt="Scan QR code to open The Depot menu and add Italian Beef Sandwich directly to your cart"
+                                    className={styles.qrImage}
+                                />
+                                <span className={styles.qrImageCaption}>Scan → Order Beef</span>
+                            </div>
+                            <div className={styles.qrBody}>
+                                <h3 className={styles.qrTitle}>
+                                    📱 Live QR: The Depot — Italian Beef
+                                </h3>
+                                <p className={styles.qrDesc}>
+                                    Point your phone camera at this QR code (or click test below) to jump straight to The Depot and add an Italian Beef Sandwich:
+                                </p>
+                                <code className={styles.qrUrlChip}>{depotItalianBeefPath}</code>
+                                <ol className={styles.qrSteps}>
+                                    <li>
+                                        <strong>Switches store automatically</strong> to <strong>The Depot (Winnetka)</strong> via <code>store=depot</code>.
+                                    </li>
+                                    <li>
+                                        <strong>Auto-adds Italian Beef Sandwich ($14.99)</strong> straight into the cart via <code>add=Italian Beef Sandwich</code>.
+                                    </li>
+                                    <li>
+                                        <strong>Opens the cart drawer ready for pickup</strong> — works on videos, posters, table tents, or flyers.
+                                    </li>
+                                </ol>
+                                <div className={styles.qrActions}>
+                                    <Link href={depotItalianBeefPath} className={styles.qrCta}>
+                                        🥖 Test QR Link → Add Italian Beef
+                                    </Link>
+                                </div>
+                            </div>
                         </div>
-                        <div className={styles.qrBody}>
-                            <h3 className={styles.qrTitle}>
-                                📱 Live QR Deep-Link: Goes Straight to The Depot &amp; Adds Italian Beef
-                            </h3>
-                            <p className={styles.qrDesc}>
-                                Any QR code on a video, window poster, table tent, or flyer can point directly to a
-                                specific location and automatically add the featured item to the customer&apos;s cart.
-                                Point your phone camera at this QR code (or click the test button below):
-                            </p>
-                            <code className={styles.qrUrlChip}>{depotItalianBeefPath}</code>
-                            <ol className={styles.qrSteps}>
-                                <li>
-                                    <strong>Switches store automatically</strong> to <strong>The Depot (Winnetka)</strong> via <code>store=depot</code>.
-                                </li>
-                                <li>
-                                    <strong>Auto-adds Italian Beef Sandwich ($14.99)</strong> straight into the cart via <code>add=Italian Beef Sandwich</code>.
-                                </li>
-                                <li>
-                                    <strong>Opens the cart drawer ready for pickup</strong> — works for any cut, sandwich, or holiday roast.
-                                </li>
-                            </ol>
-                            <div className={styles.qrActions}>
-                                <Link href={depotItalianBeefPath} className={styles.qrCta}>
-                                    🥖 Test QR Link → Open The Depot &amp; Add Italian Beef
-                                </Link>
+
+                        <div className={styles.qrDemoCard}>
+                            <div className={styles.qrImageWrap}>
+                                {/* eslint-disable-next-line @next/next/no-img-element */}
+                                <img
+                                    src={depotChickenQrDataUrl}
+                                    alt="Scan QR code to open The Depot menu and add Rotisserie Chicken directly to your cart"
+                                    className={styles.qrImage}
+                                />
+                                <span className={styles.qrImageCaption}>Scan → Order Chicken</span>
+                            </div>
+                            <div className={styles.qrBody}>
+                                <h3 className={styles.qrTitle}>
+                                    📱 Live QR: The Depot — Rotisserie Chicken
+                                </h3>
+                                <p className={styles.qrDesc}>
+                                    Point your phone camera at this QR code (or click test below) to jump straight to The Depot and add a whole Rotisserie Chicken:
+                                </p>
+                                <code className={styles.qrUrlChip}>{depotChickenPath}</code>
+                                <ol className={styles.qrSteps}>
+                                    <li>
+                                        <strong>Switches store automatically</strong> to <strong>The Depot (Winnetka)</strong> via <code>store=depot</code>.
+                                    </li>
+                                    <li>
+                                        <strong>Auto-adds Rotisserie Chicken ($22.99)</strong> straight into the cart via <code>add=Rotisserie Chicken</code>.
+                                    </li>
+                                    <li>
+                                        <strong>Opens the cart drawer ready for pickup</strong> — works for any cut, sandwich, rotisserie dinner, or holiday roast.
+                                    </li>
+                                </ol>
+                                <div className={styles.qrActions}>
+                                    <Link href={depotChickenPath} className={styles.qrCta}>
+                                        🍗 Test QR Link → Add Rotisserie Chicken
+                                    </Link>
+                                </div>
                             </div>
                         </div>
                     </div>

@@ -5,6 +5,7 @@ import { buildRestockFilledEmail } from '@/lib/email-templates';
 import { sendEmail } from '@/lib/email';
 import { buildUnsubscribeUrl } from '@/lib/unsubscribe';
 import { getBaseUrl } from '@/lib/getBaseUrl';
+import { isGodModeActive } from '@/lib/godMode';
 
 // ─── Restock Request API ─────────────────────────────────────────────────────
 // Supports:
@@ -107,9 +108,8 @@ export async function POST(req: NextRequest) {
         // Require authenticated user (or dev God Mode cookie) to request restock
         const { auth } = await import('@/auth');
         const session = await auth();
-        const isGodMode =
-            process.env.NODE_ENV !== 'production' &&
-            req.cookies.get('hofherr_god_mode')?.value === 'true';
+        const host = req.headers.get('x-forwarded-host') || req.headers.get('host');
+        const isGodMode = isGodModeActive(host, req.cookies.get('hofherr_god_mode')?.value);
 
         if (!session?.user && !isGodMode) {
             return NextResponse.json({ error: 'Please sign in to request a restock.' }, { status: 401 });

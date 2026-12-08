@@ -1,11 +1,12 @@
 import React, { Suspense } from 'react';
 import type { Metadata } from 'next';
-import { cookies } from 'next/headers';
+import { cookies, headers } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { auth } from '@/auth';
 import { adminClient } from '@/sanity/adminClient';
 import AdminDashboardClient, { type AdminInitialData } from '@/app/admin/AdminDashboardClient';
 import { getClockedInStaffActor } from '@/lib/adminAudit';
+import { isGodModeActive } from '@/lib/godMode';
 
 export const metadata: Metadata = {
     title: 'Admin Console | Hofherr Meat Co.',
@@ -18,14 +19,14 @@ interface Props {
 }
 
 export default async function AdminDashboardUserPage({ params }: Props) {
-    const [{ username }, session, cookieStore] = await Promise.all([
+    const [{ username }, session, cookieStore, hdrs] = await Promise.all([
         params,
         auth(),
         cookies(),
+        headers(),
     ]);
-    const isGodMode =
-        process.env.NODE_ENV !== 'production' &&
-        cookieStore.get('hofherr_god_mode')?.value === 'true';
+    const host = hdrs.get('x-forwarded-host') || hdrs.get('host');
+    const isGodMode = isGodModeActive(host, cookieStore.get('hofherr_god_mode')?.value);
 
     if ((!session?.user || !session.user.isAdmin) && !isGodMode) {
         redirect('/admin/login');

@@ -492,6 +492,7 @@ export const DEPOT_CATEGORIES: FallbackCategory[] = [
     {
         id: 'grab-go', label: 'Grab + Go Hot Foods', sub: 'Ready Now', emoji: '🍗', icon: '/icons/grabgo.png',
         items: [
+            { name: 'Italian Beef Sandwich', desc: 'Shaved house-roasted beef dipped in natural jus on crusty Italian bread.', price: '$14.99' },
             { name: 'Rotisserie Chicken', price: '$22.99' },
         ]
     },

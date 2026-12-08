@@ -186,10 +186,18 @@ function isProtectedRoute(href: string): boolean {
     return matchesPrefix(href, ADMIN_ONLY_PREFIXES) || matchesPrefix(href, CUSTOMER_AUTH_PREFIXES);
 }
 
+function isNetlifyHost(): boolean {
+    if (typeof window === 'undefined') return false;
+    const h = window.location.hostname.toLowerCase();
+    return h.endsWith('.netlify.app') && !h.includes('hofherrmeatco.com');
+}
+
 function setGodModeCookie(enabled: boolean) {
     if (typeof document === 'undefined') return;
     if (enabled) {
         document.cookie = 'hofherr_god_mode=true; path=/; max-age=86400; SameSite=Lax';
+    } else if (isNetlifyHost()) {
+        document.cookie = 'hofherr_god_mode=false; path=/; max-age=86400; SameSite=Lax';
     } else {
         document.cookie = 'hofherr_god_mode=; path=/; max-age=0; SameSite=Lax';
     }
@@ -197,7 +205,10 @@ function setGodModeCookie(enabled: boolean) {
 
 function readGodModeCookie(): boolean {
     if (typeof document === 'undefined') return false;
-    return document.cookie.split(';').some(c => c.trim() === 'hofherr_god_mode=true');
+    const cookies = document.cookie.split(';').map(c => c.trim());
+    if (cookies.includes('hofherr_god_mode=false')) return false;
+    if (cookies.includes('hofherr_god_mode=true')) return true;
+    return isNetlifyHost();
 }
 
 const DevNav = () => {

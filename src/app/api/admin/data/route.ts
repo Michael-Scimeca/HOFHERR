@@ -1,16 +1,15 @@
 import { NextResponse } from 'next/server';
-import { cookies } from 'next/headers';
+import { cookies, headers } from 'next/headers';
 import { adminClient } from '@/sanity/adminClient';
 import { auth } from '@/auth';
 import { estimateStandardLb, isWeightedPrice } from '@/app/online-orders/storefrontData';
+import { isGodModeActive } from '@/lib/godMode';
 
 export async function GET() {
     try {
-        const session = await auth();
-        const cookieStore = await cookies();
-        const isGodMode =
-            process.env.NODE_ENV !== 'production' &&
-            cookieStore.get('hofherr_god_mode')?.value === 'true';
+        const [session, cookieStore, hdrs] = await Promise.all([auth(), cookies(), headers()]);
+        const host = hdrs.get('x-forwarded-host') || hdrs.get('host');
+        const isGodMode = isGodModeActive(host, cookieStore.get('hofherr_god_mode')?.value);
 
         if (!session?.user && !isGodMode) {
             return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });

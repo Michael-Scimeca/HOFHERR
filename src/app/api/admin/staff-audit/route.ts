@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 import { cookies } from 'next/headers';
 import { adminClient } from '@/sanity/adminClient';
 import { auth } from '@/auth';
-import { isGodModeAllowedForHost } from '@/lib/godMode';
+import { isGodModeActive } from '@/lib/godMode';
 import {
     createStaffInviteToken,
     getActiveStaffActor,
@@ -93,8 +93,7 @@ export async function POST(req: Request) {
     const session = await auth();
     const cookieStore = await cookies();
     const requestHost = req.headers.get('x-forwarded-host') || req.headers.get('host');
-    const isDevGodBypass =
-        isGodModeAllowedForHost(requestHost) && cookieStore.get('hofherr_god_mode')?.value === 'true';
+    const isDevGodBypass = isGodModeActive(requestHost, cookieStore.get('hofherr_god_mode')?.value);
 
     if (!session?.user?.isAdmin && !isDevGodBypass) {
         return NextResponse.json(

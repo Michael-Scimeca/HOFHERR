@@ -1,7 +1,7 @@
 import React from 'react';
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { cookies } from 'next/headers';
+import { cookies, headers } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { auth } from '@/auth';
 import { client } from '@/sanity/client';
@@ -9,6 +9,7 @@ import { adminClient } from '@/sanity/adminClient';
 import { CUSTOMER_BY_EMAIL_QUERY, CUSTOMER_BY_USERNAME_QUERY, ORDER_HISTORY_QUERY } from '@/sanity/queries';
 import DashboardClient from '../DashboardClient';
 import { getRandomButcherAvatar } from '@/lib/avatars';
+import { isGodModeActive } from '@/lib/godMode';
 import styles from '../dashboard.module.css';
 
 interface Props {
@@ -34,14 +35,14 @@ export default async function CustomerDashboardPage({ params }: Props) {
         redirect('/admin-dashboard/admin');
     }
 
-    const [session, cookieStore, initialCustomer] = await Promise.all([
+    const [session, cookieStore, hdrs, initialCustomer] = await Promise.all([
         auth(),
         cookies(),
+        headers(),
         adminClient.fetch(CUSTOMER_BY_USERNAME_QUERY, { username: cleanUsername }).catch(() => null),
     ]);
-    const isGodMode =
-        process.env.NODE_ENV !== 'production' &&
-        cookieStore.get('hofherr_god_mode')?.value === 'true';
+    const host = hdrs.get('x-forwarded-host') || hdrs.get('host');
+    const isGodMode = isGodModeActive(host, cookieStore.get('hofherr_god_mode')?.value);
 
     let fetchedCustomer = initialCustomer;
 

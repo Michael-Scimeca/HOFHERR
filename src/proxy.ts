@@ -1,5 +1,5 @@
 import { auth } from '@/auth';
-import { isGodModeAllowedForHost } from '@/lib/godMode';
+import { isGodModeActive } from '@/lib/godMode';
 
 const INTERNAL_PROTECTED_PREFIXES = [
   '/admin',
@@ -13,7 +13,6 @@ const INTERNAL_PROTECTED_PREFIXES = [
   '/design-system',
   '/customer-onboarding',
   '/sitemap-page',
-  '/checkout-details',
   '/buy-test',
   '/cart-rail-lab',
   '/fire-test',
@@ -29,9 +28,7 @@ function isProtectedPath(pathname: string): boolean {
 
 export default auth((req) => {
   const host = req.headers.get('x-forwarded-host') || req.headers.get('host');
-  const isGodMode =
-    isGodModeAllowedForHost(host) &&
-    req.cookies.get('hofherr_god_mode')?.value === 'true';
+  const isGodMode = isGodModeActive(host, req.cookies.get('hofherr_god_mode')?.value);
   const isLoggedIn = !!req.auth;
   const isAdmin = req.auth?.user?.isAdmin || isGodMode;
   const path = req.nextUrl.pathname;
@@ -59,7 +56,6 @@ export const config = {
     '/design-system/:path*',
     '/customer-onboarding/:path*',
     '/sitemap-page/:path*',
-    '/checkout-details/:path*',
     '/buy-test/:path*',
     '/cart-rail-lab/:path*',
     '/fire-test/:path*',

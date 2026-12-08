@@ -3,6 +3,7 @@ import { cookies } from 'next/headers';
 import { auth } from '@/auth';
 import { adminClient } from '@/sanity/adminClient';
 import { suppressionDocId } from '@/lib/unsubscribe';
+import { isGodModeActive } from '@/lib/godMode';
 
 export interface CustomerSegment {
     id: string;
@@ -28,8 +29,8 @@ interface OrderHistoryRow {
  */
 export async function GET(req: Request) {
     const [session, cookieStore] = await Promise.all([auth(), cookies()]);
-    const isGodMode =
-        process.env.NODE_ENV !== 'production' && cookieStore.get('hofherr_god_mode')?.value === 'true';
+    const host = req.headers.get('x-forwarded-host') || req.headers.get('host');
+    const isGodMode = isGodModeActive(host, cookieStore.get('hofherr_god_mode')?.value);
 
     if (!session?.user?.isAdmin && !isGodMode) {
         return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
