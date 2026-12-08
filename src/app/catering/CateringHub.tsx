@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useRef } from 'react';
 import Image from 'next/image';
-import CateringCalendar from '@/components/CateringCalendar';
+import CateringCalendar, { type CateringEvent, type CalendarPricing } from '@/components/CateringCalendar';
 import styles from '../specials/CateringHub.module.css';
 import { cateringTaxNote } from '@/lib/tax';
 
@@ -53,8 +53,8 @@ const SIDE_OPTIONS = [
 type EventType = 'backyard' | 'feast' | 'pig';
 
 interface Props {
-    events: any[];
-    calendarPricing: any[];
+    events: CateringEvent[];
+    calendarPricing: CalendarPricing[];
 }
 
 export default function CateringHub({ events, calendarPricing }: Props) {
@@ -198,7 +198,7 @@ export default function CateringHub({ events, calendarPricing }: Props) {
         setSelectedDate(date);
         if (date && typeof window !== 'undefined' && window.innerWidth < 1200) {
             const el = document.getElementById('catering-receipt');
-            if (el) (window as any).lenis?.scrollTo(el, { offset: -100 });
+            if (el) window.lenis?.scrollTo(el, { offset: -100 });
         }
     };
 

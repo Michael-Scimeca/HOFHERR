@@ -7,7 +7,7 @@ export async function GET() {
     const sanityClient = getClient(false);
     const packages = await sanityClient.fetch(CATERING_QUERY);
     // Return only id and name for simplicity
-    const result = packages.map((p: any) => ({ id: p._id, name: p.name }));
+    const result = packages.map((p: { _id: string; name: string }) => ({ id: p._id, name: p.name }));
     return NextResponse.json(result);
   } catch (error) {
     console.error('Error fetching catering packages:', error);

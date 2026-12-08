@@ -23,7 +23,7 @@ export async function GET(req: Request) {
         // Look up customer by verification token
         const customer = await adminClient.fetch(
             `*[_type == "customer" && verifyToken == $token][0]{ _id, email, name, phone, emailVerified, verifyTokenExpiry }`,
-            { token } as any
+            { token } as never
         );
 
         if (!customer) {

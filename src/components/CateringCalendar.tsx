@@ -3,7 +3,7 @@
 import { useState, useMemo } from 'react';
 import styles from './CateringCalendar.module.css';
 
-type CateringEvent = {
+export type CateringEvent = {
     _id: string;
     date: string;
     eventType: string;
@@ -11,9 +11,11 @@ type CateringEvent = {
     guestCount?: number;
 };
 
+export type CalendarPricing = { label: string; price: string };
+
 interface Props {
     events: CateringEvent[];
-    defaultPricing?: { label: string; price: string }[];
+    defaultPricing?: CalendarPricing[];
     externalSelectedDate?: string | null;
     onDateSelect?: (dateStr: string | null) => void;
     className?: string;

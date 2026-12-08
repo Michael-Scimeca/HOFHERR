@@ -9,7 +9,7 @@ export const legalPageType = defineType({
             name: 'slug',
             title: 'Slug',
             type: 'string',
-            options: { list: [{ title: 'Terms of Service', value: 'terms' }, { title: 'Privacy Policy', value: 'privacy' }] } as any,
+            options: { list: [{ title: 'Terms of Service', value: 'terms' }, { title: 'Privacy Policy', value: 'privacy' }] } as unknown as never,
             validation: (r) => r.required(),
         }),
         defineField({ name: 'title', title: 'Page Title', type: 'string', validation: (r) => r.required() }),

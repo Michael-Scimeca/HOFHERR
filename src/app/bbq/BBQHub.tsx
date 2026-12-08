@@ -1,14 +1,14 @@
 'use client';
 
 import { useState } from 'react';
-import CateringCalendar from '@/components/CateringCalendar';
+import CateringCalendar, { type CateringEvent, type CalendarPricing } from '@/components/CateringCalendar';
 import CateringCalculator from './CateringCalculator';
 import styles from '../specials/CateringHub.module.css';
 import { cateringTaxNote } from '@/lib/tax';
 
 interface Props {
-    events: any[];
-    calendarPricing: any[];
+    events: CateringEvent[];
+    calendarPricing: CalendarPricing[];
 }
 
 export default function BBQHub({ events, calendarPricing }: Props) {
@@ -61,7 +61,7 @@ export default function BBQHub({ events, calendarPricing }: Props) {
         setSelectedDate(date);
         if (date && typeof window !== 'undefined' && window.innerWidth < 1200) {
             const el = document.getElementById('bbq-receipt');
-            if (el) (window as any).lenis?.scrollTo(el, { offset: -100 });
+            if (el) window.lenis?.scrollTo(el, { offset: -100 });
         }
     };
 

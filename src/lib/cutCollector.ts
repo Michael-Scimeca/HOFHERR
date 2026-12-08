@@ -304,7 +304,7 @@ export function calculateCutProgress(orders: CustomerOrder[] | undefined): CutCo
         }
     }
 
-    const animals: Record<AnimalId, AnimalProgress> = {} as any;
+    const animals: Record<AnimalId, AnimalProgress> = {} as Record<AnimalId, AnimalProgress>;
 
     for (const animalId of ANIMAL_IDS) {
         const animalDef = CUT_MAP_DATA[animalId];

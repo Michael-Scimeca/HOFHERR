@@ -683,7 +683,7 @@ export default function CustomOrdersPage({
 
     useEffect(() => {
         if (authUser) {
-            setUser(authUser as any);
+            setUser(authUser as unknown as NonNullable<typeof user>);
             setForm(f => ({
                 ...f,
                 name: authUser.name || f.name || 'Hofherr Customer',
@@ -805,8 +805,8 @@ export default function CustomOrdersPage({
                 setCheckoutOpen(false);
                 navigateTo('/checkout');
             }
-        } catch (err: any) {
-            setAuthError(err.message);
+        } catch (err: unknown) {
+            setAuthError(err instanceof Error ? err.message : "Something went wrong");
         } finally {
             setAuthLoading(false);
         }
@@ -860,8 +860,8 @@ export default function CustomOrdersPage({
                 setCheckoutOpen(false);
                 navigateTo('/checkout');
             }
-        } catch (err: any) {
-            setAuthError(err.message);
+        } catch (err: unknown) {
+            setAuthError(err instanceof Error ? err.message : "Something went wrong");
         } finally {
             setAuthLoading(false);
         }

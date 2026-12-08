@@ -18,7 +18,7 @@ export interface PackageInfo {
   items?: string[];
 }
 
-export const getMailtoLink = (pkg: any) => {
+export const getMailtoLink = (pkg: PackageInfo) => {
   const subject = encodeURIComponent(`Package Inquiry: ${pkg.name}`);
   const body = generateEmailBody(pkg);
   return `mailto:catering@hofherrmeatco.com?subject=${subject}&body=${body}`;
@@ -40,7 +40,7 @@ export const generatePlainText = (pkg: PackageInfo): string => {
   return `---\nPackage: ${pkg.name}\nPrice: ${pkg.price}\nServings: ${pkg.servings ?? 'N/A'}\nDescription: ${pkg.description ?? 'N/A'}\n\nItems:\n${itemsList}\n\n---\nPlease provide the following details:\nName: [Enter name]\nEmail: [Enter email]\nPhone: [Enter phone]\nAddress: [Enter address]\nDate & Time of Event: [Enter date & time]`;
 };
 
-export const generateEmailBody = (pkg: any) => {
+export const generateEmailBody = (pkg: PackageInfo) => {
   const itemsList = pkg.items?.map((item: string) => `- ${item}`).join('\n') || 'None';
   const body = `---\nPackage: ${pkg.name}\nPrice: ${pkg.price}\nServings: ${pkg.servings || 'N/A'}\nDescription: ${pkg.description || 'N/A'}\n\nItems:\n${itemsList}\n\n---\nPlease provide the following details:\nName: [Enter name]\nEmail: [Enter email]\nPhone: [Enter phone]\nAddress: [Enter address]\nDate & Time of Event: [Enter date & time]`;
   return encodeURIComponent(body);

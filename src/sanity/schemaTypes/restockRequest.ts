@@ -69,7 +69,7 @@ export default {
       subtitle: 'customerName',
       store: 'store',
     },
-    prepare(selection: any) {
+    prepare(selection: Record<string, string>) {
       const { title, subtitle, store } = selection;
       return {
         title: `Restock: ${title}`,

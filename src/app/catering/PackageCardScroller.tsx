@@ -62,8 +62,8 @@ export default function PackageCardScroller({ packageName, className }: Props) {
         // Scroll to the Build Your Package calculator
         const target = document.getElementById('build-your-package');
         if (target) {
-            if ((window as any).lenis) {
-                (window as any).lenis.scrollTo(target, { offset: -80, duration: 1.5 });
+            if (window.lenis) {
+                window.lenis.scrollTo(target, { offset: -80, duration: 1.5 });
             } else {
                 target.scrollIntoView({ behavior: 'smooth', block: 'start' });
             }

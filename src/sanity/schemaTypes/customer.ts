@@ -7,7 +7,7 @@ export default {
             name: 'email',
             title: 'Email',
             type: 'string',
-            validation: (Rule: any) => Rule.required().email(),
+            validation: (Rule: { required: () => { email: () => unknown } }) => Rule.required().email(),
         },
         {
             name: 'password',

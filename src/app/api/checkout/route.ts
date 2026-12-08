@@ -395,7 +395,7 @@ export async function POST(req: Request) {
         // ── Handle In-Store Payment ───────────────────────────────────────────
         if (paymentMethod === 'instore') {
             const orderNumber = Math.floor(0x10000000 + Math.random() * 0xEFFFFFFF).toString(16).toUpperCase();
-            const orderDoc: any = {
+            const orderDoc: { _type: string; [k: string]: unknown } = {
                 _type: 'order',
                 orderNumber,
                 total: totalCents,

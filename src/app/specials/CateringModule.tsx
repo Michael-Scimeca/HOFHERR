@@ -1,14 +1,14 @@
 'use client';
 
 import { useState } from 'react';
-import CateringCalendar from '@/components/CateringCalendar';
+import CateringCalendar, { type CateringEvent, type CalendarPricing } from '@/components/CateringCalendar';
 import PigRoastCalculator from './PigRoastCalculator';
 import styles from './CateringHub.module.css';
 import { cateringTaxNote } from '@/lib/tax';
 
 interface Props {
-    events: any[];
-    calendarPricing: any[];
+    events: CateringEvent[];
+    calendarPricing: CalendarPricing[];
 }
 
 const PACKAGES = [
@@ -46,8 +46,8 @@ export default function CateringModule({ events, calendarPricing }: Props) {
         if (date && typeof window !== 'undefined' && window.innerWidth < 1200) {
             const el = document.getElementById('catering-receipt');
             if (el) {
-                if ((window as any).lenis) {
-                    (window as any).lenis.scrollTo(el, { offset: -100, duration: 1.5 });
+                if (window.lenis) {
+                    window.lenis.scrollTo(el, { offset: -100, duration: 1.5 });
                 } else {
                     el.scrollIntoView({ behavior: 'smooth', block: 'center' });
                 }

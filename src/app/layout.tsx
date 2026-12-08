@@ -181,8 +181,8 @@ export default async function RootLayout({
     const cms = await sanityClient.fetch(SITE_SETTINGS_QUERY, {}, { next: { revalidate: 60 } });
 
     if (cms) {
-      const hasValidButcher = Array.isArray(cms.butcherHours) && cms.butcherHours.some((h: any) => h.open && h.close);
-      const hasValidDepot = Array.isArray(cms.depotHours) && cms.depotHours.some((h: any) => h.open && h.close);
+      const hasValidButcher = Array.isArray(cms.butcherHours) && cms.butcherHours.some((h: { open?: string; close?: string }) => h.open && h.close);
+      const hasValidDepot = Array.isArray(cms.depotHours) && cms.depotHours.some((h: { open?: string; close?: string }) => h.open && h.close);
 
       // Build field-by-field — NO spread of cms, so null fields never overwrite defaults
       settings = {

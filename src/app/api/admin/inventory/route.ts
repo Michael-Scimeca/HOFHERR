@@ -13,6 +13,10 @@ const IS_DEV = process.env.NODE_ENV === 'development';
  * GET /api/admin/inventory
  * Returns all products with stock info + sales data from orders.
  */
+type InvItem = { name?: string; qty?: number; price?: string };
+type InvOrder = { _id?: string; orderNumber?: string; customerName?: string; customerEmail?: string; items?: InvItem[]; total?: number; status?: string; createdAt: string };
+type InvProduct = { name?: string; stockQuantity?: number; stockLbs?: number; avgWeightLb?: number; [k: string]: unknown };
+
 export async function GET() {
     try {
         if (!IS_DEV) {
@@ -196,8 +200,8 @@ export async function GET() {
         }
 
         // Merge sales data, committed/available states & pending restock request counts into products
-        const enrichedProducts = products.map((p: any) => {
-            const committedQty = committedMap[p.name] || 0;
+        const enrichedProducts = products.map((p: InvProduct) => {
+            const committedQty = committedMap[p.name ?? ""] || 0;
             const avail = computeStockAvailability({
                 onHand: p.stockQuantity ?? 0,
                 committed: committedQty,
@@ -212,17 +216,17 @@ export async function GET() {
                 committedLbs: avail.committedLbs,
                 availableLbs: avail.availableLbs,
                 restockRequestCount: restockCountMap[(p.name || '').trim().toLowerCase()] || 0,
-                sales: salesMap[p.name] || { totalSold: 0, last30Days: 0, last7Days: 0, lastSoldDate: null, revenue: 0 },
+                sales: salesMap[p.name ?? ""] || { totalSold: 0, last30Days: 0, last7Days: 0, lastSoldDate: null, revenue: 0 },
             };
         });
 
         // Build activity log from recent orders
         const recentActivity = orders
-            .filter((o: any) => new Date(o.createdAt) >= sevenDaysAgo)
-            .sort((a: any, b: any) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
+            .filter((o: InvOrder) => new Date(o.createdAt) >= sevenDaysAgo)
+            .sort((a: InvOrder, b: InvOrder) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
             .slice(0, 20)
-            .flatMap((o: any) =>
-                (o.items || []).map((item: any) => ({
+            .flatMap((o: InvOrder) =>
+                (o.items || []).map((item: InvItem) => ({
                     product: item.name,
                     qty: item.qty || 1,
                     date: o.createdAt,
@@ -232,14 +236,14 @@ export async function GET() {
 
         // Build purchase tracking log (all orders, most recent first)
         const purchases = orders
-            .sort((a: any, b: any) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
+            .sort((a: InvOrder, b: InvOrder) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
             .slice(0, 50)
-            .map((o: any) => ({
+            .map((o: InvOrder) => ({
                 _id: o._id,
                 orderNumber: o.orderNumber || null,
                 customerName: o.customerName || 'Guest',
                 customerEmail: o.customerEmail || null,
-                items: (o.items || []).map((item: any) => ({
+                items: (o.items || []).map((item: InvItem) => ({
                     name: item.name,
                     qty: item.qty || 1,
                     price: item.price || null,
@@ -261,9 +265,9 @@ export async function GET() {
             receivedLots: receivedLots || [],
             summary: {
                 totalOrders: orders.length,
-                totalRevenue: orders.reduce((sum: number, o: any) => sum + ((o.total || 0) / 100), 0),
-                ordersLast7Days: orders.filter((o: any) => new Date(o.createdAt) >= sevenDaysAgo).length,
-                ordersLast30Days: orders.filter((o: any) => new Date(o.createdAt) >= thirtyDaysAgo).length,
+                totalRevenue: orders.reduce((sum: number, o: InvOrder) => sum + ((o.total || 0) / 100), 0),
+                ordersLast7Days: orders.filter((o: InvOrder) => new Date(o.createdAt) >= sevenDaysAgo).length,
+                ordersLast30Days: orders.filter((o: InvOrder) => new Date(o.createdAt) >= thirtyDaysAgo).length,
             },
         });
     } catch (error) {
@@ -334,7 +338,7 @@ export async function PATCH(req: Request) {
         );
 
         // Build the patch
-        const patch: Record<string, any> = {};
+        const patch: Record<string, unknown> = {};
 
         if (typeof categoryId === 'string' && categoryId.trim()) {
             patch.category = {
@@ -477,7 +481,7 @@ export async function PATCH(req: Request) {
                     ? patch.lowStockThreshold
                     : existingProduct?.lowStockThreshold;
             const threshold = itemThreshold ?? settings?.lowStockThreshold ?? 3;
-            const qty = patch.stockQuantity;
+            const qty = Number(patch.stockQuantity);
             if (qty === 0) {
                 patch.stockStatus = 'out-of-stock';
                 const shouldAutoHide =
@@ -649,7 +653,7 @@ export async function POST(req: Request) {
         // Patch each product
         const transaction = adminClient.transaction();
         for (const product of products) {
-            transaction.patch(product._id, (p: any) => p.set(patch));
+            transaction.patch(product._id, (p) => p.set(patch));
         }
         await transaction.commit();
         revalidatePath('/online-orders');
