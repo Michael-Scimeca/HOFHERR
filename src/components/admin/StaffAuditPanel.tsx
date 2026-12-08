@@ -13,6 +13,20 @@ interface StaffItem {
     store?: string;
 }
 
+interface CompletedOrderRow {
+    _id: string;
+    orderNumber?: string;
+    total?: number;
+    weighedData?: { finalTotal?: number };
+    metadata?: {
+        customer_name?: string;
+        store_id?: string;
+        completed_by?: string;
+        completed_at?: string;
+    };
+    customer?: { name?: string };
+}
+
 interface AuditEntry {
     _id: string;
     actorName: string;
@@ -69,6 +83,7 @@ export default function StaffAuditPanel() {
     });
     const [staff, setStaff] = useState<StaffItem[]>([]);
     const [logs, setLogs] = useState<AuditEntry[]>([]);
+    const [completedOrders, setCompletedOrders] = useState<CompletedOrderRow[]>([]);
 
     // PIN switch form
     const [pinInput, setPinInput] = useState('');
@@ -92,10 +107,12 @@ export default function StaffAuditPanel() {
                 activeActor?: { name: string; role: StaffRole };
                 staff?: StaffItem[];
                 logs?: AuditEntry[];
+                completedOrders?: CompletedOrderRow[];
             } = await res.json();
             if (data.activeActor) setActiveActor(data.activeActor);
             if (Array.isArray(data.staff)) setStaff(data.staff);
             if (Array.isArray(data.logs)) setLogs(data.logs);
+            if (Array.isArray(data.completedOrders)) setCompletedOrders(data.completedOrders);
         } finally {
             setLoading(false);
         }
@@ -326,6 +343,60 @@ export default function StaffAuditPanel() {
                                 </button>
                             </div>
                         ))}
+                    </div>
+                )}
+            </section>
+
+            <section className={styles.card} aria-labelledby="completed-by-heading">
+                <h2 id="completed-by-heading" className={styles.cardTitle}>
+                    ✅ Orders Completed by Employee ({completedOrders.length})
+                </h2>
+                {completedOrders.length === 0 ? (
+                    <div className={styles.empty}>
+                        No completed orders yet. Every order finished behind the counter will log the employee PIN here.
+                    </div>
+                ) : (
+                    <div className={styles.tableWrap}>
+                        <table className={styles.auditTable}>
+                            <thead>
+                                <tr>
+                                    <th scope="col">Order #</th>
+                                    <th scope="col">Customer</th>
+                                    <th scope="col">Completed By (PIN)</th>
+                                    <th scope="col">Store</th>
+                                    <th scope="col">Total</th>
+                                    <th scope="col">Completed At</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {completedOrders.map(ord => {
+                                    const num = ord.orderNumber || ord._id.slice(-6).toUpperCase();
+                                    const custName = ord.metadata?.customer_name || ord.customer?.name || 'Guest';
+                                    const totalDollars =
+                                        typeof ord.weighedData?.finalTotal === 'number' && ord.weighedData.finalTotal > 0
+                                            ? ord.weighedData.finalTotal
+                                            : typeof ord.total === 'number'
+                                              ? ord.total / 100
+                                              : 0;
+                                    return (
+                                        <tr key={ord._id}>
+                                            <td><strong>#{num}</strong></td>
+                                            <td>{custName}</td>
+                                            <td>
+                                                <strong>{ord.metadata?.completed_by || 'Admin (Legacy)'}</strong>
+                                            </td>
+                                            <td>{ord.metadata?.store_id === 'depot' ? 'The Depot' : 'Butcher Shop'}</td>
+                                            <td>${totalDollars.toFixed(2)}</td>
+                                            <td>
+                                                {ord.metadata?.completed_at
+                                                    ? LOG_DATE_FMT.format(new Date(ord.metadata.completed_at))
+                                                    : '—'}
+                                            </td>
+                                        </tr>
+                                    );
+                                })}
+                            </tbody>
+                        </table>
                     </div>
                 )}
             </section>

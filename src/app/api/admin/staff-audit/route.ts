@@ -43,12 +43,36 @@ export async function GET() {
     }
 
     try {
-        const [staff, logs, activeActor] = await Promise.all([
+        const [staff, logs, completedOrders, activeActor] = await Promise.all([
             adminClient.fetch<StaffDoc[]>(
                 `*[_type == "staffMember"] | order(createdAt asc) { _id, name, username, role, store, active, createdAt }`
             ),
             adminClient.fetch<AuditLogDoc[]>(
                 `*[_type == "adminAuditLog"] | order(createdAt desc) [0...60] { _id, actorName, actorRole, action, target, details, createdAt }`
+            ),
+            adminClient.fetch<
+                {
+                    _id: string;
+                    orderNumber?: string;
+                    total?: number;
+                    weighedData?: { finalTotal?: number };
+                    metadata?: {
+                        customer_name?: string;
+                        store_id?: string;
+                        completed_by?: string;
+                        completed_at?: string;
+                    };
+                    customer?: { name?: string };
+                }[]
+            >(
+                `*[_type == "order" && status == "completed"] | order(coalesce(metadata.completed_at, createdAt) desc) [0...40] {
+                    _id,
+                    orderNumber,
+                    total,
+                    weighedData { finalTotal },
+                    metadata { customer_name, store_id, completed_by, completed_at },
+                    customer->{ name }
+                }`
             ),
             getActiveStaffActor(session?.user?.name || session?.user?.email),
         ]);
@@ -57,6 +81,7 @@ export async function GET() {
             activeActor,
             staff: Array.isArray(staff) ? staff : [],
             logs: Array.isArray(logs) ? logs : [],
+            completedOrders: Array.isArray(completedOrders) ? completedOrders : [],
         });
     } catch (err) {
         console.error('[staff-audit GET] Error:', err);

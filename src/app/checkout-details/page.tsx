@@ -266,6 +266,17 @@ export default async function CheckoutDetailsPage() {
                         protections, customer MIT consent disclosures, design rationale, promo videos with live QR
                         ordering, and the shop email setup plan.
                     </p>
+                    <nav className={styles.heroTabs} aria-label="Page sections">
+                        <a href="#walkthrough" className={`${styles.heroTab} ${styles.heroTabPrimary}`}>
+                            🧾 Checkout &amp; Ordering
+                        </a>
+                        <a href="#depot-social-video" className={styles.heroTab}>
+                            🎬 Social Media Videos
+                        </a>
+                        <a href="#email" className={styles.heroTab}>
+                            ✉️ Email Setup
+                        </a>
+                    </nav>
                 </div>
             </header>
 
@@ -276,7 +287,7 @@ export default async function CheckoutDetailsPage() {
                             Watch the ordering flow
                         </h2>
                         <p className={styles.sectionSub}>
-                            A 77-second walkthrough of the whole flow: choose a shop, reorder, build the cart, place a
+                            A 4-minute walkthrough of the whole flow: choose a shop, reorder, build the cart, place a
                             hold or deposit, and track the order.
                         </p>
                     </div>
@@ -286,10 +297,10 @@ export default async function CheckoutDetailsPage() {
                             controls
                             playsInline
                             preload="metadata"
-                            poster="/images/checkout-details/ordering-flow-poster.jpg"
+                            poster="/images/checkout-details/ordering-flow-poster.jpg?v=2"
                             aria-label="Walkthrough video of the Hofherr online ordering and checkout flow"
                         >
-                            <source src="/videos/ordering-flow.mp4" type="video/mp4" />
+                            <source src="/videos/ordering-flow.mp4?v=2" type="video/mp4" />
                             <track kind="captions" srcLang="en" label="English captions" />
                         </video>
                     </div>
