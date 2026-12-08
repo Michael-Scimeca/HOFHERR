@@ -765,6 +765,28 @@ export default function WeighAtPickupPanel({
         setWeights(wPrev => ({ ...wPrev, [lineKey]: sum > 0 ? sum.toFixed(2) : '' }));
     };
 
+    const removeSplitPackage = (lineKey: string, pkgIdx: number) => {
+        const nextList = (pkgWeights[lineKey] || []).filter((_, i) => i !== pkgIdx);
+        if (nextList.length <= 1) {
+            const remainingVal = nextList[0] ?? '';
+            setPkgWeights(prev => {
+                const copy = { ...prev };
+                delete copy[lineKey];
+                return copy;
+            });
+            setWeights(wPrev => ({ ...wPrev, [lineKey]: remainingVal }));
+            return;
+        }
+        const sum = round2(
+            nextList.reduce((s, v) => {
+                const n = Number.parseFloat(v);
+                return s + (Number.isFinite(n) && n > 0 ? n : 0);
+            }, 0)
+        );
+        setPkgWeights(prev => ({ ...prev, [lineKey]: nextList }));
+        setWeights(wPrev => ({ ...wPrev, [lineKey]: sum > 0 ? sum.toFixed(2) : '' }));
+    };
+
     const completeLabel = summary.allWeighed
         ? hasSavedCard
             ? `✓ ${refundDue ? 'Refund' : 'Charge'} ${balanceLabel} · Complete`
@@ -1462,19 +1484,28 @@ export default function WeighAtPickupPanel({
                                                             />
                                                         )}
                                                         {!completed && canTypeWeights && (
-                                                            <button
-                                                                type="button"
-                                                                className={`${styles.padToggleBtn} ${
-                                                                    activePadKey === line.key ? styles.padToggleBtnActive : ''
-                                                                }`}
-                                                                aria-label={`Open number pad for ${line.name}`}
-                                                                aria-expanded={activePadKey === line.key}
-                                                                onClick={() =>
-                                                                    setActivePadKey(prev => (prev === line.key ? null : line.key))
-                                                                }
-                                                            >
-                                                                ⌨️ Pad
-                                                            </button>
+                                                            <>
+                                                                <button
+                                                                    type="button"
+                                                                    className={`${styles.padToggleBtn} ${
+                                                                        activePadKey === line.key ? styles.padToggleBtnActive : ''
+                                                                    }`}
+                                                                    aria-label={`Open number pad for ${line.name}`}
+                                                                    aria-expanded={activePadKey === line.key}
+                                                                    onClick={() =>
+                                                                        setActivePadKey(prev => (prev === line.key ? null : line.key))
+                                                                    }
+                                                                >
+                                                                    ⌨️ Pad
+                                                                </button>
+                                                                <button
+                                                                    type="button"
+                                                                    className={styles.padToggleBtn}
+                                                                    onClick={() => addSplitPackage(line.key, weights[line.key] ?? '')}
+                                                                >
+                                                                    + Split Pkg
+                                                                </button>
+                                                            </>
                                                         )}
                                                     </div>
                                                     {!completed && (
@@ -1530,13 +1561,6 @@ export default function WeighAtPickupPanel({
                                                                     >
                                                                         +0.25
                                                                     </button>
-                                                                    <button
-                                                                        type="button"
-                                                                        className={styles.quickFillBtn}
-                                                                        onClick={() => addSplitPackage(line.key, weights[line.key] ?? '')}
-                                                                    >
-                                                                        + Split Pkg
-                                                                    </button>
                                                                 </>
                                                             )}
                                                         </div>
@@ -1555,6 +1579,14 @@ export default function WeighAtPickupPanel({
                                                                         value={val}
                                                                         onChange={e => updateSplitPackage(line.key, pIdx, e.target.value)}
                                                                     />
+                                                                    <button
+                                                                        type="button"
+                                                                        className={styles.itemRemoveBtn}
+                                                                        aria-label={`Remove package ${pIdx + 1} for ${line.name}`}
+                                                                        onClick={() => removeSplitPackage(line.key, pIdx)}
+                                                                    >
+                                                                        ✕
+                                                                    </button>
                                                                 </div>
                                                             ))}
                                                         </div>
