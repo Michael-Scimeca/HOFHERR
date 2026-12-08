@@ -50,7 +50,12 @@ export default async function AdminDashboardUserPage({ params }: Props) {
                     consent,
                     balancePayment,
                     weighedData,
-                    refunds
+                    refunds,
+                    source,
+                    subtotalCents,
+                    taxCents,
+                    taxBreakdown,
+                    walkIn{tender,cashTenderedCents,changeCents}
                 }`
             )
             .catch(() => []),

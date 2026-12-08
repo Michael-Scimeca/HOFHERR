@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect, useRef, useCallback } from 'react';
+import React, { useState, useEffect, useRef, useCallback, useSyncExternalStore } from 'react';
 import Link from 'next/link';
 import TransitionLink from './TransitionLink';
 import Image from 'next/image';
@@ -14,6 +14,11 @@ import MobileMenuBurn from '@/components/MobileMenuBurn';
 import { lockScroll } from '@/lib/scrollLock';
 import styles from './Navbar.module.css';
 import NavCartIcon from './NavCartIcon';
+import {
+    subscribeStaffPinSession,
+    getClientStaffPinSnapshot,
+    getServerStaffPinSnapshot,
+} from '@/lib/staffPinSession';
 
 // ── Avatar with broken-image fallback ─────────────────────────────────────
 function AvatarImage({ src, name }: { src: string; name: string }) {
@@ -141,6 +146,20 @@ export default function Navbar() {
     const handleMenuExited = useCallback(() => setMenuMounted(false), []);
     const [currentTime, setCurrentTime] = useState(new Date());
     const [avatarOverride, setAvatarOverride] = useState<string | null>(null);
+    // The person clocked in at the counter (PIN) decides the ring and face while an admin session is open.
+    const operator = useSyncExternalStore(subscribeStaffPinSession, getClientStaffPinSnapshot, getServerStaffPinSnapshot);
+    const sessionRole = (user as { role?: string } | undefined)?.role;
+    const activeRole = user?.isAdmin ? operator?.role || sessionRole : undefined;
+    const ringClass = !activeRole
+        ? ''
+        : activeRole === 'owner' || activeRole === 'manager'
+          ? styles.avatarAdmin
+          : styles.avatarStaff;
+    const navAvatarSrc = user?.isAdmin && operator
+        ? operator.photoUrl ||
+          (operator.role === 'owner' ? avatarOverride || user.avatar || user.image || '' : '')
+        : avatarOverride || user?.avatar || user?.image || (user?.isAdmin && sessionRole ? '' : '/assets/avatars/avatar-angus-bull.jpg');
+    const navAvatarName = (user?.isAdmin && operator?.name) || user?.name || '';
 
     const navRef = useRef<HTMLElement>(null);
     const magicLineRef = useRef<HTMLSpanElement>(null);
@@ -514,18 +533,10 @@ export default function Navbar() {
                             <div className={styles.avatarActionsRow}>
                                 <TransitionLink
                                     href={user.isAdmin ? '/admin-dashboard/admin' : '/dashboard'}
-                                    className={styles.avatar}
+                                    className={`${styles.avatar} ${ringClass}`}
                                     aria-label="Open My Dashboard"
                                 >
-                                    <AvatarImage
-                                        src={
-                                            avatarOverride ||
-                                            user.avatar ||
-                                            user.image ||
-                                            '/assets/avatars/avatar-angus-bull.jpg'
-                                        }
-                                        name={user.name ?? ''}
-                                    />
+                                    <AvatarImage src={navAvatarSrc} name={navAvatarName} />
                                 </TransitionLink>
                                 <button
                                     type="button"

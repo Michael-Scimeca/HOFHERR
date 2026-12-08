@@ -6,6 +6,7 @@ import { decrementStock } from '@/lib/decrementStock';
 import { sendEmail } from '@/lib/email';
 import { buildOrderConfirmationEmail } from '@/lib/email-templates';
 import { getBaseUrl } from '@/lib/getBaseUrl';
+import { staffPurchaseBlocked } from '@/lib/staffPurchaseGuard';
 import { splitOrderSummaryMeta } from '@/lib/orderSummaryMeta';
 import { buildOrderConfirmedSmsLive, sendOrderSms } from '@/lib/sms';
 import {
@@ -42,6 +43,9 @@ export async function POST(req: Request) {
     if (origin && !origin.startsWith(baseUrl) && !origin.startsWith('http://localhost')) {
         return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
     }
+
+    const staffBlock = await staffPurchaseBlocked();
+    if (staffBlock) return staffBlock;
 
     try {
         const body = await req.json();

@@ -1340,3 +1340,23 @@
 .signOutDropdownBtn {
     color: #ef4444;
 }
+
+/* Admin / owner: gold ring */
+.avatarAdmin {
+    border-color: #d4a848;
+    box-shadow: 0 0 0 2px rgba(212, 168, 72, 0.25), 0 0 12px rgba(212, 168, 72, 0.45);
+}
+
+.avatarAdmin:hover, .avatarAdmin[aria-expanded="true"] {
+    background: #d4a848;
+}
+
+/* Employees: silver ring with their own photo */
+.avatarStaff {
+    border-color: #c9ccd1;
+    box-shadow: 0 0 0 2px rgba(201, 204, 209, 0.2);
+}
+
+.avatarStaff:hover, .avatarStaff[aria-expanded="true"] {
+    background: #c9ccd1;
+}

@@ -6,6 +6,7 @@ import styles from './StaffPinLockScreen.module.css';
 interface UnlockedActor {
     name: string;
     role: string;
+    photoUrl?: string;
 }
 
 interface StaffPinLockScreenProps {

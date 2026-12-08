@@ -1,6 +1,5 @@
 'use client';
 
-import type { CSSProperties } from 'react';
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { createPortal } from 'react-dom';
 import Image from 'next/image';
@@ -10,8 +9,6 @@ import { BurnPanel } from '@/components/BurnModalShell';
 import styles from '@/app/online-orders/page.module.css';
 import {
     DEPOSIT_TIERS,
-    FREE_GIFT_NAME,
-    FREE_GIFT_THRESHOLD,
     MINI_CART_UPSELLS,
     WEIGHT_TOLERANCE,
     capOrderMaxTotal,
@@ -132,14 +129,9 @@ export default function GlobalCartDrawer() {
     const hasWeightedInCart = railLineMeta.some((m) => m.weighted);
     const depositInfo = getDepositSummary(railSubtotal);
     const railEstBalance = round2(Math.max(0, railEstTotal - depositInfo.deposit));
-    const freeGap = round2(Math.max(0, FREE_GIFT_THRESHOLD - railSubtotal));
-    const freeRemaining = Math.max(0, Math.ceil(freeGap));
-    const freeProgressPct = Math.min(100, Math.round((railSubtotal / FREE_GIFT_THRESHOLD) * 100));
-    const freeUnlocked = freeRemaining === 0;
     const cartNames = new Set(cart.map((i) => i.name));
     const availableUpsells = MINI_CART_UPSELLS.filter((u) => !cartNames.has(u.name));
     const tabTheme = activeStore === 'depot' ? styles.depotTheme : styles.butcherTheme;
-    const perkFillStyle = { '--free-pct': `${freeProgressPct}%` } as CSSProperties;
 
     return createPortal(
         <BurnPanel
@@ -196,20 +188,6 @@ export default function GlobalCartDrawer() {
                 </div>
             ) : (
                 <>
-                    {/* Zero-Price Effect Free Gift Progress Bar */}
-                    <div className={`${styles.cartRailPerk} ${freeUnlocked ? styles.cartRailPerkUnlocked : ''}`}>
-                        <span className={styles.cartRailPerkText}>
-                            {freeUnlocked ? (
-                                <>✓ <strong>{FREE_GIFT_NAME}</strong> unlocked, on us</>
-                            ) : (
-                                <>Add <strong>${freeRemaining}</strong> more for <strong>{FREE_GIFT_NAME}</strong></>
-                            )}
-                        </span>
-                        <div className={styles.cartRailPerkTrack} aria-hidden="true">
-                            <div className={styles.cartRailPerkFill} style={perkFillStyle} />
-                        </div>
-                    </div>
-
                     <div className={styles.cartRailListHeader}>
                         <span className={styles.cartRailListTitle}>Items in Your Order</span>
                         <span className={styles.cartRailListBadge}>{totalItems}</span>

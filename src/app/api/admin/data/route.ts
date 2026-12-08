@@ -36,7 +36,12 @@ export async function GET() {
                 consent,
                 balancePayment,
                 weighedData,
-                refunds
+                refunds,
+                source,
+                subtotalCents,
+                taxCents,
+                taxBreakdown,
+                walkIn{tender,cashTenderedCents,changeCents}
             }`),
             adminClient.fetch(`*[_type == "category"]`),
             adminClient.fetch(`*[_type == "product"] { _id, name, taxCategory, description, category->{name} }`),

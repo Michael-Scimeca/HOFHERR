@@ -10,6 +10,7 @@ import { usePageTransition } from '@/components/PageTransition';
 import SubscribersPanel from '@/components/admin/SubscribersPanel';
 import WeighAtPickupPanel from './WeighAtPickupPanel';
 import CounterPickupTab from './CounterPickupTab';
+import InStorePosDrawer from '@/components/admin/InStorePosDrawer';
 import StaffPinLockScreen from '@/components/admin/StaffPinLockScreen';
 import {
     clearStaffPinSession,
@@ -407,6 +408,16 @@ export default function AdminDashboard({
     const hasInitialData = Boolean(initialData);
     const [loading, setLoading] = useState(!hasInitialData);
     const [rawOrders, setRawOrders] = useState<Order[]>(() => initialData?.orders ?? []);
+    const refreshOrders = useCallback(async () => {
+        try {
+            const res = await fetch('/api/admin/data');
+            if (!res.ok) return;
+            const data = await res.json();
+            if (Array.isArray(data.orders)) setRawOrders(data.orders);
+        } catch {
+            /* the next page load will refresh the list */
+        }
+    }, []);
     const [users, setUsers] = useState<User[]>(() => initialData?.users ?? []);
     // People who joined the email list on the website without creating an account
     const [listSignups, setListSignups] = useState<{ _id: string; name?: string; email: string; createdAt?: string }[]>([]);
@@ -442,7 +453,7 @@ export default function AdminDashboard({
     const [moveClockMs, setMoveClockMs] = useState<number>(0);
     const moveTimersRef = useRef<Map<string, number>>(new Map());
     const searchParams = useSearchParams();
-    const [activeTab, setActiveTab] = useState<'pickup' | 'orders' | 'users' | 'restocks' | 'subscribers' | 'emails' | 'sms' | 'print' | 'identity' | 'google' | 'staff' | 'closeout'>('pickup');
+    const [activeTab, setActiveTab] = useState<'pickup' | 'orders' | 'users' | 'restocks' | 'subscribers' | 'emails' | 'sms' | 'print' | 'identity' | 'google' | 'staff' | 'closeout' | 'walkin'>('pickup');
     // Persists across /admin <-> /admin/inventory navigation; auto-locks after 10 min idle
     const activeOperator = useSyncExternalStore(
         subscribeStaffPinSession,
@@ -454,7 +465,7 @@ export default function AdminDashboard({
         saveStaffPinSession(actor);
         if (actor.role !== 'owner') {
             setActiveTab(prev =>
-                prev === 'pickup' || prev === 'orders' || prev === 'users' || prev === 'restocks' || prev === 'closeout'
+                prev === 'pickup' || prev === 'walkin' || prev === 'orders' || prev === 'users' || prev === 'restocks' || prev === 'closeout'
                     ? prev
                     : 'pickup'
             );
@@ -507,7 +518,8 @@ export default function AdminDashboard({
             tabParam === 'identity' ||
             tabParam === 'google' ||
             tabParam === 'staff' ||
-            tabParam === 'closeout'
+            tabParam === 'closeout' ||
+            tabParam === 'walkin'
         ) {
             setActiveTab(tabParam);
         }
@@ -1915,6 +1927,7 @@ export default function AdminDashboard({
                         onClick={() => setActiveTab('pickup')}
                         className={`${styles.headerBtn} ${
                             activeTab === 'pickup' ||
+                            activeTab === 'walkin' ||
                             activeTab === 'orders' ||
                             activeTab === 'users' ||
                             activeTab === 'restocks' ||
@@ -2088,13 +2101,20 @@ export default function AdminDashboard({
                         <>
                             <button
                                 type="button"
-                                className={`${styles.tab} ${activeTab === 'pickup' ? styles.activeTab : ''}`}
+                                className={`${styles.tab} ${styles.tabPrimary} ${activeTab === 'pickup' ? styles.tabPrimaryActive : ''}`}
                                 onClick={() => setActiveTab('pickup')}
                             >
                                 💳 Pickup &amp; Pay
                                 <span className={styles.tabCountBadge}>
                                     {orders.filter(o => o.status !== 'completed' && o.status !== 'no_show').length}
                                 </span>
+                            </button>
+                            <button
+                                type="button"
+                                className={`${styles.tab} ${styles.tabPrimary} ${styles.tabPrimaryGap} ${activeTab === 'walkin' ? styles.tabPrimaryActive : ''}`}
+                                onClick={() => setActiveTab('walkin')}
+                            >
+                                🧾 Walk-In
                             </button>
                             <button
                                 type="button"
@@ -2140,7 +2160,7 @@ export default function AdminDashboard({
             </div>
 
             {/* ── KPI Summary Row (Interactive Progress Filters — hidden on Pickup & Pay / Staff tabs for clean view) ── */}
-            {activeTab !== 'pickup' && activeTab !== 'staff' && activeTab !== 'closeout' && (
+            {activeTab !== 'pickup' && activeTab !== 'walkin' && activeTab !== 'staff' && activeTab !== 'closeout' && (
             <div className={styles.statsGrid}>
                 <button
                     type="button"
@@ -2373,6 +2393,10 @@ export default function AdminDashboard({
                 <PrintStudioInline embedded />
             ) : activeTab === 'identity' ? (
                 <ProductIdentityInline />
+            ) : activeTab === 'walkin' ? (
+                <div className={styles.tabPanelInner}>
+                    <InStorePosDrawer alwaysOpen onSaleComplete={refreshOrders} />
+                </div>
             ) : activeTab === 'pickup' ? (
                 <div className={styles.tabPanelInner}>
                     <CounterPickupTab

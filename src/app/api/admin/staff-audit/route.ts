@@ -13,6 +13,7 @@ import {
     type StaffRole,
 } from '@/lib/adminAudit';
 import { getBaseUrl } from '@/lib/getBaseUrl';
+import { clearPinFailures, lockedResponseBody, pinLockMinutesLeft, recordPinFailure } from '@/lib/pinThrottle';
 
 const VALID_ROLES = new Set<StaffRole>(['owner', 'manager', 'butcher', 'cashier']);
 
@@ -23,6 +24,7 @@ interface StaffDoc {
     role: StaffRole;
     store?: string;
     active?: boolean;
+    photoUrl?: string;
     createdAt?: string;
 }
 
@@ -45,7 +47,7 @@ export async function GET() {
     try {
         const [staff, logs, completedOrders, activeActor] = await Promise.all([
             adminClient.fetch<StaffDoc[]>(
-                `*[_type == "staffMember"] | order(createdAt asc) { _id, name, username, role, store, active, createdAt }`
+                `*[_type == "staffMember"] | order(createdAt asc) { _id, name, username, role, store, active, photoUrl, createdAt }`
             ),
             adminClient.fetch<AuditLogDoc[]>(
                 `*[_type == "adminAuditLog"] | order(createdAt desc) [0...60] { _id, actorName, actorRole, action, target, details, createdAt }`
@@ -195,21 +197,29 @@ export async function POST(req: Request) {
             return NextResponse.json({ error: 'Enter a 4–6 digit staff PIN' }, { status: 400 });
         }
 
-        const masterPin = (process.env.MASTER_STAFF_PIN || '1674').replace(/\D/g, '');
+        const lockedFor = await pinLockMinutesLeft(req);
+        if (lockedFor > 0) {
+            return NextResponse.json(lockedResponseBody(lockedFor), { status: 429 });
+        }
+
+        // The master PIN only works when MASTER_STAFF_PIN is set in the environment (no built-in default).
+        const masterPin = (process.env.MASTER_STAFF_PIN || '').replace(/\D/g, '');
         const pinHash = hashStaffPin(pin);
         const matched = await adminClient.fetch<StaffDoc | null>(
-            `*[_type == "staffMember" && pinHash == $pinHash && active != false][0]{ _id, name, role, store }`,
+            `*[_type == "staffMember" && pinHash == $pinHash && active != false][0]{ _id, name, role, store, photoUrl }`,
             { pinHash }
         );
         const actor: { name: string; role: StaffRole } | null = matched
             ? { name: matched.name, role: matched.role }
-            : pin === masterPin
+            : masterPin.length >= 4 && pin === masterPin
               ? { name: 'Master Owner', role: 'owner' }
               : null;
 
         if (!actor) {
+            await recordPinFailure(req);
             return NextResponse.json({ error: 'Invalid staff PIN' }, { status: 401 });
         }
+        await clearPinFailures(req);
 
         await logAdminAudit({
             actor,
@@ -218,7 +228,8 @@ export async function POST(req: Request) {
             details: `Clocked in at counter as ${actor.role}`,
         });
 
-        const res = NextResponse.json({ success: true, activeActor: actor });
+        const photoUrl = matched?.photoUrl || (matched && /\bsean\b/i.test(matched.name) ? '/assets/sean-avatar.jpg' : undefined);
+        const res = NextResponse.json({ success: true, activeActor: { ...actor, ...(photoUrl ? { photoUrl } : {}) } });
         res.cookies.set(STAFF_ACTOR_COOKIE, JSON.stringify(actor), {
             httpOnly: true,
             sameSite: 'lax',
@@ -281,14 +292,20 @@ export async function POST(req: Request) {
                         { status: 400 }
                     );
                 }
+                const lockedFor = await pinLockMinutesLeft(req);
+                if (lockedFor > 0) {
+                    return NextResponse.json(lockedResponseBody(lockedFor), { status: 429 });
+                }
                 const pinHash = hashStaffPin(pin);
                 const matched = await adminClient.fetch<StaffDoc | null>(
                     `*[_type == "staffMember" && pinHash == $pinHash && active != false][0]{ _id, name, role }`,
                     { pinHash }
                 );
                 if (!matched) {
+                    await recordPinFailure(req);
                     return NextResponse.json({ error: 'Invalid staff PIN.' }, { status: 401 });
                 }
+                await clearPinFailures(req);
                 actor = { name: matched.name, role: matched.role };
             }
         }

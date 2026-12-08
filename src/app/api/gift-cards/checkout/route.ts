@@ -1,6 +1,7 @@
 import Stripe from 'stripe';
 import { NextResponse } from 'next/server';
 import { getBaseUrl } from '@/lib/getBaseUrl';
+import { staffPurchaseBlocked } from '@/lib/staffPurchaseGuard';
 
 const MIN_GIFT_CARD_DOLLARS = 25;
 const MAX_GIFT_CARD_DOLLARS = 1000;
@@ -15,6 +16,9 @@ function sanitize(raw: unknown, maxLen: number): string {
  * Sales tax is NOT charged on gift card purchases (Illinois taxes at redemption).
  */
 export async function POST(req: Request) {
+    const staffBlock = await staffPurchaseBlocked();
+    if (staffBlock) return staffBlock;
+
     try {
         const stripeKey = process.env.STRIPE_SECRET_KEY?.trim();
         if (!stripeKey) {

@@ -489,6 +489,7 @@ export default function CheckoutClient() {
     const { data: session, status } = useSession();
     const { navigateTo } = usePageTransition();
     const { clearCart } = useCartCount();
+    const isStaffSession = Boolean((session?.user as { isAdmin?: boolean } | undefined)?.isAdmin);
     const [isPending, startTransition] = useTransition();
 
     const [now, setNow] = useState<Date>(() => new Date());
@@ -1628,6 +1629,12 @@ export default function CheckoutClient() {
                                 </p>
                             )}
 
+                            {isStaffSession && (
+                                <p className={styles.stripeError} role="alert">
+                                    ⚠️ You are signed in as staff. Staff and admin accounts cannot place online orders. Sign out of the admin console to order as a customer, or use the Walk-In tab at the counter.
+                                </p>
+                            )}
+
                             <div className={styles.formActions}>
                                 {!isAuthenticated && (
                                     <button type="button" className={styles.backBtn} onClick={() => setGuestProceeded(false)}>← Back</button>
@@ -1635,7 +1642,7 @@ export default function CheckoutClient() {
                                 <button
                                     type="submit"
                                     className={styles.submitBtn}
-                                    disabled={isPending || holidayCutoffPassed || !pickupString || !hasValidPhone || (paymentMethod === 'stripe' && !weightConsentAgreed)}
+                                    disabled={isStaffSession || isPending || holidayCutoffPassed || !pickupString || !hasValidPhone || (paymentMethod === 'stripe' && !weightConsentAgreed)}
                                 >
                                     {isPending
                                         ? 'Processing…'

@@ -1,0 +1,90 @@
+name: Sanity Backup (off-site)
+
+# Exports the whole Sanity dataset (documents + images) and copies it to a Backblaze B2 bucket
+# that has Object Lock turned on, so nobody (including a stolen key) can delete or change old copies.
+# Runs every 4 hours. The 06:00 UTC run is kept as the "nightly" copy (longer retention).
+# Setup steps are on /checkout-details#recovery and in docs/RUNBOOK.md.
+on:
+  schedule:
+    - cron: '0 */4 * * *'
+  workflow_dispatch: {}
+
+concurrency:
+  group: sanity-backup
+  cancel-in-progress: false
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      SANITY_AUTH_TOKEN: ${{ secrets.SANITY_BACKUP_TOKEN }}   # Viewer (read-only) robot token, NOT the app's write token
+      SANITY_PROJECT_ID: ${{ secrets.SANITY_PROJECT_ID }}
+      SANITY_DATASET: ${{ secrets.SANITY_DATASET }}
+      NEXT_PUBLIC_SANITY_PROJECT_ID: ${{ secrets.SANITY_PROJECT_ID }}   # read by sanity.cli.ts
+      NEXT_PUBLIC_SANITY_DATASET: ${{ secrets.SANITY_DATASET }}
+      AWS_ACCESS_KEY_ID: ${{ secrets.B2_KEY_ID }}              # B2 application key that can write but not delete
+      AWS_SECRET_ACCESS_KEY: ${{ secrets.B2_APP_KEY }}
+      AWS_DEFAULT_REGION: us-west-004
+      B2_BUCKET: ${{ secrets.B2_BUCKET }}
+      B2_ENDPOINT: ${{ secrets.B2_ENDPOINT }}                  # e.g. https://s3.us-west-004.backblazeb2.com
+      ALERT_DROP_PERCENT: '10'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - name: Install dependencies (needed by sanity.cli.ts)
+        run: npm ci --ignore-scripts
+
+      - name: Check secrets are present
+        run: |
+          for v in SANITY_AUTH_TOKEN SANITY_PROJECT_ID SANITY_DATASET AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY B2_BUCKET B2_ENDPOINT; do
+            if [ -z "${!v}" ]; then echo "::error::Missing secret for $v"; exit 1; fi
+          done
+
+      - name: Export dataset
+        run: |
+          STAMP=$(date -u +%Y-%m-%dT%H%MZ)
+          echo "STAMP=$STAMP" >> "$GITHUB_ENV"
+          npx sanity dataset export "$SANITY_DATASET" "backup-$STAMP.tar.gz" --overwrite
+          ls -l "backup-$STAMP.tar.gz"
+          test -s "backup-$STAMP.tar.gz"
+
+      - name: Build manifest (document counts) and check for a sudden drop
+        run: |
+          mkdir x && tar -xzf "backup-$STAMP.tar.gz" -C x
+          NDJSON=$(find x -name 'data.ndjson' | head -1)
+          test -n "$NDJSON"
+          jq -r '._type' "$NDJSON" | sort | uniq -c | sort -rn > counts.txt
+          TOTAL=$(wc -l < "$NDJSON" | tr -d ' ')
+          SHA=$(sha256sum "backup-$STAMP.tar.gz" | cut -d' ' -f1)
+          jq -n --arg stamp "$STAMP" --arg sha "$SHA" --argjson total "$TOTAL" --arg counts "$(cat counts.txt)" \
+            '{stamp:$stamp, sha256:$sha, totalDocuments:$total, countsByType:$counts}' > "manifest-$STAMP.json"
+          cat "manifest-$STAMP.json"
+          echo "TOTAL=$TOTAL" >> "$GITHUB_ENV"
+
+      - name: Upload to B2 (Object Lock bucket)
+        run: |
+          pip install --quiet awscli
+          KIND=frequent
+          if [ "$(date -u +%H)" = "06" ]; then KIND=nightly; fi
+          aws s3 cp "backup-$STAMP.tar.gz" "s3://$B2_BUCKET/$KIND/backup-$STAMP.tar.gz" --endpoint-url "$B2_ENDPOINT"
+          aws s3 cp "manifest-$STAMP.json" "s3://$B2_BUCKET/$KIND/manifest-$STAMP.json" --endpoint-url "$B2_ENDPOINT"
+          echo "$TOTAL" > latest-total.txt
+          PREV=$(aws s3 cp "s3://$B2_BUCKET/state/latest-total.txt" - --endpoint-url "$B2_ENDPOINT" 2>/dev/null || echo 0)
+          echo "PREV=${PREV:-0}" >> "$GITHUB_ENV"
+          aws s3 cp latest-total.txt "s3://$B2_BUCKET/state/latest-total.txt" --endpoint-url "$B2_ENDPOINT"
+
+      - name: Fail loudly if documents suddenly disappeared
+        run: |
+          if [ "${PREV:-0}" -gt 100 ]; then
+            LIMIT=$(( PREV * (100 - ALERT_DROP_PERCENT) / 100 ))
+            if [ "$TOTAL" -lt "$LIMIT" ]; then
+              echo "::error::Document count fell from $PREV to $TOTAL (more than ${ALERT_DROP_PERCENT}%). Possible bulk delete. Do NOT overwrite backups; investigate now."
+              exit 1
+            fi
+          fi
+          echo "Document count OK: $PREV -> $TOTAL"

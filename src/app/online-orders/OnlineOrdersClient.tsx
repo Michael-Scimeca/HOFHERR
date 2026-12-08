@@ -23,8 +23,6 @@ import FavoriteFlameLottie from '@/components/FavoriteFlameLottie';
 import TestRunCheckoutModal from '@/app/buy-test/TestRunCheckoutModal';
 import {
     DEPOSIT_TIERS,
-    FREE_GIFT_NAME,
-    FREE_GIFT_THRESHOLD,
     MINI_CART_UPSELLS,
     WEIGHT_TOLERANCE,
     capOrderMaxTotal,
@@ -2587,10 +2585,6 @@ export default function CustomOrdersPage({
                 const hasWeightedInCart = railLineMeta.some(m => m.weighted);
                 const depositInfo = getDepositSummary(railSubtotal);
                 const railEstBalance = round2(Math.max(0, railEstTotal - depositInfo.deposit));
-                const freeGap = round2(Math.max(0, FREE_GIFT_THRESHOLD - railSubtotal));
-                const freeRemaining = Math.max(0, Math.ceil(freeGap));
-                const freeProgressPct = Math.min(100, Math.round((railSubtotal / FREE_GIFT_THRESHOLD) * 100));
-                const freeUnlocked = freeRemaining === 0;
                 const cartNames = new Set(cart.map(i => i.name));
                 const availableUpsells = MINI_CART_UPSELLS.filter(u => !cartNames.has(u.name)).map(u => ({
                     ...u,
@@ -2655,23 +2649,6 @@ export default function CustomOrdersPage({
                                 <span className={styles.cartRailStore}>
                                     {activeStore === 'butcher' ? '300 Happ Rd · Northfield' : '754 Elm St · Winnetka Depot'}
                                 </span>
-                            </div>
-
-                            {/* Zero-Price Free Gift Threshold Progress */}
-                            <div className={`${styles.cartRailPerk} ${freeUnlocked ? styles.cartRailPerkUnlocked : ''}`}>
-                                <div className={styles.cartRailPerkText}>
-                                    {freeUnlocked ? (
-                                        <>✓ <strong>{FREE_GIFT_NAME}</strong> included, on us.</>
-                                    ) : (
-                                        <>Add <strong>${freeRemaining}</strong> more for <strong>{FREE_GIFT_NAME}</strong></>
-                                    )}
-                                </div>
-                                <div className={styles.cartRailPerkTrack} aria-hidden="true">
-                                    <div
-                                        className={styles.cartRailPerkFill}
-                                        style={{ '--free-pct': `${freeProgressPct}%` } as React.CSSProperties}
-                                    />
-                                </div>
                             </div>
 
                             <div className={styles.cartRailListHeader}>

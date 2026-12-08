@@ -46,7 +46,7 @@ const ALL_FEATURE_CATEGORIES: FeatureCategory[] = [
             { name: 'Instant 1-Tap Inline Ordering', detail: '1-tap + Add, inline − qty + stepper (removes at 1), and inline + Note input with zero popup friction.', status: 'live' },
             { name: 'Fixed Right-Edge Cart Rail + Global Site-Wide Drawer', detail: 'Unified Cart Rail on /online-orders and site-wide navbar bag, ember burn-out checkout transition, outside-click/Escape dismiss, and newly added items prepended to top.', status: 'live' },
             { name: 'Butcher Counter Credit & Flat-Tier Headroom Nudge', detail: 'Flat credit tiers ($0 / $20 / $40 / $75 / $100), +5% (max +$15) weight cap, and live "add up to $X more with $0 extra due today" nudge inside both Cart Rails.', status: 'live' },
-            { name: 'Curated Butcher Bundles, Buy Again & Free Compound Butter', detail: '1-click Curated Butcher Bundles, enriched Buy Again reorder cards, Free House Compound Butter at $125, and collapsed-by-default Goes With Your Order cross-sells.', status: 'live' },
+            { name: 'Curated Butcher Bundles & Buy Again', detail: '1-click Curated Butcher Bundles, enriched Buy Again reorder cards, and collapsed-by-default Goes With Your Order cross-sells.', status: 'live' },
             { name: 'Custom Lottie Favorite Flame & Conversion Psychology', detail: '60fps SVG Lottie favorite flame, steakhouse per-serving anchors, ★ Butcher’s Reserve halo highlight, and Email QR Quick-Order (?quickOrder=).', status: 'live' },
         ],
     },
@@ -120,6 +120,8 @@ const ALL_FEATURE_CATEGORIES: FeatureCategory[] = [
             { name: 'USDA Package Labels & Scale Receipt', detail: 'Prints package labels with net weight, price per lb, total price, sell-by date, store address, and safe handling instructions, plus the itemized scale receipt. Label and receipt content checked Dec 7 for raw cuts. The cooked Rotisserie Chicken gets a raw-meat label, which needs its own wording. Printing has not been tested on the shop’s printer.', status: 'live' },
             { name: 'Staff PINs, Roles & Audit Log', detail: 'Owner, Manager, Butcher, and Cashier PINs with operator switching. Ticket edits, weights, charges, failed charges, refunds, and status changes are logged with the staff member and time.', status: 'live' },
             { name: 'End-of-Day Close-Out & Accounting CSV', detail: 'Paid orders only, net of refunds, with grocery (2.50%) and prepared-food (10.25%) tax split by store, a cash drawer count, and a CSV export.', status: 'live' },
+            { name: 'Walk-In Sales (Counter Tab)', detail: 'Scan a scale label, add fixed-price items, and take cash or card. Tested Dec 8 on localhost in Stripe test mode: a cash sale with change, a simulated-reader card sale, a cancelled card payment, a scanned label, the customer phone lookup, the receipt text, and the close-out line. Typed weights are rejected on purpose. Not yet tested: printing the receipt on a real printer.', status: 'live' },
+            { name: 'Real Card Reader: none has been tested', detail: 'No real Stripe card reader (WisePOS E or S700) has been used with Walk-In Sales. Only the Stripe test-mode simulated reader has. Before going live: order a reader, register it to the store, run a test-mode card sale, then a live sale with a refund. The old register stays as the fallback because Stripe offline mode does not work here.', status: 'needs-fix' },
             { name: 'Final Weighed Receipt & Refund Notices', detail: 'Itemized final receipt email after the charge, and automatic refund / void email and text.', status: 'live' },
         ],
     },
@@ -362,6 +364,20 @@ const TEST_LOG: TestLogGroup[] = [
 const TEST_LOG_BADGE_LABEL: Record<TestLogGroup['id'], string> = { pass: '✓ Pass', fail: '✗ Fail', 'not-run': '○ Not run' };
 
 const MANUAL_TASKS: ManualTask[] = [
+    {
+        id: 'walk-in-reader-test',
+        title: 'Test walk-in sales on a real Stripe card reader and a real label scale (not tested yet)',
+        detail: 'The Walk-In Sale screen on the Counter tab is built and type-checked, but only a cash sale and the simulated test-mode reader have been planned for testing, and neither has run yet. Before going live: order a WisePOS E or S700 (about $249 to $299), register it to the store in the admin screen, run a card sale in test mode, then a live sale with a refund. Scan a real label from the shop’s scale to confirm the barcode format parses. The old register stays as the backup, since Stripe offline mode does not work in this setup.',
+        href: '/checkout-details#walk-in',
+        hrefLabel: 'View Walk-In Plan →',
+    },
+    {
+        id: 'walk-in-compliance',
+        title: 'Walk-in compliance: Illinois Weights & Measures question, card-handling (PCI) category, and ST-1 / ST-2 tax mapping',
+        detail: 'Three confirmations before live walk-in sales: (1) ask the Illinois Department of Agriculture Weights & Measures program in writing that price-embedded label-scale barcodes are acceptable at the point of sale, and that the receipt shows net weight, unit price and total price; (2) confirm with Stripe that server-driven Terminal puts the shop in the simplest PCI category (SAQ C or P2PE); (3) have the accountant confirm how walk-in sales map to the ST-1 / ST-2 lines after the August 1, 2026 grocery tax change. Typed or USB-scale weights are rejected on purpose.',
+        href: '/checkout-details#walk-in',
+        hrefLabel: 'View Walk-In Plan →',
+    },
     {
         id: 'google-maps-client-key',
         title: 'Swap NEXT_PUBLIC_GOOGLE_MAPS_API_KEY to Hofherr Meat Co.’s own Google Cloud API key',

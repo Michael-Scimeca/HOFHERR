@@ -15,6 +15,7 @@ declare module "next-auth" {
     user: {
       id: string
       isAdmin: boolean
+      role?: string
       phone?: string
       avatar?: string
     } & DefaultSession["user"]
@@ -22,11 +23,17 @@ declare module "next-auth" {
 
   interface User {
     isAdmin?: boolean
+    role?: string
     phone?: string
     avatar?: string
   }
 }
 
+const SEAN_AVATAR = '/assets/sean-avatar.jpg';
+/** True when an admin/staff identity is Sean (the owner), so the navbar shows his portrait. */
+function looksLikeSean(...parts: Array<string | undefined | null>): boolean {
+  return parts.some(p => /\bsean\b|^sean[@._-]/i.test(String(p || '')));
+}
 const ADMIN_SESSION_MAX_AGE_MS = 8 * 60 * 60 * 1000; // 8-hour shift timeout for admin sessions
 const PIN_MAX_FAILURES = 5;
 const PIN_LOCKOUT_MS = 15 * 60 * 1000; // 15-minute lockout after 5 bad PINs
@@ -73,6 +80,7 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
             name: verifiedUser.name,
             phone: verifiedUser.phone,
             isAdmin: Boolean(verifiedUser.isAdmin),
+            role: verifiedUser.isAdmin ? 'manager' : undefined,
             avatar: verifiedUser.avatar || getRandomButcherAvatar(),
           };
         }
@@ -98,9 +106,10 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
             username: string;
             role: StaffRole;
             store?: string;
+            photoUrl?: string;
           } | null>(
             `*[_type == "staffMember" && lower(username) == $username && pinHash == $pinHash && active != false][0]{
-              _id, name, username, role, store
+              _id, name, username, role, store, photoUrl
             }`,
             { username: enteredEmail, pinHash }
           );
@@ -130,7 +139,8 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
               email: `${staffMatch.username}@staff.hofherrmeatco.com`,
               name: staffMatch.name,
               phone: '847-441-6328',
-              avatar: '/assets/avatars/avatar-angus-bull.jpg',
+              avatar: staffMatch.photoUrl || (looksLikeSean(staffMatch.name, staffMatch.username) ? SEAN_AVATAR : ''),
+              role: staffMatch.role,
               isAdmin: true,
             };
           }
@@ -168,6 +178,7 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
             name: 'Hofherr God Mode',
             phone: '847-441-6328',
             avatar: '/assets/avatars/avatar-angus-bull.jpg',
+            role: 'owner',
             isAdmin: true,
           };
         }
@@ -235,7 +246,8 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
               email: admin.email,
               name: admin.name,
               phone: admin.phone,
-              avatar: admin.avatar,
+              avatar: looksLikeSean(admin.name, admin.email) ? SEAN_AVATAR : admin.avatar,
+              role: admin.id === 'master-admin' ? 'owner' : 'manager',
               isAdmin: true,
             };
           }
@@ -257,7 +269,8 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
           name: user.name,
           phone: user.phone,
           isAdmin: user.isAdmin,
-          avatar: user.avatar || '/assets/avatars/avatar-angus-bull.jpg',
+          role: user.isAdmin ? 'manager' : undefined,
+          avatar: looksLikeSean(user.name, user.email) && user.isAdmin ? SEAN_AVATAR : user.avatar || '/assets/avatars/avatar-angus-bull.jpg',
         };
       }
     })
@@ -272,10 +285,12 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
       }
       if (token.isAdmin && typeof token.adminExp === 'number' && Date.now() > token.adminExp) {
         token.isAdmin = false;
+        token.role = undefined;
       }
       if (user) {
         token.id = user.id;
         token.isAdmin = user.isAdmin;
+        token.role = user.isAdmin ? user.role : undefined;
         if (user.isAdmin) {
           token.adminExp = Date.now() + ADMIN_SESSION_MAX_AGE_MS;
         }
@@ -368,6 +383,8 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
         session.user.id = token.id as string;
         // @ts-ignore
         session.user.isAdmin = token.isAdmin as boolean;
+        // @ts-ignore
+        session.user.role = token.isAdmin ? (token.role as string | undefined) : undefined;
         // @ts-ignore
         session.user.phone = token.phone as string;
         // @ts-ignore

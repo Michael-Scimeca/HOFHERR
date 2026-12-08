@@ -54,8 +54,8 @@ const DISCLOSURES: Point[] = [
         body: 'The checkbox starts unticked and spells out what the card networks ask for: the card is saved with Stripe, what is held or charged today, that the final balance is charged at pickup for the weighed price plus sales tax, and the stated maximum. The exact wording shown is stored with the order.',
     },
     {
-        title: 'Hold today (≤ 4 days), Order Deposit only for far-out orders (5+ days)',
-        body: 'Pickups within 4 days place a temporary Stripe manual-capture authorization hold up to the capped maximum (reduces available credit until released; 24h+ safety margin before Visa’s ~5-day MIT hold expiry). Pickups 5+ days out use the flat Order Deposit tiers ($50+) or SetupIntent ($0 reserved, under $50).',
+        title: 'Flat Order Deposit on all $50+ card orders; $0 upfront under $50',
+        body: 'Every online card order of $50 or more collects a flat Order Deposit ($20 / $40 / $75 / $100) applied 100% to the pickup ticket, saves the card with Stripe, and settles the remaining weighed balance at pickup. Orders under $50 charge $0 today — placing a temporary Stripe manual-capture hold (≤ 4 days out, with a 24h+ safety margin before Visa’s ~5-day hold expiry) or saving the card via SetupIntent ($0 reserved, 5+ days out).',
     },
     {
         title: 'Refund & hold release terms at the point of payment',
@@ -96,6 +96,621 @@ const PRICE_PROTECTIONS: Point[] = [
         title: 'The cap is enforced twice',
         body: 'The maximum is calculated on the server and stored with the consent. When staff charge the balance, the charge is clamped to that stored maximum even if the scale reads higher.',
     },
+];
+
+const SMALL_STUFF_STEPS: Point[] = [
+    {
+        title: 'The problem: a trip for one jar',
+        body: 'The shop already stocks peanut butter, lemons and other small pantry items. People come in for just one of them because there is nowhere else close by except Walgreens. Each of those visits takes a spot at the counter and a few minutes of someone’s time for a very small sale, and it is a missed chance to sell them dinner too.',
+    },
+    {
+        title: 'Put the small stuff in the cart',
+        body: 'Pantry staples show up as a “Don’t forget” row in the cart and at checkout, right next to the meat. They are fixed-price, count-based items, so they are never weighed and never change the final charge. A customer ordering ribeyes sees lemons and peanut butter before paying and adds them in one tap.',
+    },
+    {
+        title: 'Track it, then print it',
+        body: 'Every small item is tracked as stock, so one that is sold out disappears from the site instead of disappointing someone at the door. The pickup ticket that prints at the counter lists the staples with their shelf spot, so whoever packs the order grabs the jar and the lemons with the meat. Nothing is rung up twice and nothing gets forgotten.',
+    },
+    {
+        title: 'Make the quick trip quick',
+        body: 'Orders that are only small items (no weighing) get their own fast pickup lane and a short pickup window, with a card on file and no deposit, because they are under $50. The customer walks in, gives a name or phone number, and walks out in under a minute instead of waiting behind a custom-cut order.',
+    },
+    {
+        title: 'More ways to build on it',
+        body: 'A “Quick Grab” shelf by the door with the top ten staples. Pairings that suggest a lemon with fish or chicken and a rub with steak. A short text when the order is bagged and ready. A weekly list of what sold out so reordering follows what people actually ask for. Each is optional and can be added one at a time.',
+    },
+    {
+        title: 'Tax stays correct',
+        body: 'Each pantry item carries its own tax category, so the receipt applies the right rate to groceries and prepared items without anyone choosing at the counter. The tax mapping already used for the close-out report covers these items too.',
+    },
+];
+
+const WALK_IN_STEPS: Point[] = [
+    {
+        title: 'What it is',
+        body: 'A New Walk-In Sale screen on the admin Walk-In tab. Staff pick a cut, scan its scale label, add fixed-price items, and take cash or a card on a reader. The same tax rules as online are applied, stock is updated, and the sale shows in the close-out report. Built and type-checked, but not yet tested on a real card reader. Stripe is in test mode.',
+    },
+    {
+        title: 'How a sale goes at the counter',
+        body: 'Staff pick the store, then weigh the cut on the label scale, which prints a sticker with the price in its barcode. They scan the sticker and the line, weight and tax appear at once. They add any fixed-price items, then choose cash (the app shows the change due) or card (press Charge on reader and the customer taps). The receipt prints and the sale lands in the close-out report. The old register stays as the fallback. Each store shows its own items, its own tax rates and its own card reader.',
+    },
+    {
+        title: 'Weights come from the label, never from typing',
+        body: 'Weighed cuts are priced only from the price-embedded barcode printed by a legal-for-trade label scale. A typed weight, or a weight from a USB scale, is rejected at the counter. This follows the Illinois and NIST rule that the weight on the receipt must come from the approved scale, and it also stops a mistyped weight from becoming a wrong charge.',
+    },
+    {
+        title: 'Card payments',
+        body: 'Stripe Terminal in server-driven mode: the site sends the saved total to a WisePOS E or Stripe S700 reader and the customer taps, inserts or swipes. The amount is always read from the saved order on the server, never from the browser. Card details never touch the site, which keeps the shop in the simplest PCI category. Stripe offline mode is not available in this setup, so if the internet is down the old register is the fallback.',
+    },
+    {
+        title: 'Receipt',
+        body: 'The printed receipt lists each product, net weight, price per pound, the line total, the tax by category, the total and how it was paid. Illinois requires net weight, unit price and total price on the receipt for weighed items. A line printer is optional; the browser prints to any printer today.',
+    },
+    {
+        title: 'Until a scale is in place',
+        body: 'Weighed cuts can still be rung on the old register, and Walk-In can be used for fixed-price items like sandwiches, pastries and coffee. If a shop already has a scale, check first whether it can print price barcodes, because it may only need a setting turned on or a label roll. A used or refurbished label scale is often well under the new price.',
+    },
+    {
+        title: 'What has and has not been tested',
+        body: 'Everything has been tested in Stripe test mode with a simulated reader: cash, card, cancel, label scans, customer lookup by phone, the receipt and the close-out report. No real card reader has been tried yet. That is on the launch checklist, along with the written question to Illinois Weights & Measures, the card-handling category and the tax-line check with the accountant.',
+    },
+    {
+        title: 'Close-out and tax',
+        body: 'Walk-in sales use the tax saved on each sale, split into the local 1% grocery, the 1.50% NITA grocery and the general rate. They appear in the card and cash totals. An accountant should confirm how these map to the ST-1 / ST-2 lines after the August 1, 2026 grocery tax change.',
+    },
+];
+
+const WALK_IN_HARDWARE: { item: string; cost: string; note: string }[] = [
+    { item: 'Stripe card reader (WisePOS E or S700)', cost: '$249 to $299 each', note: 'Takes the card payment. The app talks to it over Wi-Fi or Ethernet. One per store, registered to that store in the admin screen.' },
+    { item: 'USB barcode scanner (for example Zebra DS2208)', cost: '$30 to $80', note: 'Reads the scale sticker. It acts like a keyboard and sends Enter after each scan, so no driver is needed.' },
+    { item: 'Price-computing label scale, NTEP approved (AvaTek PCSP30 at the low end, Hobart HT series at the high end)', cost: 'About $600 to a few thousand dollars', note: 'Weighs the cut and prints the sticker with the price built into the barcode. Basic legal-for-trade Wi-Fi label scales (for example the AvaTek PCSP30) are listed around $600; Hobart-class scales cost several times that. If a current scale already prints one, a new scale may not be needed.' },
+    { item: 'Receipt printer and cash drawer (optional)', cost: '$150 to $350', note: 'Prints receipts and holds cash. The app can also print from the browser, so this can come later.' },
+];
+
+const WALK_IN_NO_LABEL_SCALE: Point[] = [
+    {
+        title: 'Use an NTEP scale that sends its weight to the computer',
+        body: 'These are plain approved counter scales with a USB or serial output, roughly a few hundred dollars. The app would read the weight straight from the scale, so nobody types it, and the customer still sees it on the scale’s own display. This still has to be built. It is not known how Illinois treats it, so it needs the same written question to Weights & Measures.',
+    },
+    {
+        title: 'Let staff type the weight',
+        body: 'This is the cheapest and most common in practice, but the app blocks it on purpose, because the weight on the receipt has to be accurate and traceable. It could be added as an owner-only setting that is off by default, with the weight shown on the receipt. It would only be turned on after the state says it is acceptable.',
+    },
+];
+
+
+const RECOVERY_TOP: Point[] = [
+    {
+        "title": "Run your own backups",
+        "body": "Nothing in this setup backs up the shop's data automatically. Sanity keeps no restorable copy on its Free or Growth plans, and a deleted dataset is gone for good. The plan: export everything to off-site storage that can't be changed or deleted (Backblaze B2 with Object Lock), every 4 hours and again nightly, and test a restore every quarter. The scheduled job is written and in the repo; it needs its storage bucket and keys added by hand."
+    },
+    {
+        "title": "Keep a fallback at the counter",
+        "body": "The card reader can't take payments offline in the way this system uses it, so the counter must never depend on the website. Keep numbered paper tickets, a cellular hotspot and the old register ready at both stores, and practice it. Paper sales are entered into the system afterward."
+    },
+    {
+        "title": "Lock everything down before real payments",
+        "body": "Replace any key that was ever pasted into a chat or a file, make sure the Sanity dataset is private, turn on two-step login on every account, and make Sean a second owner on every service so nothing depends on one person."
+    }
+];
+
+const RECOVERY_RISKS: [string, string, string, string][] = [
+    [
+        "1",
+        "Sanity data lost (bulk delete, bad script, deleted dataset)",
+        "Critical",
+        "No automatic backups below Enterprise; a deleted dataset can't be restored."
+    ],
+    [
+        "2",
+        "A write key leaks (Sanity token, Stripe secret key)",
+        "Critical",
+        "A write token can delete everything; a Stripe key can issue refunds."
+    ],
+    [
+        "3",
+        "Developer unavailable",
+        "Critical over time",
+        "Nobody else can rotate keys, roll back, restore or renew."
+    ],
+    [
+        "4",
+        "Internet out at one store",
+        "High for hours",
+        "The card reader and register screen both need internet."
+    ],
+    [
+        "5",
+        "A bug corrupts orders, stock or tax",
+        "High",
+        "Silent errors pile up daily and can mean wrong tax collected."
+    ],
+    [
+        "6",
+        "Bad deploy breaks checkout or the counter",
+        "Medium",
+        "Fast to fix with a Netlify rollback if someone notices."
+    ],
+    [
+        "7",
+        "Admin account hacked or a staff PIN guessed",
+        "High",
+        "Allows refunds, gift-card fraud, data export or deletion."
+    ],
+    [
+        "8",
+        "Domain expires or DNS is hijacked",
+        "High",
+        "Takes down the site and can take email with it."
+    ],
+    [
+        "9",
+        "Stripe outage or reader failure",
+        "Medium",
+        "Card sales stop; cash and paper continue."
+    ],
+    [
+        "10",
+        "Netlify outage",
+        "Medium",
+        "Online ordering stops until it returns."
+    ],
+    [
+        "11",
+        "Sanity outage",
+        "Medium to high",
+        "Reads can come from cache for a while; new orders and sales can't be saved."
+    ],
+    [
+        "12",
+        "Someone deletes data on purpose",
+        "High",
+        "Audit logs in the same dataset can also be erased, so keep an outside copy."
+    ],
+    [
+        "13",
+        "Ransomware on the counter computer",
+        "Medium",
+        "Data lives in the cloud, so the main loss is the device."
+    ],
+    [
+        "14",
+        "Laptop dies holding the only copy of the code",
+        "Medium",
+        "Fixed by pushing everything to GitHub."
+    ]
+];
+
+const RECOVERY_WHATIF: [string, string, string, string, string, string, string][] = [
+    [
+        "Site is down",
+        "Uptime alert; staff notice",
+        "Status page with the shop phone numbers; counter switches to Paper Mode",
+        "Check Netlify status; roll back if it was our change",
+        "Mikey",
+        "Counter 0 min; online about 1 hr",
+        "0"
+    ],
+    [
+        "Sanity is down",
+        "Health check; red banner at the counter",
+        "Catalog from cache; online orders paused; cash on paper",
+        "Watch Sanity status; enter paper sales after",
+        "Mikey",
+        "Counter 0; online when Sanity returns",
+        "0 (paper)"
+    ],
+    [
+        "Sanity data deleted or corrupted",
+        "Backup job count-drop alert; staff notice",
+        "Paper Mode if the counter is affected",
+        "Revoke the culprit key; restore from backup; fill the gap from Stripe and tickets",
+        "Mikey",
+        "4 hrs",
+        "Up to 4 hrs (0 for card sales)"
+    ],
+    [
+        "Stripe is down",
+        "Stripe status page; failed payments",
+        "Cash; \"pay at pickup\" online",
+        "Wait, then check pending payments",
+        "Manager / Mikey",
+        "Counter 0 (cash)",
+        "0"
+    ],
+    [
+        "Card reader offline",
+        "Banner; reader error",
+        "Restart reader, spare reader, or cash",
+        "Check power and network; re-register the reader",
+        "Manager",
+        "15 min",
+        "0"
+    ],
+    [
+        "Wi-Fi out at one store",
+        "Reader offline and banner",
+        "Switch the modem to the labelled hotspot, else Paper Mode cash",
+        "Call the internet provider; enter tickets later",
+        "Manager",
+        "10 min to hotspot",
+        "0 (paper)"
+    ],
+    [
+        "Power outage",
+        "Obvious",
+        "Cash on paper; a battery backup keeps the modem and reader up for a while",
+        "Restore power; check devices; enter tickets",
+        "Manager",
+        "Per utility",
+        "0 (paper)"
+    ],
+    [
+        "Bad deploy",
+        "Failed-deploy alert; staff",
+        "Roll back in Netlify",
+        "Publish the last good deploy and lock it; fix in a preview",
+        "Mikey (Sean can click rollback)",
+        "10 min",
+        "0"
+    ],
+    [
+        "Wrong tax rate shipped",
+        "Daily close-out check",
+        "Keep selling; roll back if grossly wrong",
+        "Fix config; recompute affected sales; accountant decides on amended returns",
+        "Mikey + accountant",
+        "1 day",
+        "0 (can be recomputed)"
+    ],
+    [
+        "Duplicate order or charge",
+        "Nightly Stripe vs order check; customer call",
+        "Apologize and refund the duplicate",
+        "Refund in Stripe; void the duplicate order",
+        "Manager / Sean",
+        "Same day",
+        "0"
+    ],
+    [
+        "Scale label barcode wrong or damaged",
+        "Scan fails or price mismatch",
+        "Reweigh and reprint the label; or manager-approved manual entry with a reason",
+        "Check the scale setup",
+        "Staff / manager",
+        "1 min",
+        "0"
+    ],
+    [
+        "Staff forgets PIN",
+        "Login fails",
+        "Another employee rings the sale",
+        "Manager or owner resets the PIN",
+        "Manager",
+        "5 min",
+        "0"
+    ],
+    [
+        "Owner locked out",
+        "Can't sign in",
+        "None needed",
+        "Use break-glass recovery codes; second admin restores access",
+        "Sean + Mikey",
+        "1 day",
+        "0"
+    ],
+    [
+        "Developer disappears",
+        "No answer for 48 hrs",
+        "System keeps running",
+        "Sean opens the shared vault; a contractor takes over using the README and runbook",
+        "Sean",
+        "1 to 2 weeks for changes",
+        "0"
+    ],
+    [
+        "Domain expires",
+        "Registrar emails; site and email fail",
+        "Status page elsewhere; phone",
+        "Renew immediately; turn on auto-renew",
+        "Sean",
+        "1 hr",
+        "0"
+    ],
+    [
+        "A key or token leaks",
+        "Secret-scanning alert; odd activity",
+        "Usually none",
+        "Make a new key, update Netlify, redeploy, delete the old key, review activity",
+        "Mikey",
+        "1 hr",
+        "0"
+    ],
+    [
+        "One record deleted by mistake",
+        "Staff notice",
+        "None",
+        "Pull that record from the last backup",
+        "Mikey",
+        "1 hr",
+        "Up to 4 hrs"
+    ],
+    [
+        "Ransomware on the counter PC",
+        "Ransom note; files encrypted",
+        "Spare tablet or Paper Mode",
+        "Unplug; reimage; sign in fresh; change saved passwords",
+        "Mikey / IT",
+        "2 hrs with a spare",
+        "0"
+    ],
+    [
+        "Someone deletes data on purpose",
+        "Count-drop alert; audit log copy",
+        "None",
+        "Remove their access; restore; keep evidence; talk to an attorney",
+        "Sean + Mikey",
+        "4 hrs",
+        "Up to 4 hrs"
+    ]
+];
+
+const RECOVERY_RESTORE: Point[] = [
+    {
+        "title": "Stop the damage first",
+        "body": "If a bad script or person is deleting data, revoke that key or user in Sanity (manage > API > Tokens), and roll back the deploy if code caused it."
+    },
+    {
+        "title": "Pick the backup",
+        "body": "Download the newest good backup file from the storage bucket and check its document counts against what you expect."
+    },
+    {
+        "title": "Restore beside production, never over it",
+        "body": "Import into a scratch dataset first. An import only adds and replaces records; it does not remove extras, so use a freshly created dataset for an exact copy."
+    },
+    {
+        "title": "Check it",
+        "body": "Spot-check today's orders, gift-card balances and the stock history. Re-run yesterday's close-out and compare it with the emailed copy."
+    },
+    {
+        "title": "Fill the gap",
+        "body": "Rebuild card orders from Stripe's payment records and enter cash sales from paper tickets and the close-out emails for the time since the backup."
+    },
+    {
+        "title": "Switch over and write it down",
+        "body": "Point the site at the restored dataset (or import the checked file into production), then record what happened, how long it took and what was lost."
+    }
+];
+
+const RECOVERY_PAPER: Point[] = [
+    {
+        "title": "Decide in two minutes",
+        "body": "If a sale fails twice, or the red banner shows on the Walk-In screen, switch to Paper Mode. Don't keep retrying the card."
+    },
+    {
+        "title": "Cash",
+        "body": "Write the ticket (items, weights, price per pound, total, tax kind, cash) on a pre-numbered duplicate pad and give the customer the top copy."
+    },
+    {
+        "title": "Card, internet up but our site down",
+        "body": "On a Stripe S700 or S710 reader, use standalone mode: key in the total and write the last 4 digits and time on the ticket. The WisePOS E doesn't offer this."
+    },
+    {
+        "title": "Card, internet down",
+        "body": "Switch the modem to the labelled cellular hotspot. If that fails, use the old register's card terminal, or post a cash-only sign. Never write down a card number."
+    },
+    {
+        "title": "Weighed items",
+        "body": "If the scanner or system is down, copy the price and weight printed on the scale label onto the ticket."
+    },
+    {
+        "title": "When systems return",
+        "body": "A manager enters each ticket into the system with its ticket number and original time, links card sales taken in standalone mode to their existing Stripe payment (no second charge), and keeps the tickets stapled to that day's close-out for at least 3.5 years."
+    }
+];
+
+const RECOVERY_DONE: [string, string][] = [
+    [
+        "Health check",
+        "A /api/health address reports whether Sanity and Stripe are answering. It is ready for an uptime monitor; the monitor itself is set up by hand."
+    ],
+    [
+        "Downtime banner",
+        "The Walk-In screen checks the health address every minute and shows a red Paper Mode banner when something is down."
+    ],
+    [
+        "Master PIN default removed",
+        "A built-in default master PIN used to exist in the code. It is now off unless a private setting is added in Netlify."
+    ],
+    [
+        "Owner-only full export",
+        "Staff & Audit now has a Download All Data button for the owner. The file adds staff (without PINs), stock history and the audit log, and each download is logged."
+    ],
+    [
+        "Scheduled off-site backup",
+        "A GitHub job exports the whole dataset every 4 hours, keeps a nightly copy, writes a manifest of document counts, and fails loudly if the count suddenly drops. It needs its bucket and keys added by hand before it can run."
+    ],
+    [
+        "Handover documents",
+        "docs/ARCHITECTURE.md, docs/RUNBOOK.md and docs/VENDORS.md are written. VENDORS.md still has to be filled in."
+    ],
+    [
+        "Already in place",
+        "Security headers including HSTS; open card payments are reused so one sale can't be charged twice; an audit log; a counter outage procedure (docs/COUNTER-OFFLINE-SOP.md); Netlify secret scanning."
+    ]
+];
+
+const RECOVERY_TODO: [string, string][] = [
+    [
+        "Offline cash-sale queue and Backfill Paper Sale",
+        "So paper tickets can be entered with their ticket number and original time."
+    ],
+    [
+        "Nightly Stripe vs orders check",
+        "An emailed list of any paid order missing from the system, or the reverse."
+    ],
+    [
+        "Stripe webhook event de-duplication",
+        "Store processed event IDs for at least 7 days."
+    ],
+    [
+        "Daily close-out emailed to the owner",
+        "A second, human-readable record of cash sales."
+    ],
+    [
+        "Stronger PIN storage",
+        "Move to a keyed hash with a private setting; today PINs are a salted SHA-256, and the default salt should be replaced."
+    ],
+    [
+        "Full Content-Security-Policy and input validation",
+        "Needs careful testing so it doesn't break Stripe or the site."
+    ],
+    [
+        "Rate limits on gift-card lookup and checkout",
+        "Same lockout idea as the PIN."
+    ],
+    [
+        "Audit log copy to the backup bucket",
+        "So someone with Sanity admin rights can't erase their tracks."
+    ],
+    [
+        "Dependabot and npm audit in CI",
+        "Weekly dependency alerts."
+    ]
+];
+
+const RECOVERY_HAND: [string, string, string][] = [
+    [
+        "Push the code to a private GitHub repo and make Sean an owner",
+        "30 min",
+        "This week"
+    ],
+    [
+        "Replace every key that was ever pasted anywhere (Sanity write token, Stripe test keys, NextAuth secret, Resend, Bird); mark each as secret in Netlify",
+        "1 to 2 hrs",
+        "This week"
+    ],
+    [
+        "Confirm the Sanity dataset is private; if on the Free plan, move to Growth",
+        "30 min",
+        "This week"
+    ],
+    [
+        "Take one manual export now (Download All Data) and keep it in two places",
+        "15 min",
+        "This week"
+    ],
+    [
+        "Two-step login or passkeys on every account; Sean as second owner everywhere",
+        "2 to 3 hrs",
+        "This week"
+    ],
+    [
+        "Domain: auto-renew on, transfer lock on, check the expiry date",
+        "15 min",
+        "This week"
+    ],
+    [
+        "Print the Paper Mode sheet and buy numbered duplicate ticket pads for both stores",
+        "1 hr",
+        "This week"
+    ],
+    [
+        "Create the Backblaze B2 bucket with Object Lock, a write-only key, and add the GitHub secrets so the backup job can run; run it once and test a restore",
+        "2 to 3 hrs",
+        "This month"
+    ],
+    [
+        "Set up UptimeRobot or Better Stack on /api/health with text alerts to Mikey and Sean; a status page hosted away from Netlify",
+        "1 to 2 hrs",
+        "This month"
+    ],
+    [
+        "Make a read-only Sanity token for backups and a separate write token for the app; scope live keys to Production only",
+        "1 to 2 hrs",
+        "This month"
+    ],
+    [
+        "Shared password-manager vault with emergency access; break-glass envelope in the safe; fill in docs/VENDORS.md",
+        "3 to 4 hrs",
+        "This month"
+    ],
+    [
+        "Email protection records (SPF, DKIM, DMARC) for Google and Resend",
+        "1 to 2 hrs",
+        "This month"
+    ],
+    [
+        "Stripe restricted live keys, a live webhook with its signing secret, live readers registered per store",
+        "2 hrs",
+        "Before real payments"
+    ],
+    [
+        "Decide the reader fallback (S700/S710 for standalone mode, or a hotspot at each store) and buy a battery backup",
+        "Purchase",
+        "Before real payments"
+    ],
+    [
+        "Complete the card-security forms in Stripe (SAQ C for the readers, SAQ A online)",
+        "1 hr",
+        "Before real payments"
+    ],
+    [
+        "Real $1 card sale and refund at each store, and one online order and refund; confirm close-out and tax against a hand calculation",
+        "2 hrs",
+        "Before real payments"
+    ],
+    [
+        "Confirm tax rates, record-keeping location and breach duties with the accountant and an attorney; get cyber insurance quotes",
+        "Varies",
+        "Before real payments"
+    ]
+];
+
+const RECOVERY_COST: [string, string][] = [
+    [
+        "Sanity Growth (2 seats; needed for a private dataset)",
+        "$30"
+    ],
+    [
+        "Netlify Pro",
+        "$20"
+    ],
+    [
+        "GitHub (free private repo and Actions minutes)",
+        "$0"
+    ],
+    [
+        "Backblaze B2 with Object Lock (first 10 GB free)",
+        "$0 to $1"
+    ],
+    [
+        "Uptime monitoring (free tier; text alerts cost more)",
+        "$0 to $29"
+    ],
+    [
+        "Password manager for 3 people (Bitwarden Teams or 1Password Business)",
+        "$12 to $27"
+    ],
+    [
+        "Software total",
+        "about $75 to $125 a month"
+    ],
+    [
+        "Cyber insurance (broker median; get real quotes)",
+        "about $129 a month"
+    ]
+];
+
+const RECOVERY_DRILL: string[] = [
+    "Restore the latest backup into a scratch dataset, compare counts and one day's close-out, and time it.",
+    "Roll the live site back one deploy and forward again, timed.",
+    "Run a 10-minute Paper Mode drill at each store, then enter two test tickets in test mode.",
+    "Pause the health address and confirm the alert reaches Sean's and Mikey's phones.",
+    "Replace one key end to end (for example the backup token).",
+    "Check the domain's auto-renew and expiry, and that the backup bucket still locks files.",
+    "Confirm the second admin can sign in to every service; re-date the break-glass envelope.",
+    "Review the audit log and staff list; remove leavers and reset their PINs."
 ];
 
 const EMAIL_ADDRESSES: { address: string; purpose: string; where: string }[] = [
@@ -141,6 +756,13 @@ const TO_CONFIRM: string[] = [
     '[Before Live Cards] Sales tax is charged per item and per store (groceries vs hot/prepared food, drinks, catering and merchandise) on the final weighed total. Have an accountant confirm the rates for both addresses in MyTax Illinois and which period Order Deposits are reported in.',
     '[Ask Owner / Scale Setup] Packaging Tare Weights: Does your physical counter scale already tare out butcher paper, foam trays, and deli tubs automatically (keep default 0.00 lb Scale Tared), or should we adjust the built-in presets to match the exact weights of Hofherr’s paper (0.04 lb), foam trays (0.06 lb), and deli tubs (0.08 lb)?',
     '[Ask Owner / Hardware Scale] Live USB / Serial Scale Connector: Do you already have a USB/Serial legal-for-trade digital scale (like a Brecknell 6710U or CAS SW-RS), and do you want to use live 1-click weight streaming on the counter screen? Software support is already built in ($0/mo); or keep scanning printed Hobart/CAS stickers / typing weights.',
+    '[Before Live Cards] Walk-In: try a real card reader at The Butcher Shop and The Depot, then a real $1 sale and refund at each store. Only a simulated reader in Stripe test mode has been tried so far.',
+    '[Before Live Cards] Walk-In: send a written question to Illinois Weights & Measures about selling by weight from a price-embedded label, and confirm which card-security category (PCI form) applies to the readers.',
+    '[Before Live Cards] Walk-In: have the accountant check the ST-1 and ST-2 tax-line mapping, and the store-specific rates for Northfield and Winnetka, against the close-out report.',
+    '[Before Launch] Walk-In: choose the final counter layout (10 are built), then remove the other nine and the preview bar.',
+    '[Before Launch] Confirm the real web address the shops will use.',
+    '[Before Live Cards] Lock-down: new Sanity token and a private dataset (needs the Growth plan), new NextAuth, Stripe, Resend and Bird keys, new counter PINs, MASTER_STAFF_PIN set in Netlify, two-step login on every account, and Sean as a second owner. The steps are in the Backups and recovery section above.',
+    '[Before Launch] Backups: create the storage bucket and add the backup job’s keys, then run it once and test a restore.',
 ];
 
 
@@ -153,28 +775,18 @@ interface Principle {
 const PRINCIPLES: Principle[] = [
     {
         principle: 'Commitment',
-        built: 'A temporary card hold on near-term orders (≤ 4 days), and a flat Order Deposit on pre-orders 5+ days out.',
+        built: 'A flat Order Deposit ($20 / $40 / $75 / $100) on all $50+ online card orders, and $0 upfront on orders under $50.',
         why: 'People follow through on things they have already committed toward. A hold or small upfront deposit cuts no-shows, which matters when meat is cut to order and cannot go back in the case. Flat dollar tiers are easier to understand at a glance than a percentage.',
     },
     {
         principle: 'Clear Order Deposit (Illinois-compliant)',
-        built: 'Labelled "Order Deposit (applied to your order)" for pre-orders 5+ days out ($50+).',
+        built: 'Labelled "Order Deposit (applied to your order)" on every $50+ online card order.',
         why: 'Explicitly framing the prepayment as an Order Deposit applied to the ticket keeps counter math clean ($20/$40/$75/$100) while ensuring a forfeited no-show deposit is never misclassified as store credit or a gift certificate under Illinois law.',
     },
     {
         principle: 'Certainty',
         built: 'The "Most you could pay" line and the $15 cap.',
         why: 'The biggest worry with by-the-pound ordering is not knowing the final bill. A hard ceiling removes that worry, so the customer can say yes without doing math.',
-    },
-    {
-        principle: 'Goal-gradient effect',
-        built: 'Prototype only (not in the live cart yet): a progress bar toward a free compound butter.',
-        why: 'People push harder the closer they are to a goal (Kivetz, Urminsky & Zheng, 2006). Seeing "$2 more" makes adding one small item feel like finishing something.',
-    },
-    {
-        principle: 'Zero-price effect',
-        built: 'Prototype only: the reward is a free item, not a discount.',
-        why: 'Free is valued far above its cash price (Shampanier, Mazar & Ariely, 2007). A free $6.99 butter pulls harder than $6.99 off, and it puts a house product in a new kitchen.',
     },
     {
         principle: 'Habit and least effort',
@@ -218,7 +830,7 @@ const PRINCIPLES: Principle[] = [
     },
     {
         principle: 'Keep small orders easy',
-        built: 'No deposit on small orders, and no charge today on near-term orders.',
+        built: 'No deposit on orders under $50 ($0 charged today — temporary hold ≤ 4 days or card saved 5+ days out).',
         why: 'A deposit on a pound of bratwurst would cost more goodwill than it protects. Small orders stay quick, and the shop’s risk on them is low.',
     },
 ];
@@ -281,6 +893,9 @@ export default async function CheckoutDetailsPage() {
                         </a>
                         <a href="#depot-social-video" className={styles.heroTab}>
                             🎬 Social Media Videos
+                        </a>
+                        <a href="#recovery" className={styles.heroTab}>
+                            Backups &amp; recovery
                         </a>
                         <a href="#email" className={styles.heroTab}>
                             ✉️ Email Setup
@@ -382,13 +997,13 @@ export default async function CheckoutDetailsPage() {
                     <div className={styles.compareGrid}>
                         <article className={`${styles.card} ${styles.compareCardActive}`}>
                             <div className={styles.compareHeader}>
-                                <h3 className={styles.cardTitle}>Option 1: Flat Order Deposit (5+ Days Out)</h3>
+                                <h3 className={styles.cardTitle}>Option 1: Flat Order Deposit (All $50+ Orders)</h3>
                                 <span className={styles.compareTagActive}>Active Setup · Recommended</span>
                             </div>
                             <p className={styles.body}>
                                 Clean round tiers ($0 / $20 / $40 / $75 / $100) labelled{' '}
-                                <strong>Order Deposit (applied to your order)</strong> for advance and holiday
-                                pre-orders 5+ days out — easy for customers to understand and compliant with Illinois
+                                <strong>Order Deposit (applied to your order)</strong> on every online card order of
+                                $50 or more — easy for customers to understand and compliant with Illinois
                                 gift-certificate rules.
                             </p>
                             <p className={styles.compareMath}>
@@ -597,7 +1212,7 @@ export default async function CheckoutDetailsPage() {
                     <div className={styles.card}>
                         <h3 className={styles.cardTitle}>The exact words next to the checkbox</h3>
                         <p className={styles.body}>
-                            <strong>Pre-order 5+ days out, $50 or more (example: $40 deposit, $130.16 maximum):</strong> &ldquo;
+                            <strong>Orders $50 or more (example: $40 deposit, $130.16 maximum):</strong> &ldquo;
                             {consentExample}&rdquo;
                         </p>
                         <p className={styles.body}>
@@ -787,6 +1402,304 @@ export default async function CheckoutDetailsPage() {
                                 </div>
                             </div>
                         </div>
+                    </div>
+                </div>
+            </section>
+
+            <section id="walk-in" aria-labelledby="walk-in-heading" className="section-sm">
+                <div className={`container ${styles.stack}`}>
+                    <div className={styles.sectionHead}>
+                        <h2 id="walk-in-heading" className={styles.sectionTitle}>
+                            Walk-in sales at the counter
+                        </h2>
+                        <p className={styles.sectionSub}>
+                            The same site can ring up a customer standing at the counter, so every sale lands in one
+                            place. The old register stays as the backup.
+                        </p>
+                    </div>
+                    <div className={styles.ledgerList}>
+                        {WALK_IN_STEPS.map((point, idx) => (
+                            <article key={point.title} className={styles.ledgerRow}>
+                                <span className={styles.ledgerNum}>{String(idx + 1).padStart(2, '0')}</span>
+                                <h3 className={styles.ledgerTitle}>{point.title}</h3>
+                                <p className={styles.body}>{point.body}</p>
+                            </article>
+                        ))}
+                    </div>
+                    <div className={styles.tableWrap}>
+                        <table className={styles.table}>
+                            <thead>
+                                <tr>
+                                    <th scope="col">Hardware</th>
+                                    <th scope="col">Approx. cost</th>
+                                    <th scope="col">Note</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {WALK_IN_HARDWARE.map(row => (
+                                    <tr key={row.item}>
+                                        <th scope="row">{row.item}</th>
+                                        <td>{row.cost}</td>
+                                        <td>{row.note}</td>
+                                    </tr>
+                                ))}
+                            </tbody>
+                        </table>
+                    </div>
+                    <h3 className={styles.ledgerTitle}>If the shops don&apos;t have a label-printing scale</h3>
+                    <p className={styles.body}>
+                        There are two other ways to handle weighed items, listed from least to most change to the app.
+                    </p>
+                    <div className={styles.ledgerList}>
+                        {WALK_IN_NO_LABEL_SCALE.map((point, idx) => (
+                            <article key={point.title} className={styles.ledgerRow}>
+                                <span className={styles.ledgerNum}>{String(idx + 1).padStart(2, '0')}</span>
+                                <h3 className={styles.ledgerTitle}>{point.title}</h3>
+                                <p className={styles.body}>{point.body}</p>
+                            </article>
+                        ))}
+                    </div>
+                    <p className={styles.note}>
+                        To confirm before going live: ask the Illinois Department of Agriculture Weights &amp; Measures
+                        program in writing that label-scale barcodes are acceptable at a point of sale; confirm the
+                        card-handling category (SAQ C or P2PE) with Stripe; have the accountant check the ST-1 / ST-2
+                        mapping; and ask Sean which stores want a reader first. Prices are approximate and should be
+                        checked with the vendors.
+                    </p>
+                </div>
+            </section>
+
+            <section id="recovery" aria-labelledby="recovery-heading" className="section-sm">
+                <div className={`container ${styles.stack}`}>
+                    <div className={styles.sectionHead}>
+                        <h2 id="recovery-heading" className={styles.sectionTitle}>
+                            Backups, security and what happens when something breaks
+                        </h2>
+                        <p className={styles.sectionSub}>
+                            Nothing in this setup backs up the shop&apos;s data on its own, and the card readers can&apos;t take
+                            payments offline. This is the plan for losing nothing and never stopping the counter, what is
+                            already built, and what still has to be done by hand. Legal and tax points are marked for the
+                            accountant and an attorney to confirm.
+                        </p>
+                    </div>
+
+                    <div className={styles.ledgerList}>
+                        {RECOVERY_TOP.map((point, idx) => (
+                            <article key={point.title} className={styles.ledgerRow}>
+                                <span className={styles.ledgerNum}>{String(idx + 1).padStart(2, '0')}</span>
+                                <h3 className={styles.ledgerTitle}>{point.title}</h3>
+                                <p className={styles.body}>{point.body}</p>
+                            </article>
+                        ))}
+                    </div>
+
+                    <h3 className={styles.ledgerTitle}>Built into the system so far</h3>
+                    <p className={styles.body}>
+                        These were built and pass the type check. They have not yet been run against the live site, and the
+                        scheduled backup can&apos;t run until its storage bucket and keys are added.
+                    </p>
+                    <div className={styles.tableWrap}>
+                        <table className={styles.table}>
+                            <thead>
+                                <tr><th scope="col">Done</th><th scope="col">What it does</th></tr>
+                            </thead>
+                            <tbody>
+                                {RECOVERY_DONE.map(([a, b]) => (
+                                    <tr key={a}><th scope="row">{a}</th><td>{b}</td></tr>
+                                ))}
+                            </tbody>
+                        </table>
+                    </div>
+
+                    <h3 className={styles.ledgerTitle}>Still to build</h3>
+                    <div className={styles.tableWrap}>
+                        <table className={styles.table}>
+                            <thead>
+                                <tr><th scope="col">Next</th><th scope="col">Why</th></tr>
+                            </thead>
+                            <tbody>
+                                {RECOVERY_TODO.map(([a, b]) => (
+                                    <tr key={a}><th scope="row">{a}</th><td>{b}</td></tr>
+                                ))}
+                            </tbody>
+                        </table>
+                    </div>
+
+                    <h3 className={styles.ledgerTitle}>To do by hand in each service&apos;s dashboard</h3>
+                    <div className={styles.tableWrap}>
+                        <table className={styles.table}>
+                            <thead>
+                                <tr><th scope="col">Task</th><th scope="col">Effort</th><th scope="col">When</th></tr>
+                            </thead>
+                            <tbody>
+                                {RECOVERY_HAND.map(([a, b, c]) => (
+                                    <tr key={a}><th scope="row">{a}</th><td>{b}</td><td>{c}</td></tr>
+                                ))}
+                            </tbody>
+                        </table>
+                    </div>
+
+                    <h3 className={styles.ledgerTitle}>What could go wrong, ranked</h3>
+                    <div className={styles.tableWrap}>
+                        <table className={styles.table}>
+                            <thead>
+                                <tr><th scope="col">#</th><th scope="col">Scenario</th><th scope="col">Impact</th><th scope="col">Why</th></tr>
+                            </thead>
+                            <tbody>
+                                {RECOVERY_RISKS.map(([n, a, b, c]) => (
+                                    <tr key={n}><td>{n}</td><th scope="row">{a}</th><td>{b}</td><td>{c}</td></tr>
+                                ))}
+                            </tbody>
+                        </table>
+                    </div>
+
+                    <h3 className={styles.ledgerTitle}>&quot;What if&quot; table</h3>
+                    <p className={styles.body}>
+                        Recovery time is how fast it should be working again. Data loss is how much we can afford to lose.
+                        These are targets for a two-store shop and should be adjusted after the first practice run.
+                    </p>
+                    <div className={styles.tableWrap}>
+                        <table className={styles.table}>
+                            <thead>
+                                <tr>
+                                    <th scope="col">What if</th><th scope="col">How we notice</th><th scope="col">Customer-facing fallback</th>
+                                    <th scope="col">Recovery steps</th><th scope="col">Who</th><th scope="col">Back in</th><th scope="col">Data lost</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {RECOVERY_WHATIF.map(row => (
+                                    <tr key={row[0]}>
+                                        <th scope="row">{row[0]}</th>
+                                        <td>{row[1]}</td><td>{row[2]}</td><td>{row[3]}</td><td>{row[4]}</td><td>{row[5]}</td><td>{row[6]}</td>
+                                    </tr>
+                                ))}
+                            </tbody>
+                        </table>
+                    </div>
+
+                    <h3 className={styles.ledgerTitle}>Restoring the data, step by step</h3>
+                    <div className={styles.ledgerList}>
+                        {RECOVERY_RESTORE.map((point, idx) => (
+                            <article key={point.title} className={styles.ledgerRow}>
+                                <span className={styles.ledgerNum}>{String(idx + 1).padStart(2, '0')}</span>
+                                <h3 className={styles.ledgerTitle}>{point.title}</h3>
+                                <p className={styles.body}>{point.body}</p>
+                            </article>
+                        ))}
+                    </div>
+                    <p className={styles.note}>
+                        Rolling back a bad deploy in Netlify (Deploys, pick the last good one, Publish deploy) restores the
+                        code in seconds, but it does not undo data already saved in Sanity. Stripe also keeps its own record
+                        of every card payment, so paid orders can be rebuilt from it. Cash sales exist only in Sanity and on
+                        paper, which is why the daily close-out copy and paper tickets matter.
+                    </p>
+
+                    <h3 className={styles.ledgerTitle}>Paper Mode at the counter</h3>
+                    <p className={styles.body}>Print this and keep it at both registers with numbered duplicate ticket pads (for example NF-0001 and WK-0001).</p>
+                    <div className={styles.ledgerList}>
+                        {RECOVERY_PAPER.map((point, idx) => (
+                            <article key={point.title} className={styles.ledgerRow}>
+                                <span className={styles.ledgerNum}>{String(idx + 1).padStart(2, '0')}</span>
+                                <h3 className={styles.ledgerTitle}>{point.title}</h3>
+                                <p className={styles.body}>{point.body}</p>
+                            </article>
+                        ))}
+                    </div>
+
+                    <h3 className={styles.ledgerTitle}>Never charging twice</h3>
+                    <p className={styles.body}>
+                        Every walk-in card charge reuses the same open payment for that sale, so a retry can&apos;t create a
+                        second one. Before re-sending to a reader, the system checks the existing payment&apos;s status. Stripe
+                        retries failed notifications for up to three days, so processed event IDs should be stored for a
+                        week; that and the nightly Stripe-versus-orders check are on the still-to-build list.
+                    </p>
+
+                    <h3 className={styles.ledgerTitle}>Rules that apply (confirm with the accountant and an attorney)</h3>
+                    <div className={styles.ledgerList}>
+                        <article className={styles.ledgerRow}>
+                            <span className={styles.ledgerNum}>01</span>
+                            <h3 className={styles.ledgerTitle}>Card security (PCI)</h3>
+                            <p className={styles.body}>For card readers Stripe asks for the SAQ C form, and online checkout through Stripe is normally SAQ A; Stripe&apos;s Dashboard assigns the exact one. Never store card numbers, security codes or magnetic-stripe data anywhere, including on paper tickets during an outage. Storing the Stripe payment ID, card brand and last 4 digits is fine. The form is completed each year in the Stripe Dashboard.</p>
+                        </article>
+                        <article className={styles.ledgerRow}>
+                            <span className={styles.ledgerNum}>02</span>
+                            <h3 className={styles.ledgerTitle}>Tax records</h3>
+                            <p className={styles.body}>The Illinois Department of Revenue says to keep sales records for three and a half years after the last return filed, including daily records of gross sales, with taxable and non-taxable sales distinguished. It also says records must be kept in Illinois unless it gives written permission otherwise, so ask the accountant whether cloud storage counts. Keeping seven years covers every case.</p>
+                        </article>
+                        <article className={styles.ledgerRow}>
+                            <span className={styles.ledgerNum}>03</span>
+                            <h3 className={styles.ledgerTitle}>Data breach notice</h3>
+                            <p className={styles.body}>Illinois&apos; Personal Information Protection Act requires reasonable security and notice to affected Illinois residents without unreasonable delay. If more than 500 residents are affected, the Attorney General must be told no later than the residents. Contain it first (revoke keys, sign everyone out, roll back), keep the logs, call the insurer&apos;s breach line if there is one, then an attorney.</p>
+                        </article>
+                    </div>
+
+                    <h3 className={styles.ledgerTitle}>People and process</h3>
+                    <div className={styles.ledgerList}>
+                        <article className={styles.ledgerRow}>
+                            <span className={styles.ledgerNum}>01</span>
+                            <h3 className={styles.ledgerTitle}>Two owners on everything</h3>
+                            <p className={styles.body}>Sean holds the owner role on the domain registrar, Google Workspace, Stripe, Netlify, Sanity, GitHub, Resend, Bird and the password manager. Mikey is a second admin on all of them. A sealed envelope in the shop safe (and a copy at Sean&apos;s home) holds the recovery codes and the password-manager emergency kit.</p>
+                        </article>
+                        <article className={styles.ledgerRow}>
+                            <span className={styles.ledgerNum}>02</span>
+                            <h3 className={styles.ledgerTitle}>Handover documents</h3>
+                            <p className={styles.body}>The repo now has docs/ARCHITECTURE.md, docs/RUNBOOK.md and docs/VENDORS.md next to the existing counter outage procedure, so a competent contractor can take over in about a day.</p>
+                        </article>
+                        <article className={styles.ledgerRow}>
+                            <span className={styles.ledgerNum}>03</span>
+                            <h3 className={styles.ledgerTitle}>Changing the system safely</h3>
+                            <p className={styles.body}>Use preview deploys for every change, with live keys scoped to Production only. Deploy after close or before open, never before a holiday rush. Keep a maintenance switch that pauses online ordering. Before real payments go live, run a real $1 sale and refund at each store, check close-out and tax against a hand calculation, complete the card-security forms, confirm backups are running and a restore has been tested, and replace all earlier test keys.</p>
+                        </article>
+                    </div>
+
+                    <h3 className={styles.ledgerTitle}>Quarterly recovery practice (about 2 hours, after close)</h3>
+                    <ul className={styles.body}>
+                        {RECOVERY_DRILL.map(item => (
+                            <li key={item}>{item}</li>
+                        ))}
+                    </ul>
+
+                    <h3 className={styles.ledgerTitle}>Cost</h3>
+                    <div className={styles.tableWrap}>
+                        <table className={styles.table}>
+                            <thead>
+                                <tr><th scope="col">Item</th><th scope="col">Per month</th></tr>
+                            </thead>
+                            <tbody>
+                                {RECOVERY_COST.map(([a, b]) => (
+                                    <tr key={a}><th scope="row">{a}</th><td>{b}</td></tr>
+                                ))}
+                            </tbody>
+                        </table>
+                    </div>
+                    <p className={styles.note}>
+                        Prices come from vendor pages and broker roundups and change; recheck at purchase. Sanity&apos;s free plan
+                        only offers public datasets, so a private dataset means the paid plan. Ask your existing business
+                        insurance carrier about a cyber add-on that covers breach response and outage losses.
+                    </p>
+                </div>
+            </section>
+
+            <section id="small-stuff" aria-labelledby="small-stuff-heading" className="section-sm">
+                <div className={`container ${styles.stack}`}>
+                    <div className={styles.sectionHead}>
+                        <h2 id="small-stuff-heading" className={styles.sectionTitle}>
+                            Peanut butter, lemons and the small-stuff trip
+                        </h2>
+                        <p className={styles.sectionSub}>
+                            Pickup &amp; Pay can fix a problem the shop already has: people stop in for one small item
+                            because nothing else is nearby. This is a proposal for turning those trips into larger
+                            orders and quicker counter visits.
+                        </p>
+                    </div>
+                    <div className={styles.ledgerList}>
+                        {SMALL_STUFF_STEPS.map((point, idx) => (
+                            <article key={point.title} className={styles.ledgerRow}>
+                                <span className={styles.ledgerNum}>{String(idx + 1).padStart(2, '0')}</span>
+                                <h3 className={styles.ledgerTitle}>{point.title}</h3>
+                                <p className={styles.body}>{point.body}</p>
+                            </article>
+                        ))}
                     </div>
                 </div>
             </section>

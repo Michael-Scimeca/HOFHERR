@@ -25,7 +25,11 @@ export default {
                         { name: 'name', type: 'string' },
                         { name: 'price', type: 'string' },
                         { name: 'qty', type: 'number' },
-                        { name: 'note', type: 'string' }
+                        { name: 'note', type: 'string' },
+                        { name: 'lbs', title: 'Net lb (walk-in scale label)', type: 'number' },
+                        { name: 'plu', title: 'PLU (walk-in scale label)', type: 'string' },
+                        { name: 'lineCents', title: 'Line total (cents, walk-in)', type: 'number' },
+                        { name: 'taxCategory', title: 'Tax category (walk-in)', type: 'string' }
                     ]
                 }
             ]
@@ -48,10 +52,31 @@ export default {
                     { title: 'Ready (Pay on Pickup)', value: 'ready_pending' },
                     { title: 'Completed', value: 'completed' },
                     { title: 'No-Show (Unclaimed)', value: 'no_show' },
+                    { title: 'Walk-In: Awaiting Card Payment', value: 'awaiting_payment' },
                     { title: 'Cancelled', value: 'cancelled' }
                 ]
             },
             initialValue: 'pending'
+        },
+        { name: 'source', title: 'Source', type: 'string', readOnly: true },
+        { name: 'channel', title: 'Channel (walk_in = counter sale)', type: 'string', readOnly: true },
+        { name: 'subtotalCents', title: 'Subtotal (cents, walk-in)', type: 'number', readOnly: true },
+        { name: 'taxCents', title: 'Sales tax (cents, walk-in)', type: 'number', readOnly: true },
+        { name: 'taxBreakdown', title: 'Tax breakdown (JSON, walk-in)', type: 'text', readOnly: true },
+        {
+            name: 'walkIn',
+            title: 'Walk-In Counter Sale',
+            type: 'object',
+            fields: [
+                { name: 'tender', type: 'string' },
+                { name: 'cashierName', type: 'string' },
+                { name: 'cashTenderedCents', type: 'number' },
+                { name: 'changeCents', type: 'number' },
+                { name: 'paymentIntentId', title: 'Stripe Payment ID', type: 'string' },
+                { name: 'chargeId', type: 'string' },
+                { name: 'readerId', title: 'Card reader', type: 'string' },
+                { name: 'paidAt', type: 'datetime' },
+            ],
         },
         {
             name: 'noShow',

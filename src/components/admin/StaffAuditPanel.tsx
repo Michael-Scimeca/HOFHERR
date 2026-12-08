@@ -11,6 +11,7 @@ interface StaffItem {
     username?: string;
     role: StaffRole;
     store?: string;
+    photoUrl?: string;
 }
 
 interface CompletedOrderRow {
@@ -260,6 +261,14 @@ export default function StaffAuditPanel() {
                         </button>
                     </div>
                     {inviteMsg && <div className={styles.msgOk}>{inviteMsg}</div>}
+                    <div className={styles.formRow}>
+                        <a className={styles.primaryBtn} href="/api/admin/backup" download>
+                            ⬇ Download All Data (Owner Only)
+                        </a>
+                    </div>
+                    <p className={styles.msgOk} style={{ opacity: 0.75 }}>
+                        Saves orders, customers, products, gift cards, staff (no PINs), stock history and the audit log as one file. Each download is recorded in the audit log.
+                    </p>
                 </section>
 
                 <section className={styles.card} aria-labelledby="add-staff-heading">
@@ -329,11 +338,39 @@ export default function StaffAuditPanel() {
                         {staff.map(member => (
                             <div key={member._id} className={styles.staffRow}>
                                 <div className={styles.staffInfo}>
+                                    {member.photoUrl ? (
+                                        // eslint-disable-next-line @next/next/no-img-element
+                                        <img src={member.photoUrl} alt="" width={36} height={36} style={{ borderRadius: '50%', objectFit: 'cover' }} />
+                                    ) : null}
                                     <span className={styles.staffName}>{member.name}</span>
                                     {member.username && <span className={styles.rolePerms}>@{member.username}</span>}
                                     <span className={styles.rolePill}>{member.role}</span>
                                     <span className={styles.rolePerms}>{ROLE_PERMISSIONS[member.role]}</span>
                                 </div>
+                                <label className={styles.deleteBtn} style={{ cursor: 'pointer' }}>
+                                    📷 {member.photoUrl ? 'Change photo' : 'Add face photo'}
+                                    <input
+                                        type="file"
+                                        accept="image/jpeg,image/png,image/webp"
+                                        style={{ display: 'none' }}
+                                        onChange={async e => {
+                                            const file = e.target.files?.[0];
+                                            e.target.value = '';
+                                            if (!file) return;
+                                            const fd = new FormData();
+                                            fd.append('staffId', member._id);
+                                            fd.append('file', file);
+                                            const res = await fetch('/api/admin/staff-photo', { method: 'POST', body: fd });
+                                            if (!res.ok) {
+                                                const errData = await res.json().catch(() => ({}));
+                                                window.alert(errData.error || 'Could not save the photo.');
+                                                return;
+                                            }
+                                            const data = await res.json().catch(() => ({}));
+                                            setStaff(prev => prev.map(m => (m._id === member._id ? { ...m, photoUrl: data.photoUrl } : m)));
+                                        }}
+                                    />
+                                </label>
                                 <button
                                     type="button"
                                     className={styles.deleteBtn}

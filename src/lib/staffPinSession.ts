@@ -1,6 +1,8 @@
 export interface StaffPinOperator {
     name: string;
     role: string;
+    /** Face photo shown in the navbar while this person is clocked in. */
+    photoUrl?: string;
 }
 
 interface StoredPinSession {

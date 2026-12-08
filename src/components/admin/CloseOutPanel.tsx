@@ -32,6 +32,11 @@ export interface CloseOutOrder {
         groceryTax?: number;
         generalTax?: number;
     };
+    source?: string;
+    subtotalCents?: number;
+    taxCents?: number;
+    taxBreakdown?: string;
+    walkIn?: { tender?: 'cash' | 'card'; cashTenderedCents?: number; changeCents?: number };
     refunds?: {
         refundId?: string;
         amountCents?: number;
@@ -73,6 +78,7 @@ export default function CloseOutPanel({ orders }: CloseOutPanelProps) {
 
         const scoped = orders.filter(o => {
             if (o.status === 'cancelled') return false;
+            if (o.source === 'instore_pos' && o.status === 'awaiting_payment') return false;
             const storeId = o.metadata?.store_id === 'depot' ? 'depot' : 'butcher';
             if (store !== 'all' && storeId !== store) return false;
             const ts = new Date(o.createdAt).getTime();
@@ -127,19 +133,36 @@ export default function CloseOutPanel({ orders }: CloseOutPanelProps) {
 
             // Use persisted weighed tax/subtotal when available; otherwise scale proportionally from actual finalTotal
             const ratio = estWithTax > 0 ? finalTotal / estWithTax : 1;
+            let walkTax: { groceryTax?: number; localGroceryTax?: number; generalTax?: number } | null = null;
+            if (o.source === 'instore_pos' && o.taxBreakdown) {
+                try {
+                    walkTax = JSON.parse(o.taxBreakdown);
+                } catch {
+                    walkTax = null;
+                }
+            }
             const gTax =
-                typeof o.weighedData?.groceryTax === 'number'
+                walkTax && typeof walkTax.groceryTax === 'number'
+                    ? round2(walkTax.groceryTax)
+                    : typeof o.weighedData?.groceryTax === 'number'
                     ? round2(o.weighedData.groceryTax)
                     : round2(estGTax * ratio);
             const localShare = taxBreak.groceryRate > 0 ? taxBreak.localGroceryRate / taxBreak.groceryRate : 0;
-            const localGTax = round2(gTax * localShare);
+            const localGTax =
+                walkTax && typeof walkTax.localGroceryTax === 'number'
+                    ? round2(walkTax.localGroceryTax)
+                    : round2(gTax * localShare);
             const countyGTax = round2(Math.max(0, gTax - localGTax));
             const genTax =
-                typeof o.weighedData?.generalTax === 'number'
+                walkTax && typeof walkTax.generalTax === 'number'
+                    ? round2(walkTax.generalTax)
+                    : typeof o.weighedData?.generalTax === 'number'
                     ? round2(o.weighedData.generalTax)
                     : round2(estGenTax * ratio);
             const actualSub =
-                typeof o.weighedData?.subtotal === 'number'
+                o.source === 'instore_pos' && typeof o.subtotalCents === 'number'
+                    ? round2(o.subtotalCents / 100)
+                    : typeof o.weighedData?.subtotal === 'number'
                     ? round2(o.weighedData.subtotal)
                     : round2(finalTotal - gTax - genTax);
 
@@ -183,11 +206,16 @@ export default function CloseOutPanel({ orders }: CloseOutPanelProps) {
                     typeof o.balancePayment?.splitCashCents === 'number'
                         ? round2(o.balancePayment.splitCashCents / 100)
                         : 0;
+                const isWalkIn = o.source === 'instore_pos';
                 const isCounterOrder =
-                    o.balancePayment?.status === 'counter' ||
+                    !isWalkIn && (o.balancePayment?.status === 'counter' ||
                     o.consent?.paymentMethod === 'instore' ||
-                    !o.stripeSessionId;
-                if (isCounterOrder) {
+                    !o.stripeSessionId);
+                if (isWalkIn) {
+                    // Walk-in counter sale: whole order paid at the counter, cash or card reader
+                    if (o.walkIn?.tender === 'cash') counterCash = round2(counterCash + Math.max(0, finalTotal - orderRefunded));
+                    else cardSettled = round2(cardSettled + Math.max(0, finalTotal - orderRefunded));
+                } else if (isCounterOrder) {
                     counterCash = round2(counterCash + Math.max(0, finalTotal - depositPaid));
                     cardSettled = round2(cardSettled + Math.max(0, depositPaid - orderRefunded));
                 } else {
