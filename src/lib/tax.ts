@@ -37,8 +37,8 @@ const RATE_SCHEDULE: Record<TaxStore, Record<TaxCategory, DatedRate[]>> = {
     // 300 Happ Road, Northfield, IL 60093
     northfield: {
         grocery: [
-            { from: '2018-07-01', rate: 0.0225, localGroceryRate: 0 }, // Pre-2026: 1.00% State + 1.25% RTA/Cook
-            { from: '2026-01-01', rate: 0.0225, localGroceryRate: 0.01 }, // 2026+: 1.00% Village Local Grocery Tax + 1.25% Cook/NITA
+            { from: '2018-07-01', rate: 0.0225, localGroceryRate: 0 }, // Pre-2026: 1.00% State + 1.25% RTA Transit
+            { from: '2026-01-01', rate: 0.0225, localGroceryRate: 0.01 }, // 2026+: 1.00% Municipal Local Grocery Tax (ST-1/ST-2) + 1.25% RTA/NITA Transit
         ],
         general: [
             { from: '2018-07-01', rate: 0.1 }, // 6.25 + 1.75 Cook + 1.00 RTA + 1.00 home rule
@@ -48,8 +48,8 @@ const RATE_SCHEDULE: Record<TaxStore, Record<TaxCategory, DatedRate[]>> = {
     // The Depot — 754 Elm Street, Winnetka, IL 60093
     winnetka: {
         grocery: [
-            { from: '2018-07-01', rate: 0.0225, localGroceryRate: 0 }, // Pre-2026: 1.00% State + 1.25% RTA/Cook
-            { from: '2026-01-01', rate: 0.0225, localGroceryRate: 0.01 }, // 2026+: 1.00% Village Local Grocery Tax + 1.25% Cook/NITA
+            { from: '2018-07-01', rate: 0.0225, localGroceryRate: 0 }, // Pre-2026: 1.00% State + 1.25% RTA Transit
+            { from: '2026-01-01', rate: 0.0225, localGroceryRate: 0.01 }, // 2026+: 1.00% Municipal Local Grocery Tax (ST-1/ST-2) + 1.25% RTA/NITA Transit
         ],
         general: [
             { from: '2018-07-01', rate: 0.09 },
@@ -208,9 +208,9 @@ export interface TaxBreakdown {
     groceryBase: number;
     generalBase: number;
     groceryTax: number;
-    /** Municipal 1.00% local grocery tax (subset of groceryTax, reported on its own IL ST-1 line). */
+    /** Municipal 1.00% local grocery tax (subset of groceryTax, reported on its own IL ST-1/ST-2 local grocery line). */
     localGroceryTax: number;
-    /** Remaining Cook County / NITA transit grocery tax portion (groceryTax - localGroceryTax). */
+    /** Remaining RTA / NITA transit grocery tax portion (1.25% in Cook County; Cook County itself levies 0% grocery tax). */
     countyTransitGroceryTax: number;
     generalTax: number;
     /** Total tax in dollars (sum of the per-category amounts). */

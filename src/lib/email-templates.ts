@@ -685,7 +685,7 @@ export function buildOrderConfirmationEmail(payload: OrderConfirmationEmailPaylo
         bodyRowsHtml,
         ctaLabel: 'VIEW ORDER & TRACK PICKUP →',
         ctaUrl: `${baseUrl || 'https://hofherrmeatco.com'}/dashboard`,
-        secondaryNoteHtml: `${depositInfo.hasDeposit ? 'Your Butcher Counter Credit is 100% applied to your ticket and refundable until we start cutting. ' : ''}Final balance is based on exact scale weight${hasWeightedItems ? ` (capped at $${maxTotalCapped.toFixed(2)} max)` : ''}. Need Curbside Trunk Drop-Off? Call (847) 441-MEAT when you pull up.`,
+        secondaryNoteHtml: `${depositInfo.hasDeposit ? 'Your Butcher Counter Credit is 100% applied to your ticket and refundable until we start cutting. ' : ''}Final balance is based on exact scale weight${hasWeightedItems ? ` (capped at $${maxTotalCapped.toFixed(2)} max)` : ''}. Review our <a href="${baseUrl || 'https://hofherrmeatco.com'}/card-on-file-policy" style="color:#c9a96e;text-decoration:underline;">Card-on-File &amp; Weight-Adjustment Policy</a>. Need Curbside Trunk Drop-Off? Call (847) 441-MEAT when you pull up.`,
     });
 
     const text = [
@@ -713,6 +713,7 @@ export function buildOrderConfirmationEmail(payload: OrderConfirmationEmailPaylo
             : `Nothing is charged until your order is weighed.`,
         ``,
         `Pickup: ${storeName} (${storeAddr}) · ${contact.pickup}`,
+        `Card-on-File & Weight-Adjustment Policy: ${baseUrl || 'https://hofherrmeatco.com'}/card-on-file-policy`,
         ``,
         PLAIN_TEXT_FOOTER,
     ].join('\n');

@@ -27,6 +27,11 @@ declare module "next-auth" {
   }
 }
 
+const ADMIN_SESSION_MAX_AGE_MS = 8 * 60 * 60 * 1000; // 8-hour shift timeout for admin sessions
+const PIN_MAX_FAILURES = 5;
+const PIN_LOCKOUT_MS = 15 * 60 * 1000; // 15-minute lockout after 5 bad PINs
+const pinFailureStore = new Map<string, { count: number; lockedUntil: number }>();
+
 const oauthProviders = [
   ...(process.env.AUTH_GOOGLE_ID && process.env.AUTH_GOOGLE_SECRET ? [Google] : []),
   ...(process.env.AUTH_APPLE_ID && process.env.AUTH_APPLE_SECRET ? [Apple] : []),
@@ -79,6 +84,13 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
         // Staff Username + 4–6 digit PIN login (e.g. username "butcher" or "sean" + PIN)
         const cleanPin = enteredPassword.replace(/\D/g, '');
         if (!enteredEmail.includes('@') && cleanPin.length >= 4 && cleanPin.length <= 6 && cleanPin === enteredPassword.trim()) {
+          const clientIp = req?.headers?.get?.('x-forwarded-for')?.split(',')[0]?.trim() || 'unknown';
+          const lockKey = `${enteredEmail}:${clientIp}`;
+          const lockEntry = pinFailureStore.get(lockKey);
+          if (lockEntry && lockEntry.lockedUntil > Date.now()) {
+            console.warn(`[auth] Staff PIN locked out for ${lockKey}`);
+            return null;
+          }
           const pinHash = hashStaffPin(cleanPin);
           const staffMatch = await adminClient.fetch<{
             _id: string;
@@ -93,6 +105,7 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
             { username: enteredEmail, pinHash }
           );
           if (staffMatch) {
+            pinFailureStore.delete(lockKey);
             const actor = { name: staffMatch.name, role: staffMatch.role };
             try {
               const cookieStore = await cookies();
@@ -101,7 +114,7 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
                 sameSite: 'lax',
                 secure: process.env.NODE_ENV === 'production',
                 path: '/',
-                maxAge: 60 * 60 * 12,
+                maxAge: 60 * 60 * 8,
               });
             } catch {
               // ignore cookie write errors in non-mutable contexts
@@ -121,16 +134,34 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
               isAdmin: true,
             };
           }
+          const nextCount = (lockEntry?.count ?? 0) + 1;
+          const lockedUntil = nextCount >= PIN_MAX_FAILURES ? Date.now() + PIN_LOCKOUT_MS : 0;
+          pinFailureStore.set(lockKey, { count: nextCount, lockedUntil });
+          if (lockedUntil > 0) {
+            await logAdminAudit({
+              actor: { name: `@${enteredEmail}`, role: 'cashier' },
+              action: 'staff_pin_locked',
+              target: `@${enteredEmail}`,
+              details: `Locked out for 15 minutes after ${nextCount} failed PIN attempts from ${clientIp}`,
+            });
+          }
           return null;
         }
 
-        // Development & Netlify staging God Mode instant admin session (disabled on hofherrmeatco.com)
+        // Development & Netlify staging God Mode instant admin session (strictly disabled on hofherrmeatco.com)
         const requestHost = req?.headers?.get?.('x-forwarded-host') || req?.headers?.get?.('host');
+        const allowStagingDefaults = isGodModeAllowedForHost(requestHost);
         if (
-          isGodModeAllowedForHost(requestHost) &&
+          allowStagingDefaults &&
           enteredEmail === 'godmode@hofherrmeats.com' &&
           enteredPassword === 'hofherr-dev-god-mode'
         ) {
+          await logAdminAudit({
+            actor: { name: 'Owner (God Mode)', role: 'owner' },
+            action: 'god_mode_login',
+            target: requestHost || 'staging',
+            details: 'Signed in via Owner/Staging God Mode',
+          });
           return {
             id: 'master-admin',
             email: process.env.ADMIN_EMAIL?.toLowerCase().trim() || 'admin@hofherrmeats.com',
@@ -141,7 +172,7 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
           };
         }
 
-        // Shop-Specific Admin Logins (credentials from environment variables + explicit admin logins)
+        // Shop-Specific Admin Logins (production uses env vars only; fallback dev passwords disabled on live domain)
         const adminAccounts = [
           {
             email: process.env.BUTCHER_ADMIN_EMAIL?.toLowerCase().trim(),
@@ -167,30 +198,34 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
             phone: '847-441-6328',
             avatar: '/assets/avatars/avatar-angus-bull.jpg',
           },
-          {
-            email: 'admin@hofherrmeats.com',
-            password: 'hofherr123',
-            id: 'master-admin',
-            name: 'Hofherr Master Admin',
-            phone: '847-441-6328',
-            avatar: '/assets/avatars/avatar-angus-bull.jpg',
-          },
-          {
-            email: 'butcher@hofherrmeats.com',
-            password: 'hofherr123',
-            id: 'admin-butcher',
-            name: 'Butcher Shop Admin',
-            phone: '847-441-6328',
-            avatar: '/assets/avatars/avatar-angus-bull.jpg',
-          },
-          {
-            email: 'depot@hofherrmeats.com',
-            password: 'hofherr123',
-            id: 'admin-depot',
-            name: 'The Depot Admin',
-            phone: '847-441-5262',
-            avatar: '/assets/avatars/avatar-berkshire-boar.jpg',
-          },
+          ...(allowStagingDefaults
+            ? [
+                {
+                  email: 'admin@hofherrmeats.com',
+                  password: 'hofherr123',
+                  id: 'master-admin',
+                  name: 'Hofherr Master Admin',
+                  phone: '847-441-6328',
+                  avatar: '/assets/avatars/avatar-angus-bull.jpg',
+                },
+                {
+                  email: 'butcher@hofherrmeats.com',
+                  password: 'hofherr123',
+                  id: 'admin-butcher',
+                  name: 'Butcher Shop Admin',
+                  phone: '847-441-6328',
+                  avatar: '/assets/avatars/avatar-angus-bull.jpg',
+                },
+                {
+                  email: 'depot@hofherrmeats.com',
+                  password: 'hofherr123',
+                  id: 'admin-depot',
+                  name: 'The Depot Admin',
+                  phone: '847-441-5262',
+                  avatar: '/assets/avatars/avatar-berkshire-boar.jpg',
+                },
+              ]
+            : []),
         ];
 
         for (const admin of adminAccounts) {
@@ -235,9 +270,15 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
         if (session.user.phone !== undefined) token.phone = session.user.phone;
         if (session.user.avatar !== undefined) token.avatar = session.user.avatar;
       }
+      if (token.isAdmin && typeof token.adminExp === 'number' && Date.now() > token.adminExp) {
+        token.isAdmin = false;
+      }
       if (user) {
         token.id = user.id;
         token.isAdmin = user.isAdmin;
+        if (user.isAdmin) {
+          token.adminExp = Date.now() + ADMIN_SESSION_MAX_AGE_MS;
+        }
         token.phone = user.phone;
         token.avatar = user.avatar;
 

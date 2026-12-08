@@ -359,19 +359,19 @@ export default function CloseOutPanel({ orders }: CloseOutPanelProps) {
             [
                 journalNo,
                 todayStr,
-                'Sales Tax Payable — IL ST-1 Line 5b (Municipal 1.00%)',
+                'Sales Tax Payable — IL ST-1/ST-2 (Municipal Local Grocery 1.00%)',
                 '0.00',
                 report.localGroceryTax.toFixed(2),
-                'Local municipal grocery tax (1.00%)',
+                'Municipal local grocery tax (1.00% — verify ST-1/ST-2 grocery line)',
                 locLabel,
             ],
             [
                 journalNo,
                 todayStr,
-                'Sales Tax Payable — IL ST-1 Line 5b (County/NITA 1.25%)',
+                'Sales Tax Payable — IL ST-1/ST-2 (RTA/NITA Transit Grocery 1.25%)',
                 '0.00',
                 report.countyTransitGroceryTax.toFixed(2),
-                'County & NITA transit grocery tax (1.25%)',
+                'RTA / NITA transit grocery tax (1.25%)',
                 locLabel,
             ],
             [
@@ -501,11 +501,11 @@ export default function CloseOutPanel({ orders }: CloseOutPanelProps) {
                         <strong>{money(report.depotTotal)}</strong>
                     </div>
                     <div className={styles.lineRow}>
-                        <span>ST-1 Line 5b · Local Municipal Grocery Tax (1.00%)</span>
+                        <span>ST-1 / ST-2 · Municipal Local Grocery Tax (1.00%)</span>
                         <strong>{money(report.localGroceryTax)}</strong>
                     </div>
                     <div className={styles.lineRow}>
-                        <span>ST-1 Line 5b · County / NITA Transit Grocery Tax (1.25%)</span>
+                        <span>ST-1 / ST-2 · RTA / NITA Transit Grocery Tax (1.25%)</span>
                         <strong>{money(report.countyTransitGroceryTax)}</strong>
                     </div>
                     <div className={styles.lineRow}>

@@ -2,9 +2,24 @@ import Stripe from 'stripe';
 import { NextResponse } from 'next/server';
 import { headers } from 'next/headers';
 import { fulfillStripeOrder, isSessionConfirmed } from '@/lib/fulfillStripeOrder';
+import { sendEmail } from '@/lib/email';
 
 // App Router route handlers use Web Request API (`await req.text()`) for raw body verification
 export const dynamic = 'force-dynamic';
+
+async function notifyWebhookAlert(subject: string, details: string) {
+    const alertTo =
+        process.env.ALERT_EMAIL?.trim() ||
+        process.env.SHOP_EMAIL?.trim() ||
+        process.env.ADMIN_EMAIL?.trim();
+    if (!alertTo) return;
+    await sendEmail({
+        to: alertTo,
+        subject: `[Hofherr Alert] ${subject}`,
+        text: `${subject}\n\n${details}\n\nTimestamp: ${new Date().toISOString()}`,
+        html: `<p><strong>${subject}</strong></p><pre style="font-family:monospace;font-size:12px;">${details.replace(/</g, '&lt;')}</pre><p>Timestamp: ${new Date().toISOString()}</p>`,
+    }).catch((err) => console.error('[Webhook Alert] Failed to email alert:', err));
+}
 
 export async function POST(req: Request) {
     const rawBody = await req.text();
@@ -43,6 +58,16 @@ export async function POST(req: Request) {
         return NextResponse.json({ error: 'Webhook signature invalid' }, { status: 400 });
     }
 
+    if (event.type === 'payment_intent.payment_failed') {
+        const failedPi = event.data.object as Stripe.PaymentIntent;
+        const reason = failedPi.last_payment_error?.message || failedPi.last_payment_error?.code || 'Card declined';
+        await notifyWebhookAlert(
+            `Payment Failed (${failedPi.id})`,
+            `Event: ${event.id}\nPaymentIntent: ${failedPi.id}\nAmount: $${(failedPi.amount / 100).toFixed(2)}\nReason: ${reason}\nCustomer Email: ${failedPi.receipt_email || 'N/A'}`
+        );
+        return NextResponse.json({ received: true });
+    }
+
     if (event.type !== 'checkout.session.completed') {
         return NextResponse.json({ received: true });
     }
@@ -54,6 +79,10 @@ export async function POST(req: Request) {
         session = await stripe.checkout.sessions.retrieve(eventSession.id);
     } catch (err) {
         console.error('[Webhook] Could not retrieve session:', err);
+        await notifyWebhookAlert(
+            `Stripe Webhook Session Lookup Failed (${eventSession.id})`,
+            `Event: ${event.id}\nSession: ${eventSession.id}\nError: ${err instanceof Error ? err.message : String(err)}`
+        );
         return NextResponse.json({ error: 'Session lookup failed' }, { status: 500 });
     }
 
@@ -68,6 +97,11 @@ export async function POST(req: Request) {
         console.log(`[Webhook] Order processed: ${session.id}${result.alreadyFulfilled ? ' (already fulfilled)' : ''}`);
     } catch (err) {
         console.error('[Webhook] Order fulfillment failed:', err);
+        await notifyWebhookAlert(
+            `Order Fulfillment Failed (${session.id})`,
+            `Event: ${event.id}\nSession: ${session.id}\nCustomer: ${session.customer_email || 'N/A'}\nError: ${err instanceof Error ? err.message : String(err)}`
+        );
+        return NextResponse.json({ error: 'Order fulfillment failed — Stripe will retry' }, { status: 500 });
     }
 
     return NextResponse.json({ received: true });

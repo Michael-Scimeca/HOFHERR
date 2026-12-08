@@ -279,14 +279,14 @@ export const DEPOSIT_TIERS: DepositTier[] = [
 export function buildCardConsentText(deposit: number, maxTotalFormatted: string): string {
     const hasDeposit = deposit > 0;
     return (
-        `I authorize Hofherr Meat Co. to securely save my card with Stripe` +
+        `I authorize Hofherr Meat Co. to securely store my payment method with Stripe` +
         (hasDeposit
             ? `, charge $${deposit} today as Butcher Counter Credit (a deposit, refundable until we start cutting),`
             : ` ($0 charged today)`) +
-        ` and charge it at pickup for the final weighed price of my order plus sales tax` +
+        ` and initiate a merchant-initiated transaction (MIT) to capture or charge my card at pickup for the final scale-weighed price of my order plus applicable sales tax` +
         (hasDeposit ? `, minus that credit` : ``) +
-        `. My total will never be more than ${maxTotalFormatted}. I'll get an itemized receipt by email. ` +
-        `Cancellation, no-show and refund terms are in the Terms of Service. Questions: (847) 441-MEAT.`
+        `. My total will never exceed ${maxTotalFormatted} without my approval. I will receive an itemized email receipt. ` +
+        `Weight-adjustment, cancellation, no-show, and refund terms are in our Card-on-File & Weight Policy and Terms of Service. Questions: (847) 441-MEAT.`
     );
 }
 
