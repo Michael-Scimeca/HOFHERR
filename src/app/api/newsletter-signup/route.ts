@@ -79,7 +79,7 @@ export async function POST(request: Request) {
         }
 
         return NextResponse.json({ success: true });
-    } catch (error: any) {
+    } catch (error: unknown) {
         console.error('[newsletter-signup] Error:', error);
         return NextResponse.json({ error: 'Something went wrong. Please try again.' }, { status: 500 });
     }

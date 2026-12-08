@@ -162,7 +162,7 @@ export async function POST(req: Request) {
             user: { id: customer._id, email: customer.email, name: customer.name }
         });
 
-    } catch (error: any) {
+    } catch (error: unknown) {
         return NextResponse.json({ error: 'Registration failed. Please try again.' }, { status: 500 });
     }
 }

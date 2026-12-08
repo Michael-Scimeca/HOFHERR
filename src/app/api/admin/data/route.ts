@@ -84,7 +84,7 @@ export async function GET() {
 
         return NextResponse.json({ orders: enrichedOrders, categories, products, restocks });
 
-    } catch (error: any) {
+    } catch (error: unknown) {
         console.error('Admin data fetch error:', error);
         return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
     }

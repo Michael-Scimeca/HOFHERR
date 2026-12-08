@@ -25,7 +25,7 @@ export async function PATCH(request: Request) {
 
         // Whitelist allowed fields to prevent privilege escalation
         const ALLOWED_STRING_FIELDS = ['name', 'phone', 'address', 'avatar', 'birthday', 'preferredPickupTime', 'bio', 'favoriteCut'] as const;
-        const patch: Record<string, any> = {};
+        const patch: Record<string, unknown> = {};
         for (const key of ALLOWED_STRING_FIELDS) {
             if (body[key] !== undefined) {
                 patch[key] = String(body[key]).slice(0, 300);
@@ -84,7 +84,7 @@ export async function PATCH(request: Request) {
 
         return NextResponse.json({ success: true, updated: patch });
 
-    } catch (error: any) {
+    } catch (error: unknown) {
         console.error('Profile update error:', error);
         return NextResponse.json({ error: 'Failed to update profile' }, { status: 500 });
     }

@@ -44,7 +44,7 @@ export async function GET(request: Request) {
 
         return NextResponse.json({ users, total });
 
-    } catch (error: any) {
+    } catch (error: unknown) {
         console.error('Customer fetch error:', error);
         return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
     }
