@@ -150,6 +150,13 @@ export default function TermsPage() {
                                             applicable sales tax). You will never be charged above that stated cap.
                                         </li>
                                         <li className={styles.clauseItem}>
+                                            <strong>Walk-In Counter Sales:</strong> At the counter, your price is the
+                                            weight and price per pound printed on the scale label, plus sales tax at the
+                                            rate for each item and store. If our system is down we may write your sale on a
+                                            numbered paper ticket and enter it afterward at the time you paid. Entering a
+                                            paper ticket never charges your card a second time.
+                                        </li>
+                                        <li className={styles.clauseItem}>
                                             <strong>Custom Cuts &amp; Trim Requests:</strong> Special requests
                                             (thickness, trim, vacuum sealing) are honored at no extra charge whenever
                                             possible.

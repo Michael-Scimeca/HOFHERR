@@ -7,7 +7,7 @@ import styles from './page.module.css';
 type HostingTier = 'starter' | 'pro';
 type EmailTier = 'free' | 'pro' | 'scale';
 type CmsTier = 'free' | 'growth';
-type PaymentMode = 'pay-at-pickup' | 'helcim' | 'helcim-fee-saver';
+type PaymentMode = 'pay-at-pickup' | 'stripe';
 type SummaryLayout = 1 | 2 | 3 | 4 | 5;
 
 const SUMMARY_LAYOUTS: { id: SummaryLayout; name: string }[] = [
@@ -27,21 +27,16 @@ const PAYMENT_MODES: Record<
         shortRate: '$0 online fee · pay at counter on existing POS',
         note: 'Default on Order Online: customers reserve online for free and pay at pickup (ideal for weighted butcher cuts, cash = $0, lower in-store tap rates).',
     },
-    helcim: {
-        label: 'Helcim Online (~2.27% + 25¢)',
-        shortRate: '~2.27% + $0.25 credit · ~0.55% + $0.25 debit · $0/mo',
-        note: 'Optional online card checkout via Helcim: Interchange + 0.50% + $0.25 with $0/mo fee and automatic volume discounts.',
-    },
-    'helcim-fee-saver': {
-        label: 'Helcim Fee Saver ($0 net)',
-        shortRate: '$0 net to Hofherr · credit fee passed, debit free',
-        note: 'Built into Helcim (legal in Illinois with checkout disclosure): passes credit card fee to customer while keeping debit free.',
+    stripe: {
+        label: 'Stripe Online Cards (2.9% + 30¢)',
+        shortRate: '2.9% + $0.30 per online card payment · $0/mo',
+        note: 'Online card checkout through Stripe (the card is saved and the exact weighed total is charged at pickup): 2.9% + 30¢ per successful card payment, no monthly fee.',
     },
 };
 
 const HOSTING_COSTS: Record<HostingTier, { label: string; monthly: number; note: string }> = {
-    starter: { label: 'Starter ($0)', monthly: 0, note: '100 GB bandwidth · great for launch & testing' },
-    pro: { label: 'Pro ($19/mo)', monthly: 19, note: '1 TB bandwidth · faster builds · commercial SLA' },
+    starter: { label: 'Starter ($0)', monthly: 0, note: 'Free plan · 300 credits a month · great for launch & testing' },
+    pro: { label: 'Pro ($20/mo)', monthly: 20, note: 'Unlimited members · 3,000+ credits a month · private repos · shared environment variables' },
 };
 
 const EMAIL_COSTS: Record<EmailTier, { label: string; monthly: number; note: string }> = {
@@ -51,8 +46,8 @@ const EMAIL_COSTS: Record<EmailTier, { label: string; monthly: number; note: str
 };
 
 const CMS_COSTS: Record<CmsTier, { label: string; monthly: number; note: string }> = {
-    free: { label: 'Free ($0)', monthly: 0, note: 'Up to 10k docs & 100 GB CDN bandwidth · plenty for 2 shops' },
-    growth: { label: 'Growth ($15/seat)', monthly: 15, note: '1 seat · higher API quotas & scheduled publishing' },
+    free: { label: 'Free ($0)', monthly: 0, note: 'Up to 10k docs · data is public, so fine for testing only' },
+    growth: { label: 'Growth ($15/seat × 2)', monthly: 30, note: 'Private dataset (needed before taking real payments) · 2 seats for you and Sean' },
 };
 
 const fmtMoney = (n: number) =>
@@ -65,8 +60,8 @@ export default function CostsClient() {
     const [summaryLayout, setSummaryLayout] = useState<SummaryLayout>(1);
     const [cmsTier, setCmsTier] = useState<CmsTier>('free');
 
-    // Online payment calculator (default: Helcim online card rate on $5,000/mo online sales; Pay at Store toggle available for $0)
-    const [paymentMode, setPaymentMode] = useState<PaymentMode>('helcim');
+    // Online payment calculator (default: Stripe online card rate on $5,000/mo online sales; Pay at Store toggle available for $0)
+    const [paymentMode, setPaymentMode] = useState<PaymentMode>('stripe');
     const [monthlyOrders, setMonthlyOrders] = useState(100);
     const [avgOrderValue, setAvgOrderValue] = useState(50);
 
@@ -92,11 +87,10 @@ export default function CostsClient() {
     const paymentFeePerOrder = (() => {
         switch (paymentMode) {
             case 'pay-at-pickup':
-            case 'helcim-fee-saver':
                 return 0;
-            case 'helcim':
+            case 'stripe':
             default:
-                return avgOrderValue * 0.0227 + 0.25;
+                return avgOrderValue * 0.029 + 0.3;
         }
     })();
     const paymentFeesMonthly = monthlyOrders > 0 ? monthlyOrders * paymentFeePerOrder : 0;
@@ -125,7 +119,7 @@ export default function CostsClient() {
                         </h1>
                         <p className={styles.lead}>
                             A transparent breakdown of what it costs to run Hofherr Meat Co. online — covering hosting,
-                            transactional &amp; newsletter email with Resend, Pay at Store &amp; Helcim online payments,
+                            transactional &amp; newsletter email with Resend, Pay at Store &amp; Stripe card paymentss,
                             optional SMS text alerts, and any future add-ons. Adjust the toggles and sliders below to model your exact monthly budget.
                         </p>
                     </div>
@@ -495,20 +489,20 @@ export default function CostsClient() {
                 </div>
             </section>
 
-            {/* Section 2: Online Payments (Pay at Store & Helcim) */}
+            {/* Section 2: Online Payments (Pay at Store & Stripe) */}
             <section id="online-payments" aria-labelledby="online-payments-heading" className="section">
                 <div className="container">
                     <div className={styles.sectionInner}>
                         <div className={styles.sectionHeader}>
                             <h2 id="online-payments-heading" className={styles.sectionTitle}>
-                                2. Online Payments (Pay at Store &amp; Helcim)
+                                2. Payments (Pay at Store, Stripe Online &amp; Counter Reader)
                             </h2>
                             <p className={styles.sectionSub}>
                                 Order Online defaults to <strong>Pay at Store ($0 online fee)</strong> so customers pay at
-                                pickup on your existing POS. For optional online card checkout, <strong>Helcim</strong> has{' '}
-                                <strong>$0/mo monthly fee</strong> and interchange-plus rates — with an optional built-in
-                                Fee Saver mode for $0 net processing cost.
-                            </p>
+                                pickup. For online card checkout, <strong>Stripe</strong> charges{' '}
+                                <strong>2.9% + 30¢</strong> per card payment with no monthly fee. At the counter, a Stripe
+                                card reader charges <strong>2.7% + 5¢</strong> per tap, dip or swipe, and the reader itself
+                                is a one-time purchase.</p>
                         </div>
 
                         <div className={styles.tierRow} role="group" aria-label="Select payment fee strategy">
@@ -619,15 +613,27 @@ export default function CostsClient() {
                                         <td>Weighted butcher cuts — zero online card fees</td>
                                     </tr>
                                     <tr>
-                                        <td><strong>Helcim (Online Cards)</strong></td>
+                                        <td><strong>Stripe (Online Cards)</strong></td>
                                         <td className={styles.mono}>$0/mo</td>
-                                        <td className={styles.mono}>~2.27% + $0.25</td>
-                                        <td className={styles.mono}>~0.55% + $0.25</td>
-                                        <td>Optional online card checkout + built-in Fee Saver ($0 net)</td>
+                                        <td className={styles.mono}>2.9% + $0.30</td>
+                                        <td className={styles.mono}>Same rate</td>
+                                        <td>Online checkout with the card saved for the exact weighed total</td>
+                                    </tr>
+                                    <tr>
+                                        <td><strong>Stripe Reader (Counter)</strong></td>
+                                        <td className={styles.mono}>$0/mo</td>
+                                        <td className={styles.mono}>2.7% + $0.05</td>
+                                        <td className={styles.mono}>Same rate</td>
+                                        <td>Walk-in sales; reader is one-time, about $299 (S710) to $329 (S700) each, so $598 to $658 for two stores</td>
                                     </tr>
                                 </tbody>
                             </table>
                         </div>
+                        <p className={styles.resultNote}>
+                            Also budget a few dollars a month for safety: off-site backup storage is about $6.95 per TB per month
+                            with the first 10 GB free (so $0 to $1 for this shop), and a shared password manager for three people
+                            is about $12 to $27 a month. Prices come from the vendors&apos; pages and change, so recheck at purchase.
+                        </p>
                     </div>
                 </div>
             </section>

@@ -142,6 +142,14 @@ export default function PrivacyPolicyPage() {
                                             who&apos;s picking up that beautiful ribeye and honor your exact terms.
                                         </li>
                                         <li className={styles.clauseItem}>
+                                            <strong>Counter Sales:</strong> If you buy at the counter, we record what
+                                            you bought, the weight and price, tax, how you paid and the staff member who
+                                            rang it up. A phone number or name is optional and only used to link the sale
+                                            to your account if you have one. Card details go straight to Stripe and are
+                                            never stored by us. We keep sales records for the length of time tax law
+                                            requires.
+                                        </li>
+                                        <li className={styles.clauseItem}>
                                             <strong>Account, Standing Orders &amp; Reorder History:</strong> If you
                                             create a member account, we save your past orders, favorite cuts, saved
                                             standing orders, and preferred thickness notes to power 1-tap reordering.

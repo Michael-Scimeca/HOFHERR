@@ -64,7 +64,7 @@ const ALL_FEATURE_CATEGORIES: FeatureCategory[] = [
             { name: 'Production Snag Alert Emails (/api/error-report)', detail: 'Unhandled production errors automatically email browser, OS, route, and stack trace with 5-minute dedup and dev-mode guard.', status: 'live' },
             { name: 'Curbside Trunk Drop-Off (Paused)', detail: 'Paused for now — customers currently pick up at the counter. Ready to re-enable once a handheld reader or card-on-file balance charging is active.', status: 'needs-key' },
             { name: 'Gift Card Code at Checkout (Sanity vs. Square API)', detail: 'Validate (/api/gift-cards/validate) and checkout (/api/checkout) currently check Sanity giftCard docs (balanceCents) — NOT Square Gift Cards API. Needs Square API token, manual Sanity codes, or hiding the field.', status: 'needs-key' },
-            { name: 'Live Payment Processor Keys (Stripe / Helcim)', detail: 'Checkout, webhooks, and Counter Credit metadata are wired — waiting on live production keys & processor sign-off before charging real cards.', status: 'needs-key' },
+            { name: 'Live Payment Processor Keys (Stripe)', detail: 'Checkout, webhooks, and Counter Credit metadata are wired — waiting on live production keys & processor sign-off before charging real cards.', status: 'needs-key' },
         ],
     },
     {
@@ -159,7 +159,7 @@ const ALL_FEATURE_CATEGORIES: FeatureCategory[] = [
             { name: 'Standalone Social Profiles Kit (IG · FB · X)', detail: 'Editable avatars, banners, posts, bios, captions, and 1-click full-res PNG downloads.', status: 'live' },
             { name: 'Google Search & Local Pack Preview (/google-preview)', detail: 'Live Google SERP & Business Profile preview with the new identity.', status: 'live' },
             { name: 'Sales Psychology Lab (/sales-psychology)', detail: '14 peer-reviewed conversion studies + interactive Before/After Steak & Decoy Simulators.', status: 'live' },
-            { name: 'Hosting & Operating Costs Calculator (/costs)', detail: 'Interactive $0-launch budget modeler for Netlify, Resend, Sanity, Pay at Store & Helcim online payments, plus Bird SMS.', status: 'live' },
+            { name: 'Hosting & Operating Costs Calculator (/costs)', detail: 'Interactive budget modeler for Netlify, Resend, Sanity, Stripe card fees and card readers, backups, plus Bird SMS.', status: 'live' },
             { name: 'Existing Customer Onboarding & Legal Playbook (/customer-onboarding)', detail: 'CAN-SPAM, TCPA, PCI-DSS & Illinois PIPA rules for importing existing POS/Mailchimp customers plus 1-tap claim-account flows.', status: 'live' },
             { name: 'Pre-Launch Search Indexing Lockdown (noindex)', detail: 'Test site is blocked from Google/Bing via robots.ts, layout metadata, and X-Robots-Tag until NEXT_PUBLIC_ALLOW_INDEXING=true.', status: 'live' },
         ],
@@ -200,7 +200,7 @@ const VERIFIED_GROUPS: { title: string; routes: { label: string; href: string; n
             { label: 'Sales Psychology Lab', href: '/sales-psychology', note: '24 peer-reviewed conversion studies & interactive steak/decoy simulators' },
             { label: 'Checkout & Counter Credit Details', href: '/checkout-details', note: 'Walkthrough video, 5-tier Counter Credit table, Flat vs. Percentage comparison & legal disclosures' },
             { label: 'Terms & Privacy Policies', href: '/terms', note: 'Updated scale-weight pricing, +$15 cap, Counter Credit, refund/no-show, catering deposits & Stripe/Bird/Resend privacy (/privacy)' },
-            { label: 'Hosting & Operating Costs', href: '/costs', note: 'Interactive monthly budget calculator ($0 launch tiers, Pay at Store vs. Helcim, Bird SMS)' },
+            { label: 'Hosting & Operating Costs', href: '/costs', note: 'Interactive monthly budget calculator (hosting, Sanity, Stripe card fees, backups, Bird SMS)' },
             { label: 'Customer Onboarding (Legal)', href: '/customer-onboarding', note: 'CAN-SPAM, TCPA, PCI-DSS & Illinois PIPA guide + 1-tap existing-customer claim flows' },
             { label: 'Social Profiles & Google SERP', href: '/admin-dashboard/admin?tab=subscribers', note: 'IG/FB/X profile mockups, downloadable PNGs & /google-preview' },
         ],
@@ -427,7 +427,7 @@ const MANUAL_TASKS: ManualTask[] = [
     {
         id: 'push-netlify',
         title: 'Commit & push latest local changes to origin/main + mirror env vars in Netlify',
-        detail: 'Confirm AUTH_SECRET, RESEND_API_KEY, EMAIL_FROM, CRON_SECRET, Hofherr’s NEXT_PUBLIC_GOOGLE_MAPS_API_KEY (and optional Helcim keys if enabling online card checkout) in Netlify → Site configuration → Environment variables.',
+        detail: 'Confirm AUTH_SECRET, RESEND_API_KEY, EMAIL_FROM, CRON_SECRET, Hofherr’s NEXT_PUBLIC_GOOGLE_MAPS_API_KEY in Netlify → Site configuration → Environment variables.',
     },
     {
         id: 'monday-special',
@@ -442,6 +442,69 @@ const MANUAL_TASKS: ManualTask[] = [
         detail: 'Double-check seasonal cuts, Depot items, and out-of-stock toggles before taking live customer orders.',
         href: '/admin/inventory',
         hrefLabel: 'Open Inventory →',
+    },
+    {
+        id: 'lock-down-keys-pins',
+        title: 'Replace every key and PIN that was shown in a chat, and set the master PIN',
+        detail: 'The Sanity write token was replaced on Dec 8 (delete the old one named Hhofherr once the live site works with the new one). Still to replace: the NextAuth secret, Stripe test keys, Resend and Bird keys, and the counter PINs 2014 and 1674. Set MASTER_STAFF_PIN in Netlify as well as .env.local, because the master PIN no longer has a built-in default and will be rejected on the live site without it.',
+        href: 'https://app.netlify.com/',
+        hrefLabel: 'Open Netlify →',
+    },
+    {
+        id: 'sanity-private-dataset',
+        title: 'Make the Sanity dataset private (needs the Growth plan)',
+        detail: 'The production dataset is public right now, so anyone can read it without a key. Private datasets need Sanity Growth ($15 per seat per month; two seats is $30). Upgrade under Plan, then set Visibility to Private under Datasets. The site reads with a token so nothing should break; reload it afterward to confirm.',
+        href: 'https://www.sanity.io/manage',
+        hrefLabel: 'Open Sanity Manage →',
+    },
+    {
+        id: 'two-step-and-second-owner',
+        title: 'Turn on two-step login everywhere and make Sean a second owner',
+        detail: 'Use an authenticator app or passkey, not texts, on email, GitHub, Netlify, Sanity, Stripe, Resend, Bird and the domain registrar, email first. Sean holds the owner role on the registrar, Stripe, Netlify, Sanity and GitHub, with Mikey as second admin. Set up a shared password vault with emergency access and keep recovery codes in a sealed envelope in the shop safe.',
+        href: '/checkout-details#recovery',
+        hrefLabel: 'Open Recovery Plan →',
+    },
+    {
+        id: 'backup-bucket-secrets',
+        title: 'Set up the off-site backup: storage bucket, keys and a restore test',
+        detail: 'The backup job is written (every 4 hours plus a nightly copy) but cannot run until a Backblaze B2 bucket with Object Lock exists and these GitHub secrets are added: SANITY_BACKUP_TOKEN (a Viewer token), SANITY_PROJECT_ID, SANITY_DATASET, B2_KEY_ID, B2_APP_KEY, B2_BUCKET and B2_ENDPOINT. Run it once, then restore the backup into a scratch dataset to prove it works. Storage is about $6.95 per TB per month with the first 10 GB free.',
+        href: '/checkout-details#recovery',
+        hrefLabel: 'Open Recovery Plan →',
+    },
+    {
+        id: 'daily-report-secrets',
+        title: 'Turn on the nightly report email',
+        detail: 'The nightly report (counter card and cash totals, tax, online orders, and any Stripe payment with no matching order) needs SITE_URL and CRON_SECRET added as GitHub secrets, and CRON_SECRET set in Netlify. Then run the Daily report workflow once by hand to confirm the email arrives.',
+        href: 'https://github.com/Michael-Scimeca/HOFHERR/actions',
+        hrefLabel: 'Open GitHub Actions →',
+    },
+    {
+        id: 'paper-ticket-drill',
+        title: 'Practice Paper Mode and enter a test paper ticket at each store',
+        detail: 'Print the Paper Mode sheet, buy numbered duplicate ticket pads, run a 10-minute drill at each store, then enter two test tickets under "Enter a paper ticket" at the bottom of the Walk-In screen in Stripe test mode. The paper ticket form has not been used with a real save yet.',
+        href: '/checkout-details#recovery',
+        hrefLabel: 'Open Paper Mode Steps →',
+    },
+    {
+        id: 'walk-in-final-layout',
+        title: 'Pick the final Walk-In counter layout, then remove the other nine',
+        detail: 'Ten layouts are built (Quick Order is the default). Try them with staff, choose one, then delete the other nine and the layout preview bar. Layouts #2, #5 and #7 have not been tested, and #3 should be looked at again after its tile fix.',
+        href: '/admin-dashboard/admin?tab=walkin',
+        hrefLabel: 'Open Walk-In →',
+    },
+    {
+        id: 'push-and-redeploy',
+        title: 'Push the latest code and redeploy the site',
+        detail: 'The newest changes (paper ticket entry, nightly report, repeat Stripe notice protection, gift card guess limit, weekly dependency alerts, the recovery plan on /checkout-details) are saved on the development computer only. Push them to GitHub, confirm the Netlify deploy shows Published, then open /checkout-details on the live site to check.',
+        href: 'https://app.netlify.com/',
+        hrefLabel: 'Open Netlify Deploys →',
+    },
+    {
+        id: 'later-hardening',
+        title: 'Later hardening: stronger PIN storage, a content-security policy and checkout limits',
+        detail: 'Not built yet: a keyed hash for staff PINs (needs a version that accepts old and new PINs so nobody is locked out), a full Content-Security-Policy and input validation (needs careful testing so it does not break Stripe), a request limit on checkout, and a copy of the audit log in the backup bucket.',
+        href: '/checkout-details#recovery',
+        hrefLabel: 'Open Still-To-Build List →',
     },
     {
         id: 'stripe-saved-card-signoff',
@@ -784,10 +847,6 @@ export default async function LaunchChecklistPage() {
     const emailFrom = process.env.EMAIL_FROM || 'Hofherr Meat Co. <onboarding@resend.dev>';
     const domainVerified = !emailFrom.includes('onboarding@resend.dev') && emailFrom.includes('hofherrmeatco.com');
     const indexingEnabled = process.env.NEXT_PUBLIC_ALLOW_INDEXING === 'true';
-    const helcimReady = Boolean(
-        process.env.HELCIM_API_TOKEN &&
-        process.env.NEXT_PUBLIC_HELCIM_JS_TOKEN
-    );
     const birdSmsReady = Boolean(
         process.env.BIRD_API_KEY &&
         process.env.BIRD_WORKSPACE_ID &&
@@ -842,23 +901,6 @@ export default async function LaunchChecklistPage() {
             externalLabel: 'Resend Domains ↗',
             actionHref: '/admin-dashboard/admin?tab=subscribers',
             actionLabel: 'Email Builder →',
-        },
-        {
-            id: 'helcim',
-            title: 'Connect Helcim Live Keys (Optional Online Card Payments)',
-            detail: 'Order Online already defaults to Pay at Store ($0 online fee). Add Helcim keys only when you want optional online card checkout (~2.27% + 25¢ credit, ~0.55% + 25¢ debit, $0/mo).',
-            done: helcimReady,
-            priority: 'optional',
-            steps: [
-                'Sign up for a free $0/mo Helcim merchant account and open Integrations → API Access Configurations.',
-                'Create an API Token and a HelcimPay.js configuration (optionally enable Fee Saver for $0 net credit card fees).',
-                'Paste both tokens into .env.local and Netlify Environment Variables.',
-            ],
-            envSnippet: `HELCIM_API_TOKEN=...\nNEXT_PUBLIC_HELCIM_JS_TOKEN=...`,
-            externalHref: 'https://www.helcim.com/',
-            externalLabel: 'Helcim Dashboard ↗',
-            actionHref: '/costs',
-            actionLabel: 'Compare Costs →',
         },
         {
             id: 'bird-sms',
