@@ -22,6 +22,7 @@ import {
 } from '@/app/online-orders/storefrontData';
 import styles from './checkout.module.css';
 import { computeMaxTax, computeOrderTax } from '@/lib/tax';
+import { STORE_LOCATIONS } from '@/lib/siteContact';
 
 // ── Constants ──────────────────────────────────────────────────────────────
 const CUTOFF_BUFFER_HOURS = 2; // Stop same-day orders 2 hours before store closing
@@ -38,7 +39,9 @@ type CartItem = {
     qty: number;
     note?: string;
     desc?: string;
-    taxCategory?: 'grocery' | 'general' };
+    taxCategory?: 'grocery' | 'general';
+    prepTimeMinutes?: number;
+};
 
 type DaySchedule = {
     isClosed: boolean;
@@ -146,6 +149,12 @@ function formatHour12(hour24: number, min = 0): string {
     return `${dispH}:${minStr} ${period}`;
 }
 
+function formatIsoTime12(iso: string): string {
+    const d = new Date(iso);
+    if (Number.isNaN(d.getTime())) return '';
+    return formatHour12(d.getHours(), d.getMinutes());
+}
+
 function formatDurationMinutes(totalMins: number): string {
     const clamped = Math.max(1, Math.ceil(totalMins));
     const hrs = Math.floor(clamped / 60);
@@ -210,27 +219,66 @@ function getStoreHoursForDay(dayOfWeek: number, activeStore: StoreId): DaySchedu
     };
 }
 
+interface BlackoutDateLike {
+    date: string;
+    label?: string;
+    repeatYearly?: boolean;
+}
+
+function isBlackoutDay(d: Date, blackouts: BlackoutDateLike[]): boolean {
+    if (!blackouts.length) return false;
+    const yyyy = d.getFullYear();
+    const mm = String(d.getMonth() + 1).padStart(2, '0');
+    const dd = String(d.getDate()).padStart(2, '0');
+    const full = `${yyyy}-${mm}-${dd}`;
+    const mmdd = `${mm}-${dd}`;
+    return blackouts.some(b => (b.repeatYearly ? b.date.slice(5) === mmdd : b.date === full));
+}
+
 // ── Date / time helpers ────────────────────────────────────────────────────
-function getAvailablePickupDates(activeStore: StoreId, now: Date): Date[] {
+function getAvailablePickupDates(
+    activeStore: StoreId,
+    now: Date,
+    dailyCutoffMinutesBeforeClose = 120,
+    maxDaysAhead = 14,
+    blackoutDates: BlackoutDateLike[] = [],
+    leadTimeMinutes = 30
+): Date[] {
     const dates: Date[] = [];
-    for (let i = 0; i < 14; i++) {
+    const windowDays = Math.max(1, Math.min(60, Math.round(maxDaysAhead)));
+    const earliestPickupMs = now.getTime() + Math.max(15, leadTimeMinutes) * 60_000;
+    for (let i = 0; i < windowDays; i++) {
         const d = new Date(now);
         d.setDate(now.getDate() + i);
         const sched = getStoreHoursForDay(d.getDay(), activeStore);
         if (sched.isClosed) continue;
+        if (isBlackoutDay(d, blackoutDates)) continue;
 
-        // Enforce 2-hour same-day cutoff buffer before store closing
+        // Enforce configurable same-day cutoff buffer before store closing
         if (i === 0) {
-            if (now.getHours() >= sched.cutoffHour) {
+            const closeTotalMins = sched.closeHour * 60;
+            const cutoffTotalMins = closeTotalMins - Math.max(0, dailyCutoffMinutesBeforeClose);
+            const nowTotalMins = now.getHours() * 60 + now.getMinutes();
+            if (nowTotalMins >= cutoffTotalMins) {
                 continue;
             }
+        }
+        // Skip any day whose last pickup slot (30m before close) is earlier than the required lead / per-item prep time
+        const lastSlotMs = new Date(d.getFullYear(), d.getMonth(), d.getDate(), sched.closeHour - 1, 30).getTime();
+        if (lastSlotMs < earliestPickupMs) {
+            continue;
         }
         dates.push(d);
     }
     return dates;
 }
 
-function getAvailableTimeSlots(date: Date | null, activeStore: StoreId, now: Date) {
+function getAvailableTimeSlots(
+    date: Date | null,
+    activeStore: StoreId,
+    now: Date,
+    leadTimeMinutes = 30
+) {
     if (!date) return [];
     const slots: { label: string; value: string; disabled: boolean }[] = [];
     const sched = getStoreHoursForDay(date.getDay(), activeStore);
@@ -240,13 +288,16 @@ function getAvailableTimeSlots(date: Date | null, activeStore: StoreId, now: Dat
     const start = sched.openHour;
     const startMin = sched.openMin;
     const end = sched.closeHour;
+    const earliestPickupMs = now.getTime() + Math.max(15, leadTimeMinutes) * 60_000;
 
     for (let h = start; h < end; h++) {
         if (!(h === start && startMin === 30)) {
-            const dis = isToday && (h < now.getHours() || (h === now.getHours() && now.getMinutes() + 30 > 0));
+            const slotMs = new Date(date.getFullYear(), date.getMonth(), date.getDate(), h, 0).getTime();
+            const dis = slotMs < earliestPickupMs;
             slots.push({ label: '', value: `${h}:00`, disabled: dis });
         }
-        const dis30 = isToday && (h < now.getHours() || (h === now.getHours() && now.getMinutes() + 30 > 30));
+        const slot30Ms = new Date(date.getFullYear(), date.getMonth(), date.getDate(), h, 30).getTime();
+        const dis30 = slot30Ms < earliestPickupMs;
         slots.push({ label: '', value: `${h}:30`, disabled: dis30 });
     }
     let foundFirst = false;
@@ -426,6 +477,7 @@ export default function CheckoutClient() {
     const [weightConsentAgreed, setWeightConsentAgreed] = useState(false);
     const [smsMarketingOptIn, setSmsMarketingOptIn] = useState(false);
     const [orderNote, setOrderNote] = useState('');
+    const [substitutionPref, setSubstitutionPref] = useState<'contact' | 'butcher_choice' | 'no_sub'>('contact');
     const [stripeError, setStripeError] = useState('');
     const [giftCardInput, setGiftCardInput] = useState('');
     const [appliedGiftCard, setAppliedGiftCard] = useState<{ code: string; balanceFormatted: string; balanceCents: number } | null>(null);
@@ -435,8 +487,39 @@ export default function CheckoutClient() {
         kitchenLoad: 'normal' | 'busy' | 'paused';
         prepMinutes: number;
         maxOrdersPerSlot: number;
+        maxItemsPerSlot: number;
+        largeOrderItemThreshold: number;
+        leadTimeMinutes: number;
+        dailyCutoffMinutesBeforeClose: number;
+        maxDaysAhead: number;
+        blackoutDates: BlackoutDateLike[];
+        holidayPreOrder?: {
+            enabled: boolean;
+            name: string;
+            orderCutoffDate: string;
+            pickupStartDate: string;
+            pickupEndDate: string;
+            depositDollars: number;
+        };
+        itemPrepRules: { keyword: string; prepMinutes: number }[];
+        pauseUntil: string | null;
         slotCounts: Record<string, number>;
-    }>({ kitchenLoad: 'normal', prepMinutes: 15, maxOrdersPerSlot: 8, slotCounts: {} });
+        slotItemCounts: Record<string, number>;
+    }>({
+        kitchenLoad: 'normal',
+        prepMinutes: 30,
+        maxOrdersPerSlot: 8,
+        maxItemsPerSlot: 40,
+        largeOrderItemThreshold: 12,
+        leadTimeMinutes: 30,
+        dailyCutoffMinutesBeforeClose: 120,
+        maxDaysAhead: 14,
+        blackoutDates: [],
+        itemPrepRules: [],
+        pauseUntil: null,
+        slotCounts: {},
+        slotItemCounts: {},
+    });
 
     useEffect(() => {
         const controller = new AbortController();
@@ -446,9 +529,23 @@ export default function CheckoutClient() {
                 if (controller.signal.aborted || !data?.kitchenLoad) return;
                 setKitchenStatus({
                     kitchenLoad: data.kitchenLoad,
-                    prepMinutes: typeof data.prepMinutes === 'number' ? data.prepMinutes : 15,
+                    prepMinutes: typeof data.prepMinutes === 'number' ? data.prepMinutes : 30,
                     maxOrdersPerSlot: typeof data.maxOrdersPerSlot === 'number' ? data.maxOrdersPerSlot : 8,
+                    maxItemsPerSlot: typeof data.maxItemsPerSlot === 'number' ? data.maxItemsPerSlot : 40,
+                    largeOrderItemThreshold:
+                        typeof data.largeOrderItemThreshold === 'number' ? data.largeOrderItemThreshold : 12,
+                    leadTimeMinutes: typeof data.leadTimeMinutes === 'number' ? data.leadTimeMinutes : 30,
+                    dailyCutoffMinutesBeforeClose:
+                        typeof data.dailyCutoffMinutesBeforeClose === 'number'
+                            ? data.dailyCutoffMinutesBeforeClose
+                            : 120,
+                    maxDaysAhead: typeof data.maxDaysAhead === 'number' ? data.maxDaysAhead : 14,
+                    blackoutDates: Array.isArray(data.blackoutDates) ? data.blackoutDates : [],
+                    holidayPreOrder: data.holidayPreOrder ?? undefined,
+                    itemPrepRules: Array.isArray(data.itemPrepRules) ? data.itemPrepRules : [],
+                    pauseUntil: typeof data.pauseUntil === 'string' ? data.pauseUntil : null,
                     slotCounts: data.slotCounts ?? {},
+                    slotItemCounts: data.slotItemCounts ?? {},
                 });
             })
             .catch(() => {
@@ -525,12 +622,59 @@ export default function CheckoutClient() {
         }
     }, [cart.length, status, navigateTo]);
 
-    // Dates & slots
-    const availableDates = useMemo(() => getAvailablePickupDates(activeStore, now), [activeStore, now]);
+    const cartItemCount = useMemo(() => cart.reduce((s, i) => s + i.qty, 0), [cart]);
+    const isLargeOrder = cartItemCount >= kitchenStatus.largeOrderItemThreshold;
+    const baseLeadMinutes = kitchenStatus.prepMinutes + (isLargeOrder ? 60 : 0);
+
+    // Per-item prep time: check both Sanity product.prepTimeMinutes and Admin itemPrepRules
+    const itemPrepRequirement = useMemo(() => {
+        let maxMinutes = 0;
+        let itemName = '';
+        for (const item of cart) {
+            let itemMins = typeof item.prepTimeMinutes === 'number' && item.prepTimeMinutes > 0 ? item.prepTimeMinutes : 0;
+            const lowerName = item.name.toLowerCase();
+            for (const rule of kitchenStatus.itemPrepRules) {
+                if (rule.keyword && lowerName.includes(rule.keyword.toLowerCase())) {
+                    if (rule.prepMinutes > itemMins) {
+                        itemMins = rule.prepMinutes;
+                    }
+                }
+            }
+            if (itemMins > maxMinutes) {
+                maxMinutes = itemMins;
+                itemName = item.name;
+            }
+        }
+        return { maxMinutes, itemName };
+    }, [cart, kitchenStatus.itemPrepRules]);
+
+    const effectiveLeadMinutes = Math.max(baseLeadMinutes, itemPrepRequirement.maxMinutes);
+    const hasExtendedItemPrep = itemPrepRequirement.maxMinutes > baseLeadMinutes && Boolean(itemPrepRequirement.itemName);
+
+    // Dates & slots (driven by live Admin pickup schedule, per-item prep times & item-pacing rules)
+    const availableDates = useMemo(
+        () =>
+            getAvailablePickupDates(
+                activeStore,
+                now,
+                kitchenStatus.dailyCutoffMinutesBeforeClose,
+                kitchenStatus.maxDaysAhead,
+                kitchenStatus.blackoutDates,
+                effectiveLeadMinutes
+            ),
+        [
+            activeStore,
+            now,
+            kitchenStatus.dailyCutoffMinutesBeforeClose,
+            kitchenStatus.maxDaysAhead,
+            kitchenStatus.blackoutDates,
+            effectiveLeadMinutes,
+        ]
+    );
     const activeDate = availableDates[selectedDateIdx] ?? availableDates[0] ?? null;
     const availableSlots = useMemo(
-        () => getAvailableTimeSlots(activeDate, activeStore, now),
-        [activeDate, activeStore, now]
+        () => getAvailableTimeSlots(activeDate, activeStore, now, effectiveLeadMinutes),
+        [activeDate, activeStore, now, effectiveLeadMinutes]
     );
     const cutoffInfo = useMemo(
         () => getCutoffStatusInfo(activeStore, now, availableDates[0]),
@@ -666,7 +810,14 @@ export default function CheckoutClient() {
             pickup: pickupString,
         };
         const contactPrefPrefix = `[Reach via: ${contactPref === 'phone' ? 'Phone Call' : 'Email'}]`;
-        const combinedOrderNote = [contactPrefPrefix, orderNote.trim()].filter(Boolean).join(' ');
+        const subPrefLabel =
+            substitutionPref === 'butcher_choice'
+                ? 'Butcher’s best comparable cut (same or lower price)'
+                : substitutionPref === 'no_sub'
+                  ? 'Refund / remove item — do not substitute'
+                  : 'Call or text me for approval';
+        const subPrefPrefix = `[If out of stock: ${subPrefLabel}]`;
+        const combinedOrderNote = [contactPrefPrefix, subPrefPrefix, orderNote.trim()].filter(Boolean).join(' ');
 
         let savedConsent: { agreedAt?: string; checkboxText?: string } | null = null;
         try {
@@ -688,7 +839,8 @@ export default function CheckoutClient() {
                     body: JSON.stringify({
                         items: cart,
                         contact: contactPayload,
-                        orderNote,
+                        orderNote: combinedOrderNote,
+                        substitutionPreference: substitutionPref,
                         customerId: sessionUser?.id,
                         giftCardCode: appliedGiftCard?.code ?? null,
                         storeId: activeStore,
@@ -817,8 +969,25 @@ export default function CheckoutClient() {
                 cart.filter((i) => isWeightedPrice(String(i.price ?? '')))
             )
     );
+    const hasHolidayItem = useMemo(
+        () =>
+            cart.some(i =>
+                /turkey|prime\s*rib|standing\s*rib|crown\s*roast|holiday\s*ham|spiral\s*ham|tenderloin\s*roast|goose|capon/i.test(
+                    i.name
+                )
+            ),
+        [cart]
+    );
+    const holidayActive = Boolean(kitchenStatus.holidayPreOrder?.enabled && hasHolidayItem);
+    const holidayCutoffPassed = Boolean(
+        holidayActive &&
+            kitchenStatus.holidayPreOrder?.orderCutoffDate &&
+            now.toISOString().slice(0, 10) > kitchenStatus.holidayPreOrder.orderCutoffDate
+    );
+
     const depositInfo = getDepositSummary(subtotal);
     const isPreAuthHold = (() => {
+        if (holidayActive) return false;
         if (paymentMethod !== 'stripe' || maxTotalCapped < 0.5) return false;
         const raw = String(pickupString || '').trim();
         if (!raw || /asap|today|tomorrow/i.test(raw)) return true;
@@ -827,7 +996,11 @@ export default function CheckoutClient() {
         const diffDays = (parsed - Date.now()) / (1000 * 60 * 60 * 24);
         return diffDays <= 5;
     })();
-    const effectiveUpfrontDeposit = isPreAuthHold ? 0 : depositInfo.deposit;
+    const effectiveUpfrontDeposit = holidayActive
+        ? kitchenStatus.holidayPreOrder?.depositDollars ?? depositInfo.deposit
+        : isPreAuthHold
+          ? 0
+          : depositInfo.deposit;
     const estBalanceWithTax = round2(Math.max(0, total - effectiveUpfrontDeposit));
     const freeGiftUnlocked = subtotal >= FREE_GIFT_THRESHOLD;
 
@@ -921,6 +1094,10 @@ export default function CheckoutClient() {
                                 );
                             })}
                         </div>
+                        <p className={styles.cutoffHeadline}>
+                            <strong>Pickup Instructions ({STORE_LOCATIONS[activeStore].shortName}):</strong>{' '}
+                            {STORE_LOCATIONS[activeStore].pickupInstructions}
+                        </p>
                     </section>
 
                     {/* ── AUTH STEP ── */}
@@ -1115,11 +1292,25 @@ export default function CheckoutClient() {
                                                 : styles.kitchenBannerNormal
                                     }
                                 >
+                                    {holidayActive && kitchenStatus.holidayPreOrder && (
+                                        <div className={styles.cutoffBanner}>
+                                            🦃 <strong>{kitchenStatus.holidayPreOrder.name}:</strong>{' '}
+                                            {holidayCutoffPassed
+                                                ? `Pre-order cutoff (${kitchenStatus.holidayPreOrder.orderCutoffDate}) has passed — call (847) 441-MEAT for counter availability.`
+                                                : `Pickup window ${kitchenStatus.holidayPreOrder.pickupStartDate} – ${kitchenStatus.holidayPreOrder.pickupEndDate} · $${kitchenStatus.holidayPreOrder.depositDollars} holiday deposit applied at pickup.`}
+                                        </div>
+                                    )}
+                                    {hasExtendedItemPrep && (
+                                        <div className={styles.cutoffBanner}>
+                                            ⏱️ <strong>Item Prep Time:</strong> {itemPrepRequirement.itemName} requires{' '}
+                                            {formatDurationMinutes(itemPrepRequirement.maxMinutes)} advance prep — earliest pickup adjusted automatically.
+                                        </div>
+                                    )}
                                     {kitchenStatus.kitchenLoad === 'paused'
-                                        ? `🔴 Hot Orders Temporarily Paused · ~${kitchenStatus.prepMinutes} min buffer · Max ${kitchenStatus.maxOrdersPerSlot} pickups per 15-min slot`
+                                        ? `🔴 Online Ordering Snoozed${kitchenStatus.pauseUntil ? ` until ${formatIsoTime12(kitchenStatus.pauseUntil)}` : ''} · Schedule a later pickup window`
                                         : kitchenStatus.kitchenLoad === 'busy'
-                                            ? `🟡 Lunch / Counter Rush Active · Est. ~${kitchenStatus.prepMinutes} min prep · Max ${kitchenStatus.maxOrdersPerSlot} pickups per 15-min slot`
-                                            : `🟢 Kitchen Normal · Est. ~${kitchenStatus.prepMinutes} min prep · Capped at ${kitchenStatus.maxOrdersPerSlot} pickups per 15-min slot`}
+                                            ? `🟡 Rush Active · ${effectiveLeadMinutes} min lead time · Max ${kitchenStatus.maxOrdersPerSlot}/slot · ${kitchenStatus.maxDaysAhead}-day window`
+                                            : `🟢 Pickup Open · ${effectiveLeadMinutes} min lead time · ${Math.round(kitchenStatus.dailyCutoffMinutesBeforeClose / 60 * 10) / 10}h closing cutoff · Book up to ${kitchenStatus.maxDaysAhead} days ahead`}
                                 </div>
 
                                 {/* Date scroll */}
@@ -1170,13 +1361,16 @@ export default function CheckoutClient() {
                                             const isActive = effectiveSlotValue === slot.value;
                                             const slotKey = `${activeDateLabel} at ${slot.value}`;
                                             const booked = kitchenStatus.slotCounts[slotKey] ?? 0;
+                                            const bookedItems = kitchenStatus.slotItemCounts[slotKey] ?? 0;
                                             const remaining = Math.max(0, kitchenStatus.maxOrdersPerSlot - booked);
+                                            const exceedsItemCap =
+                                                bookedItems > 0 && bookedItems + cartItemCount > kitchenStatus.maxItemsPerSlot;
                                             const isActiveDateToday = activeDate?.toDateString() === now.toDateString();
                                             const isRushDelayed =
                                                 isActiveDateToday &&
                                                 ((kitchenStatus.kitchenLoad === 'busy' && slotIdx === 0) ||
                                                     (kitchenStatus.kitchenLoad === 'paused' && slotIdx < 2));
-                                            const isFull = remaining === 0;
+                                            const isFull = remaining === 0 || exceedsItemCap;
 
                                             if (slot.disabled || isFull || isRushDelayed) {
                                                 return (
@@ -1208,9 +1402,69 @@ export default function CheckoutClient() {
                                 </div>
                             </div>
 
-                            {/* Order note */}
+                            {/* Cut & Prep Quick Options + Special Instructions */}
                             <div className={styles.section}>
-                                <textarea className={styles.noteArea} aria-label="Special instructions (optional)" placeholder="Special instructions (optional)…" value={orderNote} onChange={e => setOrderNote(e.target.value)} rows={2} />
+                                <div className={styles.contactPrefLabel}>Cut Thickness, Count vs. Weight &amp; Butcher Notes</div>
+                                <div className={styles.contactPrefRow} role="group" aria-label="Quick cut and prep modifiers">
+                                    {['1" thick', '1.5" thick', '2" thick', 'Trimmed', 'Butterflied', 'Order by count', 'Order by exact weight'].map(chip => (
+                                        <button
+                                            key={chip}
+                                            type="button"
+                                            className={styles.contactPrefBtn}
+                                            onClick={() =>
+                                                setOrderNote(prev => {
+                                                    const trimmed = prev.trim();
+                                                    if (trimmed.toLowerCase().includes(chip.toLowerCase())) return prev;
+                                                    return trimmed ? `${trimmed}, ${chip}` : chip;
+                                                })
+                                            }
+                                        >
+                                            + {chip}
+                                        </button>
+                                    ))}
+                                </div>
+                                <textarea
+                                    className={styles.noteArea}
+                                    aria-label="Special instructions (optional)"
+                                    placeholder='Thickness (e.g. 1.5" ribeyes), count vs. exact weight, trim/tie instructions (optional)…'
+                                    value={orderNote}
+                                    onChange={e => setOrderNote(e.target.value)}
+                                    rows={2}
+                                />
+                            </div>
+
+                            {/* Substitution Preference Capture */}
+                            <div className={styles.section}>
+                                <div className={styles.contactPrefLabel}>If an Item Is Out of Stock (Substitution Preference)</div>
+                                <div className={styles.contactPrefRow} role="radiogroup" aria-label="Substitution preference">
+                                    <button
+                                        type="button"
+                                        role="radio"
+                                        aria-checked={substitutionPref === 'contact'}
+                                        className={`${styles.contactPrefBtn} ${substitutionPref === 'contact' ? styles.contactPrefBtnActive : ''}`}
+                                        onClick={() => setSubstitutionPref('contact')}
+                                    >
+                                        💬 Text / Call Me for Approval
+                                    </button>
+                                    <button
+                                        type="button"
+                                        role="radio"
+                                        aria-checked={substitutionPref === 'butcher_choice'}
+                                        className={`${styles.contactPrefBtn} ${substitutionPref === 'butcher_choice' ? styles.contactPrefBtnActive : ''}`}
+                                        onClick={() => setSubstitutionPref('butcher_choice')}
+                                    >
+                                        🔪 Butcher’s Best Comparable Cut
+                                    </button>
+                                    <button
+                                        type="button"
+                                        role="radio"
+                                        aria-checked={substitutionPref === 'no_sub'}
+                                        className={`${styles.contactPrefBtn} ${substitutionPref === 'no_sub' ? styles.contactPrefBtnActive : ''}`}
+                                        onClick={() => setSubstitutionPref('no_sub')}
+                                    >
+                                        🚫 No Substitutions (Refund Item)
+                                    </button>
+                                </div>
                             </div>
 
                             {/* Gift Card Redemption */}
@@ -1318,8 +1572,8 @@ export default function CheckoutClient() {
                                     />
                                     <span id="checkout-consent-desc">
                                         {buildCardConsentText(effectiveUpfrontDeposit, fmtTotal(maxTotalCapped))}{' '}
-                                        <Link href="/terms#payment" target="_blank" rel="noopener noreferrer">
-                                            Read the terms
+                                        <Link href="/card-on-file-policy" target="_blank" rel="noopener noreferrer">
+                                            Read Card-on-File &amp; Weight Policy
                                         </Link>
                                     </span>
                                 </label>
@@ -1338,7 +1592,7 @@ export default function CheckoutClient() {
                                 <button
                                     type="submit"
                                     className={styles.submitBtn}
-                                    disabled={isPending || !pickupString || !hasValidPhone || (paymentMethod === 'stripe' && !weightConsentAgreed)}
+                                    disabled={isPending || holidayCutoffPassed || !pickupString || !hasValidPhone || (paymentMethod === 'stripe' && !weightConsentAgreed)}
                                 >
                                     {isPending
                                         ? 'Processing…'

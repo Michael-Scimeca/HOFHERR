@@ -27,7 +27,7 @@ interface OrderForCharge {
     customer?: { name?: string; email?: string };
     metadata?: { store_id?: string; customer_name?: string; customer_email?: string };
     items?: { name?: string; qty?: number; quantity?: number; price?: string | number }[];
-    consent?: { depositAmount?: number; maxTotalCapped?: number };
+    consent?: { depositAmount?: number; maxTotalCapped?: number; estimatedTotal?: number };
     balancePayment?: { status?: string; attempts?: number };
 }
 
@@ -78,6 +78,7 @@ export async function POST(req: Request) {
         testCard?: unknown;
         splitCashDollars?: unknown;
         splitMethod?: unknown;
+        trimToCap?: unknown;
         weights?: Record<string, string>;
         receipt?: {
             lines?: FinalReceiptLine[];
@@ -131,8 +132,24 @@ export async function POST(req: Request) {
         const storedCapCents = toCents(order.consent?.maxTotalCapped ?? 0);
         const currentTicketMaxCents = computeTicketMaxCents(order.items, order.metadata?.store_id);
         const capCents = storedCapCents > 0 ? Math.max(storedCapCents, currentTicketMaxCents) : 0;
-        const totalCents = capCents > 0 ? Math.min(toCents(finalTotal), capCents) : toCents(finalTotal);
-        const cappedAtMax = capCents > 0 && toCents(finalTotal) > capCents;
+        const requestedCents = toCents(finalTotal);
+
+        // Hard block on charging a card above the customer's authorized cap unless staff explicitly trims to cap or settles at counter
+        if (action !== 'counter' && capCents > 0 && requestedCents > capCents && body.trimToCap !== true) {
+            return NextResponse.json(
+                {
+                    success: false,
+                    outcome: 'over_cap',
+                    capCents,
+                    requestedCents,
+                    error: `Weighed total ($${(requestedCents / 100).toFixed(2)}) exceeds the customer's authorized cap ($${(capCents / 100).toFixed(2)}). Either trim to cap or send a Customer Approval Pay Link.`,
+                },
+                { status: 409 }
+            );
+        }
+
+        const totalCents = capCents > 0 ? Math.min(requestedCents, capCents) : requestedCents;
+        const cappedAtMax = capCents > 0 && requestedCents > capCents;
         const rawBalanceCents = totalCents - depositCents;
         const appliedSplitCents = Math.min(Math.max(0, rawBalanceCents), splitCashCents);
         const balanceCents = rawBalanceCents - appliedSplitCents;
@@ -162,7 +179,11 @@ export async function POST(req: Request) {
               }
             : undefined;
 
-        const sendFinalReceipt = async (paymentMethodLabel: string, settledCents: number) => {
+        const sendFinalReceipt = async (
+            paymentMethodLabel: string,
+            settledCents: number,
+            holdReleasedCents = 0
+        ) => {
             const customerEmail = order.metadata?.customer_email || order.customer?.email || '';
             if (!customerEmail) return;
             const customerName = order.metadata?.customer_name || order.customer?.name || '';
@@ -181,6 +202,10 @@ export async function POST(req: Request) {
             const taxLinesVal = Array.isArray(receipt?.taxLines) ? receipt.taxLines : [];
             const depositVal =
                 typeof receipt?.depositApplied === 'number' ? receipt.depositApplied : depositCents / 100;
+            const estimatedTotalVal =
+                typeof order.consent?.estimatedTotal === 'number' && order.consent.estimatedTotal > 0
+                    ? order.consent.estimatedTotal
+                    : undefined;
             const { subject, html, text } = buildFinalReceiptEmail({
                 customerName,
                 orderNumber: order.orderNumber || orderId.slice(-6).toUpperCase(),
@@ -189,7 +214,9 @@ export async function POST(req: Request) {
                 subtotal: subtotalVal,
                 taxLines: taxLinesVal,
                 finalTotal: totalCents / 100,
+                estimatedTotal: estimatedTotalVal,
                 depositApplied: depositVal,
+                holdReleased: holdReleasedCents > 0 ? holdReleasedCents / 100 : undefined,
                 balanceSettled: settledCents / 100,
                 paymentMethodLabel,
             });
@@ -354,7 +381,11 @@ export async function POST(req: Request) {
                                 ? `Paid $${(appliedSplitCents / 100).toFixed(2)} ${splitMethod === 'gift_card' ? 'Gift Card' : 'Cash'} at counter (final total $${(totalCents / 100).toFixed(2)})${weightDetailSuffix}`
                                 : `Exact credit covered order ($0.00 balance due)${weightDetailSuffix}`,
                 }),
-                sendFinalReceipt(receiptMethodLabel, settledCents),
+                sendFinalReceipt(
+                    receiptMethodLabel,
+                    settledCents,
+                    result.outcome === 'charged' ? result.holdReleasedCents ?? 0 : 0
+                ),
             ]);
             return NextResponse.json({
                 success: true,

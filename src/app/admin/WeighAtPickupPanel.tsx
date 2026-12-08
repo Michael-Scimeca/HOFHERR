@@ -83,7 +83,10 @@ interface WeighAtPickupPanelProps {
     }) => void;
 }
 
-type ChargeState = { phase: 'idle' } | { phase: 'working' } | { phase: 'failed'; message: string };
+type ChargeState =
+    | { phase: 'idle' }
+    | { phase: 'working' }
+    | { phase: 'failed'; message: string; overCap?: { capCents: number; requestedCents: number } };
 
 /** Localhost only: force a card result so each failure can be checked on the dashboard. */
 const TEST_CARD_OPTIONS = [
@@ -168,6 +171,8 @@ export default function WeighAtPickupPanel({
     const [customPrice, setCustomPrice] = useState('');
     const [shortWeightConfirmed, setShortWeightConfirmed] = useState(false);
     const [manualUnlocked, setManualUnlocked] = useState(false);
+    // Allow direct weight entry whenever no live USB scale is connected; lock manual typing only while a USB scale is streaming.
+    const canTypeWeights = manualUnlocked || !scaleConn;
     const [manualModalOpen, setManualModalOpen] = useState(false);
     const [manualReason, setManualReason] = useState('');
     const [manualBusy, setManualBusy] = useState(false);
@@ -602,7 +607,7 @@ export default function WeighAtPickupPanel({
     const chargeFailed = charge.phase === 'failed';
     const chargeWorking = charge.phase === 'working';
 
-    const settleBalance = async (action: 'charge' | 'counter') => {
+    const settleBalance = async (action: 'charge' | 'counter', opts?: { trimToCap?: boolean }) => {
         if (!orderId) return;
         setCharge({ phase: 'working' });
         try {
@@ -639,6 +644,7 @@ export default function WeighAtPickupPanel({
                     orderId,
                     finalTotal: summary.finalTotalWithTax,
                     action,
+                    ...(opts?.trimToCap ? { trimToCap: true } : {}),
                     weights: settledWeights,
                     ...(splitCashDollars > 0 ? { splitCashDollars, splitMethod } : {}),
                     receipt: {
@@ -656,15 +662,27 @@ export default function WeighAtPickupPanel({
                 }),
             });
             if (!res.ok) {
-                const errData: { outcome?: string; message?: string; error?: string } = await res
-                    .json()
-                    .catch(() => ({}));
+                const errData: {
+                    outcome?: string;
+                    message?: string;
+                    error?: string;
+                    capCents?: number;
+                    requestedCents?: number;
+                } = await res.json().catch(() => ({}));
                 if (errData.outcome === 'already_settled') {
                     setCharge({ phase: 'idle' });
                     onCompleteOrder();
                     return;
                 }
-                setCharge({ phase: 'failed', message: errData.message || errData.error || DEFAULT_FAILURE });
+                setCharge({
+                    phase: 'failed',
+                    message: errData.message || errData.error || DEFAULT_FAILURE,
+                    ...(errData.outcome === 'over_cap' &&
+                    typeof errData.capCents === 'number' &&
+                    typeof errData.requestedCents === 'number'
+                        ? { overCap: { capCents: errData.capCents, requestedCents: errData.requestedCents } }
+                        : {}),
+                });
                 return;
             }
             const data: {
@@ -1095,136 +1113,156 @@ export default function WeighAtPickupPanel({
                     </div>
 
                     {!placed && !completed && summary.weightedLines.length > 0 && (
-                        <div className={`${styles.scaleBar} ${scaleConn ? styles.scaleBarConnected : ''}`}>
-                            <div className={styles.scaleBarLabel}>
-                                {scaleConn ? (
-                                    <>
-                                        <span>🟢 {scaleConn.label}:</span>
-                                        <span className={styles.scaleLiveWeight}>
-                                            {scaleReading
-                                                ? `${scaleReading.pounds.toFixed(2)} lb${scaleReading.stable ? '' : ' (settling…)'}`
-                                                : 'Place cut on scale…'}
-                                        </span>
-                                    </>
-                                ) : (
-                                    <span>⚖️ Hardware Scale (USB / Serial / HID)</span>
-                                )}
-                            </div>
-                            <div className={styles.scaleBarActions}>
-                                {scaleConn ? (
+                        <>
+                            {/* ── Dedicated Item Barcode Scanning Section ── */}
+                            <section
+                                className={styles.scanSection}
+                                aria-labelledby={`scan-item-heading-${orderId || 'ticket'}`}
+                            >
+                                <div className={styles.scanSectionHeader}>
+                                    <span
+                                        id={`scan-item-heading-${orderId || 'ticket'}`}
+                                        className={styles.scanSectionTitle}
+                                    >
+                                        🏷️ Scan Item Barcode
+                                    </span>
+                                    <span className={styles.scanSectionSub}>
+                                        Scan a Hobart / CAS sticker or use Camera Scan to weigh an item
+                                    </span>
+                                </div>
+                                <div className={styles.barcodeRow}>
+                                    {summary.weightedLines.length > 1 && (
+                                        <select
+                                            className={styles.testSelect}
+                                            aria-label="Target cut for barcode scan"
+                                            value={scanTargetKey}
+                                            onChange={e => {
+                                                setScanTargetKey(e.target.value);
+                                                setScaleError(null);
+                                            }}
+                                        >
+                                            <option value="">Scan target: Select cut…</option>
+                                            {summary.weightedLines.map(l => (
+                                                <option key={l.key} value={l.key}>
+                                                    {l.actual !== null ? `✓ ${l.name} (${l.actual.toFixed(2)} lb)` : `⚖️ ${l.name}`}
+                                                </option>
+                                            ))}
+                                        </select>
+                                    )}
+                                    <input
+                                        type="text"
+                                        inputMode="numeric"
+                                        autoComplete="off"
+                                        className={styles.barcodeInput}
+                                        aria-label="Scan embedded-price or embedded-weight scale barcode label"
+                                        placeholder="🏷️ Scan scale barcode sticker (12/13 digits) + Enter…"
+                                        value={barcodeInput}
+                                        onChange={e => setBarcodeInput(e.target.value)}
+                                        onKeyDown={e => {
+                                            if (e.key === 'Enter') {
+                                                e.preventDefault();
+                                                handleBarcodeScan();
+                                            }
+                                        }}
+                                    />
+                                    <button
+                                        type="button"
+                                        className={`${styles.barcodeModeBtn} ${barcodeMode === 'price' ? styles.barcodeModeBtnActive : ''}`}
+                                        onClick={() => setBarcodeMode('price')}
+                                    >
+                                        $ Price Label
+                                    </button>
+                                    <button
+                                        type="button"
+                                        className={`${styles.barcodeModeBtn} ${barcodeMode === 'weight' ? styles.barcodeModeBtnActive : ''}`}
+                                        onClick={() => setBarcodeMode('weight')}
+                                    >
+                                        lb Weight Label
+                                    </button>
                                     <button
                                         type="button"
                                         className={styles.scaleBtn}
-                                        onClick={() => void handleDisconnectScale()}
+                                        onClick={() => handleBarcodeScan()}
                                     >
-                                        Disconnect
+                                        Apply Scan
                                     </button>
-                                ) : isWebSerialSupported() || isWebHidSupported() ? (
-                                    <>
-                                        {isWebSerialSupported() && (
-                                            <button
-                                                type="button"
-                                                className={styles.scaleBtn}
-                                                onClick={() => void handleConnectScale('serial')}
-                                            >
-                                                🔌 USB / Serial Scale
-                                            </button>
-                                        )}
-                                        {isWebHidSupported() && (
-                                            <button
-                                                type="button"
-                                                className={styles.scaleBtn}
-                                                onClick={() => void handleConnectScale('hid')}
-                                            >
-                                                ⚖️ USB HID Scale
-                                            </button>
-                                        )}
-                                    </>
-                                ) : (
-                                    <span className={styles.rowNote}>
-                                        Open in Chrome or Edge on desktop for direct USB/Serial scale reading
-                                    </span>
-                                )}
-                            </div>
-                            <div className={styles.barcodeRow}>
-                                {summary.weightedLines.length > 1 && (
-                                    <select
-                                        className={styles.testSelect}
-                                        aria-label="Target cut for barcode scan"
-                                        value={scanTargetKey}
-                                        onChange={e => {
-                                            setScanTargetKey(e.target.value);
+                                    <button
+                                        type="button"
+                                        className={styles.scaleBtn}
+                                        aria-expanded={cameraScanOpen}
+                                        onClick={() => {
                                             setScaleError(null);
+                                            setCameraScanOpen(prev => !prev);
                                         }}
                                     >
-                                        <option value="">Scan target: Select cut…</option>
-                                        {summary.weightedLines.map(l => (
-                                            <option key={l.key} value={l.key}>
-                                                {l.actual !== null ? `✓ ${l.name} (${l.actual.toFixed(2)} lb)` : `⚖️ ${l.name}`}
-                                            </option>
-                                        ))}
-                                    </select>
+                                        {cameraScanOpen ? 'Close Camera' : '📷 Camera Scan'}
+                                    </button>
+                                </div>
+                                {cameraScanOpen && (
+                                    <CameraBarcodeScanner
+                                        onDetected={code => {
+                                            setCameraScanOpen(false);
+                                            handleBarcodeScan(code);
+                                        }}
+                                        onClose={() => setCameraScanOpen(false)}
+                                    />
                                 )}
-                                <input
-                                    type="text"
-                                    inputMode="numeric"
-                                    autoComplete="off"
-                                    className={styles.barcodeInput}
-                                    aria-label="Scan embedded-price or embedded-weight scale barcode label"
-                                    placeholder="🏷️ Scan scale barcode sticker (12/13 digits) + Enter…"
-                                    value={barcodeInput}
-                                    onChange={e => setBarcodeInput(e.target.value)}
-                                    onKeyDown={e => {
-                                        if (e.key === 'Enter') {
-                                            e.preventDefault();
-                                            handleBarcodeScan();
-                                        }
-                                    }}
-                                />
-                                <button
-                                    type="button"
-                                    className={`${styles.barcodeModeBtn} ${barcodeMode === 'price' ? styles.barcodeModeBtnActive : ''}`}
-                                    onClick={() => setBarcodeMode('price')}
-                                >
-                                    $ Price Label
-                                </button>
-                                <button
-                                    type="button"
-                                    className={`${styles.barcodeModeBtn} ${barcodeMode === 'weight' ? styles.barcodeModeBtnActive : ''}`}
-                                    onClick={() => setBarcodeMode('weight')}
-                                >
-                                    lb Weight Label
-                                </button>
-                                <button
-                                    type="button"
-                                    className={styles.scaleBtn}
-                                    onClick={() => handleBarcodeScan()}
-                                >
-                                    Apply Scan
-                                </button>
-                                <button
-                                    type="button"
-                                    className={styles.scaleBtn}
-                                    aria-expanded={cameraScanOpen}
-                                    onClick={() => {
-                                        setScaleError(null);
-                                        setCameraScanOpen(prev => !prev);
-                                    }}
-                                >
-                                    {cameraScanOpen ? 'Close Camera' : '📷 Camera Scan'}
-                                </button>
-                            </div>
-                            {cameraScanOpen && (
-                                <CameraBarcodeScanner
-                                    onDetected={code => {
-                                        setCameraScanOpen(false);
-                                        handleBarcodeScan(code);
-                                    }}
-                                    onClose={() => setCameraScanOpen(false)}
-                                />
-                            )}
-                            {barcodeFeedback && <div className={styles.barcodeOk}>{barcodeFeedback}</div>}
-                            {scaleError && <div className={styles.scaleError}>{scaleError}</div>}
+                                {barcodeFeedback && <div className={styles.barcodeOk}>{barcodeFeedback}</div>}
+                            </section>
+
+                            {/* ── Hardware Scale, Tare & Manual Override Section ── */}
+                            <div className={`${styles.scaleBar} ${scaleConn ? styles.scaleBarConnected : ''}`}>
+                                <div className={styles.scaleBarLabel}>
+                                    {scaleConn ? (
+                                        <>
+                                            <span>🟢 {scaleConn.label}:</span>
+                                            <span className={styles.scaleLiveWeight}>
+                                                {scaleReading
+                                                    ? `${scaleReading.pounds.toFixed(2)} lb${scaleReading.stable ? '' : ' (settling…)'}`
+                                                    : 'Place cut on scale…'}
+                                            </span>
+                                        </>
+                                    ) : (
+                                        <span>⚖️ Hardware Scale (USB / Serial / HID)</span>
+                                    )}
+                                </div>
+                                <div className={styles.scaleBarActions}>
+                                    {scaleConn ? (
+                                        <button
+                                            type="button"
+                                            className={styles.scaleBtn}
+                                            onClick={() => void handleDisconnectScale()}
+                                        >
+                                            Disconnect
+                                        </button>
+                                    ) : isWebSerialSupported() || isWebHidSupported() ? (
+                                        <>
+                                            {isWebSerialSupported() && (
+                                                <button
+                                                    type="button"
+                                                    className={styles.scaleBtn}
+                                                    onClick={() => void handleConnectScale('serial')}
+                                                >
+                                                    🔌 USB / Serial Scale
+                                                </button>
+                                            )}
+                                            {isWebHidSupported() && (
+                                                <button
+                                                    type="button"
+                                                    className={styles.scaleBtn}
+                                                    onClick={() => void handleConnectScale('hid')}
+                                                >
+                                                    ⚖️ USB HID Scale
+                                                </button>
+                                            )}
+                                        </>
+                                    ) : (
+                                        <span className={styles.rowNote}>
+                                            Open in Chrome or Edge on desktop for direct USB/Serial scale reading
+                                        </span>
+                                    )}
+                                </div>
+                                {scaleError && <div className={styles.scaleError}>{scaleError}</div>}
                             <div className={styles.barcodeRow}>
                                 <span className={styles.scaleBarLabel}>📦 Tare:</span>
                                 {[
@@ -1265,53 +1303,58 @@ export default function WeighAtPickupPanel({
                                     </span>
                                 )}
                             </div>
-                            <div className={styles.manualLockRow}>
-                                {manualUnlocked ? (
-                                    <span className={styles.manualUnlockedBadge}>
-                                        🔓 {manualActorNote || 'Manual weight override unlocked (logged in Audit Log)'}
-                                    </span>
-                                ) : (
-                                    <>
-                                        <span>🔒 Manual typing locked — use USB Scale, Barcode Scan, or unlock override</span>
-                                        <button
-                                            type="button"
-                                            className={styles.scaleBtn}
-                                            onClick={() => {
-                                                setManualModalOpen(prev => !prev);
-                                                setManualError(null);
-                                            }}
-                                        >
-                                            {manualModalOpen ? 'Cancel' : '🔓 Unlock Manual Entry'}
-                                        </button>
-                                    </>
-                                )}
-                            </div>
-                            {manualModalOpen && !manualUnlocked && (
-                                <div className={styles.manualOverrideForm}>
-                                    <input
-                                        type="text"
-                                        name="hofherr-override-reason"
-                                        autoComplete="off"
-                                        data-lpignore="true"
-                                        data-1p-ignore="true"
-                                        className={styles.barcodeInput}
-                                        aria-label="Reason for manual weight entry"
-                                        placeholder="Reason (required, e.g. Scale offline, pre-cut pack)…"
-                                        value={manualReason}
-                                        onChange={e => setManualReason(e.target.value)}
-                                    />
-                                    <button
-                                        type="button"
-                                        className={styles.scaleBtn}
-                                        disabled={manualBusy}
-                                        onClick={() => void handleUnlockManual()}
-                                    >
-                                        {manualBusy ? 'Verifying…' : 'Confirm Override'}
-                                    </button>
-                                    {manualError && <div className={styles.scaleError}>{manualError}</div>}
-                                </div>
+                            {scaleConn && (
+                                <>
+                                    <div className={styles.manualLockRow}>
+                                        {manualUnlocked ? (
+                                            <span className={styles.manualUnlockedBadge}>
+                                                🔓 {manualActorNote || 'Manual weight override unlocked (logged in Audit Log)'}
+                                            </span>
+                                        ) : (
+                                            <>
+                                                <span>🔒 Live USB Scale connected — unlock to type manually</span>
+                                                <button
+                                                    type="button"
+                                                    className={styles.scaleBtn}
+                                                    onClick={() => {
+                                                        setManualModalOpen(prev => !prev);
+                                                        setManualError(null);
+                                                    }}
+                                                >
+                                                    {manualModalOpen ? 'Cancel' : '🔓 Unlock Manual Entry'}
+                                                </button>
+                                            </>
+                                        )}
+                                    </div>
+                                    {manualModalOpen && !manualUnlocked && (
+                                        <div className={styles.manualOverrideForm}>
+                                            <input
+                                                type="text"
+                                                name="hofherr-override-reason"
+                                                autoComplete="off"
+                                                data-lpignore="true"
+                                                data-1p-ignore="true"
+                                                className={styles.barcodeInput}
+                                                aria-label="Reason for manual weight entry"
+                                                placeholder="Reason (required, e.g. Scale offline, pre-cut pack)…"
+                                                value={manualReason}
+                                                onChange={e => setManualReason(e.target.value)}
+                                            />
+                                            <button
+                                                type="button"
+                                                className={styles.scaleBtn}
+                                                disabled={manualBusy}
+                                                onClick={() => void handleUnlockManual()}
+                                            >
+                                                {manualBusy ? 'Verifying…' : 'Confirm Override'}
+                                            </button>
+                                            {manualError && <div className={styles.scaleError}>{manualError}</div>}
+                                        </div>
+                                    )}
+                                </>
                             )}
-                        </div>
+                            </div>
+                        </>
                     )}
 
                     <div className={styles.tableWrap}>
@@ -1372,7 +1415,7 @@ export default function WeighAtPickupPanel({
                                             ) : (
                                                 <>
                                                     <div className={styles.weightControlsRow}>
-                                                        {!completed && !manualUnlocked && line.actual === null ? (
+                                                        {!completed && !canTypeWeights && line.actual === null ? (
                                                             <button
                                                                 type="button"
                                                                 className={styles.lockedWeightTrigger}
@@ -1395,10 +1438,10 @@ export default function WeighAtPickupPanel({
                                                                 }`}
                                                                 inputMode="decimal"
                                                                 aria-label={`Actual weight in pounds for ${line.name}`}
-                                                                placeholder={`e.g. ${line.orderedLb.toFixed(2)}`}
+                                                                placeholder={`est. ${line.orderedLb.toFixed(2)} lb`}
                                                                 value={weights[line.key] ?? ''}
-                                                                disabled={completed || !manualUnlocked}
-                                                                title={!manualUnlocked ? 'Use USB Scale / Barcode Scan, or click Unlock Manual Entry above' : undefined}
+                                                                disabled={completed || !canTypeWeights}
+                                                                title={!canTypeWeights ? 'Use connected USB Scale or click Unlock Manual Entry above' : undefined}
                                                                 onFocus={e => e.currentTarget.select()}
                                                                 onKeyDown={e => {
                                                                     if (e.key === 'Enter') {
@@ -1418,7 +1461,7 @@ export default function WeighAtPickupPanel({
                                                                 }}
                                                             />
                                                         )}
-                                                        {!completed && manualUnlocked && (
+                                                        {!completed && canTypeWeights && (
                                                             <button
                                                                 type="button"
                                                                 className={`${styles.padToggleBtn} ${
@@ -1451,7 +1494,7 @@ export default function WeighAtPickupPanel({
                                                                     ⚖️ Scale {scaleReading.pounds.toFixed(2)} lb
                                                                 </button>
                                                             )}
-                                                            {manualUnlocked && (
+                                                            {canTypeWeights && (
                                                                 <>
                                                                     <button
                                                                         type="button"
@@ -1498,7 +1541,7 @@ export default function WeighAtPickupPanel({
                                                             )}
                                                         </div>
                                                     )}
-                                                    {!completed && manualUnlocked && (pkgWeights[line.key]?.length ?? 0) > 0 && (
+                                                    {!completed && canTypeWeights && (pkgWeights[line.key]?.length ?? 0) > 0 && (
                                                         <div className={styles.pkgList}>
                                                             {(pkgWeights[line.key] || []).map((val, pIdx) => (
                                                                 <div key={`${line.key}-pkg-${pIdx}`} className={styles.pkgRow}>
@@ -1885,8 +1928,28 @@ export default function WeighAtPickupPanel({
                             )}
                             {charge.phase === 'failed' && (
                                 <div className={styles.failBox} role="alert">
-                                    <strong>Card not charged</strong>
+                                    <strong>{charge.overCap ? 'Over Authorized Cap — Approval Required' : 'Card not charged'}</strong>
                                     <span>{charge.message}</span>
+                                    {charge.overCap && (
+                                        <div className={styles.addItemPills}>
+                                            <button
+                                                type="button"
+                                                className={styles.scaleBtn}
+                                                disabled={chargeWorking}
+                                                onClick={() => void settleBalance('charge', { trimToCap: true })}
+                                            >
+                                                ✂️ Trim to Cap (${(charge.overCap.capCents / 100).toFixed(2)}) &amp; Charge
+                                            </button>
+                                            <button
+                                                type="button"
+                                                className={styles.scaleBtn}
+                                                disabled={payLinkBusy}
+                                                onClick={() => void handleSendPayLink()}
+                                            >
+                                                {payLinkBusy ? 'Sending…' : '📲 Send Customer Approval Pay Link'}
+                                            </button>
+                                        </div>
+                                    )}
                                 </div>
                             )}
                             {needsWeights && (

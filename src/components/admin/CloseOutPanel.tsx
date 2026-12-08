@@ -3,6 +3,8 @@
 import { useMemo, useState } from 'react';
 import { computeOrderTax } from '@/lib/tax';
 import { estimateStandardLb, isWeightedPrice, round2 } from '@/app/online-orders/storefrontData';
+import PickupScheduleControl from './PickupScheduleControl';
+import PackingListPanel from './PackingListPanel';
 import styles from './CloseOutPanel.module.css';
 
 export interface CloseOutOrder {
@@ -299,6 +301,95 @@ export default function CloseOutPanel({ orders }: CloseOutPanelProps) {
         URL.revokeObjectURL(url);
     };
 
+    const handleExportJournalCsv = () => {
+        const todayStr = new Date().toISOString().slice(0, 10);
+        const journalNo = `HMC-${todayStr.replace(/-/g, '')}-${store.toUpperCase()}`;
+        const locLabel =
+            store === 'butcher'
+                ? 'Northfield Butcher Shop'
+                : store === 'depot'
+                  ? 'Winnetka Depot'
+                  : 'All Locations';
+        const headers = ['JournalNo', 'JournalDate', 'AccountName', 'Debits', 'Credits', 'Description', 'Location'];
+        const entries: [string, string, string, string, string, string, string][] = [
+            [
+                journalNo,
+                todayStr,
+                'Stripe Clearing (Card Payouts)',
+                report.cardSettled.toFixed(2),
+                '0.00',
+                `Stripe card settlements (${range})`,
+                locLabel,
+            ],
+            [
+                journalNo,
+                todayStr,
+                'Undeposited Counter Cash / Gift Card',
+                report.counterCash.toFixed(2),
+                '0.00',
+                `Counter cash & gift card tenders (${range})`,
+                locLabel,
+            ],
+            ...(report.totalRefunds > 0
+                ? [
+                      [
+                          journalNo,
+                          todayStr,
+                          'Sales Refunds & Allowances',
+                          report.totalRefunds.toFixed(2),
+                          '0.00',
+                          `Customer refunds issued (${range})`,
+                          locLabel,
+                      ] as [string, string, string, string, string, string, string],
+                  ]
+                : []),
+            [
+                journalNo,
+                todayStr,
+                'Butcher & Grocery Sales Income',
+                '0.00',
+                report.grossSubtotal.toFixed(2),
+                `Settled merchandise & cuts subtotal (${report.settledCount} orders)`,
+                locLabel,
+            ],
+            [
+                journalNo,
+                todayStr,
+                'Sales Tax Payable — IL ST-1 Line 5b (Municipal 1.00%)',
+                '0.00',
+                report.localGroceryTax.toFixed(2),
+                'Local municipal grocery tax (1.00%)',
+                locLabel,
+            ],
+            [
+                journalNo,
+                todayStr,
+                'Sales Tax Payable — IL ST-1 Line 5b (County/NITA 1.25%)',
+                '0.00',
+                report.countyTransitGroceryTax.toFixed(2),
+                'County & NITA transit grocery tax (1.25%)',
+                locLabel,
+            ],
+            [
+                journalNo,
+                todayStr,
+                'Sales Tax Payable — IL ST-1 Line 4a/5a (Prepared 10.25%)',
+                '0.00',
+                report.generalTax.toFixed(2),
+                'Prepared foods & general merchandise tax (10.25%)',
+                locLabel,
+            ],
+        ];
+        const csvLines = [headers.map(csvCell).join(','), ...entries.map(r => r.map(csvCell).join(','))];
+        const blob = new Blob([csvLines.join('\n')], { type: 'text/csv;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `hofherr-qb-xero-journal-${range}-${todayStr}.csv`;
+        a.click();
+        URL.revokeObjectURL(url);
+    };
+
     const handleLogCloseOut = async () => {
         if (saving) return;
         setSaving(true);
@@ -352,6 +443,9 @@ export default function CloseOutPanel({ orders }: CloseOutPanelProps) {
                 <button type="button" className={styles.exportBtn} onClick={handleExportCsv}>
                     📥 Export Accounting CSV
                 </button>
+                <button type="button" className={styles.exportBtn} onClick={handleExportJournalCsv}>
+                    📒 QuickBooks / Xero Journal
+                </button>
             </div>
 
             <div className={styles.kpiGrid}>
@@ -392,26 +486,26 @@ export default function CloseOutPanel({ orders }: CloseOutPanelProps) {
             <div className={styles.splitGrid}>
                 <section className={styles.card} aria-labelledby="store-tax-heading">
                     <h2 id="store-tax-heading" className={styles.cardTitle}>
-                        🏪 Sales &amp; Tax Summary by Store
+                        🏪 Sales &amp; Illinois IDOR ST-1 / ST-2 Tax Mapping
                     </h2>
                     <div className={styles.lineRow}>
-                        <span>The Butcher Shop (300 Happ Rd, Northfield)</span>
+                        <span>ST-2 Site 1 · Northfield Butcher (300 Happ Rd)</span>
                         <strong>{money(report.northfieldTotal)}</strong>
                     </div>
                     <div className={styles.lineRow}>
-                        <span>The Depot (754 Elm St, Winnetka)</span>
+                        <span>ST-2 Site 2 · Winnetka Depot (754 Elm St)</span>
                         <strong>{money(report.depotTotal)}</strong>
                     </div>
                     <div className={styles.lineRow}>
-                        <span>Local Municipal Grocery Tax (1.00% · IL ST-1)</span>
+                        <span>ST-1 Line 5b · Local Municipal Grocery Tax (1.00%)</span>
                         <strong>{money(report.localGroceryTax)}</strong>
                     </div>
                     <div className={styles.lineRow}>
-                        <span>County / NITA Transit Grocery Tax (1.25%)</span>
+                        <span>ST-1 Line 5b · County / NITA Transit Grocery Tax (1.25%)</span>
                         <strong>{money(report.countyTransitGroceryTax)}</strong>
                     </div>
                     <div className={styles.lineRow}>
-                        <span>Prepared Foods &amp; General Tax (10.25%)</span>
+                        <span>ST-1 Line 4a/5a · Prepared Foods &amp; General (10.25%)</span>
                         <strong>{money(report.generalTax)}</strong>
                     </div>
                     {report.totalRefunds > 0 && (
@@ -478,6 +572,9 @@ export default function CloseOutPanel({ orders }: CloseOutPanelProps) {
                     </div>
                 </section>
             </div>
+
+            <PackingListPanel orders={orders} storeFilter={store} />
+            <PickupScheduleControl />
         </div>
     );
 }

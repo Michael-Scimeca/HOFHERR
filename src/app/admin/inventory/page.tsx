@@ -84,44 +84,6 @@ const VIEW_TAB_LABELS: Record<ViewTab, string> = {
     activity: 'Activity',
 };
 
-const SEED_ARCHIVED_PICKED_UP_PURCHASES: Purchase[] = [
-    {
-        _id: 'demo-completed-1',
-        orderNumber: 'HM-4829',
-        customerName: 'Hofherr Master Admin',
-        customerEmail: 'admin@hofherrmeats.com',
-        storeName: 'The Butcher Shop',
-        items: [
-            { name: 'USDA Prime Dry-Aged Bone-In Ribeye', qty: 2, price: '$42.00' },
-            { name: 'House-Smoked Applewood Thick-Cut Bacon', qty: 2, price: '$16.50' },
-            { name: 'Hofherr Signature Steakhouse Rub', qty: 1, price: '$12.50' },
-        ],
-        total: 168.5,
-        status: 'completed',
-        pickedUpAt: new Date(Date.now() - 5 * 24 * 60 * 60 * 1000).toISOString(),
-        archivedAt: new Date(Date.now() - 4 * 24 * 60 * 60 * 1000).toISOString(),
-        date: new Date(Date.now() - 5 * 24 * 60 * 60 * 1000).toISOString(),
-        archivedFromQueue: true,
-    },
-    {
-        _id: 'demo-completed-archived-2',
-        orderNumber: 'HM-4812',
-        customerName: 'Eleanor Sterling',
-        customerEmail: 'eleanor.sterling@winnetka.org',
-        storeName: 'The Butcher Shop',
-        items: [
-            { name: 'Australian Wagyu BMS 8+ NY Strip', qty: 2, price: '$68.00' },
-            { name: 'Roasted Bone Marrow Canoes', qty: 2, price: '$18.00' },
-        ],
-        total: 172.0,
-        status: 'completed',
-        pickedUpAt: new Date(Date.now() - 3 * 24 * 60 * 60 * 1000).toISOString(),
-        archivedAt: new Date(Date.now() - 2 * 24 * 60 * 60 * 1000).toISOString(),
-        date: new Date(Date.now() - 3 * 24 * 60 * 60 * 1000).toISOString(),
-        archivedFromQueue: true,
-    },
-];
-
 const STATUS_LABELS: Record<string, string> = {
     'in-stock': 'In Stock',
     'low-stock': 'Low Stock',
@@ -388,13 +350,15 @@ export default function InventoryPage() {
             const seenOrderNums = new Set<string>();
             const mergedPurchases: Purchase[] = [];
 
-            [...localArchivedOrders, ...SEED_ARCHIVED_PICKED_UP_PURCHASES, ...apiPurchases].forEach(p => {
-                const key = p.orderNumber || p._id;
-                if (!seenOrderNums.has(key)) {
-                    seenOrderNums.add(key);
-                    mergedPurchases.push(p);
-                }
-            });
+            [...localArchivedOrders, ...apiPurchases]
+                .filter(p => !String(p._id || '').startsWith('demo-') && p.orderNumber !== 'HM-4829' && p.orderNumber !== 'HM-4812')
+                .forEach(p => {
+                    const key = p.orderNumber || p._id;
+                    if (!seenOrderNums.has(key)) {
+                        seenOrderNums.add(key);
+                        mergedPurchases.push(p);
+                    }
+                });
 
             setPurchases(mergedPurchases);
 
@@ -506,6 +470,16 @@ export default function InventoryPage() {
     };
 
     const bulkUpdate = async (categoryId: string, stockStatus: string, stockQuantity?: number) => {
+        const prevSnapshot = products;
+        const nextQty = typeof stockQuantity === 'number' ? Math.max(0, Math.min(99, stockQuantity)) : undefined;
+        // Optimistically update the UI immediately (0ms perceived latency)
+        setProducts(prev =>
+            prev.map(p =>
+                p.categoryId === categoryId
+                    ? { ...p, stockStatus, ...(nextQty !== undefined ? { stockQuantity: nextQty } : {}) }
+                    : p
+            )
+        );
         try {
             const res = await fetch('/api/admin/inventory', {
                 method: 'POST',
@@ -514,9 +488,10 @@ export default function InventoryPage() {
             });
             if (!res.ok) throw new Error('Bulk update failed');
             const data = await res.json();
-            await fetchInventory();
             setToastMessage(`Updated ${data.updated} products to "${STATUS_LABELS[stockStatus] || stockStatus}".`);
         } catch {
+            // Roll back optimistic state if the server write failed
+            setProducts(prevSnapshot);
             setToastMessage('Failed to update category stock status. Please try again.');
         }
     };

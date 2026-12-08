@@ -17,6 +17,8 @@ export type CartItem = {
     desc?: string;
     /** Optional CMS override for the Illinois sales tax category (see src/lib/tax.ts). */
     taxCategory?: 'grocery' | 'general';
+    /** Optional item-level prep time in minutes (overrides store lead time when longer). */
+    prepTimeMinutes?: number;
 };
 
 type FlyAnimationSource = {

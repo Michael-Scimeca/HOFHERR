@@ -88,6 +88,8 @@ type Item = {
     allergens?: string[];
     /** CMS override for the Illinois sales tax category (see src/lib/tax.ts). */
     taxCategory?: 'grocery' | 'general';
+    /** Optional item-level prep time in minutes (overrides store lead time when longer). */
+    prepTimeMinutes?: number;
     servingSize?: string;
     cookingTip?: string;
     isNew?: boolean;
@@ -1854,11 +1856,7 @@ export default function CustomOrdersPage({
                                                 : 'ONLY SHOW IN STOCK'}
                                         </span>
                                         <span className={styles.favMobileText}>
-                                            {hideOutOfStock
-                                                ? hiddenCount > 0
-                                                    ? `✓ IN STOCK (+${hiddenCount})`
-                                                    : '✓ IN STOCK'
-                                                : 'ONLY IN STOCK'}
+                                            {hideOutOfStock ? 'IN STOCK' : 'ONLY IN STOCK'}
                                         </span>
                                     </button>
                                     <button
@@ -2439,10 +2437,13 @@ export default function CustomOrdersPage({
                                                             </p>
                                                         );
                                                     }
+                                                    const minLb = round2(stdLb * 0.95);
+                                                    const maxLb = round2(stdLb * (1 + WEIGHT_TOLERANCE));
                                                     const estEach = round2(stdLb * unitPrice);
+                                                    const maxEach = round2(maxLb * unitPrice);
                                                     return (
                                                         <p className={styles.itemDisclosure}>
-                                                            Approx. {formatPounds(stdLb)} each (~${estEach.toFixed(2)}). Final price is set by actual weight after we cut it.
+                                                            Typically {formatPounds(minLb)}–{formatPounds(maxLb)} each (~${estEach.toFixed(2)} · est. max ${maxEach.toFixed(2)}). Final price is set by actual net weight after we cut it.
                                                         </p>
                                                     );
                                                 })()}

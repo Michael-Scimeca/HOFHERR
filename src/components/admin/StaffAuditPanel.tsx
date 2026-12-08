@@ -37,6 +37,7 @@ const ACTION_LABELS: Record<string, string> = {
     counter_payment: '🏪 Paid at Counter',
     pay_link_sent: '📱 Pay Link Sent',
     closeout_logged: '📊 End-of-Day Close-Out',
+    pickup_schedule_updated: '⏱️ Pickup Schedule Updated',
     partial_refund: '↩️ Partial Refund',
     full_refund: '↩️ Full Refund',
     void: '🚫 Voided Order',

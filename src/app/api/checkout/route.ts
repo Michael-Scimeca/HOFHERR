@@ -49,6 +49,10 @@ export async function POST(req: Request) {
         const rawItems = body?.items;
         const contact = body?.contact;
         const orderNote = sanitize(body?.orderNote, 500);
+        const substitutionPreference =
+            body?.substitutionPreference === 'butcher_choice' || body?.substitutionPreference === 'no_sub'
+                ? body.substitutionPreference
+                : 'contact';
         const customerId = body?.customerId;
         const giftCardCodeInput = sanitize(body?.giftCardCode, 40).toUpperCase();
         const storeId = sanitize(body?.storeId) || 'butcher'; // 'butcher' or 'depot'
@@ -291,8 +295,15 @@ export async function POST(req: Request) {
             paymentMethod === 'instore'
                 ? `Pay at Store · Final total based on exact scale weight at pickup (est. $${estimatedTotalDollars.toFixed(2)}, max $${maxTotalCappedDollars.toFixed(2)}).`
                 : buildCardConsentText(depositSummary.deposit, `$${maxTotalCappedDollars.toFixed(2)}`);
+        const clientIp =
+            req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ||
+            req.headers.get('x-real-ip')?.trim() ||
+            'unknown';
         const consentRecord = {
             agreedAt: parsedAgreedAt,
+            ipAddress: clientIp.slice(0, 64),
+            policyVersion: 'cof-2026-12-07',
+            policyUrl: '/card-on-file-policy',
             checkboxText: sanitize(rawConsent?.checkboxText, 480) || fallbackConsentText,
             depositAmount: paymentMethod === 'instore' ? 0 : depositSummary.deposit,
             maxTotalCapped: maxTotalCappedDollars,
@@ -363,6 +374,7 @@ export async function POST(req: Request) {
                     pickup_time: pickup,
                     store_id: storeId,
                     sms_marketing_opt_in: body.smsMarketingOptIn === true ? 'true' : 'false',
+                    substitution_preference: substitutionPreference,
                     order_note: orderNote.slice(0, 500),
                     tip_amount: (tipAmount / 100).toFixed(2),
                     tax_amount: (taxCents / 100).toFixed(2),
@@ -460,6 +472,7 @@ export async function POST(req: Request) {
             customer_id: customerId || '',
             store_id: storeId,
             sms_marketing_opt_in: body.smsMarketingOptIn === true ? 'true' : 'false',
+            substitution_preference: substitutionPreference,
             tax_amount: (taxCents / 100).toFixed(2),
             tax_grocery_amount: taxBreakdown.groceryTax.toFixed(2),
             tax_grocery_rate: formatTaxRate(taxBreakdown.groceryRate),
@@ -471,6 +484,8 @@ export async function POST(req: Request) {
             order_note: orderNote.slice(0, 500),
             order_summary: orderSummary.slice(0, 500),
             consent_agreed_at: consentRecord.agreedAt,
+            consent_ip: consentRecord.ipAddress,
+            consent_policy_version: consentRecord.policyVersion,
             consent_text: consentRecord.checkboxText.slice(0, 500),
             deposit_amount: consentRecord.depositAmount.toFixed(2),
             // Matches the Terms: the Butcher Counter Credit is an untaxed prepayment and sales tax is
@@ -509,6 +524,7 @@ export async function POST(req: Request) {
                     customer: stripeCustomer.id,
                     capture_method: 'manual',
                     setup_future_usage: 'off_session',
+                    statement_descriptor_suffix: 'HOFHERR MEAT',
                     payment_method_types: ['card'],
                     receipt_email: email || undefined,
                     description: `Hofherr Meat Co. Pickup Hold (Max $${consentRecord.maxTotalCapped.toFixed(2)}) — ${name}`,
@@ -535,6 +551,7 @@ export async function POST(req: Request) {
                     currency: 'usd',
                     customer: stripeCustomer.id,
                     setup_future_usage: 'off_session',
+                    statement_descriptor_suffix: 'HOFHERR MEAT',
                     payment_method_types: ['card'],
                     receipt_email: email || undefined,
                     description: `Hofherr Butcher Counter Credit ($${depositSummary.deposit}) — ${name}`,

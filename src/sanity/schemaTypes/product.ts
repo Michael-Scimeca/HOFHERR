@@ -153,6 +153,26 @@ export const productType = defineType({
             },
         }),
         defineField({
+            name: 'prepTimeMinutes',
+            title: 'Item Prep Time (Minutes)',
+            type: 'number',
+            group: 'inventory',
+            description:
+                'Optional item-level advance prep time in minutes (overrides the store minimum lead time when longer). E.g. 60 = 1 hr, 120 = 2 hrs, 1440 = 24 hrs, 2880 = 48 hrs.',
+            options: {
+                list: [
+                    { title: 'Store Default (30 min)', value: 30 },
+                    { title: '45 minutes', value: 45 },
+                    { title: '1 hour (60 min)', value: 60 },
+                    { title: '1.5 hours (90 min)', value: 90 },
+                    { title: '2 hours (120 min)', value: 120 },
+                    { title: '4 hours (240 min)', value: 240 },
+                    { title: '24 hours advance prep (1440 min)', value: 1440 },
+                    { title: '48 hours advance prep (2880 min)', value: 2880 },
+                ],
+            },
+        }),
+        defineField({
             name: 'hiddenFromShop',
             title: 'Hidden from Shop',
             type: 'boolean',

@@ -244,17 +244,47 @@ export interface ParsedScaleBarcode {
     pounds: number;
     embeddedValue: number;
     mode: 'price' | 'weight';
+    /** True when the GS1 UPC-A Type 2 4-digit price-verifier digit matched */
+    priceCheckVerified?: boolean;
+}
+
+const GS1_W2_MINUS = [0, 2, 4, 6, 8, 9, 1, 3, 5, 7];
+const GS1_W3 = [0, 3, 6, 9, 2, 5, 8, 1, 4, 7];
+const GS1_W5_MINUS = [0, 5, 9, 4, 8, 3, 7, 2, 6, 1];
+
+/** GS1 US 4-digit price-verifier digit for UPC-A Type 2 variable-measure labels (`2 PPPPP X VVVV C`). */
+export function computeGs1PriceVerifierDigit(fourDigitPrice: string): number {
+    if (!/^\d{4}$/.test(fourDigitPrice)) return -1;
+    const d1 = Number(fourDigitPrice[0]);
+    const d2 = Number(fourDigitPrice[1]);
+    const d3 = Number(fourDigitPrice[2]);
+    const d4 = Number(fourDigitPrice[3]);
+    const sum = GS1_W2_MINUS[d1] + GS1_W2_MINUS[d2] + GS1_W3[d3] + GS1_W5_MINUS[d4];
+    return (sum * 3) % 10;
+}
+
+/** Validate standard 12-digit UPC-A check digit. */
+export function isValidUpcACheckDigit(code12: string): boolean {
+    if (!/^\d{12}$/.test(code12)) return false;
+    let oddSum = 0;
+    let evenSum = 0;
+    for (let i = 0; i < 11; i++) {
+        const d = Number(code12[i]);
+        if (i % 2 === 0) oddSum += d;
+        else evenSum += d;
+    }
+    const expected = (10 - ((oddSum * 3 + evenSum) % 10)) % 10;
+    return expected === Number(code12[11]);
 }
 
 /**
  * Parse US retail variable-measure meat/deli scale barcodes printed by Hobart, CAS,
  * Digi, Mettler Toledo, and Ishida label scales:
- *   - 12-digit UPC-A starting with "2": 2 [5-digit PLU] [5-digit value or check+4-digit] [check]
+ *   - 12-digit UPC-A starting with "2": 2 [5-digit PLU] [X price-verifier + 4-digit price | 5-digit value] [C check]
  *   - 13-digit EAN-13 starting with "02" or "20"-"29"
  *
- * In 'price' mode (most US butcher scales), the embedded value is total price in cents
- * and is converted to pounds via `embeddedPrice / pricePerLb`.
- * In 'weight' mode, the embedded value is hundredths of a pound (e.g. 00914 => 9.14 lb).
+ * In 'price' mode (most US butcher scales), validates the GS1 4-digit price-verifier digit
+ * so `$0.01–$99.99` labels never misread the verifier digit as hundreds of dollars.
  */
 export function parseScaleBarcode(
     raw: string,
@@ -271,11 +301,19 @@ export function parseScaleBarcode(
 
     let plu = '';
     let rawValStr = '';
+    let priceCheckVerified = false;
 
     if (normalized.length === 12 && normalized.startsWith('2')) {
-        // 2 PPPPP VVVVV C (standard 5-digit value; if 4-digit + price-check digit, leading digit is 0 or check)
         plu = normalized.slice(1, 6);
-        rawValStr = normalized.slice(6, 11);
+        const fiveDigits = normalized.slice(6, 11);
+        const verifierDigit = Number(fiveDigits[0]);
+        const fourDigitPrice = fiveDigits.slice(1);
+        if (mode === 'price' && computeGs1PriceVerifierDigit(fourDigitPrice) === verifierDigit) {
+            rawValStr = fourDigitPrice;
+            priceCheckVerified = true;
+        } else {
+            rawValStr = fiveDigits;
+        }
     } else if (normalized.length === 13 && normalized.startsWith('2')) {
         // EAN-13 in-store 2X PPPP VVVVV C
         plu = normalized.slice(2, 7);
@@ -307,5 +345,6 @@ export function parseScaleBarcode(
         pounds,
         embeddedValue,
         mode: 'price',
+        priceCheckVerified,
     };
 }

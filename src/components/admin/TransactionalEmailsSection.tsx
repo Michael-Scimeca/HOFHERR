@@ -11,6 +11,7 @@ import {
     buildNewsletterWelcomeEmail,
     buildRefundConfirmationEmail,
     buildFinalReceiptEmail,
+    buildAbandonedCartEmail,
 } from '@/lib/email-templates';
 import styles from './TransactionalEmailsSection.module.css';
 
@@ -147,9 +148,25 @@ export default function TransactionalEmailsSection() {
                     subtotal: 122.59,
                     taxLines: [{ label: 'Sales tax · groceries (2.25%)', tax: 2.76 }],
                     finalTotal: 125.35,
+                    estimatedTotal: 128.0,
                     depositApplied: 40,
+                    holdReleased: 8.92,
                     balanceSettled: 85.35,
                     paymentMethodLabel: 'Charged to Card on File',
+                    baseUrl: 'https://hofherrmeatco.com',
+                }),
+            },
+            {
+                id: 'abandoned-cart',
+                label: '10 · Abandoned-Cart Recovery',
+                badge: 'CART RECOVERY',
+                description: 'Sent automatically 2–24 hours after a logged-in customer leaves cuts in their cart without checking out.',
+                ...buildAbandonedCartEmail({
+                    customerName: 'Sean Hofherr',
+                    items: [
+                        { name: '45-Day Dry-Aged Bone-In Ribeye', qty: 2, price: '$38.99/lb' },
+                        { name: 'Fresh Italian Sausage', qty: 2, price: '$9.99/lb' },
+                    ],
                     baseUrl: 'https://hofherrmeatco.com',
                 }),
             },

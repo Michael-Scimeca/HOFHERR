@@ -561,6 +561,11 @@ export default function DashboardClient({
     // Holds the status the customer was at when they asked to cancel, so the
     // confirm prompt closes by itself if the order moves on to another step.
     const [trackerCancelConfirmFor, setTrackerCancelConfirmFor] = useState<TrackerStatus | null>(null);
+    const [trackerCancelling, setTrackerCancelling] = useState(false);
+    const [trackerActionError, setTrackerActionError] = useState<string | null>(null);
+    const [curbsideVehicle, setCurbsideVehicle] = useState('');
+    const [curbsideSubmitting, setCurbsideSubmitting] = useState(false);
+    const [curbsideCheckedInAt, setCurbsideCheckedInAt] = useState<string | null>(null);
 
     const latestOrderNumber = latestOrder?.orderNumber ?? null;
 
@@ -626,9 +631,65 @@ export default function DashboardClient({
     const trackerCanSelfCancel = !trackerCancelled && trackerActiveStage?.key === 'placed';
     const trackerCancelConfirmOpen = trackerCanSelfCancel && trackerCancelConfirmFor === trackerStatus;
 
-    const handleCancelTrackerOrder = () => {
-        setTrackerCancelConfirmFor(null);
-        setTrackerStatus('cancelled');
+    const handleCancelTrackerOrder = async () => {
+        if (trackerCancelling || !latestOrder) return;
+        setTrackerCancelling(true);
+        setTrackerActionError(null);
+        try {
+            const res = await fetch('/api/orders/self-cancel', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    orderId: latestOrder._id,
+                    orderNumber: latestOrder.orderNumber,
+                }),
+            });
+            if (!res.ok) {
+                const errData = (await res.json().catch(() => ({}))) as { error?: string };
+                setTrackerActionError(errData.error || 'Could not cancel order online. Please call (847) 441-MEAT.');
+                setTrackerCancelConfirmFor(null);
+                return;
+            }
+            setTrackerCancelConfirmFor(null);
+            setTrackerStatus('cancelled');
+        } catch {
+            setTrackerActionError('Network error — please call (847) 441-MEAT to cancel.');
+        } finally {
+            setTrackerCancelling(false);
+        }
+    };
+
+    const handleCurbsideCheckIn = async () => {
+        if (curbsideSubmitting || !latestOrder) return;
+        setCurbsideSubmitting(true);
+        setTrackerActionError(null);
+        try {
+            const res = await fetch('/api/orders/curbside-checkin', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    orderId: latestOrder._id,
+                    orderNumber: latestOrder.orderNumber,
+                    vehicle: curbsideVehicle.trim(),
+                }),
+            });
+            if (!res.ok) {
+                const errData = (await res.json().catch(() => ({}))) as { error?: string };
+                setTrackerActionError(errData.error || 'Could not check in. Please call (847) 441-MEAT from the lot.');
+                return;
+            }
+            const data = (await res.json().catch(() => ({}))) as { arrivedAt?: string };
+            const d = new Date(data.arrivedAt || Date.now());
+            const h = d.getHours();
+            const m = String(d.getMinutes()).padStart(2, '0');
+            const period = h >= 12 ? 'PM' : 'AM';
+            const h12 = h % 12 === 0 ? 12 : h % 12;
+            setCurbsideCheckedInAt(`${h12}:${m} ${period}`);
+        } catch {
+            setTrackerActionError('Network error — please call (847) 441-MEAT from the lot.');
+        } finally {
+            setCurbsideSubmitting(false);
+        }
     };
 
     const effectiveOrders = initialOrders;
@@ -1593,6 +1654,45 @@ export default function DashboardClient({
                                 );
                             })()}
 
+                            {/* ── Curbside "I'm Here" Check-In ── */}
+                            {!trackerCancelled && trackerActiveStage?.key !== 'done' && latestOrder && (
+                                <div className={styles.liveTrackerHelp}>
+                                    {curbsideCheckedInAt ? (
+                                        <p className={styles.liveTrackerHelpText}>
+                                            <strong>🚗 Checked in at {curbsideCheckedInAt}</strong>
+                                            {curbsideVehicle.trim() ? ` (${curbsideVehicle.trim()})` : ''} — our butcher has been notified and will bring your order out shortly.
+                                        </p>
+                                    ) : (
+                                        <div className={styles.liveTrackerHelpRow}>
+                                            <p className={styles.liveTrackerHelpText}>
+                                                <strong>🚗 Curbside Pickup:</strong> In the lot? Check in and we&apos;ll bring your order right to your trunk.
+                                            </p>
+                                            <div className={styles.liveTrackerHelpActions}>
+                                                <input
+                                                    type="text"
+                                                    className={styles.dashInput}
+                                                    aria-label="Vehicle description or parking spot (optional)"
+                                                    placeholder="Car / spot (e.g. Silver Subaru)"
+                                                    value={curbsideVehicle}
+                                                    onChange={e => setCurbsideVehicle(e.target.value)}
+                                                />
+                                                <button
+                                                    type="button"
+                                                    className={styles.liveTrackerCancelBtn}
+                                                    disabled={curbsideSubmitting}
+                                                    onClick={() => void handleCurbsideCheckIn()}
+                                                >
+                                                    {curbsideSubmitting ? 'Checking in…' : "🚗 I'm Here"}
+                                                </button>
+                                            </div>
+                                        </div>
+                                    )}
+                                    {trackerActionError && (
+                                        <p className={styles.liveTrackerHelpText}>⚠️ {trackerActionError}</p>
+                                    )}
+                                </div>
+                            )}
+
                             {/* ── Change or Cancel ── */}
                             <div className={styles.liveTrackerHelp}>
                                 {trackerCancelled ? (
@@ -1623,9 +1723,10 @@ export default function DashboardClient({
                                             <button
                                                 type="button"
                                                 className={`${styles.liveTrackerCancelBtn} ${styles.liveTrackerCancelBtnDanger}`}
-                                                onClick={handleCancelTrackerOrder}
+                                                disabled={trackerCancelling}
+                                                onClick={() => void handleCancelTrackerOrder()}
                                             >
-                                                Yes, cancel order
+                                                {trackerCancelling ? 'Cancelling…' : 'Yes, cancel order'}
                                             </button>
                                         </div>
                                     </div>

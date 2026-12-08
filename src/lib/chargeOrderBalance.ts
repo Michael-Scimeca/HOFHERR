@@ -35,7 +35,7 @@ export interface CardFailure {
 }
 
 export type BalanceResult =
-    | { outcome: 'charged'; amountCents: number; paymentIntentId: string }
+    | { outcome: 'charged'; amountCents: number; paymentIntentId: string; holdReleasedCents?: number }
     | { outcome: 'refunded'; amountCents: number; refundId: string }
     | { outcome: 'nothing_due' }
     | { outcome: 'below_minimum'; amountCents: number; message: string }
@@ -133,9 +133,13 @@ export async function chargeOffSession(stripe: Stripe, input: OffSessionChargeIn
                 ...(input.customer ? { customer: input.customer } : {}),
                 off_session: true,
                 confirm: true,
+                statement_descriptor_suffix: 'HOFHERR MEAT',
                 description: input.description,
                 ...(input.receiptEmail ? { receipt_email: input.receiptEmail } : {}),
-                metadata: input.metadata,
+                metadata: {
+                    stored_credential_usage: 'unscheduled',
+                    ...(input.metadata || {}),
+                },
             },
             input.idempotencyKey ? { idempotencyKey: input.idempotencyKey } : undefined
         );
@@ -200,7 +204,7 @@ export async function settleOrderBalance(stripe: Stripe, input: SettleBalanceInp
 
     const sid = input.sessionId.trim();
     if (sid.startsWith('pi_')) {
-        depositIntent = await stripe.paymentIntents.retrieve(sid);
+        depositIntent = await stripe.paymentIntents.retrieve(sid, { expand: ['latest_charge'] });
         customer = idOf(depositIntent.customer);
         paymentMethod = idOf(depositIntent.payment_method);
         receiptEmail = depositIntent.receipt_email || depositIntent.metadata?.customer_email || receiptEmail;
@@ -231,8 +235,15 @@ export async function settleOrderBalance(stripe: Stripe, input: SettleBalanceInp
         };
     }
 
-    // ── Pre-authorization hold (`capture_method: 'manual'`): capture exact weighed total ──
-    if (depositIntent && depositIntent.capture_method === 'manual' && depositIntent.status === 'requires_capture') {
+    // ── Pre-authorization hold (`capture_method: 'manual'`): check capture_before & capture exact weighed total ──
+    const latestCharge =
+        depositIntent?.latest_charge && typeof depositIntent.latest_charge !== 'string'
+            ? depositIntent.latest_charge
+            : null;
+    const captureBeforeUnix = latestCharge?.payment_method_details?.card?.capture_before ?? null;
+    const holdIsExpired = typeof captureBeforeUnix === 'number' && Date.now() / 1000 >= captureBeforeUnix;
+
+    if (depositIntent && depositIntent.capture_method === 'manual' && depositIntent.status === 'requires_capture' && !holdIsExpired) {
         if (balanceCents <= 0) {
             await stripe.paymentIntents.cancel(depositIntent.id).catch(() => undefined);
             return { outcome: 'nothing_due' };
@@ -249,7 +260,8 @@ export async function settleOrderBalance(stripe: Stripe, input: SettleBalanceInp
                 const captured = await stripe.paymentIntents.capture(depositIntent.id, {
                     amount_to_capture: balanceCents,
                 });
-                return { outcome: 'charged', amountCents: balanceCents, paymentIntentId: captured.id };
+                const holdReleasedCents = Math.max(0, depositIntent.amount - balanceCents);
+                return { outcome: 'charged', amountCents: balanceCents, paymentIntentId: captured.id, holdReleasedCents };
             }
             // Counter add-ons exceeded the original hold: capture the full hold and charge the delta off-session
             await stripe.paymentIntents.capture(depositIntent.id, {

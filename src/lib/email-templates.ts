@@ -23,6 +23,7 @@ import {
     round2,
 } from '@/app/online-orders/storefrontData';
 import { computeMaxTax, computeOrderTax } from '@/lib/tax';
+import { STORE_LOCATIONS } from '@/lib/siteContact';
 import { getBaseUrl } from '@/lib/getBaseUrl';
 
 const PLAIN_TEXT_FOOTER = '— Hofherr Meat Co. · 300 Happ Road, Northfield, IL 60093 · (847) 441-MEAT';
@@ -451,8 +452,9 @@ export function buildOrderConfirmationEmail(payload: OrderConfirmationEmailPaylo
 } {
     const { items, contact, orderNote, storeId, tipAmount } = payload;
     const baseUrl = payload.baseUrl !== undefined ? payload.baseUrl : '';
-    const storeName = storeId === 'depot' ? 'The Depot (Winnetka)' : 'The Butcher Shop (Northfield)';
-    const storeAddr = storeId === 'depot' ? '754 Elm St, Winnetka, IL' : '300 Happ Rd, Northfield, IL';
+    const storeLoc = STORE_LOCATIONS[storeId === 'depot' ? 'depot' : 'butcher'];
+    const storeName = storeLoc.name;
+    const storeAddr = storeLoc.address;
     const orderNum =
         payload.orderNumber ||
         Math.floor(10000000 + Math.random() * 90000000)
@@ -571,6 +573,13 @@ export function buildOrderConfirmationEmail(payload: OrderConfirmationEmailPaylo
                                     <div style="font-size:10px;font-weight:800;letter-spacing:0.14em;text-transform:uppercase;color:#c9a96e;">SCHEDULED PICKUP</div>
                                     <div style="font-size:15px;font-weight:800;color:#ffffff;margin-top:4px;">${safeEsc(contact.pickup)}</div>
                                     <div style="font-size:12px;color:#999289;margin-top:2px;">Order #${safeEsc(orderNum)}</div>
+                                </td>
+                            </tr>
+                            <tr>
+                                <td colspan="2" style="padding:12px 16px;border-top:1px solid #262626;">
+                                    <div style="font-size:10px;font-weight:800;letter-spacing:0.14em;text-transform:uppercase;color:#c9a96e;">PICKUP INSTRUCTIONS &amp; HOURS</div>
+                                    <div style="font-size:12px;color:#d6d0c7;line-height:1.5;margin-top:4px;">${safeEsc(storeLoc.pickupInstructions)}</div>
+                                    <div style="font-size:11px;color:#999289;margin-top:4px;">Hours: ${safeEsc(storeLoc.hoursSummary)}</div>
                                 </td>
                             </tr>
                         </table>
@@ -763,8 +772,9 @@ export function buildOrderReadyEmail(params: {
 }): { subject: string; html: string; text: string } {
     const firstName = safeEsc((params.customerName || 'Neighbor').trim().split(/\s+/)[0]);
     const isDepot = params.storeId === 'depot';
-    const storeName = isDepot ? 'The Depot (Winnetka)' : 'The Butcher Shop (Northfield)';
-    const storeAddr = isDepot ? '754 Elm St, Winnetka, IL' : '300 Happ Rd, Northfield, IL';
+    const readyLoc = STORE_LOCATIONS[isDepot ? 'depot' : 'butcher'];
+    const storeName = readyLoc.name;
+    const storeAddr = readyLoc.address;
     const orderTag = params.orderNumber ? ` #${params.orderNumber}` : '';
     const baseUrl = (params.baseUrl || getBaseUrl()).replace(/\/$/, '');
     const dashboardUrl = `${baseUrl}/dashboard`;
@@ -835,7 +845,7 @@ export function buildOrderReadyEmail(params: {
         {
             num: '01',
             title: `Pickup at ${safeEsc(storeName)}`,
-            desc: `${safeEsc(storeAddr)} — give your name (<strong style="color:#ffffff;">${safeEsc(params.customerName || 'Guest')}</strong>)${orderTag ? ` or order <strong style="color:#ffffff;">${safeEsc(orderTag.trim())}</strong>` : ''} at the counter.`,
+            desc: `${safeEsc(storeAddr)} — give your name (<strong style="color:#ffffff;">${safeEsc(params.customerName || 'Guest')}</strong>)${orderTag ? ` or order <strong style="color:#ffffff;">${safeEsc(orderTag.trim())}</strong>` : ''} at the counter. ${safeEsc(readyLoc.pickupInstructions)}`,
         },
         {
             num: '02',
@@ -866,6 +876,7 @@ export function buildOrderReadyEmail(params: {
         ``,
         `Hey ${params.customerName || 'Neighbor'},`,
         `Your order${orderTag} is cut, weighed, and ready for pickup at ${storeName} (${storeAddr})!`,
+        `Pickup instructions: ${readyLoc.pickupInstructions}`,
         paymentText,
         ``,
         `Items: ${params.items?.map((i) => `${i.qty}x ${i.name}`).join(', ') || 'Your butcher order'}`,
@@ -984,7 +995,9 @@ export function buildFinalReceiptEmail(params: {
     subtotal: number;
     taxLines: { label: string; tax: number }[];
     finalTotal: number;
+    estimatedTotal?: number;
     depositApplied: number;
+    holdReleased?: number;
     balanceSettled: number;
     paymentMethodLabel: string;
     baseUrl?: string;
@@ -1047,8 +1060,25 @@ export function buildFinalReceiptEmail(params: {
                                 <td style="padding:12px 0 4px;font-size:20px;font-weight:900;color:#ffffff;text-align:right;border-top:1px solid #242424;">${money(params.finalTotal)}</td>
                             </tr>
                             ${
+                                typeof params.estimatedTotal === 'number' && params.estimatedTotal > 0
+                                    ? (() => {
+                                          const delta = round2(params.finalTotal - params.estimatedTotal);
+                                          const deltaStr =
+                                              delta === 0
+                                                  ? '$0.00 (exact match)'
+                                                  : `${delta > 0 ? '+' : '−'}${money(Math.abs(delta))}`;
+                                          return `<tr><td style="padding:4px 0;font-size:12px;color:#999289;">Online Estimate (${money(params.estimatedTotal)}) vs. Actual Scale Delta</td><td style="padding:4px 0;font-size:12px;color:${delta <= 0 ? '#4ade80' : '#c9a96e'};text-align:right;">${deltaStr}</td></tr>`;
+                                      })()
+                                    : ''
+                            }
+                            ${
                                 params.depositApplied > 0
                                     ? `<tr><td style="padding:4px 0;font-size:13px;color:#999289;">Butcher Counter Credit Applied</td><td style="padding:4px 0;font-size:13px;color:#4ade80;text-align:right;">−${money(params.depositApplied)}</td></tr>`
+                                    : ''
+                            }
+                            ${
+                                typeof params.holdReleased === 'number' && params.holdReleased > 0
+                                    ? `<tr><td style="padding:4px 0;font-size:12px;color:#999289;">Unused Pre-Auth Hold Released</td><td style="padding:4px 0;font-size:12px;color:#4ade80;text-align:right;">${money(params.holdReleased)}</td></tr>`
                                     : ''
                             }
                             <tr>
@@ -1224,6 +1254,70 @@ export function buildStaffWelcomePinEmail(params: {
         `Sign in at: ${loginUrl}`,
         `Keep your PIN private — all counter weights and charges are logged under your name.`,
         ``,
+        PLAIN_TEXT_FOOTER,
+    ].join('\n');
+
+    return { subject, html, text };
+}
+
+
+/**
+ * Abandoned-Cart Recovery Email
+ * Gentle reminder sent 2–24 hours after a logged-in customer leaves items in their butcher cart.
+ */
+export function buildAbandonedCartEmail(params: {
+    customerName: string;
+    items: { name: string; qty: number; price?: string }[];
+    baseUrl?: string;
+}): { subject: string; html: string; text: string } {
+    const firstName = safeEsc((params.customerName || 'Neighbor').trim().split(/\s+/)[0]);
+    const baseUrl = (params.baseUrl || getBaseUrl()).replace(/\/$/, '');
+    const checkoutUrl = `${baseUrl}/checkout`;
+    const subject = 'Your Hofherr Meat Co. Cuts Are Still Waiting in Your Cart';
+
+    const itemRows = params.items
+        .slice(0, 8)
+        .map(
+            (item) => `<tr>
+                <td style="padding:10px 0;border-bottom:1px solid #1e1e22;font-size:14px;color:#ffffff;font-weight:700;">${item.qty}× ${safeEsc(item.name)}</td>
+                <td style="padding:10px 0;border-bottom:1px solid #1e1e22;font-size:13px;color:#c9a96e;text-align:right;">${safeEsc(item.price || 'Market Price')}</td>
+            </tr>`
+        )
+        .join('');
+
+    const bodyRowsHtml = `
+                <tr>
+                    <td style="padding:20px 34px 12px;background-color:#111111;">
+                        <div style="font-size:10px;font-weight:800;letter-spacing:0.16em;text-transform:uppercase;color:#c9a96e;margin-bottom:8px;">SAVED IN YOUR CART</div>
+                        <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
+                            ${itemRows}
+                        </table>
+                        <p style="margin:14px 0 0;font-size:13px;line-height:1.55;color:#999289;">
+                            Lock in a 15-minute pickup slot at Northfield or Winnetka — you only pay for the exact scale weight when we cut and wrap your order.
+                        </p>
+                    </td>
+                </tr>`;
+
+    const html = wrapEditorial({
+        title: subject,
+        eyebrow: 'HOFHERR MEAT CO. · SAVED CART',
+        headlineWhite: 'STILL THINKING',
+        headlineRed: 'ABOUT DINNER?',
+        leadHtml: `Hey ${firstName} — you left a few cuts in your butcher cart. They&apos;re still saved and ready whenever you want to pick a pickup window.`,
+        bodyRowsHtml,
+        ctaLabel: 'RETURN TO YOUR CART →',
+        ctaUrl: checkoutUrl,
+        secondaryNoteHtml: `Questions on sizing or cook time? Call the counter at (847) 441-MEAT.`,
+    });
+
+    const text = [
+        `YOUR HOFHERR MEAT CO. CART IS WAITING`,
+        ``,
+        `Hey ${params.customerName || 'Neighbor'},`,
+        `You left a few cuts in your butcher cart:`,
+        ...params.items.slice(0, 8).map((i) => `- ${i.qty}x ${i.name}${i.price ? ` (${i.price})` : ''}`),
+        ``,
+        `Finish your order here: ${checkoutUrl}`,
         PLAIN_TEXT_FOOTER,
     ].join('\n');
 

@@ -1825,70 +1825,55 @@ export default function AdminDashboard({
                     <button
                         type="button"
                         onClick={() => navigateTo('/admin/inventory')}
-                        className={`${styles.headerBtn} ${styles.headerBtnGold}`}
+                        className={styles.headerBtn}
                     >
                         📦 Inventory
                     </button>
                     <button
                         type="button"
-                        onClick={() => setActiveTab('subscribers')}
-                        className={`${styles.headerBtn} ${activeTab === 'subscribers' ? styles.headerBtnGold : ''}`}
+                        onClick={() => setActiveTab('pickup')}
+                        className={`${styles.headerBtn} ${
+                            activeTab === 'pickup' ||
+                            activeTab === 'orders' ||
+                            activeTab === 'users' ||
+                            activeTab === 'restocks' ||
+                            activeTab === 'closeout'
+                                ? styles.headerBtnGold
+                                : ''
+                        }`}
                     >
-                        📬 Subscribers &amp; Outreach ({users.filter(u => u.newsletter).length + listSignups.filter(sub => !users.some(u => u.newsletter && u.email?.toLowerCase() === sub.email.toLowerCase())).length})
-                    </button>
-                    <button
-                        type="button"
-                        onClick={() => setActiveTab('emails')}
-                        onMouseEnter={() => { void loadTransactionalEmails(); }}
-                        onFocus={() => { void loadTransactionalEmails(); }}
-                        className={`${styles.headerBtn} ${activeTab === 'emails' ? styles.headerBtnGold : ''}`}
-                    >
-                        ✉️ Emails (7)
-                    </button>
-                    <button
-                        type="button"
-                        onClick={() => setActiveTab('sms')}
-                        onMouseEnter={() => { void loadSmsTemplates(); }}
-                        onFocus={() => { void loadSmsTemplates(); }}
-                        className={`${styles.headerBtn} ${activeTab === 'sms' ? styles.headerBtnGold : ''}`}
-                    >
-                        💬 SMS (2)
+                        🧾 Online Order System
                     </button>
                     <button
                         type="button"
                         onClick={() => setActiveTab('print')}
                         onMouseEnter={() => { void loadPrintStudio(); }}
                         onFocus={() => { void loadPrintStudio(); }}
-                        className={`${styles.headerBtn} ${activeTab === 'print' ? styles.headerBtnGold : ''}`}
+                        className={`${styles.headerBtn} ${
+                            activeTab === 'print' ||
+                            activeTab === 'identity' ||
+                            activeTab === 'google' ||
+                            activeTab === 'staff'
+                                ? styles.headerBtnGold
+                                : ''
+                        }`}
                     >
-                        🖨️ Print &amp; Sizes
+                        🛠️ Admin Tools
                     </button>
                     <button
                         type="button"
-                        onClick={() => setActiveTab('identity')}
-                        onMouseEnter={() => { void loadProductIdentity(); }}
-                        onFocus={() => { void loadProductIdentity(); }}
-                        className={`${styles.headerBtn} ${activeTab === 'identity' ? styles.headerBtnGold : ''}`}
+                        onClick={() => setActiveTab('emails')}
+                        onMouseEnter={() => { void loadTransactionalEmails(); }}
+                        onFocus={() => { void loadTransactionalEmails(); }}
+                        className={`${styles.headerBtn} ${
+                            activeTab === 'emails' ||
+                            activeTab === 'sms' ||
+                            activeTab === 'subscribers'
+                                ? styles.headerBtnGold
+                                : ''
+                        }`}
                     >
-                        🏷️ Product Identity
-                    </button>
-                    <button
-                        type="button"
-                        onClick={() => setActiveTab('google')}
-                        onMouseEnter={() => { void loadGoogleSeo(); }}
-                        onFocus={() => { void loadGoogleSeo(); }}
-                        className={`${styles.headerBtn} ${activeTab === 'google' ? styles.headerBtnGold : ''}`}
-                    >
-                        🔍 Google SEO
-                    </button>
-                    <button
-                        type="button"
-                        onClick={() => setActiveTab('closeout')}
-                        onMouseEnter={() => { void loadCloseOut(); }}
-                        onFocus={() => { void loadCloseOut(); }}
-                        className={`${styles.headerBtn} ${activeTab === 'closeout' ? styles.headerBtnGold : ''}`}
-                    >
-                        📊 Close-Out
+                        📣 Emails &amp; SMS
                     </button>
                     <button
                         type="button"
@@ -1909,7 +1894,7 @@ export default function AdminDashboard({
                 </div>
             </header>
 
-            {/* ── Store Switcher & Main Navigation Tabs ── */}
+            {/* ── Store Switcher & Contextual Sub-Tabs ── */}
             <div className={styles.topBarRow}>
                 {!isRestrictedAdmin && (
                     <div className={styles.storeSwitcher}>
@@ -1941,45 +1926,125 @@ export default function AdminDashboard({
                 )}
 
                 <div className={styles.tabs}>
-                    <button
-                        type="button"
-                        className={`${styles.tab} ${activeTab === 'pickup' ? styles.activeTab : ''}`}
-                        onClick={() => setActiveTab('pickup')}
-                    >
-                        💳 Pickup &amp; Pay
-                        <span className={styles.tabCountBadge}>
-                            {orders.filter(o => o.status !== 'completed' && o.status !== 'no_show').length}
-                        </span>
-                    </button>
-                    <button
-                        type="button"
-                        className={`${styles.tab} ${activeTab === 'orders' ? styles.activeTab : ''}`}
-                        onClick={() => setActiveTab('orders')}
-                    >
-                        Live Orders &amp; Queue
-                        {runningBehindOrders.length > 0 && (
-                            <span className={styles.tabCountBadgeWarn}>
-                                {runningBehindOrders.length} Behind
-                            </span>
-                        )}
-                    </button>
-                    <button
-                        type="button"
-                        className={`${styles.tab} ${activeTab === 'users' ? styles.activeTab : ''}`}
-                        onClick={() => setActiveTab('users')}
-                    >
-                        Customers ({searchableCustomers.length})
-                    </button>
-                    <button
-                        type="button"
-                        className={`${styles.tab} ${activeTab === 'restocks' ? styles.activeTab : ''}`}
-                        onClick={() => setActiveTab('restocks')}
-                    >
-                        Restock Requests
-                        <span className={styles.tabCountBadge}>
-                            {restocks.filter(r => r.status === 'pending').length}
-                        </span>
-                    </button>
+                    {activeTab === 'print' || activeTab === 'identity' || activeTab === 'google' || activeTab === 'staff' ? (
+                        <>
+                            <button
+                                type="button"
+                                className={`${styles.tab} ${activeTab === 'print' ? styles.activeTab : ''}`}
+                                onClick={() => setActiveTab('print')}
+                                onMouseEnter={() => { void loadPrintStudio(); }}
+                                onFocus={() => { void loadPrintStudio(); }}
+                            >
+                                🖨️ Print &amp; Sizes
+                            </button>
+                            <button
+                                type="button"
+                                className={`${styles.tab} ${activeTab === 'identity' ? styles.activeTab : ''}`}
+                                onClick={() => setActiveTab('identity')}
+                                onMouseEnter={() => { void loadProductIdentity(); }}
+                                onFocus={() => { void loadProductIdentity(); }}
+                            >
+                                🏷️ Product Identity
+                            </button>
+                            <button
+                                type="button"
+                                className={`${styles.tab} ${activeTab === 'google' ? styles.activeTab : ''}`}
+                                onClick={() => setActiveTab('google')}
+                                onMouseEnter={() => { void loadGoogleSeo(); }}
+                                onFocus={() => { void loadGoogleSeo(); }}
+                            >
+                                🔍 Google SEO
+                            </button>
+                            <button
+                                type="button"
+                                className={`${styles.tab} ${activeTab === 'staff' ? styles.activeTab : ''}`}
+                                onClick={() => setActiveTab('staff')}
+                                onMouseEnter={() => { void loadStaffAudit(); }}
+                                onFocus={() => { void loadStaffAudit(); }}
+                            >
+                                👥 Staff &amp; Audit
+                            </button>
+                        </>
+                    ) : activeTab === 'emails' || activeTab === 'sms' || activeTab === 'subscribers' ? (
+                        <>
+                            <button
+                                type="button"
+                                className={`${styles.tab} ${activeTab === 'emails' ? styles.activeTab : ''}`}
+                                onClick={() => setActiveTab('emails')}
+                                onMouseEnter={() => { void loadTransactionalEmails(); }}
+                                onFocus={() => { void loadTransactionalEmails(); }}
+                            >
+                                ✉️ Emails (10)
+                            </button>
+                            <button
+                                type="button"
+                                className={`${styles.tab} ${activeTab === 'sms' ? styles.activeTab : ''}`}
+                                onClick={() => setActiveTab('sms')}
+                                onMouseEnter={() => { void loadSmsTemplates(); }}
+                                onFocus={() => { void loadSmsTemplates(); }}
+                            >
+                                💬 SMS (2)
+                            </button>
+                            <button
+                                type="button"
+                                className={`${styles.tab} ${activeTab === 'subscribers' ? styles.activeTab : ''}`}
+                                onClick={() => setActiveTab('subscribers')}
+                            >
+                                📬 Subscribers &amp; Outreach ({users.filter(u => u.newsletter).length + listSignups.filter(sub => !users.some(u => u.newsletter && u.email?.toLowerCase() === sub.email.toLowerCase())).length})
+                            </button>
+                        </>
+                    ) : (
+                        <>
+                            <button
+                                type="button"
+                                className={`${styles.tab} ${activeTab === 'pickup' ? styles.activeTab : ''}`}
+                                onClick={() => setActiveTab('pickup')}
+                            >
+                                💳 Pickup &amp; Pay
+                                <span className={styles.tabCountBadge}>
+                                    {orders.filter(o => o.status !== 'completed' && o.status !== 'no_show').length}
+                                </span>
+                            </button>
+                            <button
+                                type="button"
+                                className={`${styles.tab} ${activeTab === 'orders' ? styles.activeTab : ''}`}
+                                onClick={() => setActiveTab('orders')}
+                            >
+                                Live Orders &amp; Queue
+                                {runningBehindOrders.length > 0 && (
+                                    <span className={styles.tabCountBadgeWarn}>
+                                        {runningBehindOrders.length} Behind
+                                    </span>
+                                )}
+                            </button>
+                            <button
+                                type="button"
+                                className={`${styles.tab} ${activeTab === 'users' ? styles.activeTab : ''}`}
+                                onClick={() => setActiveTab('users')}
+                            >
+                                Customers ({searchableCustomers.length})
+                            </button>
+                            <button
+                                type="button"
+                                className={`${styles.tab} ${activeTab === 'restocks' ? styles.activeTab : ''}`}
+                                onClick={() => setActiveTab('restocks')}
+                            >
+                                Restock Requests
+                                <span className={styles.tabCountBadge}>
+                                    {restocks.filter(r => r.status === 'pending').length}
+                                </span>
+                            </button>
+                            <button
+                                type="button"
+                                className={`${styles.tab} ${activeTab === 'closeout' ? styles.activeTab : ''}`}
+                                onClick={() => setActiveTab('closeout')}
+                                onMouseEnter={() => { void loadCloseOut(); }}
+                                onFocus={() => { void loadCloseOut(); }}
+                            >
+                                📊 Close-Out &amp; Schedule
+                            </button>
+                        </>
+                    )}
                 </div>
             </div>
 

@@ -52,6 +52,9 @@ export interface CounterPickupOrder {
         customer_name?: string;
         customer_phone?: string;
         customer_email?: string;
+        curbside_arrived_at?: string;
+        curbside_vehicle?: string;
+        substitution_preference?: string;
     };
 }
 
@@ -329,6 +332,9 @@ export default function CounterPickupTab({
                                         )}
                                     </div>
                                     <div className={styles.readinessRow}>
+                                        {order.metadata?.curbside_arrived_at && (
+                                            <span className={styles.readinessPillReady}>🚗 Curbside Here</span>
+                                        )}
                                         {!isDone && (
                                             weightInfo.weightComplete ? (
                                                 <span className={styles.weightReadyBadge}>
@@ -410,6 +416,27 @@ export default function CounterPickupTab({
                                             <strong>⚖️ Needs Weight on Scale:</strong> Enter the actual net weight (lb) for each cut below to calculate the final price, then either <strong>Charge &amp; Complete</strong> now or <strong>Save Weight &amp; Mark Ready</strong> for pickup.
                                         </div>
                                     )
+                                )}
+
+                                {activeOrder.metadata?.curbside_arrived_at && (
+                                    <div className={styles.readinessBannerReady}>
+                                        <strong>🚗 CURBSIDE ARRIVED:</strong> Customer checked in outside
+                                        {activeOrder.metadata.curbside_vehicle
+                                            ? ` — ${activeOrder.metadata.curbside_vehicle}`
+                                            : ''}
+                                        .
+                                    </div>
+                                )}
+
+                                {activeOrder.metadata?.substitution_preference && (
+                                    <div className={styles.orderNoteBox}>
+                                        <strong>If Out of Stock:</strong>{' '}
+                                        {activeOrder.metadata.substitution_preference === 'butcher_choice'
+                                            ? '🔪 Butcher’s Best Comparable Cut (same or lower price)'
+                                            : activeOrder.metadata.substitution_preference === 'no_sub'
+                                              ? '🚫 No Substitutions — Refund / Remove Item'
+                                              : '💬 Text / Call Customer for Approval'}
+                                    </div>
                                 )}
 
                                 {activeOrder.metadata?.order_note && (
