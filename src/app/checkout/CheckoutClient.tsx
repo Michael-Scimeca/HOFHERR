@@ -853,8 +853,7 @@ export default function CheckoutClient() {
             pickup: pickupString,
             pickupIsoDate: activeDate ? activeDate.toISOString().slice(0, 10) : undefined,
         };
-        const contactPrefPrefix = `[Reach via: ${contactPref === 'phone' ? 'Phone Call' : 'Email'}]`;
-        const combinedOrderNote = [contactPrefPrefix, orderNote.trim()].filter(Boolean).join(' ');
+        const combinedOrderNote = orderNote.trim();
 
         let savedConsent: { agreedAt?: string; checkboxText?: string } | null = null;
         try {

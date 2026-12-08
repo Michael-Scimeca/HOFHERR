@@ -409,11 +409,17 @@ export default function CounterPickupTab({
                                 </div>
                             )}
 
-                            {activeOrder.metadata?.order_note && (
-                                <div className={styles.orderNoteBox}>
-                                    <strong>Order Note:</strong> {activeOrder.metadata.order_note}
-                                </div>
-                            )}
+                            {(() => {
+                                const cleanedNote = (activeOrder.metadata?.order_note || '')
+                                    .replace(/\[Reach via:[^\]]*\]/gi, '')
+                                    .replace(/\[If out of stock:[^\]]*\]/gi, '')
+                                    .trim();
+                                return cleanedNote ? (
+                                    <div className={styles.orderNoteBox}>
+                                        <strong>Order Note:</strong> {cleanedNote}
+                                    </div>
+                                ) : null;
+                            })()}
 
                             <WeighAtPickupPanel
                                 key={`${activeOrder._id}-${activeOrder.weighedData?.weighedAt || ''}`}
