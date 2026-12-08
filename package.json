@@ -27,7 +27,7 @@
     "@googlemaps/js-api-loader": "^2.0.2",
     "@react-three/drei": "^10.7.7",
     "@react-three/fiber": "^9.5.0",
-    "@sanity/color-input": "^6.0.4",
+    "@sanity/color-input": "^7.0.0",
     "@sanity/table": "^2.0.1",
     "@sanity/vision": "^5.14.1",
     "@stripe/react-stripe-js": "^8.0.0",
