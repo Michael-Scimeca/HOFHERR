@@ -7,6 +7,7 @@ import { sendEmail } from '@/lib/email';
 import { buildOrderConfirmationEmail } from '@/lib/email-templates';
 import { getBaseUrl } from '@/lib/getBaseUrl';
 import { staffPurchaseBlocked } from '@/lib/staffPurchaseGuard';
+import { rateLimited } from '@/lib/rateLimit';
 import { splitOrderSummaryMeta } from '@/lib/orderSummaryMeta';
 import { buildOrderConfirmedSmsLive, sendOrderSms } from '@/lib/sms';
 import {
@@ -46,6 +47,14 @@ export async function POST(req: Request) {
 
     const staffBlock = await staffPurchaseBlocked();
     if (staffBlock) return staffBlock;
+
+    // ── Rate limit checkout attempts (20 per 10 min per IP — blocks card-testing bots) ──
+    if (await rateLimited(req, 'checkout', 20, 10 * 60 * 1000)) {
+        return NextResponse.json(
+            { error: 'Too many checkout attempts. Please wait a few minutes and try again.' },
+            { status: 429 }
+        );
+    }
 
     try {
         const body = await req.json();

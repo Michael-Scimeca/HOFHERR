@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
+import Image from 'next/image';
 import {
     MINI_CART_UPSELLS,
     WEIGHT_TOLERANCE,
@@ -12,6 +13,7 @@ import {
 } from '@/app/online-orders/storefrontData';
 import { BUTCHER_SHOP_CATEGORIES } from '@/app/online-orders/butcherCatalogData';
 import { DEPOT_CATEGORIES } from '@/app/online-orders/fallbackCatalogData';
+import { BUTCHER_QUICK_GROUPS, DEPOT_QUICK_GROUPS } from '@/lib/posCatalogGroups';
 import { computeOrderTax } from '@/lib/tax';
 import { getProductFoodSafety } from '@/lib/allergens';
 import {
@@ -170,6 +172,10 @@ export default function WeighAtPickupPanel({
     const [refundWorking, setRefundWorking] = useState(false);
     const [refundNotice, setRefundNotice] = useState<{ ok: boolean; text: string } | null>(null);
     const [addOpen, setAddOpen] = useState(false);
+    const addStoreMenu: 'butcher' | 'depot' =
+        storeId === 'depot' || /depot|winnetka/i.test(storeName) ? 'depot' : 'butcher';
+    const [addGroupId, setAddGroupId] = useState<string>('popular');
+    const [recentItemNames, setRecentItemNames] = useState<string[]>([]);
     const [addSearch, setAddSearch] = useState('');
     const [customName, setCustomName] = useState('');
     const [customPrice, setCustomPrice] = useState('');
@@ -225,7 +231,8 @@ export default function WeighAtPickupPanel({
         if (q.length < 2) return [];
         const seen = new Set<string>();
         const matches: { name: string; price: string }[] = [];
-        for (const cat of [...BUTCHER_SHOP_CATEGORIES, ...DEPOT_CATEGORIES]) {
+        const storeCategories = addStoreMenu === 'depot' ? DEPOT_CATEGORIES : BUTCHER_SHOP_CATEGORIES;
+        for (const cat of storeCategories) {
             for (const item of cat.items) {
                 const key = item.name.toLowerCase();
                 if (seen.has(key)) continue;
@@ -237,7 +244,7 @@ export default function WeighAtPickupPanel({
             }
         }
         return matches;
-    }, [addSearch]);
+    }, [addSearch, addStoreMenu]);
 
     const applyTicketItems = (nextItems: OrderItemInput[], summaryNote: string) => {
         if (!onUpdateItems || nextItems.length === 0) return;
@@ -245,7 +252,9 @@ export default function WeighAtPickupPanel({
     };
 
     const handleAddCatalogItem = async (name: string, price: string) => {
-        const idx = items.findIndex(it => (it.name || '').toLowerCase() === name.toLowerCase());
+        const lower = name.toLowerCase();
+        setRecentItemNames(prev => [lower, ...prev.filter(n => n !== lower)]);
+        const idx = items.findIndex(it => (it.name || '').toLowerCase() === lower);
         const nextItems =
             idx >= 0
                 ? items.map((it, i) =>
@@ -1275,6 +1284,25 @@ export default function WeighAtPickupPanel({
                                     >
                                         {cameraScanOpen ? 'Close Camera' : '📷 Camera Scan'}
                                     </button>
+                                    <button
+                                        type="button"
+                                        className={`${styles.scaleBtn} ${scaleConn ? styles.barcodeModeBtnActive : ''}`}
+                                        onClick={() => {
+                                            if (scaleConn) {
+                                                void handleDisconnectScale();
+                                            } else if (isWebSerialSupported()) {
+                                                void handleConnectScale('serial');
+                                            } else if (isWebHidSupported()) {
+                                                void handleConnectScale('hid');
+                                            } else {
+                                                setScaleError('Live USB scale requires Chrome or Edge on desktop.');
+                                            }
+                                        }}
+                                    >
+                                        {scaleConn
+                                            ? `⚖ Scale: ${scaleReading ? `${scaleReading.pounds.toFixed(2)} lb` : 'Live'}`
+                                            : '⚖ Connect USB Scale'}
+                                    </button>
                                 </div>
                                 {cameraScanOpen && (
                                     <CameraBarcodeScanner
@@ -1398,20 +1426,198 @@ export default function WeighAtPickupPanel({
                     </div>
                 )}
 
+                {!completed && onUpdateItems && (() => {
+                    const addGroups = addStoreMenu === 'depot' ? DEPOT_QUICK_GROUPS : BUTCHER_QUICK_GROUPS;
+                    const activeAddGroup = addGroups.find(g => g.id === addGroupId) ?? addGroups[0];
+                    return (
+                        <section
+                            className={`${styles.addItemSection} ${addOpen ? styles.addItemSectionOpen : ''}`}
+                            aria-labelledby={`add-walkin-heading-${orderId || 'ticket'}`}
+                        >
+                            <div className={styles.addItemHead}>
+                                <button
+                                    type="button"
+                                    className={styles.addItemDropTrigger}
+                                    aria-expanded={addOpen}
+                                    onClick={() => setAddOpen(prev => !prev)}
+                                >
+                                    <Image
+                                        src={addStoreMenu === 'depot' ? '/icons/depot-pin.png' : '/icons/cow.png'}
+                                        alt=""
+                                        width={24}
+                                        height={24}
+                                        className={styles.addIconDrop}
+                                    />
+                                    <span className={styles.addItemTitleWrap}>
+                                        <span
+                                            id={`add-walkin-heading-${orderId || 'ticket'}`}
+                                            className={styles.addItemTitle}
+                                        >
+                                            Add {addStoreMenu === 'depot' ? 'Depot' : 'Butcher Shop'} Items to Order #{orderNumber}
+                                        </span>
+                                        <span className={styles.addItemSub}>
+                                            {addOpen
+                                                ? `Tap any ${addStoreMenu === 'depot' ? 'Depot' : 'Butcher Shop'} item to add it right onto this pickup order`
+                                                : `Click to open the ${addStoreMenu === 'depot' ? 'Depot' : 'Butcher Shop'} menu if the customer wants to add anything`}
+                                        </span>
+                                    </span>
+                                    <span className={styles.addDropChevron} aria-hidden="true">
+                                        {addOpen ? '▲ Hide' : '▼ Add Items'}
+                                    </span>
+                                </button>
+                            </div>
+
+                            {addOpen && (
+                                <>
+                                    <div className={styles.addPosRailLayout}>
+                                        <div className={styles.addPosCatRail} role="tablist" aria-label="Add-on item categories" data-lenis-prevent>
+                                            {addGroups.map(g => (
+                                                <button
+                                                    key={g.id}
+                                                    type="button"
+                                                    role="tab"
+                                                    aria-selected={activeAddGroup?.id === g.id}
+                                                    className={`${styles.addPosCatBtn} ${
+                                                        activeAddGroup?.id === g.id
+                                                            ? addStoreMenu === 'depot'
+                                                                ? styles.addPosCatBtnDepot
+                                                                : styles.addPosCatBtnButcher
+                                                            : ''
+                                                    }`}
+                                                    onClick={() => setAddGroupId(g.id)}
+                                                >
+                                                    <Image src={g.icon} alt="" width={28} height={28} className={styles.addIconRail} />
+                                                    <span>{g.label}</span>
+                                                </button>
+                                            ))}
+                                        </div>
+                                        <div className={styles.addPosTileGrid} data-lenis-prevent>
+                                            {(activeAddGroup?.items ?? []).map(item => {
+                                                const isWeighted = isWeightedPrice(item.price);
+                                                const inOrderQty = items
+                                                    .filter(it => (it.name || '').toLowerCase() === item.name.toLowerCase())
+                                                    .reduce((sum, it) => sum + (Number(it.qty ?? it.quantity ?? 1) || 1), 0);
+                                                return (
+                                                    <button
+                                                        key={item.name}
+                                                        type="button"
+                                                        className={`${styles.addPosTile} ${
+                                                            addStoreMenu === 'depot' ? styles.addPosTileDepot : ''
+                                                        } ${
+                                                            inOrderQty > 0
+                                                                ? addStoreMenu === 'depot'
+                                                                    ? styles.addPosTileInOrderDepot
+                                                                    : styles.addPosTileInOrder
+                                                                : ''
+                                                        }`}
+                                                        onClick={() => void handleAddCatalogItem(item.name, item.price)}
+                                                    >
+                                                        <span className={styles.addPosTileTop}>
+                                                            <Image src={item.icon} alt="" width={34} height={34} className={styles.addIconTile} />
+                                                            {inOrderQty > 0 ? (
+                                                                <span
+                                                                    className={`${styles.addPosQtyBadge} ${
+                                                                        addStoreMenu === 'depot' ? styles.addPosQtyBadgeDepot : ''
+                                                                    }`}
+                                                                >
+                                                                    {inOrderQty} in order
+                                                                </span>
+                                                            ) : (
+                                                                <span className={styles.addPosModePill}>
+                                                                    {isWeighted ? '⚖ SCALE' : '+ 1-TAP'}
+                                                                </span>
+                                                            )}
+                                                        </span>
+                                                        <span className={styles.addPosTileName}>{item.name}</span>
+                                                        <span className={styles.addPosTilePrice}>{item.price}</span>
+                                                    </button>
+                                                );
+                                            })}
+                                        </div>
+                                    </div>
+
+                                    <div className={styles.addItemBottomRow}>
+                                        <input
+                                            type="search"
+                                            className={styles.addItemSearchInput}
+                                            aria-label="Search full catalog to add item to ticket"
+                                            placeholder="Search full catalog (Ribeye, Italian Beef, Bratwurst, Coffee)…"
+                                            value={addSearch}
+                                            onChange={e => setAddSearch(e.target.value)}
+                                        />
+                                        <input
+                                            type="text"
+                                            className={styles.addItemCustomInput}
+                                            aria-label="Other item fixed price name"
+                                            placeholder="Other item (fixed price)"
+                                            value={customName}
+                                            onChange={e => setCustomName(e.target.value)}
+                                        />
+                                        <input
+                                            type="text"
+                                            inputMode="decimal"
+                                            className={styles.addItemPriceInput}
+                                            aria-label="Custom item price"
+                                            placeholder="$ Price"
+                                            value={customPrice}
+                                            onChange={e => setCustomPrice(e.target.value)}
+                                        />
+                                        <button
+                                            type="button"
+                                            className={styles.scaleBtn}
+                                            disabled={!customName.trim() || !customPrice.trim()}
+                                            onClick={async () => {
+                                                const num = Number.parseFloat(customPrice.replace(/[^0-9.]/g, ''));
+                                                if (!Number.isFinite(num) || num <= 0) return;
+                                                const formatted = customPrice.includes('/lb')
+                                                    ? `$${num.toFixed(2)}/lb`
+                                                    : `$${num.toFixed(2)}`;
+                                                await handleAddCatalogItem(customName.trim(), formatted);
+                                                setCustomName('');
+                                                setCustomPrice('');
+                                            }}
+                                        >
+                                            + Add
+                                        </button>
+                                    </div>
+
+                                    {catalogSearchResults.length > 0 && (
+                                        <div className={styles.addItemResults} data-lenis-prevent>
+                                            {catalogSearchResults.map(item => (
+                                                <button
+                                                    key={item.name}
+                                                    type="button"
+                                                    className={styles.addItemResultBtn}
+                                                    onClick={() => void handleAddCatalogItem(item.name, item.price)}
+                                                >
+                                                    <span>+ {item.name}</span>
+                                                    <span className={styles.addItemPrice}>{item.price}</span>
+                                                </button>
+                                            ))}
+                                        </div>
+                                    )}
+                                </>
+                            )}
+                        </section>
+                    );
+                })()}
+
                 <div className={styles.card}>
                     <div className={styles.cardHead}>
                         <span>
                             <strong>Order #{orderNumber}</strong> · {storeName}
                         </span>
-                        <span className={`${styles.tag} ${completed || ready ? styles.tagReady : styles.tagProgress}`}>
-                            {completed
-                                ? 'Picked up · paid'
-                                : ready
-                                  ? weighed
-                                      ? 'Weighed · ready to charge'
-                                      : 'Ready · weigh at pickup'
-                                  : 'In process · not final'}
-                        </span>
+                        <div className={styles.cardHeadRight}>
+                            <span className={`${styles.tag} ${completed || ready ? styles.tagReady : styles.tagProgress}`}>
+                                {completed
+                                    ? 'Picked up · paid'
+                                    : ready
+                                      ? weighed
+                                          ? 'Weighed · ready to charge'
+                                          : 'Ready · weigh at pickup'
+                                      : 'In process · not final'}
+                            </span>
+                        </div>
                     </div>
 
                     <WeighItemsLayoutView
@@ -1424,6 +1630,7 @@ export default function WeighAtPickupPanel({
                             note: f.note,
                             finalPrice: f.price,
                         }))}
+                        recentItemNames={recentItemNames}
                         totalItemsCount={items.length}
                         weights={weights}
                         pkgWeights={pkgWeights}
@@ -1505,98 +1712,6 @@ export default function WeighAtPickupPanel({
                         );
                     })()}
 
-                    {!completed && onUpdateItems && (
-                        <div className={styles.addItemBar}>
-                            <div className={styles.addItemHead}>
-                                <span className={styles.addItemTitle}>➕ Add Extra Cut, Rub, or Side to Ticket</span>
-                                <button
-                                    type="button"
-                                    className={styles.scaleBtn}
-                                    onClick={() => setAddOpen(prev => !prev)}
-                                >
-                                    {addOpen ? 'Hide' : '+ Add Item'}
-                                </button>
-                            </div>
-                            <div className={styles.addItemPills}>
-                                {MINI_CART_UPSELLS.map(u => (
-                                    <button
-                                        key={u.name}
-                                        type="button"
-                                        className={styles.addItemPill}
-                                        onClick={() => void handleAddCatalogItem(u.name, u.price)}
-                                    >
-                                        + {u.name} ({u.price})
-                                    </button>
-                                ))}
-                            </div>
-                            {addOpen && (
-                                <>
-                                    <div className={styles.addItemSearchRow}>
-                                        <input
-                                            type="search"
-                                            className={styles.addItemInput}
-                                            aria-label="Search butcher catalog to add item to ticket"
-                                            placeholder="Search catalog (e.g. Ribeye, Bratwurst, Butter, Sauce)…"
-                                            value={addSearch}
-                                            onChange={e => setAddSearch(e.target.value)}
-                                        />
-                                    </div>
-                                    {catalogSearchResults.length > 0 && (
-                                        <div className={styles.addItemResults}>
-                                            {catalogSearchResults.map(item => (
-                                                <button
-                                                    key={item.name}
-                                                    type="button"
-                                                    className={styles.addItemResultBtn}
-                                                    onClick={() => void handleAddCatalogItem(item.name, item.price)}
-                                                >
-                                                    <span>+ {item.name}</span>
-                                                    <span className={styles.addItemPrice}>{item.price}</span>
-                                                </button>
-                                            ))}
-                                        </div>
-                                    )}
-                                    <div className={styles.addItemSearchRow}>
-                                        <input
-                                            type="text"
-                                            className={styles.addItemInput}
-                                            aria-label="Custom item name"
-                                            placeholder="Or custom item name…"
-                                            value={customName}
-                                            onChange={e => setCustomName(e.target.value)}
-                                        />
-                                        <input
-                                            type="text"
-                                            inputMode="decimal"
-                                            className={styles.refundInput}
-                                            aria-label="Custom item price"
-                                            placeholder="$ Price (e.g. 9.99)"
-                                            value={customPrice}
-                                            onChange={e => setCustomPrice(e.target.value)}
-                                        />
-                                        <button
-                                            type="button"
-                                            className={styles.scaleBtn}
-                                            disabled={!customName.trim() || !customPrice.trim()}
-                                            onClick={async () => {
-                                                const num = Number.parseFloat(customPrice.replace(/[^0-9.]/g, ''));
-                                                if (!Number.isFinite(num) || num <= 0) return;
-                                                const formatted = customPrice.includes('/lb')
-                                                    ? `$${num.toFixed(2)}/lb`
-                                                    : `$${num.toFixed(2)}`;
-                                                await handleAddCatalogItem(customName.trim(), formatted);
-                                                setCustomName('');
-                                                setCustomPrice('');
-                                            }}
-                                        >
-                                            Add Custom
-                                        </button>
-                                    </div>
-                                </>
-                            )}
-                        </div>
-                    )}
-
                     {orderNote && orderNote.trim() && (
                         <div className={styles.butcherNoteBox}>
                             <strong>🔪 Butcher Note:</strong> {orderNote}
@@ -1658,9 +1773,18 @@ export default function WeighAtPickupPanel({
                                 : `≈ ${money(summary.estTotalWithTax)}`}
                         </span>
                     </div>
-                    <div className={styles.row}>
-                        <span>Butcher Counter Credit</span>
-                        <span>− {money(summary.depositInfo.deposit)}</span>
+                    <div className={`${styles.row} ${styles.creditRow}`}>
+                        <span className={styles.creditLabel}>
+                            <Image
+                                src="/images/pos-icons/cash-pay.png"
+                                alt=""
+                                width={20}
+                                height={20}
+                                className={styles.creditIcon}
+                            />
+                            Butcher Counter Credit
+                        </span>
+                        <span className={styles.creditAmount}>− {money(summary.depositInfo.deposit)}</span>
                     </div>
                     <hr className={styles.rule} />
                     <div className={styles.row}>

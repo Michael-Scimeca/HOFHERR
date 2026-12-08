@@ -89,6 +89,21 @@ const nextConfig: NextConfig = {
   // Security & bfcache headers
   async headers() {
     const allowIndexing = process.env.NEXT_PUBLIC_ALLOW_INDEXING === 'true';
+    const cspValue = [
+      "default-src 'self'",
+      "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://js.stripe.com https://m.stripe.network https://checkout.stripe.com https://maps.googleapis.com",
+      "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+      "img-src 'self' data: blob: https://cdn.sanity.io https://images.unsplash.com https://res.cloudinary.com https://*.stripe.com https://*.hofherrmeatco.com https://lh3.googleusercontent.com",
+      "font-src 'self' data: https://fonts.gstatic.com",
+      "connect-src 'self' https://api.stripe.com https://r.stripe.com https://m.stripe.network https://q.stripe.com https://*.sanity.io https://*.apicdn.sanity.io https://*.sanity-cdn.com wss://*.sanity.io",
+      "frame-src 'self' https://js.stripe.com https://hooks.stripe.com https://checkout.stripe.com https://m.stripe.network https://www.google.com",
+      "media-src 'self' data: blob: https://cdn.sanity.io",
+      "worker-src 'self' blob:",
+      "object-src 'none'",
+      "base-uri 'self'",
+      "form-action 'self' https://checkout.stripe.com",
+      "frame-ancestors 'self'",
+    ].join('; ');
 
     return [
       {
@@ -97,7 +112,7 @@ const nextConfig: NextConfig = {
           ...(!allowIndexing ? [{ key: 'X-Robots-Tag', value: 'noindex, nofollow, noarchive' }] : []),
           { key: 'X-Content-Type-Options', value: 'nosniff' },
           { key: 'X-Frame-Options', value: 'SAMEORIGIN' },
-          { key: 'Content-Security-Policy', value: "frame-ancestors 'self'" },
+          { key: 'Content-Security-Policy', value: cspValue },
           { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
           { key: 'Permissions-Policy', value: 'camera=(), microphone=(), geolocation=()' },
           { key: 'Strict-Transport-Security', value: 'max-age=63072000; includeSubDomains; preload' },

@@ -558,7 +558,7 @@ export default function Navbar() {
                             </span>
                         </TransitionLink>
 
-                        <NavCartIcon />
+                        {!user?.isAdmin && !pathname?.startsWith('/admin') && <NavCartIcon />}
 
                         <button
                             ref={hamburgerRef}

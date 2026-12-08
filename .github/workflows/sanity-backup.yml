@@ -53,16 +53,18 @@ jobs:
           ls -l "backup-$STAMP.tar.gz"
           test -s "backup-$STAMP.tar.gz"
 
-      - name: Build manifest (document counts) and check for a sudden drop
+      - name: Build manifest (document counts), extract immutable audit log, and check for a sudden drop
         run: |
           mkdir x && tar -xzf "backup-$STAMP.tar.gz" -C x
           NDJSON=$(find x -name 'data.ndjson' | head -1)
           test -n "$NDJSON"
+          jq -c 'select(._type == "adminAuditLog")' "$NDJSON" > "audit-log-$STAMP.ndjson"
+          AUDIT_COUNT=$(wc -l < "audit-log-$STAMP.ndjson" | tr -d ' ')
           jq -r '._type' "$NDJSON" | sort | uniq -c | sort -rn > counts.txt
           TOTAL=$(wc -l < "$NDJSON" | tr -d ' ')
           SHA=$(sha256sum "backup-$STAMP.tar.gz" | cut -d' ' -f1)
-          jq -n --arg stamp "$STAMP" --arg sha "$SHA" --argjson total "$TOTAL" --arg counts "$(cat counts.txt)" \
-            '{stamp:$stamp, sha256:$sha, totalDocuments:$total, countsByType:$counts}' > "manifest-$STAMP.json"
+          jq -n --arg stamp "$STAMP" --arg sha "$SHA" --argjson total "$TOTAL" --argjson auditCount "$AUDIT_COUNT" --arg counts "$(cat counts.txt)" \
+            '{stamp:$stamp, sha256:$sha, totalDocuments:$total, auditLogEntries:$auditCount, countsByType:$counts}' > "manifest-$STAMP.json"
           cat "manifest-$STAMP.json"
           echo "TOTAL=$TOTAL" >> "$GITHUB_ENV"
 
@@ -73,6 +75,7 @@ jobs:
           if [ "$(date -u +%H)" = "06" ]; then KIND=nightly; fi
           aws s3 cp "backup-$STAMP.tar.gz" "s3://$B2_BUCKET/$KIND/backup-$STAMP.tar.gz" --endpoint-url "$B2_ENDPOINT"
           aws s3 cp "manifest-$STAMP.json" "s3://$B2_BUCKET/$KIND/manifest-$STAMP.json" --endpoint-url "$B2_ENDPOINT"
+          aws s3 cp "audit-log-$STAMP.ndjson" "s3://$B2_BUCKET/audit-logs/audit-log-$STAMP.ndjson" --endpoint-url "$B2_ENDPOINT"
           echo "$TOTAL" > latest-total.txt
           PREV=$(aws s3 cp "s3://$B2_BUCKET/state/latest-total.txt" - --endpoint-url "$B2_ENDPOINT" 2>/dev/null || echo 0)
           echo "PREV=${PREV:-0}" >> "$GITHUB_ENV"

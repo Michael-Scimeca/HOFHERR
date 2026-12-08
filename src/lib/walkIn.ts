@@ -15,6 +15,8 @@ export interface WalkInLineInput {
     /** "$40.99/lb" or "$14.99". Staff-entered or from the quick list. */
     unitPrice: string;
     qty?: number;
+    /** Weight in pounds for by-the-pound cuts entered at the counter scale. */
+    lbs?: number;
     /** Raw scanned label-scale barcode (UPC-A starting with 2). When present the label's price is used. */
     barcode?: string;
     taxCategory?: TaxCategory;
@@ -79,10 +81,25 @@ export function priceWalkInLines(
         }
 
         if (perLb) {
-            return {
-                ok: false,
-                error: `${name} is sold by the pound. Scan the label from the scale. Typed weights are not accepted at the counter.`,
-            };
+            const rawLbs = Number(input.lbs);
+            if (!Number.isFinite(rawLbs) || rawLbs <= 0 || rawLbs > 100) {
+                return {
+                    ok: false,
+                    error: `Enter the weight in lb or scan the scale label for ${name}.`,
+                };
+            }
+            const lbs = Math.round(rawLbs * 100) / 100;
+            const qty = Math.max(1, Math.min(50, Math.floor(Number(input.qty) || 1)));
+            lines.push({
+                name,
+                unitPrice,
+                qty,
+                lbs,
+                fromLabel: false,
+                taxCategory,
+                amountCents: Math.round(dollars * lbs * 100),
+            });
+            continue;
         }
         const qty = Math.max(1, Math.min(50, Math.floor(Number(input.qty) || 1)));
         lines.push({

@@ -161,6 +161,9 @@ const ALL_FEATURE_CATEGORIES: FeatureCategory[] = [
             { name: 'Sales Psychology Lab (/sales-psychology)', detail: '14 peer-reviewed conversion studies + interactive Before/After Steak & Decoy Simulators.', status: 'live' },
             { name: 'Hosting & Operating Costs Calculator (/costs)', detail: 'Interactive budget modeler for Netlify, Resend, Sanity, Stripe card fees and card readers, backups, plus Bird SMS.', status: 'live' },
             { name: 'Existing Customer Onboarding & Legal Playbook (/customer-onboarding)', detail: 'CAN-SPAM, TCPA, PCI-DSS & Illinois PIPA rules for importing existing POS/Mailchimp customers plus 1-tap claim-account flows.', status: 'live' },
+            { name: 'Counter customer history', detail: 'Optional name and phone on counter sales. Staff see "seen before" and the last visit when the number is typed; every lookup is logged. Short spoken notice under the phone box.', status: 'live' },
+            { name: 'Link old counter orders after a texted code', detail: 'A new account sees a "Shopped at the counter before?" box. A 6-digit text code proves the number is theirs, then they confirm a count before orders from the last 24 months are added. Sign-up no longer links by phone match alone. Code text needs the Bird keys and 10DLC approval to go out live.', status: 'live' },
+            { name: '24-month name and phone cleanup', detail: 'Nightly job removes name and phone from counter orders with no account after 24 months; the sale record stays for tax.', status: 'live' },
             { name: 'Pre-Launch Search Indexing Lockdown (noindex)', detail: 'Test site is blocked from Google/Bing via robots.ts, layout metadata, and X-Robots-Tag until NEXT_PUBLIC_ALLOW_INDEXING=true.', status: 'live' },
         ],
     },
@@ -481,7 +484,7 @@ const MANUAL_TASKS: ManualTask[] = [
     {
         id: 'paper-ticket-drill',
         title: 'Practice Paper Mode and enter a test paper ticket at each store',
-        detail: 'Print the Paper Mode sheet, buy numbered duplicate ticket pads, run a 10-minute drill at each store, then enter two test tickets under "Enter a paper ticket" at the bottom of the Walk-In screen in Stripe test mode. The paper ticket form has not been used with a real save yet.',
+        detail: 'Print the Paper Mode sheet, buy numbered duplicate ticket pads, run a 10-minute drill at each store, then enter two test tickets under "Enter a paper ticket" at the bottom of the Walk-In screen in Stripe test mode. The paper ticket form has been tried on the development computer (save, duplicate refusal, date limits); a test entry PAP-TEST-DEC8-1 ($10.25) there should be deleted in Sanity Studio.',
         href: '/checkout-details#recovery',
         hrefLabel: 'Open Paper Mode Steps →',
     },
@@ -495,7 +498,7 @@ const MANUAL_TASKS: ManualTask[] = [
     {
         id: 'push-and-redeploy',
         title: 'Push the latest code and redeploy the site',
-        detail: 'The newest changes (paper ticket entry, nightly report, repeat Stripe notice protection, gift card guess limit, weekly dependency alerts, the recovery plan on /checkout-details) are saved on the development computer only. Push them to GitHub, confirm the Netlify deploy shows Published, then open /checkout-details on the live site to check.',
+        detail: 'The newest changes (paper ticket entry, nightly report, repeat Stripe notice protection, gift card guess limit, weekly dependency alerts, counter customer history, texted-code linking of old orders, the 24-month name/phone cleanup, the recovery plan on /checkout-details) are saved on the development computer only. Push them to GitHub, confirm the Netlify deploy shows Published, then open /checkout-details on the live site to check.',
         href: 'https://app.netlify.com/',
         hrefLabel: 'Open Netlify Deploys →',
     },
@@ -505,6 +508,20 @@ const MANUAL_TASKS: ManualTask[] = [
         detail: 'Not built yet: a keyed hash for staff PINs (needs a version that accepts old and new PINs so nobody is locked out), a full Content-Security-Policy and input validation (needs careful testing so it does not break Stripe), a request limit on checkout, and a copy of the audit log in the backup bucket.',
         href: '/checkout-details#recovery',
         hrefLabel: 'Open Still-To-Build List →',
+    },
+    {
+        id: 'counter-notice-and-legal',
+        title: 'Print the counter notice and have an attorney review the customer-data text',
+        detail: 'Print the short notice for each register (wording is in the To Confirm list on /checkout-details). Have an Illinois attorney review the notice, the new privacy-policy and terms paragraphs, and the texting approach: order texts are fine, but marketing texts and emails need a separate opt-in, which is not built yet.',
+        href: '/checkout-details#confirm',
+        hrefLabel: 'Open the list →',
+    },
+    {
+        id: 'retention-job-check',
+        title: 'Run the 24-month cleanup once as a dry run',
+        detail: 'After the site is deployed and the GitHub secrets are set, run POST /api/cron/anonymize-guests?dryRun=1 as an admin to see how many counter orders it would clean, then let the nightly job run. Ask the accountant to confirm the sales-record retention period.',
+        href: '/checkout-details#recovery',
+        hrefLabel: 'Open the plan →',
     },
     {
         id: 'stripe-saved-card-signoff',

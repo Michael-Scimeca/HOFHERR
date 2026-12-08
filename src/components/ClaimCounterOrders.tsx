@@ -25,9 +25,12 @@ export default function ClaimCounterOrders({ defaultPhone = '' }: { defaultPhone
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify(body),
             });
-            const data = await res.json().catch(() => ({}));
-            if (!res.ok) setMsg(data?.error || 'Something went wrong.');
-            return res.ok ? data : null;
+            if (!res.ok) {
+                const errData = await res.json().catch(() => ({}));
+                setMsg(errData?.error || 'Something went wrong.');
+                return null;
+            }
+            return await res.json().catch(() => ({}));
         } finally {
             setBusy(false);
         }

@@ -6,7 +6,7 @@ import Facebook from "next-auth/providers/facebook"
 import { adminClient } from '@/sanity/adminClient'
 import { getRandomButcherAvatar } from '@/lib/avatars'
 import { isGodModeAllowedForHost } from '@/lib/godMode'
-import { hashStaffPin, logAdminAudit, STAFF_ACTOR_COOKIE, type StaffRole } from '@/lib/adminAudit'
+import { staffPinHashCandidates, logAdminAudit, STAFF_ACTOR_COOKIE, type StaffRole } from '@/lib/adminAudit'
 import { cookies } from 'next/headers'
 import bcrypt from 'bcryptjs'
 
@@ -99,7 +99,7 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
             console.warn(`[auth] Staff PIN locked out for ${lockKey}`);
             return null;
           }
-          const pinHash = hashStaffPin(cleanPin);
+          const pinHashes = staffPinHashCandidates(cleanPin);
           const staffMatch = await adminClient.fetch<{
             _id: string;
             name: string;
@@ -107,13 +107,17 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
             role: StaffRole;
             store?: string;
             photoUrl?: string;
+            pinHash?: string;
           } | null>(
-            `*[_type == "staffMember" && lower(username) == $username && pinHash == $pinHash && active != false][0]{
-              _id, name, username, role, store, photoUrl
+            `*[_type == "staffMember" && lower(username) == $username && pinHash in $pinHashes && active != false][0]{
+              _id, name, username, role, store, photoUrl, pinHash
             }`,
-            { username: enteredEmail, pinHash }
+            { username: enteredEmail, pinHashes }
           );
           if (staffMatch) {
+            if (staffMatch.pinHash !== pinHashes[0]) {
+              adminClient.patch(staffMatch._id).set({ pinHash: pinHashes[0] }).commit().catch(() => {});
+            }
             pinFailureStore.delete(lockKey);
             const actor = { name: staffMatch.name, role: staffMatch.role };
             try {

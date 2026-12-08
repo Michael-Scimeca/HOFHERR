@@ -3,12 +3,14 @@
 import { useState } from 'react';
 
 interface Row {
+    id: string;
     name: string;
     price: string;
     qty: string;
 }
 
-const emptyRow = (): Row => ({ name: '', price: '', qty: '1' });
+let rowSeq = 0;
+const emptyRow = (): Row => ({ id: `pt-row-${++rowSeq}`, name: '', price: '', qty: '1' });
 const box: React.CSSProperties = {
     marginTop: 16,
     border: '1px solid rgba(255,255,255,0.12)',
@@ -64,8 +66,11 @@ export default function PaperTicketBackfill() {
                     items,
                 }),
             });
+            if (!res.ok) {
+                const errData = await res.json().catch(() => ({}));
+                return setMsg({ ok: false, text: errData.error || 'Could not save the ticket.' });
+            }
             const data = await res.json().catch(() => ({}));
-            if (!res.ok) return setMsg({ ok: false, text: data.error || 'Could not save the ticket.' });
             setMsg({ ok: true, text: `Saved ${data.orderNumber}: ${data.totalFormatted}` });
             setTicket('');
             setPiId('');
@@ -100,7 +105,7 @@ export default function PaperTicketBackfill() {
                         <input style={input} placeholder="Stripe payment ID, starts with pi_ (optional)" value={piId} onChange={e => setPiId(e.target.value)} />
                     )}
                     {rows.map((r, i) => (
-                        <div key={i} style={{ display: 'flex', gap: 8 }}>
+                        <div key={r.id} style={{ display: 'flex', gap: 8 }}>
                             <input style={{ ...input, flex: 3 }} placeholder="Item" value={r.name} onChange={e => setRow(i, { name: e.target.value })} />
                             <input style={{ ...input, flex: 1 }} placeholder="Price, e.g. 12.99/lb" value={r.price} onChange={e => setRow(i, { price: e.target.value })} />
                             <input style={{ ...input, width: 64 }} placeholder="Qty" inputMode="decimal" value={r.qty} onChange={e => setRow(i, { qty: e.target.value })} />

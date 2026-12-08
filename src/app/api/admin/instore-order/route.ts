@@ -1,4 +1,4 @@
-import { NextResponse } from 'next/server';
+import { after, NextResponse } from 'next/server';
 import { cookies } from 'next/headers';
 import { auth } from '@/auth';
 import { adminClient } from '@/sanity/adminClient';
@@ -15,9 +15,100 @@ async function requireAdmin(req: Request) {
     return Boolean(session?.user?.isAdmin);
 }
 
+interface RawOrderHistoryDoc {
+    orderNumber?: string;
+    createdAt?: string;
+    total?: number;
+    channel?: string;
+    status?: string;
+    weighedData?: { finalTotal?: number };
+    metadata?: { store_id?: string; order_note?: string; customer_name?: string };
+    items?: { name?: string; price?: string; qty?: number; quantity?: number; note?: string }[];
+}
+
+function summarizeOrderHistory(orders: RawOrderHistoryDoc[]) {
+    const itemFreq = new Map<string, { name: string; price: string; count: number }>();
+    const notesSet = new Set<string>();
+    let lifetimeCents = 0;
+
+    for (const o of orders) {
+        const finalCents =
+            typeof o.weighedData?.finalTotal === 'number' && o.weighedData.finalTotal > 0
+                ? Math.round(o.weighedData.finalTotal * 100)
+                : typeof o.total === 'number' && o.total > 0
+                  ? o.total
+                  : 0;
+        lifetimeCents += finalCents;
+
+        const cleanOrderNote = (o.metadata?.order_note || '')
+            .replace(/\[Reach via:[^\]]*\]/gi, '')
+            .replace(/\[If out of stock:[^\]]*\]/gi, '')
+            .trim();
+        if (cleanOrderNote) notesSet.add(cleanOrderNote);
+
+        for (const it of o.items || []) {
+            const name = (it.name || '').trim();
+            if (!name) continue;
+            const key = name.toLowerCase();
+            const price = String(it.price || '').trim();
+            const qty = Math.max(1, Number(it.qty ?? it.quantity ?? 1) || 1);
+            const existing = itemFreq.get(key);
+            if (existing) {
+                existing.count += qty;
+                if (!existing.price && price) existing.price = price;
+            } else {
+                itemFreq.set(key, { name, price, count: qty });
+            }
+            const itemNote = (it.note || '').trim();
+            if (itemNote) notesSet.add(`${name}: ${itemNote}`);
+        }
+    }
+
+    const usualItems = [...itemFreq.values()]
+        .filter(x => x.price && /\d/.test(x.price))
+        .sort((a, b) => b.count - a.count)
+        .slice(0, 6);
+
+    const recentOrders = orders.slice(0, 5).map(o => {
+        const finalCents =
+            typeof o.weighedData?.finalTotal === 'number' && o.weighedData.finalTotal > 0
+                ? Math.round(o.weighedData.finalTotal * 100)
+                : typeof o.total === 'number'
+                  ? o.total
+                  : 0;
+        const cleanOrderNote = (o.metadata?.order_note || '')
+            .replace(/\[Reach via:[^\]]*\]/gi, '')
+            .replace(/\[If out of stock:[^\]]*\]/gi, '')
+            .trim();
+        return {
+            orderNumber: o.orderNumber || '',
+            createdAt: o.createdAt || '',
+            totalCents: finalCents,
+            store: o.metadata?.store_id === 'depot' ? 'depot' : 'butcher',
+            channel: o.channel === 'walk_in' ? 'walk_in' : 'online',
+            orderNote: cleanOrderNote || undefined,
+            items: (o.items || [])
+                .filter(it => it.name)
+                .map(it => ({
+                    name: String(it.name),
+                    price: String(it.price || ''),
+                    qty: Math.max(1, Number(it.qty ?? it.quantity ?? 1) || 1),
+                    note: it.note || undefined,
+                })),
+        };
+    });
+
+    return {
+        lifetimeCents,
+        usualItems,
+        recentOrders,
+        butcherNotes: [...notesSet].slice(0, 3),
+    };
+}
+
 /**
- * GET /api/admin/instore-order?phone=8475550142
- * Instant counter lookup of an existing customer profile by phone number.
+ * GET /api/admin/instore-order?phone=8475550142  OR  ?name=Michael
+ * Instant counter lookup of an existing customer profile + past orders & usual cuts by phone or name.
  */
 export async function GET(req: Request) {
     try {
@@ -27,59 +118,144 @@ export async function GET(req: Request) {
 
         const { searchParams } = new URL(req.url);
         const normalized = normalizePhone(searchParams.get('phone') ?? '');
-        if (normalized.length < 10) {
-            return NextResponse.json({ customer: null });
+        const nameQuery = (searchParams.get('name') ?? '').trim();
+
+        if (normalized.length < 10 && nameQuery.length < 3) {
+            return NextResponse.json({ customer: null, suggestions: [] });
         }
 
-        // Match either stored phoneNormalized or raw phone digits
-        const customers = await adminClient.fetch<
-            { _id: string; name?: string; email?: string; phone?: string; phoneNormalized?: string }[]
-        >(`*[_type == "customer" && (phoneNormalized == $normalized || defined(phone))]{ _id, name, email, phone, phoneNormalized }`, {
-            normalized,
-        });
+        type CustomerRow = {
+            _id: string;
+            name?: string;
+            email?: string;
+            phone?: string;
+            phoneNormalized?: string;
+            favoriteCut?: string;
+        };
 
-        const match = (customers ?? []).find(
-            (c) => c.phoneNormalized === normalized || normalizePhone(c.phone) === normalized
-        );
+        let match: CustomerRow | null = null;
+        let suggestions: { _id: string; name: string; phone: string; email: string }[] = [];
 
-        // Counter-only history for people without a profile yet (last 5 orders; no card data is stored on orders).
-        const history = await adminClient.fetch<{ orderNumber: string; createdAt: string; total: number; store?: string }[]>(
-            `*[_type == "order" && channel == "walk_in" && customerPhoneNormalized == $p && status != "cancelled"] | order(createdAt desc)[0...5]{ orderNumber, createdAt, total, "store": metadata.store_id }`,
-            { p: normalized }
-        );
-        if ((history?.length ?? 0) > 0 || match) {
-            // Every staff lookup that finds a person is logged, so we can see who looked up whom.
-            getActiveStaffActor()
-                .then(actor => logAdminAudit({ actor, action: 'customer_lookup', target: `phone …${normalized.slice(-4)}`, details: match ? 'profile found' : 'counter history found' }))
-                .catch(() => {});
+        if (normalized.length >= 10) {
+            const customers = await adminClient.fetch<CustomerRow[]>(
+                `*[_type == "customer" && (phoneNormalized == $normalized || defined(phone))]{ _id, name, email, phone, phoneNormalized, favoriteCut }`,
+                { normalized }
+            );
+            match =
+                (customers ?? []).find(
+                    c => c.phoneNormalized === normalized || normalizePhone(c.phone) === normalized
+                ) ?? null;
+        } else if (nameQuery.length >= 3) {
+            const namePattern = `*${nameQuery}*`;
+            const matches = await adminClient.fetch<CustomerRow[]>(
+                `*[_type == "customer" && name match $namePattern][0...6]{ _id, name, email, phone, phoneNormalized, favoriteCut }`,
+                { namePattern }
+            );
+            const list = matches ?? [];
+            const exact = list.find(c => (c.name || '').trim().toLowerCase() === nameQuery.toLowerCase());
+            if (exact) {
+                match = exact;
+            } else if (list.length === 1) {
+                match = list[0];
+            } else if (list.length > 1) {
+                suggestions = list.slice(0, 4).map(c => ({
+                    _id: c._id,
+                    name: c.name || 'Hofherr Customer',
+                    phone: c.phone || (c.phoneNormalized ? formatPhoneDisplay(c.phoneNormalized) : ''),
+                    email: c.email || '',
+                }));
+                return NextResponse.json({ customer: null, suggestions });
+            }
         }
 
-        if (!match) {
+        const matchPhone = match ? match.phoneNormalized || normalizePhone(match.phone) : normalized;
+
+        if (!match && normalized.length >= 10) {
+            // Guest history by phone number (online or walk-in orders without a linked customer doc)
+            const guestOrders = await adminClient.fetch<RawOrderHistoryDoc[]>(
+                `*[_type == "order" && (customerPhoneNormalized == $p || metadata.customer_phone == $p) && status != "cancelled"] | order(createdAt desc)[0...15]{
+                    orderNumber, createdAt, total, channel, status,
+                    weighedData { finalTotal },
+                    metadata { store_id, order_note, customer_name },
+                    items[] { name, price, qty, quantity, note }
+                }`,
+                { p: normalized }
+            );
+            const list = guestOrders ?? [];
+            if (list.length > 0) {
+                after(async () => {
+                    const actor = await getActiveStaffActor();
+                    await logAdminAudit({
+                        actor,
+                        action: 'customer_lookup',
+                        target: `phone …${normalized.slice(-4)}`,
+                        details: 'counter history found',
+                    });
+                });
+            }
+            const summary = summarizeOrderHistory(list);
             return NextResponse.json({
                 customer: null,
                 phoneNormalized: normalized,
-                guestHistory: (history ?? []).map(h => ({ orderNumber: h.orderNumber, createdAt: h.createdAt, totalCents: h.total, store: h.store ?? '' })),
+                guestName: list[0]?.metadata?.customer_name || undefined,
+                guestHistory: summary.recentOrders,
+                usualItems: summary.usualItems,
+                butcherNotes: summary.butcherNotes,
+                suggestions: [],
             });
         }
 
-        const orderCount = await adminClient.fetch<number>(
-            `count(*[_type == "order" && customer._ref == $id])`,
-            { id: match._id }
-        );
+        if (!match) {
+            return NextResponse.json({ customer: null, suggestions: [] });
+        }
+
+        const [orderCount, pastOrders] = await Promise.all([
+            adminClient.fetch<number>(
+                `count(*[_type == "order" && (customer._ref == $id || ($p != "" && customerPhoneNormalized == $p)) && status != "cancelled"])`,
+                { id: match._id, p: matchPhone }
+            ),
+            adminClient.fetch<RawOrderHistoryDoc[]>(
+                `*[_type == "order" && (customer._ref == $id || ($p != "" && customerPhoneNormalized == $p)) && status != "cancelled"] | order(createdAt desc)[0...20]{
+                    orderNumber, createdAt, total, channel, status,
+                    weighedData { finalTotal },
+                    metadata { store_id, order_note, customer_name },
+                    items[] { name, price, qty, quantity, note }
+                }`,
+                { id: match._id, p: matchPhone }
+            ),
+        ]);
+
+        after(async () => {
+            const actor = await getActiveStaffActor();
+            await logAdminAudit({
+                actor,
+                action: 'customer_lookup',
+                target: matchPhone ? `phone …${matchPhone.slice(-4)}` : match.name || 'customer',
+                details: 'profile + history found',
+            });
+        });
+
+        const summary = summarizeOrderHistory(pastOrders ?? []);
 
         return NextResponse.json({
             customer: {
                 _id: match._id,
                 name: match.name || 'Hofherr Customer',
                 email: match.email || '',
-                phone: match.phone || formatPhoneDisplay(normalized),
-                orderCount: typeof orderCount === 'number' ? orderCount : 0,
+                phone: match.phone || (matchPhone ? formatPhoneDisplay(matchPhone) : ''),
+                favoriteCut: match.favoriteCut || undefined,
+                orderCount: typeof orderCount === 'number' ? orderCount : (pastOrders?.length ?? 0),
+                lifetimeCents: summary.lifetimeCents,
             },
-            phoneNormalized: normalized,
+            phoneNormalized: matchPhone,
+            recentOrders: summary.recentOrders,
+            usualItems: summary.usualItems,
+            butcherNotes: summary.butcherNotes,
+            suggestions: [],
         });
     } catch (err) {
         console.error('[InStore POS GET] Error:', err);
-        return NextResponse.json({ customer: null }, { status: 500 });
+        return NextResponse.json({ customer: null, suggestions: [] }, { status: 500 });
     }
 }
 
@@ -145,6 +321,7 @@ export async function POST(req: Request) {
                 name: String(it?.name ?? ''),
                 unitPrice: String(it?.unitPrice ?? it?.price ?? '$0.00'),
                 qty: Number(it?.qty) || 1,
+                lbs: typeof it?.lbs === 'number' && Number.isFinite(it.lbs) ? it.lbs : undefined,
                 barcode: typeof it?.barcode === 'string' ? it.barcode : undefined,
             })),
             storeId === 'depot' ? 'winnetka' : 'northfield'
@@ -169,7 +346,11 @@ export async function POST(req: Request) {
             name: l.name,
             qty: l.qty,
             price: l.unitPrice,
-            note: l.fromLabel ? `Scale label${l.plu ? ` PLU ${l.plu}` : ''}${l.lbs ? ` · ${l.lbs.toFixed(2)} lb net` : ''}` : '',
+            note: l.fromLabel
+                ? `Scale label${l.plu ? ` PLU ${l.plu}` : ''}${l.lbs ? ` · ${l.lbs.toFixed(2)} lb net` : ''}`
+                : l.lbs
+                  ? `Counter scale · ${l.lbs.toFixed(2)} lb net`
+                  : '',
             lbs: l.lbs,
             plu: l.plu,
             lineCents: l.amountCents,

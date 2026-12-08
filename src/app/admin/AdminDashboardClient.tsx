@@ -1,10 +1,12 @@
 'use client';
 
 import React, { useCallback, useEffect, useState, useMemo, useRef, useSyncExternalStore } from 'react';
+import Image from 'next/image';
 import dynamic from 'next/dynamic';
 import { useSearchParams } from 'next/navigation';
 import { signOut, useSession } from 'next-auth/react';
 import styles from './admin.module.css';
+import './admin-touch.css';
 import Pagination from '@/components/shared/Pagination';
 import { usePageTransition } from '@/components/PageTransition';
 import SubscribersPanel from '@/components/admin/SubscribersPanel';
@@ -12,6 +14,7 @@ import WeighAtPickupPanel from './WeighAtPickupPanel';
 import CounterPickupTab from './CounterPickupTab';
 import InStorePosDrawer from '@/components/admin/InStorePosDrawer';
 import StaffPinLockScreen from '@/components/admin/StaffPinLockScreen';
+import SystemHealthBadge from '@/components/admin/SystemHealthBadge';
 import {
     clearStaffPinSession,
     getClientStaffPinSnapshot,
@@ -527,7 +530,7 @@ export default function AdminDashboard({
     const [orderFilter, setOrderFilter] = useState<string>('all');
     const [inProgressStageFilter, setInProgressStageFilter] = useState<'all' | 'behind' | 'placed' | 'cutting' | 'ready' | 'done' | 'no_show'>('all');
     const [progressSortBy, setProgressSortBy] = useState<'stage_asc' | 'stage_desc' | 'urgent_first' | 'total_desc' | 'newest'>('stage_asc');
-    const [storeFilter, setStoreFilter] = useState<'all' | 'butcher' | 'depot'>('all');
+    const [storeFilter, setStoreFilter] = useState<'butcher' | 'depot'>('butcher');
     const { data: session, status: sessionStatus } = useSession();
     const [sessionExpired, setSessionExpired] = useState(false);
     const isAdminSessionExpired =
@@ -559,9 +562,19 @@ export default function AdminDashboard({
     }, [session]);
 
     const orders = useMemo(() => {
-        if (storeFilter === 'all') return rawOrders;
         return rawOrders.filter(o => (o.metadata?.store_id || 'butcher') === storeFilter);
     }, [rawOrders, storeFilter]);
+
+    const { butcherOpenCount, depotOpenCount } = useMemo(() => {
+        let butcher = 0;
+        let depot = 0;
+        for (const o of rawOrders) {
+            if (o.status === 'completed' || o.status === 'no_show' || o.status === 'cancelled') continue;
+            if (o.metadata?.store_id === 'depot') depot += 1;
+            else butcher += 1;
+        }
+        return { butcherOpenCount: butcher, depotOpenCount: depot };
+    }, [rawOrders]);
 
     const [sortField, setSortField] = useState<'orderNumber' | 'customer' | 'createdAt' | 'items' | 'total' | 'status'>('status');
     const [sortDirection, setSortDirection] = useState<'asc' | 'desc'>('asc');
@@ -1877,15 +1890,15 @@ export default function AdminDashboard({
     }
 
     return (
-        <main className={styles.adminContainer}>
+        <main className={`${styles.adminContainer} admin-touch`}>
             {/* ── Header ── */}
             <header className={styles.header}>
                 <div className={styles.headerTitleGroup}>
-                    {username && <span className={styles.adminUserBadge}>@{username}</span>}
                     <div className={styles.headerTitleRow}>
                         <h1>
                             Hofherr Meat Co. <span className={styles.headerTitleAccent}>| Admin Console</span>
                         </h1>
+                        <SystemHealthBadge />
                         <button
                             type="button"
                             onClick={() => {
@@ -1911,7 +1924,13 @@ export default function AdminDashboard({
                         </button>
                     </div>
                     <p className={styles.headerSub}>
-                        Live Butcher Block Queue, SLA Overdue Alerts &amp; Store Operations
+                        <span className={styles.signedInInline}>
+                            <span className={styles.signedInDot} aria-hidden="true" />
+                            Signed in as <strong>{activeOperator.name}</strong> ({activeOperator.role})
+                            {username ? ` · @${username}` : ''}
+                        </span>
+                        <span className={styles.headerSubSep} aria-hidden="true">·</span>
+                        <span>Live Butcher Block Queue &amp; Store Operations</span>
                     </p>
                 </div>
                 <div className={styles.headerActions}>
@@ -1922,78 +1941,55 @@ export default function AdminDashboard({
                     >
                         📦 Inventory
                     </button>
-                    <button
-                        type="button"
-                        onClick={() => setActiveTab('pickup')}
-                        className={`${styles.headerBtn} ${
+                    {(() => {
+                        const isOnlineOrderSection =
                             activeTab === 'pickup' ||
                             activeTab === 'walkin' ||
                             activeTab === 'orders' ||
                             activeTab === 'users' ||
                             activeTab === 'restocks' ||
-                            activeTab === 'closeout'
-                                ? styles.headerBtnGold
-                                : ''
-                        }`}
-                    >
-                        🧾 Online Order System
-                    </button>
-                    {activeOperator.role === 'owner' && (
-                        <>
-                            <button
-                                type="button"
-                                onClick={() => setActiveTab('print')}
-                                onMouseEnter={() => { void loadPrintStudio(); }}
-                                onFocus={() => { void loadPrintStudio(); }}
-                                className={`${styles.headerBtn} ${
-                                    activeTab === 'print' ||
-                                    activeTab === 'identity' ||
-                                    activeTab === 'google' ||
-                                    activeTab === 'staff'
-                                        ? styles.headerBtnGold
-                                        : ''
-                                }`}
-                            >
-                                🛠️ Admin Tools
-                            </button>
-                            <button
-                                type="button"
-                                onClick={() => setActiveTab('emails')}
-                                onMouseEnter={() => { void loadTransactionalEmails(); }}
-                                onFocus={() => { void loadTransactionalEmails(); }}
-                                className={`${styles.headerBtn} ${
-                                    activeTab === 'emails' ||
-                                    activeTab === 'sms' ||
-                                    activeTab === 'subscribers'
-                                        ? styles.headerBtnGold
-                                        : ''
-                                }`}
-                            >
-                                📣 Emails &amp; SMS
-                            </button>
-                        </>
-                    )}
-                    {activeOperator.role === 'owner' ? (
-                        <button
-                            type="button"
-                            onClick={() => setActiveTab('staff')}
-                            onMouseEnter={() => { void loadStaffAudit(); }}
-                            onFocus={() => { void loadStaffAudit(); }}
-                            className={`${styles.headerBtn} ${activeTab === 'staff' ? styles.headerBtnGold : ''}`}
-                        >
-                            {`🟢 ${activeOperator.name} (${activeOperator.role})`}
-                        </button>
-                    ) : (
-                        <span className={styles.headerBtn}>
-                            {`🟢 ${activeOperator.name} (${activeOperator.role})`}
-                        </span>
-                    )}
+                            activeTab === 'closeout';
+                        const isAdminToolsSection =
+                            activeTab === 'print' ||
+                            activeTab === 'identity' ||
+                            activeTab === 'google' ||
+                            activeTab === 'staff' ||
+                            activeTab === 'emails' ||
+                            activeTab === 'sms' ||
+                            activeTab === 'subscribers';
+                        return (
+                            <>
+                                <button
+                                    type="button"
+                                    onClick={() => setActiveTab('pickup')}
+                                    aria-current={isOnlineOrderSection ? 'page' : undefined}
+                                    className={`${styles.headerBtn} ${isOnlineOrderSection ? styles.headerBtnGold : ''}`}
+                                >
+                                    {isOnlineOrderSection && <span className={styles.headerActiveDot} aria-hidden="true" />}
+                                    🧾 Online Order System
+                                </button>
+                                {activeOperator.role === 'owner' && (
+                                    <button
+                                        type="button"
+                                        onClick={() => setActiveTab('print')}
+                                        onMouseEnter={() => { void loadPrintStudio(); }}
+                                        onFocus={() => { void loadPrintStudio(); }}
+                                        aria-current={isAdminToolsSection ? 'page' : undefined}
+                                        className={`${styles.headerBtn} ${isAdminToolsSection ? styles.headerBtnGold : ''}`}
+                                    >
+                                        {isAdminToolsSection && <span className={styles.headerActiveDot} aria-hidden="true" />}
+                                        🛠️ Admin Tools
+                                    </button>
+                                )}
+                            </>
+                        );
+                    })()}
                     <button
                         type="button"
                         onClick={() => void handleLockRegister()}
                         className={styles.headerBtn}
                     >
-                        🔒 Lock / Switch PIN
+                        👤 Switch Employee
                     </button>
                 </div>
             </header>
@@ -2004,33 +2000,33 @@ export default function AdminDashboard({
                     <div className={styles.storeSwitcher}>
                         <button
                             type="button"
-                            onClick={() => setStoreFilter('all')}
-                            className={`${styles.storeSwitchBtn} ${storeFilter === 'all' ? styles.storeSwitchBtnActiveAll : ''
-                                }`}
-                        >
-                            All Locations
-                        </button>
-                        <button
-                            type="button"
                             onClick={() => setStoreFilter('butcher')}
-                            className={`${styles.storeSwitchBtn} ${storeFilter === 'butcher' ? styles.storeSwitchBtnActiveButcher : ''
-                                }`}
+                            className={`${styles.storeSwitchBtn} ${storeFilter === 'butcher' ? styles.storeSwitchBtnActiveButcher : ''}`}
                         >
-                            🥩 The Butcher Shop
+                            <Image src="/icons/cow.png" alt="" width={18} height={18} className={styles.storeSwitchIcon} />
+                            <span>The Butcher Shop</span>
+                            {butcherOpenCount > 0 && <span className={styles.storeSwitchCount}>{butcherOpenCount}</span>}
                         </button>
                         <button
                             type="button"
                             onClick={() => setStoreFilter('depot')}
-                            className={`${styles.storeSwitchBtn} ${storeFilter === 'depot' ? styles.storeSwitchBtnActiveDepot : ''
-                                }`}
+                            className={`${styles.storeSwitchBtn} ${storeFilter === 'depot' ? styles.storeSwitchBtnActiveDepot : ''}`}
                         >
-                            🏪 The Depot
+                            <Image src="/icons/depot-pin.png" alt="" width={18} height={18} className={styles.storeSwitchIcon} />
+                            <span>The Depot</span>
+                            {depotOpenCount > 0 && <span className={styles.storeSwitchCount}>{depotOpenCount}</span>}
                         </button>
                     </div>
                 )}
 
                 <div className={styles.tabs}>
-                    {activeTab === 'print' || activeTab === 'identity' || activeTab === 'google' || activeTab === 'staff' ? (
+                    {activeTab === 'print' ||
+                    activeTab === 'identity' ||
+                    activeTab === 'google' ||
+                    activeTab === 'staff' ||
+                    activeTab === 'emails' ||
+                    activeTab === 'sms' ||
+                    activeTab === 'subscribers' ? (
                         <>
                             <button
                                 type="button"
@@ -2068,9 +2064,6 @@ export default function AdminDashboard({
                             >
                                 👥 Staff &amp; Audit
                             </button>
-                        </>
-                    ) : activeTab === 'emails' || activeTab === 'sms' || activeTab === 'subscribers' ? (
-                        <>
                             <button
                                 type="button"
                                 className={`${styles.tab} ${activeTab === 'emails' ? styles.activeTab : ''}`}
@@ -2101,20 +2094,31 @@ export default function AdminDashboard({
                         <>
                             <button
                                 type="button"
-                                className={`${styles.tab} ${styles.tabPrimary} ${activeTab === 'pickup' ? styles.tabPrimaryActive : ''}`}
+                                className={`${styles.tab} ${styles.tabPrimary} ${activeTab === 'pickup' ? (storeFilter === 'depot' ? styles.tabPrimaryActiveDepot : styles.tabPrimaryActive) : ''}`}
                                 onClick={() => setActiveTab('pickup')}
                             >
-                                💳 Pickup &amp; Pay
-                                <span className={styles.tabCountBadge}>
-                                    {orders.filter(o => o.status !== 'completed' && o.status !== 'no_show').length}
-                                </span>
+                                <Image src="/images/pos-icons/card-tap.png" alt="" width={24} height={24} className={styles.tabIconBadge} />
+                                {storeFilter === 'depot' ? 'Pickup & Pay · Depot' : 'Pickup & Pay · Butcher'}
+                                {(() => {
+                                    const openCount = storeFilter === 'depot' ? depotOpenCount : butcherOpenCount;
+                                    return (
+                                        <span
+                                            className={
+                                                openCount > 0 ? styles.tabCountBadge : styles.tabCountBadgeMuted
+                                            }
+                                        >
+                                            {openCount}
+                                        </span>
+                                    );
+                                })()}
                             </button>
                             <button
                                 type="button"
-                                className={`${styles.tab} ${styles.tabPrimary} ${styles.tabPrimaryGap} ${activeTab === 'walkin' ? styles.tabPrimaryActive : ''}`}
+                                className={`${styles.tab} ${styles.tabPrimary} ${styles.tabPrimaryGap} ${activeTab === 'walkin' ? (storeFilter === 'depot' ? styles.tabPrimaryActiveDepot : styles.tabPrimaryActive) : ''}`}
                                 onClick={() => setActiveTab('walkin')}
                             >
-                                🧾 Walk-In
+                                <Image src="/images/pos-icons/walkin-ticket.png" alt="" width={24} height={24} className={styles.tabIconBadge} />
+                                Walk-In
                             </button>
                             <button
                                 type="button"
@@ -2141,9 +2145,18 @@ export default function AdminDashboard({
                                 onClick={() => setActiveTab('restocks')}
                             >
                                 Restock Requests
-                                <span className={styles.tabCountBadge}>
-                                    {restocks.filter(r => r.status === 'pending').length}
-                                </span>
+                                {(() => {
+                                    const pendingRestocks = restocks.filter(r => r.status === 'pending').length;
+                                    return (
+                                        <span
+                                            className={
+                                                pendingRestocks > 0 ? styles.tabCountBadge : styles.tabCountBadgeMuted
+                                            }
+                                        >
+                                            {pendingRestocks}
+                                        </span>
+                                    );
+                                })()}
                             </button>
                             <button
                                 type="button"
@@ -2395,18 +2408,28 @@ export default function AdminDashboard({
                 <ProductIdentityInline />
             ) : activeTab === 'walkin' ? (
                 <div className={styles.tabPanelInner}>
-                    <InStorePosDrawer alwaysOpen onSaleComplete={refreshOrders} />
+                    <InStorePosDrawer
+                        alwaysOpen
+                        defaultStoreId={storeFilter === 'depot' ? 'depot' : 'butcher'}
+                        onSaleComplete={refreshOrders}
+                    />
                 </div>
             ) : activeTab === 'pickup' ? (
                 <div className={styles.tabPanelInner}>
                     <CounterPickupTab
                         isOwner={activeOperator.role === 'owner'}
                         orders={orders}
+                        storeFilter={storeFilter}
+                        onStoreFilterChange={setStoreFilter}
+                        isStoreLocked={isRestrictedAdmin}
+                        butcherOpenCount={butcherOpenCount}
+                        depotOpenCount={depotOpenCount}
                         onMarkReady={(orderId) => scheduleStageMove(orderId, 'ready_paid')}
                         onCompleteOrder={(orderId, settled) => completeOrderWithSettlement(orderId, settled)}
                         onRefundRecorded={appendOrderRefunds}
                         onSaveWeightAndReady={saveWeightAndMarkReady}
                         onUpdateOrderItems={updateOrderItems}
+                        onWalkInComplete={refreshOrders}
                     />
                 </div>
             ) : activeTab === 'google' ? (

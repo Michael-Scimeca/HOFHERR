@@ -1,4 +1,4 @@
-import { NextResponse } from 'next/server';
+import { after, NextResponse } from 'next/server';
 import { cookies } from 'next/headers';
 import { adminClient } from '@/sanity/adminClient';
 import { auth } from '@/auth';
@@ -8,6 +8,7 @@ import {
     getActiveStaffActor,
     getClockedInStaffActor,
     hashStaffPin,
+    staffPinHashCandidates,
     logAdminAudit,
     STAFF_ACTOR_COOKIE,
     type StaffRole,
@@ -92,8 +93,7 @@ export async function GET() {
 }
 
 export async function POST(req: Request) {
-    const session = await auth();
-    const cookieStore = await cookies();
+    const [session, cookieStore] = await Promise.all([auth(), cookies()]);
     const requestHost = req.headers.get('x-forwarded-host') || req.headers.get('host');
     const isDevGodBypass = isGodModeActive(requestHost, cookieStore.get('hofherr_god_mode')?.value);
 
@@ -141,10 +141,11 @@ export async function POST(req: Request) {
         }
 
         const pinHash = hashStaffPin(pin);
+        const pinHashes = staffPinHashCandidates(pin);
         const [existingPin, existingUser] = await Promise.all([
             adminClient.fetch<{ _id: string } | null>(
-                `*[_type == "staffMember" && pinHash == $pinHash][0]{ _id }`,
-                { pinHash }
+                `*[_type == "staffMember" && pinHash in $pinHashes][0]{ _id }`,
+                { pinHashes }
             ),
             adminClient.fetch<{ _id: string } | null>(
                 `*[_type == "staffMember" && lower(username) == $username][0]{ _id }`,
@@ -197,18 +198,19 @@ export async function POST(req: Request) {
             return NextResponse.json({ error: 'Enter a 4–6 digit staff PIN' }, { status: 400 });
         }
 
-        const lockedFor = await pinLockMinutesLeft(req);
+        // Run lockout check and staff PIN lookup in parallel (1 network roundtrip instead of 4-5)
+        const masterPin = (process.env.MASTER_STAFF_PIN || '').replace(/\D/g, '');
+        const pinHashes = staffPinHashCandidates(pin);
+        const [lockedFor, matched] = await Promise.all([
+            pinLockMinutesLeft(req),
+            adminClient.fetch<(StaffDoc & { pinHash?: string }) | null>(
+                `*[_type == "staffMember" && pinHash in $pinHashes && active != false][0]{ _id, name, role, store, photoUrl, pinHash }`,
+                { pinHashes }
+            ),
+        ]);
         if (lockedFor > 0) {
             return NextResponse.json(lockedResponseBody(lockedFor), { status: 429 });
         }
-
-        // The master PIN only works when MASTER_STAFF_PIN is set in the environment (no built-in default).
-        const masterPin = (process.env.MASTER_STAFF_PIN || '').replace(/\D/g, '');
-        const pinHash = hashStaffPin(pin);
-        const matched = await adminClient.fetch<StaffDoc | null>(
-            `*[_type == "staffMember" && pinHash == $pinHash && active != false][0]{ _id, name, role, store, photoUrl }`,
-            { pinHash }
-        );
         const actor: { name: string; role: StaffRole } | null = matched
             ? { name: matched.name, role: matched.role }
             : masterPin.length >= 4 && pin === masterPin
@@ -219,13 +221,24 @@ export async function POST(req: Request) {
             await recordPinFailure(req);
             return NextResponse.json({ error: 'Invalid staff PIN' }, { status: 401 });
         }
-        await clearPinFailures(req);
 
-        await logAdminAudit({
-            actor,
-            action: 'staff_pin_switch',
-            target: actor.name,
-            details: `Clocked in at counter as ${actor.role}`,
+        // Non-blocking post-unlock housekeeping (runs reliably after HTTP response is sent)
+        after(async () => {
+            const tasks: Promise<unknown>[] = [
+                clearPinFailures(req),
+                logAdminAudit({
+                    actor,
+                    action: 'staff_pin_switch',
+                    target: actor.name,
+                    details: `Clocked in at counter as ${actor.role}`,
+                }),
+            ];
+            if (matched && matched.pinHash !== pinHashes[0]) {
+                tasks.push(
+                    adminClient.patch(matched._id).set({ pinHash: pinHashes[0] }).commit().catch(() => {})
+                );
+            }
+            await Promise.allSettled(tasks);
         });
 
         const photoUrl = matched?.photoUrl || (matched && /\bsean\b/i.test(matched.name) ? '/assets/sean-avatar.jpg' : undefined);
@@ -296,11 +309,14 @@ export async function POST(req: Request) {
                 if (lockedFor > 0) {
                     return NextResponse.json(lockedResponseBody(lockedFor), { status: 429 });
                 }
-                const pinHash = hashStaffPin(pin);
-                const matched = await adminClient.fetch<StaffDoc | null>(
-                    `*[_type == "staffMember" && pinHash == $pinHash && active != false][0]{ _id, name, role }`,
-                    { pinHash }
+                const pinHashes = staffPinHashCandidates(pin);
+                const matched = await adminClient.fetch<(StaffDoc & { pinHash?: string }) | null>(
+                    `*[_type == "staffMember" && pinHash in $pinHashes && active != false][0]{ _id, name, role, pinHash }`,
+                    { pinHashes }
                 );
+                if (matched && matched.pinHash !== pinHashes[0]) {
+                    adminClient.patch(matched._id).set({ pinHash: pinHashes[0] }).commit().catch(() => {});
+                }
                 if (!matched) {
                     await recordPinFailure(req);
                     return NextResponse.json({ error: 'Invalid staff PIN.' }, { status: 401 });

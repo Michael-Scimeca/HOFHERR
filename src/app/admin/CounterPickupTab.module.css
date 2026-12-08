@@ -1,7 +1,24 @@
 .pickupWrap {
     display: flex;
     flex-direction: column;
-    gap: 24px;
+    gap: 16px;
+}
+
+.emptySwitchBtn {
+    display: inline-flex;
+    align-items: center;
+    padding: 8px 16px;
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--gold);
+    background: rgba(201, 169, 110, 0.14);
+    color: var(--fg);
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.emptySwitchBtn:hover {
+    background: rgba(201, 169, 110, 0.24);
 }
 
 .searchBar {
@@ -89,6 +106,41 @@
     background: rgba(204, 14, 29, 0.18);
     border-color: var(--red);
     color: var(--fg);
+}
+
+.walkInLaunchBtn {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 14px;
+    border-radius: var(--radius-sm);
+    border: 1.5px solid var(--gold);
+    background: rgba(201, 169, 110, 0.14);
+    color: #fff;
+    font-size: 12px;
+    font-weight: 800;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    cursor: pointer;
+    white-space: nowrap;
+}
+
+.walkInLaunchBtn:hover {
+    background: rgba(201, 169, 110, 0.25);
+}
+
+.walkInLaunchBtnActive {
+    background: var(--red);
+    border-color: var(--red);
+    color: #fff;
+}
+
+.walkInLaunchIcon {
+    width: 20px;
+    height: 20px;
+    border-radius: 999px;
+    flex-shrink: 0;
+    object-fit: cover;
 }
 
 .splitGrid {
@@ -399,6 +451,10 @@
 }
 
 .emptyState {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 12px;
     padding: 40px 24px;
     text-align: center;
     background: #141416;

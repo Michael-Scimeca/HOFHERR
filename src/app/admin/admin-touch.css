@@ -1,0 +1,50 @@
+/*
+ * Touch-screen sizing for the staff console (the counter runs on a touch screen).
+ * Every control is at least 44 x 44 px, the size Apple and WCAG 2.2 recommend, so a finger never misses.
+ * Scoped to .admin-touch so the public site is untouched.
+ */
+.admin-touch :is(button, [role='button'], summary) {
+    min-height: 44px;
+    min-width: 44px;
+}
+
+.admin-touch :is(select, textarea, input:not([type='checkbox'], [type='radio'], [type='hidden'], [type='range'], [type='file'])) {
+    min-height: 44px;
+}
+
+.admin-touch :is(button, [role='button'], summary, select, a, label) {
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+}
+
+/* Phone and email pills, and links inside tables, are tappable too */
+.admin-touch :is(a[href^='tel:'], a[href^='mailto:'], [class*='tableLink'], [class*='ontactPill']) {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+}
+
+/* Checkboxes and radios: a bigger box, and the whole label is the tap target */
+.admin-touch :is(input[type='checkbox'], input[type='radio']) {
+    width: 24px;
+    height: 24px;
+    flex: none;
+}
+
+.admin-touch label:has(input[type='checkbox']),
+.admin-touch label:has(input[type='radio']) {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    min-height: 44px;
+    cursor: pointer;
+}
+
+/* Download and print buttons that are links (brand kit, print studio, data export) */
+.admin-touch :is(a[class*='Btn'], a[class*='btn'], a[class*='Chip'], a[class*='ctionLink'], a[class*='ownload'], a[class*='Cta']) {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 44px;
+    min-width: 44px;
+}

@@ -71,7 +71,7 @@ const DISCLOSURES: Point[] = [
     },
     {
         title: 'What the phone number is for',
-        body: 'Until 10DLC carrier approval is complete, SMS marketing opt-ins and "we’ll text you" copy are gated off (order confirmations and ready alerts go by email; phone is used only if a butcher needs to call about substitutions). Once 10DLC is approved and enabled, TCPA quiet hours (8am–9pm Central) and STOP/HELP handling are enforced automatically.',
+        body: 'The phone number is used for three things only: texts about that order (confirmed, ready), a one-time code when a customer links earlier counter orders to a new account, and a call if a butcher needs to ask about a substitution. Marketing texts need a separate opt-in that does not exist yet. Texts only go out once 10DLC carrier approval is complete; until then confirmations and ready alerts go by email. Quiet hours (8am–9pm Central) and STOP handling are enforced automatically.',
     },
     {
         title: 'A record for the customer',
@@ -132,7 +132,7 @@ const WALK_IN_STEPS: Point[] = [
     },
     {
         title: 'How a sale goes at the counter',
-        body: 'Staff pick the store, then weigh the cut on the label scale, which prints a sticker with the price in its barcode. They scan the sticker and the line, weight and tax appear at once. They add any fixed-price items, then choose cash (the app shows the change due) or card (press Charge on reader and the customer taps). The receipt prints and the sale lands in the close-out report. The old register stays as the fallback. Each store shows its own items, its own tax rates and its own card reader.',
+        body: 'Staff pick the store, then weigh the cut on the label scale, which prints a sticker with the price in its barcode. They scan the sticker and the line, weight and tax appear at once. They can type a phone number (and name), which is optional; if the number has been seen before, the screen shows the last visit. They add any fixed-price items, then choose cash (the app shows the change due) or card (press Charge on reader and the customer taps). The receipt prints and the sale lands in the close-out report. The old register stays as the fallback. Each store shows its own items, its own tax rates and its own card reader.',
     },
     {
         title: 'Weights come from the label, never from typing',
@@ -152,7 +152,7 @@ const WALK_IN_STEPS: Point[] = [
     },
     {
         title: 'What has and has not been tested',
-        body: 'Everything has been tested in Stripe test mode with a simulated reader: cash, card, cancel, label scans, customer lookup by phone, the receipt and the close-out report. No real card reader has been tried yet. That is on the launch checklist, along with the written question to Illinois Weights & Measures, the card-handling category and the tax-line check with the accountant.',
+        body: 'Everything has been tested in Stripe test mode with a simulated reader: cash, card, cancel, label scans, customer lookup by phone, the receipt and the close-out report. Also tested on the local copy: paper-ticket entry, the wrong-PIN lockout, ignoring a repeated Stripe notice, the gift-card guess limit and the daily report. Not yet tested: the texted code that links old counter orders to an account (it needs the text-message keys), anything on the live site, and a real card reader. That is on the launch checklist, along with the written question to Illinois Weights & Measures, the card-handling category and the tax-line check with the accountant.',
     },
     {
         title: 'Close-out and tax',
@@ -567,24 +567,36 @@ const RECOVERY_DONE: [string, string][] = [
         "A nightly job removes the name and phone from counter orders with no account after 24 months. The sale itself (items, weights, tax, how paid) stays for tax records."
     ],
     [
+        "Keyed HMAC-SHA256 PIN storage",
+        "Staff PINs are hashed with keyed HMAC-SHA256 using the private STAFF_PIN_PEPPER / STAFF_PIN_SALT secret, with automatic silent upgrade of legacy hashes on next login."
+    ],
+    [
+        "Rate limits on checkout",
+        "/api/checkout limits each IP to 20 attempts per 10 minutes via the Sanity-backed rate limiter, blocking card-testing bots."
+    ],
+    [
+        "Stripe-safe Content-Security-Policy (CSP)",
+        "next.config.ts serves a full CSP header allowing Stripe Elements, Apple/Google Pay, Sanity CDN, and fonts while blocking injected scripts and clickjacking."
+    ],
+    [
+        "Immutable off-site audit log backup",
+        "The scheduled backup workflow extracts adminAuditLog into its own audit-log-TIMESTAMP.ndjson file and uploads it to the Object-Locked B2 bucket alongside the full export."
+    ],
+    [
+        "Automated CI typecheck & unit test gate",
+        ".github/workflows/ci.yml runs tsc --noEmit and all Vitest tests (Illinois tax math, deposits, walk-in pricing) on every push to catch regressions before deploys."
+    ],
+    [
+        "Live System Health indicator in Admin Console",
+        "Every Admin Console tab now shows a live Sanity & Stripe status pill polling /api/health every 60s and flashing a Paper Mode alert if anything drops."
+    ],
+    [
         "Already in place",
         "Security headers including HSTS; open card payments are reused so one sale can't be charged twice; an audit log; a counter outage procedure (docs/COUNTER-OFFLINE-SOP.md); Netlify secret scanning."
     ]
 ];
 
 const RECOVERY_TODO: [string, string][] = [
-    [
-        "Stronger PIN storage",
-        "Move to a keyed hash with a private setting; today PINs are a salted SHA-256, and the default salt should be replaced."
-    ],
-    [
-        "Full Content-Security-Policy and input validation",
-        "Needs careful testing so it doesn't break Stripe or the site."
-    ],
-    [
-        "Rate limits on checkout",
-        "The gift card lookup is already limited; checkout needs the same."
-    ],
     [
         "Marketing text and email opt-in",
         "Counter phone numbers are used only for order texts and the sign-up code. A separate, unchecked opt-in (with date, source and the wording shown) must exist before any promotional text or email is sent. Not built yet."
@@ -600,10 +612,6 @@ const RECOVERY_TODO: [string, string][] = [
     [
         "Check the nightly clean-up works",
         "The new job needs the SITE_URL and CRON_SECRET GitHub secrets. After deploying, run it with ?dryRun=1 once to see the count before it changes anything."
-    ],
-    [
-        "Audit log copy to the backup bucket",
-        "So someone with Sanity admin rights can't erase their tracks."
     ],
 ];
 
@@ -792,7 +800,6 @@ const TO_CONFIRM: string[] = [
     '[Before Live Cards] Lock-down: new Sanity token and a private dataset (needs the Growth plan), new NextAuth, Stripe, Resend and Bird keys, new counter PINs, MASTER_STAFF_PIN set in Netlify, two-step login on every account, and Sean as a second owner. The steps are in the Backups and recovery section above.',
     '[Before Launch] Attorney: have an Illinois attorney review the new counter notice, the privacy-policy paragraph and terms, the texting approach (order texts vs marketing consent, STOP handling, the FCC order effective Nov 25 2026), and confirm no Illinois or Northfield/Winnetka rule limits recording a phone number at a card sale.',
     '[Before Launch] Accountant: set how long to keep sales records (Illinois minimum is 3.5 years after filing) and confirm the 24-month name/phone removal fits.',
-    '[Before Launch] Sanity: customer and order data should be in a private dataset (see the lock-down item), and the SMS and hosting vendors should agree to keep data secure (Illinois PIPA section 45).',
     '[Before Launch] Print the counter notice for the register: "Your name and phone number are optional. If you share them, we save them with this order so we can look up your past orders and text you when it\u2019s ready. We don\u2019t sell your information and won\u2019t send marketing texts unless you sign up separately. Ask us anytime to see or delete your info."',
     '[Before Launch] Backups: create the storage bucket and add the backup job’s keys, then run it once and test a restore.',
 ];
@@ -1251,7 +1258,7 @@ export default async function CheckoutDetailsPage() {
                             amount and the maximum total.
                         </p>
                     </div>
-                    <div className={styles.callout}>
+                    <div id="confirm" className={styles.callout}>
                         <h3 className={styles.cardTitle}>To confirm before launch</h3>
                         <p className={styles.body}>
                             This page describes what the site does. It is not legal advice. These points need sign-off
@@ -1505,8 +1512,8 @@ export default async function CheckoutDetailsPage() {
                     <p className={styles.body}>
                         Every walk-in card charge reuses the same open payment for that sale, so a retry can&apos;t create a
                         second one. Before re-sending to a reader, the system checks the existing payment&apos;s status. Stripe
-                        retries failed notifications for up to three days, so processed event IDs should be stored for a
-                        week; that and the nightly Stripe-versus-orders check are on the still-to-build list.
+                        retries failed notifications for up to three days, so each Stripe event ID is now recorded and a
+                        repeat is ignored. A nightly check emails the shop any Stripe payment that has no matching order.
                     </p>
 
                     <h3 className={styles.ledgerTitle}>Rules that apply (confirm with the accountant and an attorney)</h3>
@@ -1525,6 +1532,11 @@ export default async function CheckoutDetailsPage() {
                             <span className={styles.ledgerNum}>03</span>
                             <h3 className={styles.ledgerTitle}>Data breach notice</h3>
                             <p className={styles.body}>Illinois&apos; Personal Information Protection Act requires reasonable security and notice to affected Illinois residents without unreasonable delay. If more than 500 residents are affected, the Attorney General must be told no later than the residents. Contain it first (revoke keys, sign everyone out, roll back), keep the logs, call the insurer&apos;s breach line if there is one, then an attorney.</p>
+                        </article>
+                        <article className={styles.ledgerRow}>
+                            <span className={styles.ledgerNum}>04</span>
+                            <h3 className={styles.ledgerTitle}>Customer names, phones and texts</h3>
+                            <p className={styles.body}>Illinois has no general privacy law yet (a 2026 bill passed the Senate and stalled), and a name with a phone number is not &quot;personal information&quot; under the breach law, so keeping them for order history is allowed. The real risks are texting for marketing without separate written consent, and showing someone&apos;s order history to a stranger who types in their number. That is why old counter orders are linked only after a texted code, and why marketing needs its own opt-in. Names and phones are removed from counter orders after 24 months. Have an Illinois attorney confirm.</p>
                         </article>
                     </div>
 

@@ -1,7 +1,9 @@
 'use client';
 
 import { useMemo, useState } from 'react';
+import Image from 'next/image';
 import { isWeightedPrice } from '@/app/online-orders/storefrontData';
+import InStorePosDrawer from '@/components/admin/InStorePosDrawer';
 import WeighAtPickupPanel from './WeighAtPickupPanel';
 import styles from './CounterPickupTab.module.css';
 import layoutStyles from './counter-pickup-layouts.module.css';
@@ -64,6 +66,11 @@ export interface CounterPickupOrder {
 interface CounterPickupTabProps {
     orders: CounterPickupOrder[];
     isOwner?: boolean;
+    storeFilter?: 'butcher' | 'depot';
+    onStoreFilterChange?: (store: 'butcher' | 'depot') => void;
+    isStoreLocked?: boolean;
+    butcherOpenCount?: number;
+    depotOpenCount?: number;
     onMarkReady: (orderId: string) => void;
     onCompleteOrder: (
         orderId: string,
@@ -83,6 +90,7 @@ interface CounterPickupTabProps {
         nextItems: CounterPickupOrder['items'],
         summaryNote: string
     ) => Promise<void>;
+    onWalkInComplete?: () => void;
 }
 
 function parseSavedWeights(wd?: CounterPickupOrder['weighedData']): Record<string, string> {
@@ -151,13 +159,20 @@ function digitsOnly(raw?: string): string {
 export default function CounterPickupTab({
     orders,
     isOwner = false,
+    storeFilter = 'butcher',
+    onStoreFilterChange,
+    isStoreLocked = false,
+    butcherOpenCount,
+    depotOpenCount,
     onMarkReady,
     onCompleteOrder,
     onRefundRecorded,
     onSaveWeightAndReady,
     onUpdateOrderItems,
+    onWalkInComplete,
 }: CounterPickupTabProps) {
     const [query, setQuery] = useState('');
+    const [walkInMode, setWalkInMode] = useState(false);
     const [statusView, setStatusView] = useState<'open' | 'failed' | 'all'>('open');
     const [selectedOrderId, setSelectedOrderId] = useState<string | null>(null);
 
@@ -169,6 +184,24 @@ export default function CounterPickupTab({
         () => orders.filter(o => o.status !== 'completed' && o.status !== 'no_show' && o.status !== 'cancelled').length,
         [orders]
     );
+    const openButcher =
+        butcherOpenCount ??
+        orders.filter(
+            o =>
+                o.status !== 'completed' &&
+                o.status !== 'no_show' &&
+                o.status !== 'cancelled' &&
+                (o.metadata?.store_id || 'butcher') === 'butcher'
+        ).length;
+    const openDepot =
+        depotOpenCount ??
+        orders.filter(
+            o =>
+                o.status !== 'completed' &&
+                o.status !== 'no_show' &&
+                o.status !== 'cancelled' &&
+                o.metadata?.store_id === 'depot'
+        ).length;
 
     const filteredOrders = useMemo(() => {
         const q = query.trim().toLowerCase();
@@ -206,8 +239,9 @@ export default function CounterPickupTab({
                 return false;
             })
             .sort((a, b) => {
-                const aDone = a.status === 'completed' ? 1 : 0;
-                const bDone = b.status === 'completed' ? 1 : 0;
+                const isClosed = (s?: string) => s === 'completed' || s === 'cancelled' || s === 'no_show';
+                const aDone = isClosed(a.status) ? 1 : 0;
+                const bDone = isClosed(b.status) ? 1 : 0;
                 if (aDone !== bDone) return aDone - bDone;
                 return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
             });
@@ -230,7 +264,17 @@ export default function CounterPickupTab({
             return layoutStyles.dotFailed;
         }
         if (order.status === 'completed') return layoutStyles.dotDone;
+        if (order.status === 'cancelled' || order.status === 'no_show') return layoutStyles.dotCancelled;
         return layoutStyles.dotOpen;
+    };
+
+    const getOrderStatusTag = (order: CounterPickupOrder): string => {
+        if (order.status === 'payment_failed' || order.balancePayment?.status === 'failed') return 'Failed';
+        if (order.status === 'completed') return 'Completed';
+        if (order.status === 'cancelled') return 'Cancelled';
+        if (order.status === 'no_show') return 'No-Show';
+        if (order.status === 'ready' || order.status === 'ready_paid') return 'Ready';
+        return 'Open';
     };
 
     const activePhone = activeOrder?.customer?.phone || activeOrder?.metadata?.customer_phone || '';
@@ -267,10 +311,13 @@ export default function CounterPickupTab({
                 <div className={styles.filterGroup} role="group" aria-label="Order status filter">
                     <button
                         type="button"
-                        className={`${styles.filterBtn} ${statusView === 'open' ? styles.filterBtnActive : ''}`}
-                        onClick={() => setStatusView('open')}
+                        className={`${styles.filterBtn} ${statusView === 'open' && !walkInMode ? styles.filterBtnActive : ''}`}
+                        onClick={() => {
+                            setWalkInMode(false);
+                            setStatusView('open');
+                        }}
                     >
-                        Awaiting Pickup ({awaitingCount})
+                        Not Completed ({awaitingCount})
                     </button>
                     {failedCount > 0 && (
                         <button
@@ -283,29 +330,70 @@ export default function CounterPickupTab({
                     )}
                     <button
                         type="button"
-                        className={`${styles.filterBtn} ${statusView === 'all' ? styles.filterBtnActive : ''}`}
-                        onClick={() => setStatusView('all')}
+                        className={`${styles.filterBtn} ${statusView === 'all' && !walkInMode ? styles.filterBtnActive : ''}`}
+                        onClick={() => {
+                            setWalkInMode(false);
+                            setStatusView('all');
+                        }}
                     >
                         All Orders ({orders.length})
+                    </button>
+                    <button
+                        type="button"
+                        className={`${styles.walkInLaunchBtn} ${walkInMode ? styles.walkInLaunchBtnActive : ''}`}
+                        onClick={() => setWalkInMode(prev => !prev)}
+                    >
+                        <Image src="/images/pos-icons/walkin-ticket.png" alt="" width={20} height={20} className={styles.walkInLaunchIcon} />
+                        {walkInMode ? 'Back to Pickup Ticket' : '+ New Walk-In Sale'}
                     </button>
                 </div>
             </div>
 
-            {filteredOrders.length === 0 ? (
+            {filteredOrders.length === 0 && !walkInMode ? (
                 <div className={styles.emptyState}>
-                    {query
-                        ? `No orders found matching "${query}". Try searching by the last 4 digits of their phone number or switch to "All Orders".`
-                        : 'No orders awaiting pickup right now.'}
+                    {query ? (
+                        `No orders found matching "${query}". Try searching by the last 4 digits of their phone number or switch to "All Orders".`
+                    ) : (
+                        <>
+                            <span>
+                                No{' '}
+                                {storeFilter === 'butcher'
+                                    ? 'Butcher Shop'
+                                    : storeFilter === 'depot'
+                                      ? 'Depot'
+                                      : ''}{' '}
+                                orders awaiting pickup right now. Click &ldquo;+ New Walk-In Sale&rdquo; above to ring up a counter customer.
+                            </span>
+                            {onStoreFilterChange && !isStoreLocked && storeFilter === 'depot' && openButcher > 0 && (
+                                <button
+                                    type="button"
+                                    className={styles.emptySwitchBtn}
+                                    onClick={() => onStoreFilterChange('butcher')}
+                                >
+                                    View {openButcher} open Butcher Shop {openButcher === 1 ? 'order' : 'orders'} →
+                                </button>
+                            )}
+                            {onStoreFilterChange && !isStoreLocked && storeFilter === 'butcher' && openDepot > 0 && (
+                                <button
+                                    type="button"
+                                    className={styles.emptySwitchBtn}
+                                    onClick={() => onStoreFilterChange('depot')}
+                                >
+                                    View {openDepot} open Depot {openDepot === 1 ? 'order' : 'orders'} →
+                                </button>
+                            )}
+                        </>
+                    )}
                 </div>
             ) : (
                 <div className={layoutStyles.shellSidebarLeft}>
-                    <aside className={layoutStyles.sidebarRail} aria-label="Pickup order queue">
+                    <aside className={layoutStyles.sidebarRail} aria-label="Pickup order queue" data-lenis-prevent>
                         <div className={layoutStyles.sidebarRailHeader}>
                             <span>Pickup Queue</span>
                             <span>{filteredOrders.length}</span>
                         </div>
                         {filteredOrders.map(order => {
-                            const isSelected = activeOrder?._id === order._id;
+                            const isSelected = !walkInMode && activeOrder?._id === order._id;
                             const itemCount = getOrderItemCount(order);
                             const orderNum = order.orderNumber || order._id.slice(-6).toUpperCase();
                             const name = order.metadata?.customer_name || order.customer?.name || 'Guest';
@@ -316,11 +404,17 @@ export default function CounterPickupTab({
                                     key={order._id}
                                     type="button"
                                     className={`${layoutStyles.sidebarCard} ${isSelected ? layoutStyles.sidebarCardActive : ''}`}
-                                    onClick={() => setSelectedOrderId(order._id)}
+                                    onClick={() => {
+                                        setWalkInMode(false);
+                                        setSelectedOrderId(order._id);
+                                    }}
                                 >
                                     <div className={layoutStyles.sidebarCardTop}>
                                         <span className={layoutStyles.sidebarCardName}>{name}</span>
-                                        <span className={getOrderDotClass(order)} />
+                                        <span className={layoutStyles.sidebarStatusWrap}>
+                                            <span className={layoutStyles.sidebarStatusTag}>{getOrderStatusTag(order)}</span>
+                                            <span className={getOrderDotClass(order)} />
+                                        </span>
                                     </div>
                                     <div className={layoutStyles.sidebarCardMeta}>
                                         <span>#{orderNum}</span>
@@ -329,7 +423,9 @@ export default function CounterPickupTab({
                                             {itemCount} {itemCount === 1 ? 'item' : 'items'}
                                         </span>
                                         <span>·</span>
-                                        <span>{isDepot ? 'Depot' : 'Butcher'}</span>
+                                        <span className={isDepot ? layoutStyles.storeTagDepot : layoutStyles.storeTagButcher}>
+                                            {isDepot ? 'The Depot' : 'Butcher Shop'}
+                                        </span>
                                         {order.metadata?.curbside_arrived_at && <span>· 🚗</span>}
                                     </div>
                                 </button>
@@ -337,7 +433,15 @@ export default function CounterPickupTab({
                         })}
                     </aside>
 
-                    {activeOrder && activeWeightInfo && (
+                    {walkInMode ? (
+                        <div className={styles.detailPane}>
+                            <InStorePosDrawer
+                                alwaysOpen
+                                defaultStoreId={storeFilter === 'depot' ? 'depot' : 'butcher'}
+                                onSaleComplete={onWalkInComplete}
+                            />
+                        </div>
+                    ) : activeOrder && activeWeightInfo && (
                         <div className={styles.detailPane}>
                             <div className={styles.detailHeader}>
                                 <div className={styles.detailIdentity}>

@@ -26,6 +26,58 @@
     font-family: inherit;
 }
 
+.headerTitleWrap {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 10px;
+}
+
+.iconBtn {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.railCatBtn {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+}
+
+.badgeIconSm {
+    width: 24px;
+    height: 24px;
+    border-radius: 999px;
+    flex-shrink: 0;
+    object-fit: cover;
+}
+
+.badgeIconRail {
+    width: 28px;
+    height: 28px;
+    border-radius: 999px;
+    flex-shrink: 0;
+    object-fit: cover;
+}
+
+.badgeIconTile {
+    width: 34px;
+    height: 34px;
+    border-radius: 999px;
+    flex-shrink: 0;
+    object-fit: cover;
+}
+
+.badgeIconEmpty {
+    width: 44px;
+    height: 44px;
+    border-radius: 999px;
+    object-fit: cover;
+    opacity: 0.9;
+}
+
 .headerTitle {
     font-family: var(--font-heading, "Yanone Kaffeesatz", sans-serif);
     font-size: 1.4rem;
@@ -38,61 +90,6 @@
     font-size: 12px;
     color: var(--fg-muted);
     margin-left: 10px;
-}
-
-/* ── 10-Layout Live Preview Switcher Bar ── */
-.layoutPickerBar {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 8px 10px;
-    padding: 10px 20px 12px;
-    border-top: 1px solid var(--border);
-    background: rgba(255, 255, 255, 0.02);
-}
-
-.layoutPickerLabel {
-    font-size: 11px;
-    font-weight: 800;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-    color: var(--gold);
-}
-
-.layoutPickerPills {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 6px;
-}
-
-.layoutPill {
-    padding: 5px 10px;
-    border-radius: 999px;
-    border: 1px solid var(--border);
-    background: #0a0a0a;
-    color: var(--fg-2);
-    font-size: 11.5px;
-    font-weight: 700;
-    cursor: pointer;
-    font-family: inherit;
-    transition: border-color 0.15s ease, background-color 0.15s ease, color 0.15s ease;
-}
-
-.layoutPill:hover {
-    border-color: var(--gold);
-    color: var(--fg);
-}
-
-.layoutPillActive {
-    background: var(--red);
-    border-color: var(--red);
-    color: #fff;
-}
-
-.layoutPickerDesc {
-    font-size: 12px;
-    color: var(--fg-muted);
-    flex-basis: 100%;
 }
 
 .body {
@@ -160,11 +157,19 @@
 }
 
 .customerInputs {
-    display: flex;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     flex: 1 1 360px;
     gap: 12px;
-    flex-wrap: wrap;
-    align-items: flex-end;
+    align-items: end;
+    min-width: 0;
+}
+
+.spokenNotice {
+    margin: 0;
+    font-size: 12px;
+    line-height: 1.45;
+    color: var(--fg-muted);
 }
 
 .fieldGroup {
@@ -284,6 +289,17 @@
     border-color: var(--gold);
 }
 
+.selectInput {
+    appearance: none;
+    -webkit-appearance: none;
+    padding-right: 36px;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12' fill='none'%3E%3Cpath d='M2.5 4.5L6 8L9.5 4.5' stroke='%23d4d4d8' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 12px center;
+    background-size: 12px 12px;
+    cursor: pointer;
+}
+
 .priceInput {
     flex: 0 1 130px;
 }
@@ -295,6 +311,256 @@
     background: rgba(22, 163, 74, 0.12);
     color: #bbf7d0;
     font-size: 12.5px;
+}
+
+.suggestRow {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 12px;
+    border-radius: var(--radius-sm, 6px);
+    border: 1px solid rgba(201, 169, 110, 0.35);
+    background: rgba(201, 169, 110, 0.08);
+}
+
+.suggestLabel {
+    font-size: 11.5px;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--gold);
+}
+
+.suggestPill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 5px 10px;
+    border-radius: 999px;
+    border: 1px solid rgba(201, 169, 110, 0.45);
+    background: #0d0d0f;
+    color: var(--fg);
+    font-size: 12.5px;
+    cursor: pointer;
+}
+
+.suggestPill:hover {
+    border-color: var(--gold);
+    background: rgba(201, 169, 110, 0.2);
+}
+
+.customerHelperCard {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 12px 14px;
+    border-radius: var(--radius-sm, 8px);
+    border: 1px solid rgba(34, 197, 94, 0.45);
+    background: rgba(22, 163, 74, 0.1);
+}
+
+.guestHelperCard {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 12px 14px;
+    border-radius: var(--radius-sm, 8px);
+    border: 1px solid rgba(201, 169, 110, 0.45);
+    background: rgba(201, 169, 110, 0.1);
+}
+
+.customerHelperHead {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+.customerHelperMeta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    font-size: 13px;
+    color: #dcfce7;
+}
+
+.customerHelperName {
+    font-size: 14px;
+    font-weight: 800;
+    color: #fff;
+}
+
+.lifetimePill {
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: rgba(34, 197, 94, 0.2);
+    border: 1px solid rgba(34, 197, 94, 0.45);
+    color: #4ade80;
+    font-size: 11.5px;
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+}
+
+.favCutPill {
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: rgba(201, 169, 110, 0.2);
+    border: 1px solid rgba(201, 169, 110, 0.5);
+    color: var(--gold-light, #f3dcab);
+    font-size: 11.5px;
+    font-weight: 800;
+}
+
+.customerHelperActions {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.helperToggleBtn {
+    padding: 4px 10px;
+    border-radius: 6px;
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    background: rgba(0, 0, 0, 0.4);
+    color: var(--fg-2);
+    font-size: 11.5px;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.helperToggleBtn:hover {
+    border-color: var(--gold);
+    color: #fff;
+}
+
+.pastNotesBar {
+    padding: 6px 10px;
+    border-radius: 6px;
+    background: rgba(245, 158, 11, 0.14);
+    border: 1px solid rgba(245, 158, 11, 0.4);
+    color: #fde68a;
+    font-size: 12.5px;
+}
+
+.usualRow {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.usualLabel {
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--gold);
+}
+
+.usualChips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.usualChip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 5px 10px;
+    border-radius: 999px;
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    background: #0c0c0e;
+    color: var(--fg);
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.usualChip:hover:not(:disabled) {
+    border-color: var(--gold);
+    background: rgba(201, 169, 110, 0.18);
+}
+
+.usualPrice {
+    color: var(--gold);
+    font-weight: 700;
+}
+
+.usualCount {
+    padding: 1px 5px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.12);
+    color: var(--fg-2);
+    font-size: 10.5px;
+    font-weight: 800;
+}
+
+.pastOrdersList {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.pastOrderRow {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 8px 10px;
+    border-radius: 6px;
+    background: rgba(0, 0, 0, 0.35);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.pastOrderInfo {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+}
+
+.pastOrderTop {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    font-size: 12.5px;
+    color: var(--fg-2);
+}
+
+.pastOrderTotal {
+    color: #4ade80;
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+}
+
+.pastOrderItems {
+    font-size: 12px;
+    color: var(--fg-3);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.reorderBtn {
+    padding: 6px 12px;
+    border-radius: 6px;
+    border: 1px solid var(--gold);
+    background: rgba(201, 169, 110, 0.16);
+    color: var(--gold-light, #f3dcab);
+    font-size: 12px;
+    font-weight: 800;
+    cursor: pointer;
+    white-space: nowrap;
+    flex-shrink: 0;
+}
+
+.reorderBtn:hover:not(:disabled) {
+    background: var(--gold);
+    color: #0b0b0d;
 }
 
 .taxBanner {
@@ -408,6 +674,21 @@
     background: rgba(255, 255, 255, 0.06);
 }
 
+.cutTileQtyBadge {
+    font-size: 10.5px;
+    font-weight: 800;
+    letter-spacing: 0.04em;
+    color: #fff;
+    padding: 3px 8px;
+    border-radius: 999px;
+    background: var(--red);
+    font-variant-numeric: tabular-nums;
+}
+
+.cutTileQtyBadgeDepot {
+    background: var(--depot-blue, #1d4ed8);
+}
+
 .pillActive .cutTileMode,
 .pillActiveDepot .cutTileMode {
     background: rgba(255, 255, 255, 0.22);
@@ -504,14 +785,283 @@
 
 .ticketItem {
     display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 10px 12px;
+    border-radius: 8px;
+    background: #101010;
+    border: 1px solid var(--border);
+    font-size: 13px;
+}
+
+.ticketItemTopRow {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 10px;
+}
+
+.ticketItemName {
+    font-size: 13.5px;
+    font-weight: 800;
+    color: var(--fg);
+    min-width: 0;
+}
+
+.ticketItemTotal {
+    font-size: 13.5px;
+    font-weight: 800;
+    color: var(--gold);
+    font-variant-numeric: tabular-nums;
+    flex-shrink: 0;
+}
+
+.ticketItemBottomRow {
+    display: flex;
     align-items: center;
     justify-content: space-between;
     gap: 8px;
-    padding: 8px 12px;
+}
+
+.ticketItemSub {
+    font-size: 11.5px;
+    color: var(--fg-muted);
+}
+
+.ticketItemPending {
+    flex-direction: row;
+    align-items: center;
+    border-color: color-mix(in srgb, var(--gold) 60%, var(--border));
+    background: rgba(201, 169, 110, 0.1);
+}
+
+.pendingLineInfo {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+}
+
+.pendingLineHint {
+    font-size: 11px;
+    color: var(--gold);
+    font-weight: 600;
+}
+
+.ticketItemActions {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    flex-shrink: 0;
+}
+
+.ticketStepper {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    padding: 2px;
+    border-radius: 7px;
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    background: #080808;
+}
+
+.qtyMiniBtn {
+    width: 28px;
+    height: 28px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 5px;
+    border: none;
+    background: rgba(255, 255, 255, 0.08);
+    color: #fff;
+    font-size: 16px;
+    font-weight: 800;
+    cursor: pointer;
+}
+
+.qtyMiniBtn:hover {
+    background: var(--red);
+    color: #fff;
+}
+
+.qtyMiniVal {
+    min-width: 26px;
+    text-align: center;
+    font-size: 13px;
+    font-weight: 800;
+    color: #fff;
+    font-variant-numeric: tabular-nums;
+}
+
+.weightRow {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.weightInputWrap {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.weightInput {
+    width: 82px;
+    padding: 6px 8px;
     border-radius: 6px;
-    background: #0a0a0a;
-    border: 1px solid var(--border);
-    font-size: 12.5px;
+    border: 1.5px solid color-mix(in srgb, var(--gold) 55%, var(--border));
+    background: #060606;
+    color: #fff;
+    font-size: 14px;
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+    outline: none;
+}
+
+.weightInput:focus {
+    border-color: var(--gold);
+    box-shadow: 0 0 0 2px rgba(201, 169, 110, 0.2);
+}
+
+.weightUnit {
+    font-size: 11.5px;
+    color: var(--fg-muted);
+    font-variant-numeric: tabular-nums;
+}
+
+.weightNudges {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    flex-wrap: wrap;
+}
+
+.weightNudgeBtn {
+    padding: 4px 8px;
+    border-radius: 5px;
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    background: rgba(255, 255, 255, 0.06);
+    color: var(--fg-2);
+    font-size: 11.5px;
+    font-weight: 800;
+    cursor: pointer;
+    font-variant-numeric: tabular-nums;
+}
+
+.weightNudgeBtn:hover {
+    border-color: var(--gold);
+    color: #fff;
+}
+
+.scaleConnectBtn {
+    border-color: color-mix(in srgb, var(--gold) 55%, var(--border));
+    color: var(--gold);
+    white-space: nowrap;
+}
+
+.scaleConnectedBtn {
+    border-color: rgba(34, 197, 94, 0.7);
+    background: rgba(22, 163, 74, 0.2);
+    color: #bbf7d0;
+    white-space: nowrap;
+}
+
+.ticketItemActiveScale {
+    border-color: var(--gold);
+    box-shadow: 0 0 0 1px rgba(201, 169, 110, 0.35);
+}
+
+.useLiveScaleBtn {
+    margin-left: auto;
+    padding: 5px 10px;
+    border-radius: 6px;
+    border: 1px solid rgba(34, 197, 94, 0.7);
+    background: rgba(22, 163, 74, 0.24);
+    color: #bbf7d0;
+    font-size: 11.5px;
+    font-weight: 800;
+    cursor: pointer;
+    white-space: nowrap;
+}
+
+.useLiveScaleBtn:hover {
+    background: #16a34a;
+    color: #fff;
+}
+
+.weightPadActive {
+    background: var(--gold);
+    border-color: var(--gold);
+    color: #0b0b0b;
+}
+
+.miniPad {
+    margin-top: 4px;
+    padding: 8px;
+    border-radius: 8px;
+    background: #060606;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.miniPadGrid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 5px;
+}
+
+.miniPadKey {
+    padding: 9px 6px;
+    border-radius: 6px;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    background: #141414;
+    color: #fff;
+    font-size: 15px;
+    font-weight: 800;
+    cursor: pointer;
+}
+
+.miniPadKey:hover {
+    border-color: var(--gold);
+    background: #1e1e1e;
+}
+
+.miniPadFoot {
+    display: flex;
+    justify-content: space-between;
+    gap: 6px;
+}
+
+.miniPadDone {
+    flex: 1;
+    padding: 7px 10px;
+    border-radius: 6px;
+    border: none;
+    background: var(--red);
+    color: #fff;
+    font-size: 12px;
+    font-weight: 800;
+    cursor: pointer;
+}
+
+.simScanBtn {
+    padding: 4px 8px;
+    border-radius: 5px;
+    border: 1px solid var(--gold);
+    background: rgba(201, 169, 110, 0.18);
+    color: var(--gold);
+    font-size: 11px;
+    font-weight: 800;
+    cursor: pointer;
+    white-space: nowrap;
+}
+
+.simScanBtn:hover {
+    background: var(--gold);
+    color: #0b0b0b;
 }
 
 .removeBtn {
@@ -564,6 +1114,124 @@
     color: var(--red-soft);
 }
 
+.ticketTopRight {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    flex-shrink: 0;
+}
+
+.inlineQtyStepper {
+    display: inline-flex;
+    align-items: center;
+    border-radius: 6px;
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    background: #0d0d0f;
+    overflow: hidden;
+}
+
+.inlineQtyBtn {
+    width: 24px;
+    height: 24px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border: none;
+    background: transparent;
+    color: var(--fg);
+    font-size: 14px;
+    font-weight: 800;
+    cursor: pointer;
+}
+
+.inlineQtyBtn:hover:not(:disabled) {
+    background: rgba(255, 255, 255, 0.12);
+}
+
+.inlineQtyNum {
+    min-width: 20px;
+    text-align: center;
+    font-size: 12px;
+    font-weight: 800;
+    color: var(--fg);
+    font-variant-numeric: tabular-nums;
+}
+
+.splitPkgBtn {
+    padding: 4px 8px;
+    border-radius: 6px;
+    border: 1px solid rgba(201, 169, 110, 0.45);
+    background: rgba(201, 169, 110, 0.12);
+    color: var(--gold);
+    font-size: 11px;
+    font-weight: 800;
+    cursor: pointer;
+    white-space: nowrap;
+}
+
+.splitPkgBtn:hover:not(:disabled) {
+    background: rgba(201, 169, 110, 0.24);
+    color: #fff;
+}
+
+.pkgList {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding-top: 4px;
+}
+
+.pkgRow {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.pkgLabel {
+    min-width: 42px;
+    font-size: 11.5px;
+    font-weight: 800;
+    color: var(--gold);
+}
+
+.pkgInput {
+    width: 72px;
+    padding: 5px 8px;
+    border-radius: 6px;
+    border: 1px solid rgba(201, 169, 110, 0.45);
+    background: #08080a;
+    color: var(--fg);
+    font-size: 14px;
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+}
+
+.pkgInput:focus {
+    outline: none;
+    border-color: var(--gold);
+}
+
+.pkgFoot {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding-top: 6px;
+    border-top: 1px dashed rgba(255, 255, 255, 0.12);
+}
+
+.pkgTotalText {
+    font-size: 11.5px;
+    font-weight: 700;
+    color: var(--fg-2);
+    font-variant-numeric: tabular-nums;
+}
+
+.pkgFootBtns {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
 .successMsg {
     font-size: 13px;
     color: #86efac;
@@ -592,8 +1260,7 @@
 }
 
 /* ==========================================================================
-   10 LAYOUTS built from POS research (Toast, Square, McDonald's kiosk, deli/butcher scale flow).
-   Shared rules: scan field first, big tiles, ticket + Charge always visible, store chosen once.
+   Category Rail Layout: vertical category rail, big centered item tiles, ticket & Charge on right
    ========================================================================== */
 .areaCheckout .submitBtn { width: 100%; }
 .paymentBox .input { flex: 0 0 auto; }
@@ -609,255 +1276,45 @@
     line-height: 1.4;
 }
 
-/* ── #1 Quick Order (Toast): ribbon · scan + tile grid · sticky ticket ── */
-.layout1 .workspace {
-    grid-template-columns: minmax(0, 1fr) 360px;
-    grid-template-areas: "store store" "catalog checkout";
-    align-items: start;
-}
-.layout1 .areaStore { grid-area: store; }
-.layout1 .areaCatalog { grid-area: catalog; }
-.layout1 .areaCheckout {
-    grid-area: checkout;
-    padding: 14px;
-    border-radius: 10px;
-    border: 1px solid var(--border);
-    background: #0a0a0a;
-}
-.layout1 .scannerBox { order: -1; padding: 10px; border: 2px solid var(--gold); border-radius: 10px; background: rgba(200, 164, 126, 0.07); flex-wrap: nowrap; }
-.layout1 .scanInput { flex: 1; font-size: 17px; padding: 13px 14px; }
-.layout1 .quickGrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); }
-.layout1 .cutTile { flex-direction: column; align-items: flex-start; min-height: 70px; padding: 10px 12px; gap: 4px; }
-.layout1 .submitBtn { padding: 16px; font-size: 15px; }
-
-/* ── #2 Touch Grid (Square): big square tiles, narrower ticket ── */
-.layout2 .workspace {
-    grid-template-columns: minmax(0, 1fr) 320px;
-    grid-template-areas: "store store" "catalog checkout";
-    align-items: start;
-}
-.layout2 .areaStore { grid-area: store; }
-.layout2 .areaCatalog { grid-area: catalog; }
-.layout2 .areaCheckout { grid-area: checkout; padding: 14px; border-radius: 10px; border: 1px solid var(--border); background: #0a0a0a; }
-.layout2 .scannerBox { order: -1; flex-wrap: nowrap; }
-.layout2 .scanInput { flex: 1; font-size: 16px; padding: 12px 14px; }
-.layout2 .quickGrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(135px, 1fr)); gap: 10px; }
-.layout2 .cutTile {
-    flex-direction: column;
-    justify-content: space-between;
-    align-items: flex-start;
-    aspect-ratio: 1.1 / 1;
-    padding: 12px;
-    border-radius: 12px;
-    font-size: 14px;
-    background: #101010;
-}
-.layout2 .cutTileName { font-size: 14px; line-height: 1.25; }
-.layout2 .cutTilePrice { font-size: 14px; }
-.layout2 .submitBtn { padding: 16px; font-size: 15px; }
-
-/* ── #3 Scan First: giant scan bar across the top, ticket wide on the left, small backup tiles right ── */
-.layout3 .workspace {
-    grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
-    grid-template-areas: "store store" "scan scan" "checkout groups" "checkout tiles" "checkout custom";
-    align-items: start;
-    row-gap: 12px;
-}
-.layout3 .areaCatalog { display: contents; }
-.layout3 .areaStore { grid-area: store; }
-.layout3 .scannerBox {
-    grid-area: scan;
-    order: 0;
-    flex-wrap: nowrap;
-    padding: 14px;
-    border: 2px solid var(--gold);
-    border-radius: 12px;
-    background: rgba(200, 164, 126, 0.08);
-}
-.layout3 .scanInput { flex: 1; font-size: 22px; padding: 18px 16px; }
-.layout3 .scanBtn { padding: 18px 24px; font-size: 15px; }
-.layout3 .depotGroupRow { grid-area: groups; order: 0; }
-.layout3 .quickGrid { grid-area: tiles; order: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); }
-.layout3 .cutTile { flex-direction: column; align-items: flex-start; padding: 8px 10px; gap: 2px; }
-.layout3 .customRow { grid-area: custom; order: 0; }
-.layout3 .areaCheckout { grid-area: checkout; padding: 14px; border-radius: 10px; border: 1px solid var(--border); background: #0a0a0a; }
-.layout3 .submitBtn { padding: 18px; font-size: 16px; }
-
-/* ── #4 Category Rail (McDonald's kiosk): vertical rail of categories, big icon tiles ── */
-.layout4 .workspace {
+.wrap .workspace {
     grid-template-columns: minmax(0, 1fr) 340px;
     grid-template-areas: "store store" "catalog checkout";
     align-items: start;
 }
-.layout4 .areaStore { grid-area: store; }
-.layout4 .areaCatalog { grid-area: catalog; display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: 12px; }
-.layout4 .areaCatalog:has(.depotGroupRow) { grid-template-columns: 170px minmax(0, 1fr); }
-.layout4 .scannerBox { grid-column: 1 / -1; grid-row: 1; order: 0; flex-wrap: nowrap; }
-.layout4 .scanInput { flex: 1; font-size: 16px; padding: 12px 14px; }
-.layout4 .depotGroupRow { grid-column: 1; grid-row: 2; flex-direction: column; flex-wrap: nowrap; order: 0; }
-.layout4 .depotGroupRow .quickBtn { padding: 14px 12px; font-size: 14px; text-align: left; border-radius: 10px; }
-.layout4 .quickGrid { grid-row: 2; grid-column: 1 / -1; display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); order: 0; align-content: start; }
-.layout4 .areaCatalog:has(.depotGroupRow) .quickGrid { grid-column: 2; }
-.layout4 .cutTile { flex-direction: column; justify-content: center; align-items: center; text-align: center; min-height: 96px; border-radius: 12px; padding: 10px; }
-.layout4 .customRow { grid-column: 1 / -1; grid-row: 3; order: 0; }
-.layout4 .areaCheckout { grid-area: checkout; padding: 14px; border-radius: 10px; border: 1px solid var(--border); background: #0a0a0a; }
-.layout4 .submitBtn { padding: 16px; font-size: 15px; }
+.wrap .areaStore { grid-area: store; }
+.wrap .areaCatalog { grid-area: catalog; display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: 12px; }
+.wrap .areaCatalog:has(.depotGroupRow) { grid-template-columns: 205px minmax(0, 1fr); }
+.wrap .scannerBox { grid-column: 1 / -1; grid-row: 1; order: 0; flex-wrap: wrap; }
+.wrap .scanInput { flex: 1 1 260px; font-size: 15px; padding: 11px 14px; }
+.cameraBoxWrap { grid-column: 1 / -1; }
+.modeActiveBtn {
+    border-color: var(--gold);
+    background: rgba(201, 169, 110, 0.18);
+    color: var(--gold-light, #f3dcab);
+    font-weight: 800;
+}
+.wrap .depotGroupRow { grid-column: 1; grid-row: 2; flex-direction: column; flex-wrap: nowrap; order: 0; max-height: 520px; overflow-y: auto; overscroll-behavior: contain; padding-right: 6px; scrollbar-width: thin; scrollbar-color: rgba(201, 169, 110, 0.45) transparent; }
+.wrap .depotGroupRow .quickBtn { padding: 12px 12px; font-size: 13.5px; text-align: left; border-radius: 10px; flex-shrink: 0; }
+.wrap .quickGrid { grid-row: 2; grid-column: 1 / -1; display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); order: 0; align-content: start; max-height: 520px; overflow-y: auto; overscroll-behavior: contain; padding-right: 6px; scrollbar-width: thin; scrollbar-color: rgba(201, 169, 110, 0.45) transparent; }
+.wrap .areaCatalog:has(.depotGroupRow) .quickGrid { grid-column: 2; }
+.wrap .cutTile { flex-direction: column; justify-content: center; align-items: center; text-align: center; min-height: 96px; border-radius: 12px; padding: 10px; }
+.wrap .customRow { grid-column: 1 / -1; grid-row: 3; order: 0; }
+.wrap .areaCheckout { grid-area: checkout; padding: 14px; border-radius: 10px; border: 1px solid var(--border); background: #0a0a0a; }
+.wrap .submitBtn { padding: 16px; font-size: 15px; }
 
-/* ── #5 Ticket Left: for scales on the right-hand side of the counter ── */
-.layout5 .workspace {
-    grid-template-columns: 360px minmax(0, 1fr);
-    grid-template-areas: "store store" "checkout catalog";
-    align-items: start;
-}
-.layout5 .areaStore { grid-area: store; }
-.layout5 .areaCatalog { grid-area: catalog; }
-.layout5 .areaCheckout { grid-area: checkout; padding: 14px; border-radius: 10px; border: 1px solid var(--border); background: #0a0a0a; }
-.layout5 .scannerBox { order: -1; flex-wrap: nowrap; }
-.layout5 .scanInput { flex: 1; font-size: 17px; padding: 13px 14px; }
-.layout5 .quickGrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(165px, 1fr)); }
-.layout5 .cutTile { flex-direction: column; align-items: flex-start; min-height: 70px; padding: 10px 12px; }
-.layout5 .submitBtn { padding: 16px; font-size: 15px; }
-
-/* ── #6 Pay Dock: scan + tiles on top, ticket and payment side by side underneath ── */
-.layout6 .workspace {
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-areas: "store" "catalog" "checkout";
-}
-.layout6 .areaStore { grid-area: store; }
-.layout6 .areaCatalog { grid-area: catalog; }
-.layout6 .scannerBox { order: -1; flex-wrap: nowrap; }
-.layout6 .scanInput { flex: 1; font-size: 17px; padding: 13px 14px; }
-.layout6 .quickGrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
-.layout6 .cutTile { flex-direction: column; align-items: flex-start; padding: 10px 12px; }
-.layout6 .areaCheckout {
-    grid-area: checkout;
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) 340px;
-    column-gap: 16px;
-    row-gap: 8px;
-    align-items: start;
-    padding: 14px 16px;
-    border-radius: 10px;
-    border: 2px solid var(--red);
-    background: #0a0a0a;
-}
-.layout6 .ticketPanel { grid-column: 1; grid-row: 1 / span 5; max-height: 260px; overflow-y: auto; }
-.layout6 .paymentBox,
-.layout6 .chargeRow,
-.layout6 .guestBadge,
-.layout6 .errorMsg { grid-column: 2; }
-.layout6 .submitBtn { padding: 18px; font-size: 17px; }
-
-/* ── #7 Gloved Kiosk: oversized targets for wet or gloved hands ── */
-.layout7 .workspace {
-    grid-template-columns: minmax(0, 1fr) 380px;
-    grid-template-areas: "store store" "catalog checkout";
-    align-items: start;
-    gap: 20px;
-}
-.layout7 .areaStore { grid-area: store; }
-.layout7 .areaCatalog { grid-area: catalog; }
-.layout7 .areaCheckout { grid-area: checkout; padding: 16px; border-radius: 12px; border: 2px solid var(--border); background: #0a0a0a; }
-.layout7 .scannerBox { order: -1; flex-wrap: nowrap; }
-.layout7 .scanInput { flex: 1; font-size: 20px; padding: 18px 16px; }
-.layout7 .scanBtn { padding: 18px 22px; font-size: 15px; }
-.layout7 .quickBtn { font-size: 15px; padding: 14px 16px; }
-.layout7 .input { font-size: 17px; padding: 14px 14px; }
-.layout7 .quickGrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 12px; }
-.layout7 .cutTile { flex-direction: column; align-items: flex-start; justify-content: center; min-height: 112px; padding: 16px; border-radius: 14px; }
-.layout7 .cutTileName { font-size: 18px; }
-.layout7 .cutTilePrice { font-size: 16px; }
-.layout7 .tenderBtn { flex: 1; min-height: 58px; font-size: 16px; }
-.layout7 .submitBtn { padding: 22px; font-size: 20px; border-radius: 12px; }
-
-/* ── #8 Speed Screen: dense tiles so a long Depot menu fits without scrolling ── */
-.layout8 .workspace {
-    grid-template-columns: minmax(0, 1fr) 300px;
-    grid-template-areas: "store store" "catalog checkout";
-    align-items: start;
-    gap: 12px;
-}
-.layout8 .areaStore { grid-area: store; }
-.layout8 .areaCatalog { grid-area: catalog; gap: 8px; }
-.layout8 .areaCheckout { grid-area: checkout; padding: 12px; border-radius: 10px; border: 1px solid var(--border); background: #0a0a0a; }
-.layout8 .scannerBox { order: -1; flex-wrap: nowrap; }
-.layout8 .scanInput { flex: 1; font-size: 15px; padding: 10px 12px; }
-.layout8 .quickGrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: 6px; }
-.layout8 .cutTile { flex-direction: column; align-items: flex-start; gap: 2px; min-height: 52px; padding: 6px 8px; }
-.layout8 .cutTileName { font-size: 12px; line-height: 1.2; }
-.layout8 .cutTilePrice { font-size: 11px; }
-.layout8 .depotGroupRow .quickBtn { padding: 5px 9px; font-size: 11.5px; }
-.layout8 .submitBtn { padding: 14px; font-size: 14px; }
-
-/* ── #9 Handheld Stack (Toast Go): one column, ticket above the menu ── */
-.layout9 .workspace {
-    display: flex;
-    flex-direction: column;
-    width: 100%;
-    max-width: 640px;
-    margin: 0 auto;
-    gap: 12px;
-}
-.layout9 .areaCatalog,
-.layout9 .areaCheckout { display: contents; }
-.layout9 .areaStore { order: 0; }
-.layout9 .scannerBox { order: 1; flex-wrap: nowrap; }
-.layout9 .scanInput { flex: 1; font-size: 18px; padding: 14px; }
-.layout9 .ticketPanel { order: 2; padding: 12px; border: 1px solid var(--border); border-radius: 10px; background: #0a0a0a; }
-.layout9 .paymentBox,
-.layout9 .guestBadge,
-.layout9 .errorMsg { order: 3; }
-.layout9 .chargeRow { order: 4; }
-.layout9 .submitBtn { padding: 18px; font-size: 16px; }
-.layout9 .depotGroupRow { order: 5; }
-.layout9 .quickGrid { order: 6; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
-.layout9 .customRow { order: 7; }
-.layout9 .cutTile { flex-direction: column; align-items: flex-start; min-height: 64px; padding: 10px 12px; }
-
-/* ── #10 Menu Board: item list in rows like a butcher-case price board ── */
-.layout10 .workspace {
-    grid-template-columns: minmax(0, 1fr) 340px;
-    grid-template-areas: "store store" "catalog checkout";
-    align-items: start;
-}
-.layout10 .areaStore { grid-area: store; }
-.layout10 .areaCatalog { grid-area: catalog; }
-.layout10 .areaCheckout { grid-area: checkout; padding: 14px; border-radius: 10px; border: 1px solid var(--border); background: #0a0a0a; }
-.layout10 .scannerBox { order: -1; flex-wrap: nowrap; }
-.layout10 .scanInput { flex: 1; font-size: 17px; padding: 13px 14px; }
-.layout10 .quickGrid {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 0;
-    border: 1px solid var(--border);
-    border-radius: 10px;
-    overflow: hidden;
-}
-.layout10 .cutTile {
-    justify-content: space-between;
-    border: none;
-    border-bottom: 1px solid var(--border);
-    border-radius: 0;
-    padding: 14px 14px;
-    background: transparent;
-}
-.layout10 .cutTileName { font-size: 14px; }
-.layout10 .cutTilePrice { font-size: 14px; }
-.layout10 .submitBtn { padding: 16px; font-size: 15px; }
-
-/* ── Narrow screens: every layout becomes one column ── */
+/* ── Narrow screens: stack into one column ── */
 @media (max-width: 960px) {
-    .layout1 .workspace, .layout2 .workspace, .layout3 .workspace, .layout4 .workspace, .layout5 .workspace,
-    .layout6 .workspace, .layout7 .workspace, .layout8 .workspace, .layout10 .workspace {
+    .wrap .workspace {
         grid-template-columns: minmax(0, 1fr);
         grid-template-areas: "store" "catalog" "checkout";
     }
-    .layout3 .areaCatalog { display: flex; }
-    .layout3 .scannerBox, .layout3 .depotGroupRow, .layout3 .quickGrid, .layout3 .customRow { grid-area: auto; }
-    .layout4 .areaCatalog:has(.depotGroupRow) { grid-template-columns: minmax(0, 1fr); }
-    .layout4 .depotGroupRow { flex-direction: row; flex-wrap: wrap; grid-column: 1 / -1; grid-row: auto; }
-    .layout4 .areaCatalog:has(.depotGroupRow) .quickGrid { grid-column: 1 / -1; grid-row: auto; }
-    .layout6 .areaCheckout { grid-template-columns: minmax(0, 1fr); }
-    .layout6 .ticketPanel, .layout6 .paymentBox, .layout6 .chargeRow, .layout6 .guestBadge, .layout6 .errorMsg { grid-column: 1; grid-row: auto; }
-    .layout10 .quickGrid { grid-template-columns: minmax(0, 1fr); }
+    .wrap .areaCatalog:has(.depotGroupRow) { grid-template-columns: minmax(0, 1fr); }
+    .wrap .depotGroupRow { flex-direction: row; flex-wrap: wrap; grid-column: 1 / -1; grid-row: auto; }
+    .wrap .areaCatalog:has(.depotGroupRow) .quickGrid { grid-column: 1 / -1; grid-row: auto; }
+}
+
+@media (max-width: 640px) {
+    .customerInputs {
+        grid-template-columns: 1fr;
+    }
 }

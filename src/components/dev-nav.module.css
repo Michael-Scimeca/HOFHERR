@@ -24,6 +24,7 @@
     border: none;
     border-radius: 999px;
     padding: 8px 14px;
+    min-height: 44px;
     font-size: 12px;
     font-weight: 800;
     font-family: monospace;

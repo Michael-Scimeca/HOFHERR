@@ -185,8 +185,9 @@ export default function CustomerOnboardingPage() {
                                 </p>
                                 <ul className={styles.bulletList}>
                                     <li>
-                                        Match their phone number against the imported list behind the scenes so staff
-                                        see their history immediately.
+                                        At the counter, staff see &ldquo;seen before&rdquo; and the last visit as soon as the
+                                        phone is typed (built). The customer never sees order history from a phone number
+                                        alone; they confirm the number with a texted code first.
                                     </li>
                                     <li>
                                         On the Order Confirmed screen, show a 1-tap{' '}
@@ -284,9 +285,10 @@ export default function CustomerOnboardingPage() {
                                         their unique 1-tap claim link + unsubscribe footer.
                                     </li>
                                     <li>
-                                        <strong>Auto-link Quick Buy orders:</strong> Anyone who orders via Quick Buy
-                                        matches by phone/email and gets a 1-tap &ldquo;Activate Account&rdquo; prompt
-                                        after checkout.
+                                        <strong>Link earlier orders only after a texted code:</strong> The customer
+                                        confirms their phone with a 6-digit code, sees only a count, then confirms.
+                                        Built for counter orders in the account dashboard; the prompt after Quick Buy
+                                        checkout is still to do.
                                     </li>
                                 </ol>
                                 <div className={styles.actionsRow}>

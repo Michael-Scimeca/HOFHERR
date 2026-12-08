@@ -39,7 +39,6 @@
     background-image:
         radial-gradient(at 20%, #80002026 0%, #0000 60%),
         radial-gradient(at 80% 30%, #80002014 0%, #0000 50%);
-    border-bottom: 1px solid var(--border);
 }
 
 .headerTitleGroup {
@@ -91,8 +90,38 @@
 
 .headerSub {
     margin: 0;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
     font-size: 14px;
     color: var(--text-muted, #a3a3a3);
+}
+
+.signedInInline {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    color: var(--fg-2, #e5e5e5);
+    font-weight: 600;
+}
+
+.signedInInline strong {
+    color: var(--gold, #d4af37);
+    font-weight: 800;
+}
+
+.signedInDot {
+    width: 8px;
+    height: 8px;
+    border-radius: 999px;
+    background: #22c55e;
+    box-shadow: 0 0 8px rgba(34, 197, 94, 0.7);
+    flex-shrink: 0;
+}
+
+.headerSubSep {
+    color: rgba(255, 255, 255, 0.25);
 }
 
 .headerActions {
@@ -130,14 +159,25 @@
 }
 
 .headerBtnGold {
-    background: rgba(168, 144, 95, 0.12);
-    border-color: rgba(168, 144, 95, 0.35);
-    color: var(--gold-light, #d4bc8b);
+    background: linear-gradient(180deg, #e5c989 0%, #c49f55 100%);
+    border-color: #f4dfa8;
+    color: #0b0b0d;
+    font-weight: 900;
+    box-shadow: 0 0 0 2px rgba(212, 175, 55, 0.25), 0 4px 16px rgba(212, 175, 55, 0.42);
 }
 
 .headerBtnGold:hover {
-    background: rgba(168, 144, 95, 0.22);
-    border-color: var(--gold, #a8905f);
+    background: linear-gradient(180deg, #eed59a 0%, #cfa95e 100%);
+    border-color: #fff0c7;
+    color: #0b0b0d;
+}
+
+.headerActiveDot {
+    width: 7px;
+    height: 7px;
+    border-radius: 999px;
+    background: #0b0b0d;
+    flex-shrink: 0;
 }
 
 .headerBtnDanger {
@@ -172,7 +212,10 @@
 }
 
 .storeSwitchBtn {
-    padding: 8px 18px;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 16px;
     border-radius: 8px;
     border: none;
     cursor: pointer;
@@ -183,6 +226,30 @@
     text-transform: uppercase;
     letter-spacing: 0.05em;
     transition: all 0.18s ease;
+}
+
+.storeSwitchIcon {
+    width: 18px;
+    height: 18px;
+    border-radius: 999px;
+    object-fit: cover;
+    flex-shrink: 0;
+}
+
+.storeSwitchCount {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 20px;
+    height: 20px;
+    padding: 0 5px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.16);
+    color: #fff;
+    font-size: 11px;
+    font-weight: 800;
+    line-height: 1;
+    font-variant-numeric: tabular-nums;
 }
 
 .storeSwitchBtn:hover {
@@ -210,7 +277,6 @@
 .tabs {
     display: flex;
     gap: 8px;
-    border-bottom: 1px solid var(--border);
     padding-bottom: 2px;
     /* on a phone the tab strip scrolls sideways inside itself instead of widening the page */
     max-width: 100%;
@@ -283,6 +349,31 @@
     color: var(--red);
 }
 
+.tabPrimaryActiveDepot {
+    background: #1d4ed8;
+    border-color: #3b82f6;
+    color: #fff;
+    box-shadow: 0 4px 16px rgba(37, 99, 235, 0.42);
+}
+
+.tabPrimaryActiveDepot:hover {
+    background: #1d4ed8;
+    border-color: #60a5fa;
+}
+
+.tabPrimaryActiveDepot .tabCountBadge {
+    background: #fff;
+    color: #1d4ed8;
+}
+
+.tabIconBadge {
+    width: 24px;
+    height: 24px;
+    border-radius: 999px;
+    flex-shrink: 0;
+    object-fit: cover;
+}
+
 .activeTab {
     color: #fff;
 }
@@ -298,12 +389,41 @@
 }
 
 .tabCountBadge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 20px;
+    height: 20px;
+    padding: 0 5px;
     background: var(--red, #cc0e1d);
     color: #fff;
     border-radius: 999px;
-    padding: 2px 7px;
-    font-size: 10px;
+    font-size: 11px;
     font-weight: 800;
+    line-height: 1;
+    font-variant-numeric: tabular-nums;
+}
+
+.tabCountBadgeMuted {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 20px;
+    height: 20px;
+    padding: 0 5px;
+    background: rgba(255, 255, 255, 0.12);
+    color: #a3a3a3;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 800;
+    line-height: 1;
+    font-variant-numeric: tabular-nums;
+}
+
+.tabPrimaryActive .tabCountBadgeMuted,
+.tabPrimaryActiveDepot .tabCountBadgeMuted {
+    background: rgba(255, 255, 255, 0.22);
+    color: #fff;
 }
 
 .tabCountBadgeWarn {
@@ -1110,7 +1230,7 @@
 
 .inProgressGrid {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(330px, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 780px), 1fr));
     gap: 16px;
 }
 

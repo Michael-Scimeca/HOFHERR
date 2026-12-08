@@ -1,0 +1,49 @@
+.pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 5px 11px;
+    border-radius: 999px;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    background: rgba(255, 255, 255, 0.04);
+    color: var(--fg-2);
+    font-size: 11.5px;
+    font-weight: 700;
+    letter-spacing: 0.03em;
+    white-space: nowrap;
+}
+
+.pillOk {
+    border-color: rgba(34, 197, 94, 0.35);
+    background: rgba(34, 197, 94, 0.1);
+    color: #bbf7d0;
+}
+
+.pillDown {
+    border-color: rgba(239, 68, 68, 0.65);
+    background: rgba(204, 14, 29, 0.25);
+    color: #fecaca;
+}
+
+.dotIdle,
+.dotOk,
+.dotDown {
+    width: 8px;
+    height: 8px;
+    border-radius: 999px;
+    flex-shrink: 0;
+}
+
+.dotIdle {
+    background: var(--gold);
+}
+
+.dotOk {
+    background: #22c55e;
+    box-shadow: 0 0 8px rgba(34, 197, 94, 0.65);
+}
+
+.dotDown {
+    background: #ef4444;
+    box-shadow: 0 0 8px rgba(239, 68, 68, 0.8);
+}

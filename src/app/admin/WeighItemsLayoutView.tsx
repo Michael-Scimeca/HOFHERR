@@ -34,6 +34,7 @@ export interface WeighFixedLine {
 interface WeighItemsLayoutViewProps {
     weightedLines: WeighLayoutLine[];
     fixedLines: WeighFixedLine[];
+    recentItemNames?: string[];
     totalItemsCount: number;
     weights: Record<string, string>;
     pkgWeights: Record<string, string[]>;
@@ -62,6 +63,7 @@ export default function WeighItemsLayoutView(props: WeighItemsLayoutViewProps) {
     const {
         weightedLines,
         fixedLines,
+        recentItemNames = [],
         totalItemsCount,
         weights,
         pkgWeights,
@@ -84,12 +86,94 @@ export default function WeighItemsLayoutView(props: WeighItemsLayoutViewProps) {
         onRemoveItem,
     } = props;
 
+    const latestRecent = recentItemNames[0] ?? null;
+
+    type DisplayEntry =
+        | { kind: 'weighted'; line: WeighLayoutLine; recentRank: number }
+        | { kind: 'fixed'; line: WeighFixedLine; recentRank: number };
+
+    const orderedEntries: DisplayEntry[] = [
+        ...weightedLines.map(line => {
+            const idx = recentItemNames.indexOf(line.name.toLowerCase());
+            return { kind: 'weighted' as const, line, recentRank: idx >= 0 ? idx : Number.MAX_SAFE_INTEGER };
+        }),
+        ...fixedLines.map(line => {
+            const idx = recentItemNames.indexOf(line.name.toLowerCase());
+            return { kind: 'fixed' as const, line, recentRank: idx >= 0 ? idx : Number.MAX_SAFE_INTEGER };
+        }),
+    ].sort((a, b) => a.recentRank - b.recentRank);
+
     return (
         <div className={styles.stack}>
-            {weightedLines.map(line => {
+            {orderedEntries.map(entry => {
+                if (entry.kind === 'fixed') {
+                    const f = entry.line;
+                    const isLatest = latestRecent !== null && f.name.toLowerCase() === latestRecent;
+                    return (
+                        <div key={f.key} className={`${styles.card} ${isLatest ? styles.cardRecent : ''}`}>
+                            <div className={styles.rowBetween}>
+                                <div>
+                                    <div className={styles.itemNameRow}>
+                                        <span className={styles.itemName}>
+                                            {f.qty} × {f.name}
+                                        </span>
+                                        {isLatest && <span className={styles.recentBadge}>✓ Just Updated</span>}
+                                    </div>
+                                    <div className={styles.metaText}>Fixed price · no weighing required</div>
+                                    {f.note && <div className={styles.metaNote}>Note: {f.note}</div>}
+                                </div>
+                                <div className={styles.rowWrap}>
+                                    {!completed && canEditItems && (
+                                        <div className={styles.rowWrap}>
+                                            <button
+                                                type="button"
+                                                className={styles.btn}
+                                                disabled={f.qty <= 1 && totalItemsCount <= 1}
+                                                aria-label={`Decrease quantity of ${f.name}`}
+                                                onClick={() => onChangeQty(f.itemIndex, -1)}
+                                            >
+                                                −
+                                            </button>
+                                            <button
+                                                type="button"
+                                                className={styles.btn}
+                                                aria-label={`Increase quantity of ${f.name}`}
+                                                onClick={() => onChangeQty(f.itemIndex, 1)}
+                                            >
+                                                +
+                                            </button>
+                                            {totalItemsCount > 1 && (
+                                                <button
+                                                    type="button"
+                                                    className={`${styles.btn} ${styles.btnDanger}`}
+                                                    onClick={() => onRemoveItem(f.itemIndex)}
+                                                >
+                                                    Remove
+                                                </button>
+                                            )}
+                                        </div>
+                                    )}
+                                    <div className={styles.priceBox}>
+                                        <span className={styles.priceFinal}>{money(f.finalPrice)}</span>
+                                        <span className={styles.priceTag}>Fixed</span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    );
+                }
+                const line = entry.line;
                 const pkgs = pkgWeights[line.key];
+                const isLatest = latestRecent !== null && line.name.toLowerCase() === latestRecent;
+                const needsWeight = !placed && !completed && line.actual === null;
+                const isWeighed = !placed && line.actual !== null;
                 return (
-                    <div key={line.key} className={styles.card}>
+                    <div
+                        key={line.key}
+                        className={`${styles.card} ${
+                            needsWeight ? styles.cardNeedsWeight : isWeighed ? styles.cardWeighed : ''
+                        } ${isLatest ? styles.cardRecent : ''}`}
+                    >
                         {/* Top Hero Row: Big Weight Input + Cut Details + Live Price */}
                         <div className={styles.rowBetween}>
                             <div className={styles.rowWrap}>
@@ -99,7 +183,13 @@ export default function WeighItemsLayoutView(props: WeighItemsLayoutViewProps) {
                                     <input
                                         type="text"
                                         inputMode="decimal"
-                                        className={styles.weightInputHero}
+                                        className={`${styles.weightInputHero} ${
+                                            needsWeight
+                                                ? styles.weightInputNeeded
+                                                : isWeighed
+                                                  ? styles.weightInputFilled
+                                                  : ''
+                                        }`}
                                         aria-label={`Actual weight in pounds for ${line.name}`}
                                         placeholder={`est. ${line.orderedLb.toFixed(2)} lb`}
                                         value={weights[line.key] ?? ''}
@@ -109,8 +199,13 @@ export default function WeighItemsLayoutView(props: WeighItemsLayoutViewProps) {
                                     />
                                 )}
                                 <div>
-                                    <div className={styles.itemName}>
-                                        {line.qty} × {line.name}
+                                    <div className={styles.itemNameRow}>
+                                        <span className={styles.itemName}>
+                                            {line.qty} × {line.name}
+                                        </span>
+                                        {needsWeight && <span className={styles.needsWeightBadge}>⚖ Needs Weight</span>}
+                                        {isWeighed && !completed && <span className={styles.weighedBadge}>✓ Weighed</span>}
+                                        {isLatest && <span className={styles.recentBadge}>✓ Just Updated</span>}
                                     </div>
                                     <div className={styles.metaText}>
                                         {money(line.pricePerLb)}/lb · ordered {formatPounds(line.orderedLb)} (max{' '}
@@ -292,57 +387,6 @@ export default function WeighItemsLayoutView(props: WeighItemsLayoutViewProps) {
                     </div>
                 );
             })}
-
-            {/* Fixed-Price Items */}
-            {fixedLines.map(f => (
-                <div key={f.key} className={styles.card}>
-                    <div className={styles.rowBetween}>
-                        <div>
-                            <div className={styles.itemName}>
-                                {f.qty} × {f.name}
-                            </div>
-                            <div className={styles.metaText}>Fixed price · no weighing required</div>
-                            {f.note && <div className={styles.metaNote}>Note: {f.note}</div>}
-                        </div>
-                        <div className={styles.rowWrap}>
-                            {!completed && canEditItems && (
-                                <div className={styles.rowWrap}>
-                                    <button
-                                        type="button"
-                                        className={styles.btn}
-                                        disabled={f.qty <= 1 && totalItemsCount <= 1}
-                                        aria-label={`Decrease quantity of ${f.name}`}
-                                        onClick={() => onChangeQty(f.itemIndex, -1)}
-                                    >
-                                        −
-                                    </button>
-                                    <button
-                                        type="button"
-                                        className={styles.btn}
-                                        aria-label={`Increase quantity of ${f.name}`}
-                                        onClick={() => onChangeQty(f.itemIndex, 1)}
-                                    >
-                                        +
-                                    </button>
-                                    {totalItemsCount > 1 && (
-                                        <button
-                                            type="button"
-                                            className={`${styles.btn} ${styles.btnDanger}`}
-                                            onClick={() => onRemoveItem(f.itemIndex)}
-                                        >
-                                            Remove
-                                        </button>
-                                    )}
-                                </div>
-                            )}
-                            <div className={styles.priceBox}>
-                                <span className={styles.priceFinal}>{money(f.finalPrice)}</span>
-                                <span className={styles.priceTag}>Fixed</span>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            ))}
         </div>
     );
 }
