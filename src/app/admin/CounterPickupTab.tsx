@@ -175,6 +175,7 @@ export default function CounterPickupTab({
     const [walkInMode, setWalkInMode] = useState(false);
     const [statusView, setStatusView] = useState<'open' | 'failed' | 'all'>('open');
     const [selectedOrderId, setSelectedOrderId] = useState<string | null>(null);
+    const [mobileQueueOpen, setMobileQueueOpen] = useState(false);
 
     const failedCount = useMemo(
         () => orders.filter(o => o.status === 'payment_failed' || o.balancePayment?.status === 'failed').length,
@@ -392,6 +393,32 @@ export default function CounterPickupTab({
                             <span>Pickup Queue</span>
                             <span>{filteredOrders.length}</span>
                         </div>
+                        <button
+                            type="button"
+                            className={layoutStyles.sidebarMobileToggle}
+                            aria-expanded={mobileQueueOpen}
+                            onClick={() => setMobileQueueOpen(prev => !prev)}
+                        >
+                            <span className={layoutStyles.sidebarMobileLeft}>
+                                <span className={layoutStyles.sidebarMobileKicker}>Pickup Queue</span>
+                                <span className={layoutStyles.sidebarMobileCount}>{filteredOrders.length}</span>
+                                <span className={layoutStyles.sidebarMobileCurrent}>
+                                    {walkInMode
+                                        ? 'Walk-In Sale'
+                                        : activeOrder
+                                          ? `${activeCustomerName} · #${activeOrderNum}`
+                                          : 'Select an order'}
+                                </span>
+                            </span>
+                            <span className={layoutStyles.sidebarMobileChevron} aria-hidden="true">
+                                {mobileQueueOpen ? '▲ Hide' : '▼ Switch Order'}
+                            </span>
+                        </button>
+                        <div
+                            className={`${layoutStyles.sidebarCardsList} ${
+                                mobileQueueOpen ? layoutStyles.sidebarCardsListOpen : ''
+                            }`}
+                        >
                         {filteredOrders.map(order => {
                             const isSelected = !walkInMode && activeOrder?._id === order._id;
                             const itemCount = getOrderItemCount(order);
@@ -407,6 +434,7 @@ export default function CounterPickupTab({
                                     onClick={() => {
                                         setWalkInMode(false);
                                         setSelectedOrderId(order._id);
+                                        setMobileQueueOpen(false);
                                     }}
                                 >
                                     <div className={layoutStyles.sidebarCardTop}>
@@ -431,6 +459,7 @@ export default function CounterPickupTab({
                                 </button>
                             );
                         })}
+                        </div>
                     </aside>
 
                     {walkInMode ? (
@@ -490,17 +519,6 @@ export default function CounterPickupTab({
                                         ? ` — ${activeOrder.metadata.curbside_vehicle}`
                                         : ''}
                                     .
-                                </div>
-                            )}
-
-                            {activeOrder.metadata?.substitution_preference && (
-                                <div className={styles.orderNoteBox}>
-                                    <strong>If Out of Stock:</strong>{' '}
-                                    {activeOrder.metadata.substitution_preference === 'butcher_choice'
-                                        ? '🔪 Butcher’s Best Comparable Cut (same or lower price)'
-                                        : activeOrder.metadata.substitution_preference === 'no_sub'
-                                          ? '🚫 No Substitutions — Refund / Remove Item'
-                                          : '💬 Text / Call Customer for Approval'}
                                 </div>
                             )}
 

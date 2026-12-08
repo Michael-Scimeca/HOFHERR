@@ -172,6 +172,98 @@
     color: var(--gold);
 }
 
+.sidebarMobileToggle {
+    display: none;
+    width: 100%;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 4px 2px;
+    border: none;
+    background: transparent;
+    color: var(--fg);
+    text-align: left;
+    cursor: pointer;
+}
+
+.sidebarMobileLeft {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+}
+
+.sidebarMobileKicker {
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--gold);
+}
+
+.sidebarMobileCount {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 20px;
+    height: 20px;
+    padding: 0 5px;
+    border-radius: 999px;
+    background: rgba(201, 169, 110, 0.22);
+    color: var(--gold-light, #f3dcab);
+    font-size: 11px;
+    font-weight: 800;
+    line-height: 1;
+}
+
+.sidebarMobileCurrent {
+    font-size: 14px;
+    font-weight: 800;
+    color: var(--fg);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.sidebarMobileChevron {
+    padding: 6px 12px;
+    border-radius: var(--radius-sm);
+    border: 1px solid rgba(201, 169, 110, 0.45);
+    background: rgba(201, 169, 110, 0.12);
+    color: var(--gold);
+    font-size: 12px;
+    font-weight: 800;
+    white-space: nowrap;
+    flex-shrink: 0;
+}
+
+.sidebarCardsList {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+@media (max-width: 1100px) {
+    .sidebarRailHeader {
+        display: none;
+    }
+
+    .sidebarMobileToggle {
+        display: flex;
+    }
+
+    .sidebarCardsList {
+        display: none;
+        padding-top: 8px;
+        border-top: 1px solid rgba(255, 255, 255, 0.08);
+    }
+
+    .sidebarCardsListOpen {
+        display: flex;
+    }
+}
+
 .sidebarCard {
     display: flex;
     flex-direction: column;

@@ -93,6 +93,30 @@ const COUNTER_DATE_FMT = new Intl.DateTimeFormat('en-US', {
     timeZone: 'America/Chicago',
 });
 
+const CHANGE_DENOMS = [
+    { label: '$20', cents: 2000, kind: 'bill' as const },
+    { label: '$10', cents: 1000, kind: 'bill' as const },
+    { label: '$5', cents: 500, kind: 'bill' as const },
+    { label: '$1', cents: 100, kind: 'bill' as const },
+    { label: '25¢', cents: 25, kind: 'coin' as const },
+    { label: '10¢', cents: 10, kind: 'coin' as const },
+    { label: '5¢', cents: 5, kind: 'coin' as const },
+    { label: '1¢', cents: 1, kind: 'coin' as const },
+] as const;
+
+function breakdownChange(totalCents: number): { label: string; count: number; kind: 'bill' | 'coin' }[] {
+    let rem = Math.max(0, Math.round(totalCents));
+    const out: { label: string; count: number; kind: 'bill' | 'coin' }[] = [];
+    for (const d of CHANGE_DENOMS) {
+        const count = Math.floor(rem / d.cents);
+        if (count > 0) {
+            out.push({ label: d.label, count, kind: d.kind });
+            rem -= count * d.cents;
+        }
+    }
+    return out;
+}
+
 function formatPhoneInput(raw: string): string {
     const d = raw.replace(/\D/g, '').slice(0, 10);
     if (d.length <= 3) return d;
@@ -851,7 +875,11 @@ export default function InStorePosDrawer({
         w.document.close();
     };
 
-    const changeDue = totals ? Math.max(0, Math.round((Number(cashIn) || 0) * 100) - totals.totalCents) : 0;
+    const cashCents = Math.round((Number(cashIn) || 0) * 100);
+    const changeDue = totals ? Math.max(0, cashCents - totals.totalCents) : 0;
+    const cashShort = totals && cashIn.trim() !== '' ? Math.max(0, totals.totalCents - cashCents) : 0;
+    const changeParts = changeDue > 0 ? breakdownChange(changeDue) : [];
+    const doneChangeParts = done && done.tender === 'cash' && done.changeCents > 0 ? breakdownChange(done.changeCents) : [];
     const locked = cardState === 'sending' || cardState === 'waiting';
 
     return (
@@ -879,8 +907,25 @@ export default function InStorePosDrawer({
                     )}
                     {done ? (
                         <div className={styles.successMsg} role="status">
-                            ✓ {done.orderNumber} paid by {done.tender} · {formatCents(done.totalCents)}
-                            {done.tender === 'cash' ? ` · change ${formatCents(done.changeCents)}` : ''}
+                            <div>
+                                ✓ {done.orderNumber} paid by {done.tender} · {formatCents(done.totalCents)}
+                                {done.tender === 'cash' ? ` · change ${formatCents(done.changeCents)}` : ''}
+                            </div>
+                            {doneChangeParts.length > 0 && (
+                                <div className={styles.changeBreakdownBox}>
+                                    <span className={styles.changeBreakdownLabel}>Hand back:</span>
+                                    <div className={styles.changeChips}>
+                                        {doneChangeParts.map(p => (
+                                            <span
+                                                key={p.label}
+                                                className={p.kind === 'bill' ? styles.changeBillChip : styles.changeCoinChip}
+                                            >
+                                                {p.count}× {p.label}
+                                            </span>
+                                        ))}
+                                    </div>
+                                </div>
+                            )}
                             <div className={`${styles.row} ${styles.mtSm}`}>
                                 <button type="button" className={styles.quickBtn} onClick={() => printReceipt(done)}>🖨 Print receipt</button>
                                 <button type="button" className={styles.submitBtn} onClick={() => { setDone(null); resetSale(); }}>
@@ -1599,9 +1644,43 @@ export default function InStorePosDrawer({
                                         </button>
                                     </div>
                                     {tender === 'cash' && (
-                                        <div className={styles.row}>
-                                            <input type="number" step="0.01" min="0" value={cashIn} onChange={e => setCashIn(e.target.value)} placeholder="Cash received $" aria-label="Cash received" className={styles.input} />
-                                            {totals && cashIn && <strong className={styles.changeDue}>Change {formatCents(changeDue)}</strong>}
+                                        <div className={styles.cashBox}>
+                                            <div className={styles.row}>
+                                                <input
+                                                    type="number"
+                                                    step="0.01"
+                                                    min="0"
+                                                    value={cashIn}
+                                                    onChange={e => setCashIn(e.target.value)}
+                                                    placeholder="Cash received $"
+                                                    aria-label="Cash received"
+                                                    className={styles.input}
+                                                />
+                                                {totals && cashIn.trim() !== '' && (
+                                                    cashShort > 0 ? (
+                                                        <strong className={styles.changeShort}>Short {formatCents(cashShort)}</strong>
+                                                    ) : changeDue === 0 ? (
+                                                        <strong className={styles.changeDue}>Exact ✓</strong>
+                                                    ) : (
+                                                        <strong className={styles.changeDue}>Change {formatCents(changeDue)}</strong>
+                                                    )
+                                                )}
+                                            </div>
+                                            {totals && cashIn.trim() !== '' && cashShort === 0 && changeParts.length > 0 && (
+                                                <div className={styles.changeBreakdownBox} role="status">
+                                                    <span className={styles.changeBreakdownLabel}>Give back from drawer:</span>
+                                                    <div className={styles.changeChips}>
+                                                        {changeParts.map(p => (
+                                                            <span
+                                                                key={p.label}
+                                                                className={p.kind === 'bill' ? styles.changeBillChip : styles.changeCoinChip}
+                                                            >
+                                                                {p.count}× {p.label}
+                                                            </span>
+                                                        ))}
+                                                    </div>
+                                                </div>
+                                            )}
                                         </div>
                                     )}
                                     {tender === 'card' && (

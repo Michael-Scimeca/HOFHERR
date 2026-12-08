@@ -147,6 +147,7 @@
     flex-wrap: wrap;
     gap: 10px;
     align-items: center;
+    padding-top: 24px;
 }
 
 .storeToggleGroup,
@@ -161,7 +162,7 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
     flex: 1 1 360px;
     gap: 12px;
-    align-items: end;
+    align-items: center;
     min-width: 0;
 }
 
@@ -173,19 +174,23 @@
 }
 
 .fieldGroup {
+    position: relative;
     display: flex;
     flex-direction: column;
-    gap: 5px;
     flex: 1 1 200px;
     min-width: 0;
 }
 
 .fieldHeaderRow {
+    position: absolute;
+    bottom: calc(100% + 6px);
+    left: 0;
+    right: 0;
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: 8px;
-    min-height: 22px;
+    pointer-events: none;
 }
 
 .fieldLabel {
@@ -194,6 +199,8 @@
     letter-spacing: 0.05em;
     text-transform: uppercase;
     color: var(--fg-2);
+    white-space: nowrap;
+    pointer-events: auto;
 }
 
 .fieldOpt {
@@ -252,17 +259,23 @@
 
 .inputClearBtn {
     position: absolute;
-    right: 8px;
+    right: 10px;
+    top: 50%;
+    transform: translateY(-50%);
     width: 28px;
     height: 28px;
+    min-width: 28px;
+    min-height: 28px;
+    padding: 0;
+    line-height: 1;
     display: inline-flex;
     align-items: center;
     justify-content: center;
     border-radius: 999px;
     border: none;
-    background: rgba(255, 255, 255, 0.1);
+    background: rgba(255, 255, 255, 0.12);
     color: var(--fg-2);
-    font-size: 12px;
+    font-size: 13px;
     font-weight: 700;
     cursor: pointer;
 }
@@ -1084,6 +1097,68 @@
     font-variant-numeric: tabular-nums;
 }
 
+.changeShort {
+    color: #fbbf24;
+    font-size: 13px;
+    font-variant-numeric: tabular-nums;
+}
+
+.cashBox {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.changeBreakdownBox {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 8px 10px;
+    border-radius: 8px;
+    background: rgba(34, 197, 94, 0.1);
+    border: 1px solid rgba(34, 197, 94, 0.35);
+}
+
+.changeBreakdownLabel {
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    color: #86efac;
+}
+
+.changeChips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.changeBillChip {
+    display: inline-flex;
+    align-items: center;
+    padding: 3px 9px;
+    border-radius: 6px;
+    background: rgba(34, 197, 94, 0.2);
+    border: 1px solid rgba(34, 197, 94, 0.55);
+    color: #dcfce7;
+    font-size: 12.5px;
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+}
+
+.changeCoinChip {
+    display: inline-flex;
+    align-items: center;
+    padding: 3px 9px;
+    border-radius: 999px;
+    background: rgba(201, 169, 110, 0.2);
+    border: 1px solid rgba(201, 169, 110, 0.55);
+    color: var(--gold-light, #f3dcab);
+    font-size: 12px;
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+}
+
 .chargeRow {
     display: flex;
     gap: 8px;
@@ -1316,5 +1391,6 @@
 @media (max-width: 640px) {
     .customerInputs {
         grid-template-columns: 1fr;
+        row-gap: 32px;
     }
 }

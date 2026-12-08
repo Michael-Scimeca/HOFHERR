@@ -4,7 +4,7 @@ import React, { useCallback, useEffect, useState, useMemo, useRef, useSyncExtern
 import Image from 'next/image';
 import dynamic from 'next/dynamic';
 import { useSearchParams } from 'next/navigation';
-import { signOut, useSession } from 'next-auth/react';
+import { useSession } from 'next-auth/react';
 import styles from './admin.module.css';
 import './admin-touch.css';
 import Pagination from '@/components/shared/Pagination';
@@ -1898,40 +1898,18 @@ export default function AdminDashboard({
                         <h1>
                             Hofherr Meat Co. <span className={styles.headerTitleAccent}>| Admin Console</span>
                         </h1>
-                        <SystemHealthBadge />
-                        <button
-                            type="button"
-                            onClick={() => {
-                                try {
-                                    sessionStorage.removeItem('hofherr_pin_unlocked_v1');
-                                } catch {
-                                    // ignore storage errors
-                                }
-                                document.cookie = 'hofherr_god_mode=; path=/; max-age=0; SameSite=Lax';
-                                void fetch('/api/admin/staff-audit', {
-                                    method: 'POST',
-                                    headers: { 'Content-Type': 'application/json' },
-                                    body: JSON.stringify({ action: 'lock_register' }),
-                                })
-                                    .catch(() => undefined)
-                                    .finally(() => {
-                                        void signOut({ callbackUrl: '/admin/login' });
-                                    });
-                            }}
-                            className={`${styles.headerBtn} ${styles.headerBtnDanger}`}
-                        >
-                            Sign Out
-                        </button>
                     </div>
-                    <p className={styles.headerSub}>
+                    <div className={styles.headerSub}>
                         <span className={styles.signedInInline}>
                             <span className={styles.signedInDot} aria-hidden="true" />
                             Signed in as <strong>{activeOperator.name}</strong> ({activeOperator.role})
                             {username ? ` · @${username}` : ''}
                         </span>
                         <span className={styles.headerSubSep} aria-hidden="true">·</span>
+                        <SystemHealthBadge />
+                        <span className={styles.headerSubSep} aria-hidden="true">·</span>
                         <span>Live Butcher Block Queue &amp; Store Operations</span>
-                    </p>
+                    </div>
                 </div>
                 <div className={styles.headerActions}>
                     <button
