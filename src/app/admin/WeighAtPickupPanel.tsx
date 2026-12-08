@@ -34,6 +34,7 @@ interface OrderItemInput {
     quantity?: number;
     note?: string;
     taxCategory?: 'grocery' | 'general';
+    estLb?: number;
 }
 
 interface OrderRefundRecord {
@@ -481,7 +482,8 @@ export default function WeighAtPickupPanel({
             const unit = parsePriceNumber(item.price);
             const key = `${idx}-${name}`;
             if (isWeightedPrice(priceStr) && unit > 0) {
-                const stdLb = estimateStandardLb(name);
+                const stdLb =
+                    typeof item.estLb === 'number' && item.estLb > 0 ? item.estLb : estimateStandardLb(name);
                 const orderedLb = round2(qty * stdLb);
                 const maxLb = round2(orderedLb * (1 + WEIGHT_TOLERANCE));
                 const estimate = round2(orderedLb * unit);

@@ -33,6 +33,7 @@ interface OrderForCharge {
         quantity?: number;
         price?: string | number;
         taxCategory?: 'grocery' | 'general';
+        estLb?: number;
     }[];
     consent?: { depositAmount?: number; maxTotalCapped?: number; estimatedTotal?: number };
     balancePayment?: { status?: string; attempts?: number; payLinkSessionId?: string };
@@ -59,6 +60,7 @@ function computeTicketMaxCents(
               quantity?: number;
               price?: string | number;
               taxCategory?: 'grocery' | 'general';
+              estLb?: number;
           }[]
         | undefined,
     storeId?: string
@@ -70,7 +72,8 @@ function computeTicketMaxCents(
         const unit = parsePriceNum(it.price);
         const priceStr = String(it.price ?? '');
         if (isWeightedPrice(priceStr) && unit > 0) {
-            const maxLb = round2(qty * estimateStandardLb(name) * (1 + WEIGHT_TOLERANCE));
+            const stdLb = typeof it.estLb === 'number' && it.estLb > 0 ? it.estLb : estimateStandardLb(name);
+            const maxLb = round2(qty * stdLb * (1 + WEIGHT_TOLERANCE));
             return { name, amount: round2(maxLb * unit), taxCategory: it.taxCategory };
         }
         return { name, amount: round2(unit * qty), taxCategory: it.taxCategory };
@@ -163,25 +166,30 @@ export async function POST(req: Request) {
         const capCents = storedCapCents > 0 ? storedCapCents : currentTicketMaxCents;
         const requestedCents = toCents(finalTotal);
 
+        // Compute split tender applied in person FIRST so the online card-on-file cap is checked
+        // against what is actually billed to the customer's card (deposit + card balance), not cash.
+        const rawRequestedBalanceCents = Math.max(0, requestedCents - depositCents);
+        const appliedSplitCents = Math.min(rawRequestedBalanceCents, splitCashCents);
+        const cardTotalCents = Math.max(0, requestedCents - appliedSplitCents);
+
         // Hard block on charging a card above the customer's authorized cap unless staff explicitly trims to cap or settles at counter
-        if (action !== 'counter' && capCents > 0 && requestedCents > capCents && body.trimToCap !== true) {
+        if (action !== 'counter' && capCents > 0 && cardTotalCents > capCents && body.trimToCap !== true) {
             return NextResponse.json(
                 {
                     success: false,
                     outcome: 'over_cap',
                     capCents,
-                    requestedCents,
-                    error: `Weighed total ($${(requestedCents / 100).toFixed(2)}) exceeds the customer's authorized cap ($${(capCents / 100).toFixed(2)}). Either trim to cap or send a Customer Approval Pay Link.`,
+                    requestedCents: cardTotalCents,
+                    error: `Card total ($${(cardTotalCents / 100).toFixed(2)}) exceeds the customer's authorized cap ($${(capCents / 100).toFixed(2)}). Either trim to cap, apply counter cash/gift card, or send a Customer Approval Pay Link.`,
                 },
                 { status: 409 }
             );
         }
 
-        // Counter settlement records the exact in-person total paid at the register (never silently clamped to the online card-on-file cap)
-        const totalCents = action === 'counter' || capCents <= 0 ? requestedCents : Math.min(requestedCents, capCents);
-        const cappedAtMax = action !== 'counter' && capCents > 0 && requestedCents > capCents;
+        // Counter settlement records the exact in-person total; trimmed card charges cap only the card portion
+        const cappedAtMax = action !== 'counter' && capCents > 0 && cardTotalCents > capCents;
+        const totalCents = cappedAtMax ? capCents + appliedSplitCents : requestedCents;
         const rawBalanceCents = totalCents - depositCents;
-        const appliedSplitCents = Math.min(Math.max(0, rawBalanceCents), splitCashCents);
         const balanceCents = rawBalanceCents - appliedSplitCents;
         const priorAttempts = order.balancePayment?.attempts ?? 0;
         const now = new Date().toISOString();
@@ -336,8 +344,12 @@ export async function POST(req: Request) {
             testCard,
         });
 
-        // ── Record the result on the order ────────────────────────────────────
-        const record: Record<string, unknown> = { finalTotalCents: totalCents, lastAttemptAt: now };
+        // ── Record the result on the order (including split cash/gift card so Close-Out reconciles) ──
+        const record: Record<string, unknown> = {
+            finalTotalCents: totalCents,
+            lastAttemptAt: now,
+            ...(appliedSplitCents > 0 ? { splitCashCents: appliedSplitCents, splitMethod } : {}),
+        };
         if (result.outcome === 'charged') {
             Object.assign(record, {
                 status: 'succeeded',

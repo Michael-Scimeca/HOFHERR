@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { cookies } from 'next/headers';
 import { adminClient } from '@/sanity/adminClient';
 import { auth } from '@/auth';
+import { estimateStandardLb, isWeightedPrice } from '@/app/online-orders/storefrontData';
 
 export async function GET() {
     try {
@@ -39,24 +40,40 @@ export async function GET() {
                 refunds
             }`),
             adminClient.fetch(`*[_type == "category"]`),
-            adminClient.fetch(`*[_type == "product"] { _id, name, taxCategory, category->{name} }`),
+            adminClient.fetch(`*[_type == "product"] { _id, name, taxCategory, description, category->{name} }`),
             adminClient.fetch(`*[_type == "restockRequest"] | order(createdAt desc)`)
         ]);
 
-        // Backfill CMS taxCategory onto any legacy order items that were saved before per-item taxCategory persistence
+        // Backfill CMS taxCategory & estLb onto any legacy order items so Counter & Close-Out always match Checkout
         const productTaxMap = new Map<string, 'grocery' | 'general'>();
-        for (const p of (products || []) as { name?: string; taxCategory?: string }[]) {
+        const productDescMap = new Map<string, string>();
+        for (const p of (products || []) as { name?: string; taxCategory?: string; description?: string }[]) {
             if (p.name && (p.taxCategory === 'grocery' || p.taxCategory === 'general')) {
                 productTaxMap.set(p.name, p.taxCategory);
             }
+            if (p.name && typeof p.description === 'string' && p.description.trim()) {
+                productDescMap.set(p.name, p.description.trim());
+            }
         }
-        const enrichedOrders = ((orders || []) as { items?: { name?: string; taxCategory?: string }[] }[]).map(o => ({
+        const enrichedOrders = ((orders || []) as {
+            items?: { name?: string; price?: string | number; taxCategory?: string; estLb?: number }[];
+        }[]).map(o => ({
             ...o,
             items: Array.isArray(o.items)
                 ? o.items.map(it => {
-                      if (it.taxCategory === 'grocery' || it.taxCategory === 'general') return it;
-                      const cmsCat = it.name ? productTaxMap.get(it.name) : undefined;
-                      return cmsCat ? { ...it, taxCategory: cmsCat } : it;
+                      const next = { ...it };
+                      if (next.taxCategory !== 'grocery' && next.taxCategory !== 'general') {
+                          const cmsCat = next.name ? productTaxMap.get(next.name) : undefined;
+                          if (cmsCat) next.taxCategory = cmsCat;
+                      }
+                      if (
+                          (typeof next.estLb !== 'number' || next.estLb <= 0) &&
+                          next.name &&
+                          isWeightedPrice(String(next.price ?? ''))
+                      ) {
+                          next.estLb = estimateStandardLb(next.name, productDescMap.get(next.name));
+                      }
+                      return next;
                   })
                 : o.items,
         }));

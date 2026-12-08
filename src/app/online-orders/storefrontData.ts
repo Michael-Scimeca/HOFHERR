@@ -304,7 +304,7 @@ export function isWeightedPrice(price: string): boolean {
  */
 export function estimateStandardLb(name: string, desc?: string): number {
     const haystack = `${name} ${desc ?? ''}`;
-    const lbMatch = haystack.match(/(\d+(?:\.\d+)?)\s*(?:-\s*\d+(?:\.\d+)?)?\s*lbs?\b/i);
+    const lbMatch = haystack.match(/(\d+(?:\.\d+)?)\s*(?:[-–—]\s*\d+(?:\.\d+)?)?\s*lbs?\b/i);
     if (lbMatch) {
         const val = Number.parseFloat(lbMatch[1]);
         if (val > 0 && val <= 30) return round2(val);
@@ -320,7 +320,7 @@ export function estimateStandardLb(name: string, desc?: string): number {
     }
     if (/whole\s+brisket/i.test(haystack)) return 12;
     if (/pork\s+(?:butt|shoulder)|boston\s+butt/i.test(haystack)) return 4;
-    if (/whole\s+(?:chicken|roaster)/i.test(haystack)) return 4;
+    if (/whole\s+(?:chicken|roaster|fryer)/i.test(haystack)) return 4;
     return 1;
 }
 

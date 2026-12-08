@@ -200,23 +200,35 @@ export async function POST(req: Request) {
         // A product's tax category can be set explicitly in the CMS (e.g. a rotisserie chicken sold hot
         // vs cold); otherwise it is decided from the product name.
         const cmsTaxCategories: Record<string, TaxCategory> = {};
+        const cmsDescriptions: Record<string, string> = {};
         try {
-            const rows = await adminClient.fetch<{ name: string; taxCategory?: string }[]>(
-                `*[_type == "product" && name in $names && defined(taxCategory)]{ name, taxCategory }`,
+            const rows = await adminClient.fetch<{ name: string; taxCategory?: string; description?: string }[]>(
+                `*[_type == "product" && name in $names]{ name, taxCategory, description }`,
                 { names: items.map(i => i.name) }
             );
             for (const row of rows ?? []) {
                 if (row.taxCategory === 'grocery' || row.taxCategory === 'general') {
                     cmsTaxCategories[row.name] = row.taxCategory;
                 }
+                if (typeof row.description === 'string' && row.description.trim()) {
+                    cmsDescriptions[row.name] = row.description.trim();
+                }
             }
         } catch (err) {
-            console.error('[checkout] Tax category lookup failed (falling back to name rules):', err);
+            console.error('[checkout] Product metadata lookup failed (falling back to name rules):', err);
         }
+        const getItemEstLb = (item: { name: string; price: string }) =>
+            isWeightedPrice(item.price) ? estimateStandardLb(item.name, cmsDescriptions[item.name]) : 1;
+        const estimateItemDollarsWithDesc = (item: { name: string; price: string; qty: number }) => {
+            const unitCents = parsePriceCents(item.price) || 0;
+            const unit = unitCents / 100;
+            if (!isWeightedPrice(item.price)) return round2(unit * item.qty);
+            return round2(unit * getItemEstLb(item) * item.qty);
+        };
         const taxBreakdown = computeOrderTax(
             items.map(i => ({
                 name: i.name,
-                amount: estimateItemLineDollars(i),
+                amount: estimateItemDollarsWithDesc(i),
                 taxCategory: cmsTaxCategories[i.name],
             })),
             storeId
@@ -273,14 +285,15 @@ export async function POST(req: Request) {
         const totalCents = Math.max(0, discountedSubtotal + taxCents + tipAmount - giftCardAppliedCents);
 
         // ── Authoritative Counter Credit / Deposit & Max Cap Proof of Consent ──
-        const subtotalDollars = round2(subtotalCents / 100);
-        const estimatedTotalDollars = round2((discountedSubtotal + taxCents) / 100);
+        const subtotalDollars = round2(items.reduce((s, item) => s + estimateItemDollarsWithDesc(item), 0));
+        const serverDiscountedSubtotalCents = Math.max(0, Math.round(subtotalDollars * 100) - (subtotalCents - discountedSubtotal));
+        const estimatedTotalDollars = round2((serverDiscountedSubtotalCents + taxCents) / 100);
         const rawMaxSubtotalDollars = round2(
             items.reduce((s, item) => {
                 const unitCents = parsePriceCents(item.price) || 0;
                 const unit = unitCents / 100;
                 if (!isWeightedPrice(item.price)) return s + unit * item.qty;
-                const lb = estimateStandardLb(item.name);
+                const lb = getItemEstLb(item);
                 return s + unit * lb * item.qty * (1 + WEIGHT_TOLERANCE);
             }, 0)
         );
@@ -381,6 +394,7 @@ export async function POST(req: Request) {
                     price: i.price,
                     note: i.note || '',
                     taxCategory: getTaxCategory({ name: i.name, taxCategory: cmsTaxCategories[i.name] }, storeId),
+                    ...(isWeightedPrice(i.price) ? { estLb: getItemEstLb(i) } : {}),
                 })),
                 consent: consentRecord,
                 createdAt: new Date().toISOString(),
@@ -437,6 +451,7 @@ export async function POST(req: Request) {
                     items: items.map(i => ({
                         ...i,
                         taxCategory: getTaxCategory({ name: i.name, taxCategory: cmsTaxCategories[i.name] }, storeId),
+                        ...(isWeightedPrice(i.price) ? { estLb: getItemEstLb(i) } : {}),
                     })),
                     orderNote,
                     tipAmount: tipAmount / 100,
@@ -524,6 +539,7 @@ export async function POST(req: Request) {
             price: i.price,
             note: i.note || '',
             taxCategory: getTaxCategory({ name: i.name, taxCategory: cmsTaxCategories[i.name] }, storeId),
+            ...(isWeightedPrice(i.price) ? { estLb: getItemEstLb(i) } : {}),
         }));
         // Persist the complete item list in Sanity keyed by Stripe ID so orders with 15–50 items
         // are never truncated by Stripe's 500-character metadata limit.

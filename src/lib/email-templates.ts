@@ -374,6 +374,7 @@ export interface OrderConfirmationItemInput {
     qty: number;
     note?: string;
     taxCategory?: 'grocery' | 'general';
+    estLb?: number;
 }
 
 export interface OrderConfirmationEmailPayload {
@@ -467,7 +468,12 @@ export function buildOrderConfirmationEmail(payload: OrderConfirmationEmailPaylo
     const lineMeta = items.map((i) => {
         const unit = parsePriceValue(i.price);
         const weighted = isWeightedPrice(i.price);
-        const stdLb = weighted ? estimateStandardLb(i.name) : 0;
+        const stdLb =
+            weighted && typeof i.estLb === 'number' && i.estLb > 0
+                ? i.estLb
+                : weighted
+                  ? estimateStandardLb(i.name)
+                  : 0;
         const orderedLb = weighted ? round2(i.qty * stdLb) : 0;
         const maxLb = weighted ? round2(orderedLb * (1 + WEIGHT_TOLERANCE)) : 0;
         const lineTotal = weighted ? round2(orderedLb * unit) : round2(unit * i.qty);

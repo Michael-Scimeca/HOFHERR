@@ -7,6 +7,7 @@ import { sendEmail } from '@/lib/email';
 import { buildOrderConfirmedSmsLive, sendOrderSms } from '@/lib/sms';
 import { getBaseUrl } from '@/lib/getBaseUrl';
 import { getTaxCategory, type TaxCategory } from '@/lib/tax';
+import { estimateStandardLb, isWeightedPrice } from '@/app/online-orders/storefrontData';
 
 /**
  * Everything that has to happen once after a Stripe Checkout session is confirmed:
@@ -37,6 +38,7 @@ export interface ParsedOrderItem {
     price: string;
     note?: string;
     taxCategory?: TaxCategory;
+    estLb?: number;
 }
 
 /** A paid deposit, or a completed card-save (orders under $50 charge nothing up front). */
@@ -97,6 +99,7 @@ export async function fulfillStripeOrder(
                   price: i.price,
                   note: i.note || '',
                   taxCategory: i.taxCategory,
+                  estLb: i.estLb,
               }))
             : parseOrderSummary(orderSummary);
     const customerName = meta.customer_name || session.customer_details?.name || 'Customer';
@@ -110,27 +113,34 @@ export async function fulfillStripeOrder(
     const depositAmount = Number.parseFloat(meta.deposit_amount || '0') || 0;
     const isPaid = session.payment_status === 'paid';
 
-    // Look up CMS taxCategory overrides only for items missing taxCategory (stored payload already carries resolved taxCategory)
+    // Look up CMS taxCategory & description only for items missing stored values
     const cmsTaxCategories: Record<string, TaxCategory> = {};
-    const namesMissingTax = parsedItems.filter(i => !i.taxCategory).map(i => i.name);
-    if (namesMissingTax.length > 0) {
+    const cmsDescriptions: Record<string, string> = {};
+    const namesMissingMeta = parsedItems.filter(i => !i.taxCategory || (isWeightedPrice(i.price) && !i.estLb)).map(i => i.name);
+    if (namesMissingMeta.length > 0) {
         try {
-            const rows = await adminClient.fetch<{ name: string; taxCategory?: string }[]>(
-                `*[_type == "product" && name in $names && defined(taxCategory)]{ name, taxCategory }`,
-                { names: namesMissingTax }
+            const rows = await adminClient.fetch<{ name: string; taxCategory?: string; description?: string }[]>(
+                `*[_type == "product" && name in $names]{ name, taxCategory, description }`,
+                { names: namesMissingMeta }
             );
             for (const row of rows ?? []) {
                 if (row.taxCategory === 'grocery' || row.taxCategory === 'general') {
                     cmsTaxCategories[row.name] = row.taxCategory;
                 }
+                if (typeof row.description === 'string' && row.description.trim()) {
+                    cmsDescriptions[row.name] = row.description.trim();
+                }
             }
         } catch (err) {
-            console.error('[Fulfill] Tax category lookup failed (falling back to name rules):', err);
+            console.error('[Fulfill] Product metadata lookup failed (falling back to name rules):', err);
         }
     }
     const enrichedItems: ParsedOrderItem[] = parsedItems.map(i => ({
         ...i,
         taxCategory: i.taxCategory || getTaxCategory({ name: i.name, taxCategory: cmsTaxCategories[i.name] }, storeId),
+        ...(isWeightedPrice(i.price)
+            ? { estLb: typeof i.estLb === 'number' && i.estLb > 0 ? i.estLb : estimateStandardLb(i.name, cmsDescriptions[i.name]) }
+            : {}),
     }));
 
     // ── 1. Save the order (this create is also the once-only lock) ─────────────
@@ -150,6 +160,7 @@ export async function fulfillStripeOrder(
                       price: i.price,
                       note: i.note || '',
                       taxCategory: i.taxCategory,
+                      ...(typeof i.estLb === 'number' && i.estLb > 0 ? { estLb: i.estLb } : {}),
                   }))
                 : [{ _key: 'item-0', name: orderSummary, qty: 1, price: fallbackPrice, note: '' }],
         stripeSessionId: session.id,

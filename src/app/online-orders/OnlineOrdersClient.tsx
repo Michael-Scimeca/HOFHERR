@@ -1316,7 +1316,7 @@ export default function CustomOrdersPage({
         }
         const existingItem = cart.find(i => i.name === item.name);
         if (!existingItem && cart.length >= 50) {
-            showMaxStockToast('50-item order limit reached');
+            setMaxStockToast('Cart limit reached (50 different items per online order). Check out or remove an item first.');
             return;
         }
         const currentQty = existingItem ? existingItem.qty : 0;

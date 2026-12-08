@@ -1,3 +1,4 @@
+import { joinOrderSummaryMeta } from '@/lib/orderSummaryMeta';
 import Stripe from 'stripe';
 import { NextResponse } from 'next/server';
 import { adminClient } from '@/sanity/adminClient';
@@ -97,7 +98,7 @@ export async function GET(req: Request) {
                 orderNumber: sanityOrder?.orderNumber ?? sessionLike.id.slice(-8).toUpperCase(),
                 orderStatus: sanityOrder?.status ?? (sessionLike.payment_status === 'paid' ? 'paid' : 'pending'),
                 customerName: sessionLike.metadata?.customer_name ?? '',
-                orderSummary: sessionLike.metadata?.order_summary ?? '',
+                orderSummary: joinOrderSummaryMeta(sessionLike.metadata),
                 taxAmount: sessionLike.metadata?.tax_amount ?? '0.00',
                 totalAmount: sessionLike.metadata?.total_amount ?? '0.00',
                 depositAmount: Number.parseFloat(sessionLike.metadata?.deposit_amount ?? '0') || 0,
