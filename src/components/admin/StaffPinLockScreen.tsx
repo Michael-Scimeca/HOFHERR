@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import styles from './StaffPinLockScreen.module.css';
 
 interface UnlockedActor {
@@ -18,6 +18,14 @@ export default function StaffPinLockScreen({ onUnlocked }: StaffPinLockScreenPro
     const [pin, setPin] = useState('');
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState<string | null>(null);
+    const pinInputRef = useRef<HTMLInputElement>(null);
+
+    useEffect(() => {
+        const frame = requestAnimationFrame(() => {
+            pinInputRef.current?.focus();
+        });
+        return () => cancelAnimationFrame(frame);
+    }, []);
 
     const submitPin = async (candidate: string) => {
         const cleaned = candidate.replace(/\D/g, '');
@@ -49,6 +57,9 @@ export default function StaffPinLockScreen({ onUnlocked }: StaffPinLockScreenPro
             setError('Could not reach server. Check your connection.');
         } finally {
             setBusy(false);
+            requestAnimationFrame(() => {
+                pinInputRef.current?.focus();
+            });
         }
     };
 
@@ -102,6 +113,7 @@ export default function StaffPinLockScreen({ onUnlocked }: StaffPinLockScreenPro
                 </div>
 
                 <input
+                    ref={pinInputRef}
                     type="password"
                     inputMode="numeric"
                     name="hofherr-counter-pin"

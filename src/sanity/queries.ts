@@ -255,6 +255,10 @@ export const ORDER_HISTORY_QUERY = defineQuery(`
     items,
     total,
     status,
+    pickupTime,
+    weighedData,
+    consent,
+    balancePayment,
     createdAt,
     metadata
   }

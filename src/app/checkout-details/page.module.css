@@ -721,3 +721,72 @@
         padding: var(--space-3) var(--space-4);
     }
 }
+
+.videoGridTwo {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 24px;
+    align-items: start;
+}
+
+.videoCol {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+@media (max-width: 900px) {
+    .videoGridTwo {
+        grid-template-columns: 1fr;
+    }
+}
+
+/* ── Editorial Ledger (#3) — unified across Prices, Disclosures & Principles ── */
+.ledgerList {
+    display: flex;
+    flex-direction: column;
+    border-top: 1px solid rgba(255, 255, 255, 0.14);
+}
+
+.ledgerRow {
+    display: grid;
+    grid-template-columns: 64px minmax(220px, 290px) 1fr;
+    gap: 20px;
+    align-items: baseline;
+    padding: 20px 0;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.09);
+}
+
+.ledgerNum {
+    font-family: var(--font-heading);
+    font-size: 1.75rem;
+    line-height: 1;
+    color: var(--red);
+}
+
+.ledgerTitle {
+    margin: 0;
+    font-family: var(--font-heading);
+    font-size: 1.2rem;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--fg);
+}
+
+.ledgerBodyStack {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+@media (max-width: 900px) {
+    .ledgerRow {
+        grid-template-columns: 44px 1fr;
+        gap: 10px 14px;
+    }
+
+    .ledgerRow > p,
+    .ledgerBodyStack {
+        grid-column: 1 / -1;
+    }
+}

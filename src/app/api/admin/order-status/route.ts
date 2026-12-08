@@ -58,7 +58,12 @@ export async function POST(req: Request) {
             { orderId }
         );
 
+        const actor = await getActiveStaffActor(session.user.name || session.user.email);
         const patchFields: Record<string, unknown> = { status };
+        if (status === 'completed') {
+            patchFields['metadata.completed_by'] = `${actor.name} (${actor.role})`;
+            patchFields['metadata.completed_at'] = new Date().toISOString();
+        }
         if (weighedData && typeof weighedData === 'object') {
             const rawWeights =
                 weighedData.weights && typeof weighedData.weights === 'object'
@@ -84,7 +89,6 @@ export async function POST(req: Request) {
                       .join(', ')
                 : '';
 
-        const actor = await getActiveStaffActor(session.user.name || session.user.email);
         await logAdminAudit({
             actor,
             action: weighedData ? 'weigh_and_ready' : 'order_status',

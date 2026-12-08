@@ -279,15 +279,17 @@ export async function POST(req: Request) {
                 attempts: priorAttempts,
                 settledAt: now,
             };
+            const actor = await getActiveStaffActor(session.user.name || session.user.email);
             await adminClient
                 .patch(orderId)
                 .set({
                     status: 'completed',
                     balancePayment: counterRecord,
+                    'metadata.completed_by': `${actor.name} (${actor.role})`,
+                    'metadata.completed_at': now,
                     ...(persistedWeighedData ? { weighedData: persistedWeighedData } : {}),
                 })
                 .commit();
-            const actor = await getActiveStaffActor(session.user.name || session.user.email);
             await Promise.all([
                 expireOpenPayLink(order.balancePayment?.payLinkSessionId),
                 hasWeights && order.items
@@ -412,6 +414,14 @@ export async function POST(req: Request) {
 
         if (isSettledOutcome) {
             const actor = await getActiveStaffActor(session.user.name || session.user.email);
+            await adminClient
+                .patch(orderId)
+                .set({
+                    'metadata.completed_by': `${actor.name} (${actor.role})`,
+                    'metadata.completed_at': now,
+                })
+                .commit()
+                .catch(() => undefined);
             const settledCents = 'amountCents' in result ? result.amountCents : 0;
             const splitLabel =
                 appliedSplitCents > 0

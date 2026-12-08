@@ -56,11 +56,14 @@ export interface CounterPickupOrder {
         curbside_arrived_at?: string;
         curbside_vehicle?: string;
         substitution_preference?: string;
+        completed_by?: string;
+        completed_at?: string;
     };
 }
 
 interface CounterPickupTabProps {
     orders: CounterPickupOrder[];
+    isOwner?: boolean;
     onMarkReady: (orderId: string) => void;
     onCompleteOrder: (
         orderId: string,
@@ -127,12 +130,27 @@ function getWeightStatus(order: CounterPickupOrder): {
     };
 }
 
+const COMPLETED_AT_FORMATTER = new Intl.DateTimeFormat('en-US', {
+    timeZone: 'America/Chicago',
+    month: 'short',
+    day: 'numeric',
+    hour: 'numeric',
+    minute: '2-digit',
+});
+
+function formatCompletedAt(iso?: string): string {
+    if (!iso) return '';
+    const d = new Date(iso);
+    return Number.isNaN(d.getTime()) ? '' : COMPLETED_AT_FORMATTER.format(d);
+}
+
 function digitsOnly(raw?: string): string {
     return String(raw || '').replace(/\D/g, '');
 }
 
 export default function CounterPickupTab({
     orders,
+    isOwner = false,
     onMarkReady,
     onCompleteOrder,
     onRefundRecorded,
@@ -379,6 +397,15 @@ export default function CounterPickupTab({
                                         : activeOrder.metadata.substitution_preference === 'no_sub'
                                           ? '🚫 No Substitutions — Refund / Remove Item'
                                           : '💬 Text / Call Customer for Approval'}
+                                </div>
+                            )}
+
+                            {isOwner && activeOrder.metadata?.completed_by && (
+                                <div className={styles.orderNoteBox}>
+                                    <strong>🛡️ Finished By (Owner View):</strong> {activeOrder.metadata.completed_by}
+                                    {activeOrder.metadata.completed_at
+                                        ? ` · ${formatCompletedAt(activeOrder.metadata.completed_at)}`
+                                        : ''}
                                 </div>
                             )}
 

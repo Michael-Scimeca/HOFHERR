@@ -72,32 +72,78 @@ export async function POST(req: Request) {
             );
         }
 
-        // Release any uncaptured Stripe pre-authorization hold automatically
+        // Release any uncaptured Stripe pre-authorization hold OR refund any paid Order Deposit automatically
         let holdReleased = false;
+        let depositRefunded = false;
+        let refundRecord: {
+            refundId: string;
+            amountCents: number;
+            action: string;
+            reason: string;
+            createdAt: string;
+        } | null = null;
+        const nowIso = new Date().toISOString();
+
         const stripeRef = order.stripeSessionId || '';
-        if (stripe && stripeRef.startsWith('pi_')) {
+        if (stripe && (stripeRef.startsWith('pi_') || stripeRef.startsWith('cs_'))) {
             try {
-                const pi = await stripe.paymentIntents.retrieve(stripeRef);
-                if (pi.status === 'requires_capture' || pi.status === 'requires_confirmation' || pi.status === 'requires_payment_method') {
-                    await stripe.paymentIntents.cancel(stripeRef, {
-                        cancellation_reason: 'requested_by_customer',
-                    });
-                    holdReleased = true;
+                let piId = stripeRef.startsWith('pi_') ? stripeRef : '';
+                if (stripeRef.startsWith('cs_')) {
+                    const sess = await stripe.checkout.sessions.retrieve(stripeRef);
+                    if (typeof sess.payment_intent === 'string') {
+                        piId = sess.payment_intent;
+                    }
+                }
+                if (piId) {
+                    const pi = await stripe.paymentIntents.retrieve(piId);
+                    if (
+                        pi.status === 'requires_capture' ||
+                        pi.status === 'requires_confirmation' ||
+                        pi.status === 'requires_payment_method'
+                    ) {
+                        await stripe.paymentIntents.cancel(piId, {
+                            cancellation_reason: 'requested_by_customer',
+                        });
+                        holdReleased = true;
+                    } else if (pi.status === 'succeeded' && pi.amount_received > 0) {
+                        const refund = await stripe.refunds.create(
+                            {
+                                payment_intent: piId,
+                                reason: 'requested_by_customer',
+                                metadata: {
+                                    order_id: order._id,
+                                    order_number: order.orderNumber || '',
+                                    source: 'customer_self_cancel',
+                                },
+                            },
+                            { idempotencyKey: `self-cancel-refund-${order._id}` }
+                        );
+                        depositRefunded = true;
+                        refundRecord = {
+                            refundId: refund.id,
+                            amountCents: refund.amount,
+                            action: 'customer_self_cancel_refund',
+                            reason: 'Customer cancelled order before cutting began',
+                            createdAt: nowIso,
+                        };
+                    }
                 }
             } catch (stripeErr) {
-                console.warn('[SelfCancel] Could not cancel PaymentIntent (non-fatal):', stripeErr);
+                console.warn('[SelfCancel] Stripe hold release / deposit refund warning:', stripeErr);
             }
         }
 
-        const nowIso = new Date().toISOString();
-        await adminClient
+        const patch = adminClient
             .patch(order._id)
             .set({
                 status: 'cancelled',
                 'metadata.cancelled_by': 'customer_self_service',
                 'metadata.cancelled_at': nowIso,
-            })
-            .commit();
+            });
+        if (refundRecord) {
+            patch.setIfMissing({ refunds: [] }).append('refunds', [refundRecord]);
+        }
+        await patch.commit();
 
         return NextResponse.json({
             ok: true,
@@ -105,6 +151,8 @@ export async function POST(req: Request) {
             orderNumber: order.orderNumber,
             status: 'cancelled',
             holdReleased,
+            depositRefunded,
+            refundId: refundRecord?.refundId || null,
             cancelledAt: nowIso,
         });
     } catch (err) {

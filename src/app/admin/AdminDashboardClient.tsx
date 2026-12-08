@@ -439,6 +439,13 @@ export default function AdminDashboard({
 
     const handleUnlockedOperator = (actor: { name: string; role: string }) => {
         setActiveOperator(actor);
+        if (actor.role !== 'owner') {
+            setActiveTab(prev =>
+                prev === 'pickup' || prev === 'orders' || prev === 'users' || prev === 'restocks' || prev === 'closeout'
+                    ? prev
+                    : 'pickup'
+            );
+        }
     };
 
     const handleLockRegister = async () => {
@@ -1849,46 +1856,56 @@ export default function AdminDashboard({
                     >
                         🧾 Online Order System
                     </button>
-                    <button
-                        type="button"
-                        onClick={() => setActiveTab('print')}
-                        onMouseEnter={() => { void loadPrintStudio(); }}
-                        onFocus={() => { void loadPrintStudio(); }}
-                        className={`${styles.headerBtn} ${
-                            activeTab === 'print' ||
-                            activeTab === 'identity' ||
-                            activeTab === 'google' ||
-                            activeTab === 'staff'
-                                ? styles.headerBtnGold
-                                : ''
-                        }`}
-                    >
-                        🛠️ Admin Tools
-                    </button>
-                    <button
-                        type="button"
-                        onClick={() => setActiveTab('emails')}
-                        onMouseEnter={() => { void loadTransactionalEmails(); }}
-                        onFocus={() => { void loadTransactionalEmails(); }}
-                        className={`${styles.headerBtn} ${
-                            activeTab === 'emails' ||
-                            activeTab === 'sms' ||
-                            activeTab === 'subscribers'
-                                ? styles.headerBtnGold
-                                : ''
-                        }`}
-                    >
-                        📣 Emails &amp; SMS
-                    </button>
-                    <button
-                        type="button"
-                        onClick={() => setActiveTab('staff')}
-                        onMouseEnter={() => { void loadStaffAudit(); }}
-                        onFocus={() => { void loadStaffAudit(); }}
-                        className={`${styles.headerBtn} ${activeTab === 'staff' ? styles.headerBtnGold : ''}`}
-                    >
-                        {`🟢 ${activeOperator.name} (${activeOperator.role})`}
-                    </button>
+                    {activeOperator.role === 'owner' && (
+                        <>
+                            <button
+                                type="button"
+                                onClick={() => setActiveTab('print')}
+                                onMouseEnter={() => { void loadPrintStudio(); }}
+                                onFocus={() => { void loadPrintStudio(); }}
+                                className={`${styles.headerBtn} ${
+                                    activeTab === 'print' ||
+                                    activeTab === 'identity' ||
+                                    activeTab === 'google' ||
+                                    activeTab === 'staff'
+                                        ? styles.headerBtnGold
+                                        : ''
+                                }`}
+                            >
+                                🛠️ Admin Tools
+                            </button>
+                            <button
+                                type="button"
+                                onClick={() => setActiveTab('emails')}
+                                onMouseEnter={() => { void loadTransactionalEmails(); }}
+                                onFocus={() => { void loadTransactionalEmails(); }}
+                                className={`${styles.headerBtn} ${
+                                    activeTab === 'emails' ||
+                                    activeTab === 'sms' ||
+                                    activeTab === 'subscribers'
+                                        ? styles.headerBtnGold
+                                        : ''
+                                }`}
+                            >
+                                📣 Emails &amp; SMS
+                            </button>
+                        </>
+                    )}
+                    {activeOperator.role === 'owner' ? (
+                        <button
+                            type="button"
+                            onClick={() => setActiveTab('staff')}
+                            onMouseEnter={() => { void loadStaffAudit(); }}
+                            onFocus={() => { void loadStaffAudit(); }}
+                            className={`${styles.headerBtn} ${activeTab === 'staff' ? styles.headerBtnGold : ''}`}
+                        >
+                            {`🟢 ${activeOperator.name} (${activeOperator.role})`}
+                        </button>
+                    ) : (
+                        <span className={styles.headerBtn}>
+                            {`🟢 ${activeOperator.name} (${activeOperator.role})`}
+                        </span>
+                    )}
                     <button
                         type="button"
                         onClick={() => void handleLockRegister()}
@@ -2290,6 +2307,7 @@ export default function AdminDashboard({
             ) : activeTab === 'pickup' ? (
                 <div className={styles.tabPanelInner}>
                     <CounterPickupTab
+                        isOwner={activeOperator.role === 'owner'}
                         orders={orders}
                         onMarkReady={(orderId) => scheduleStageMove(orderId, 'ready_paid')}
                         onCompleteOrder={(orderId, settled) => completeOrderWithSettlement(orderId, settled)}

@@ -1732,7 +1732,7 @@ export default function CustomOrdersPage({
                         <p className={styles.depotInfoText}>
                             {activeStore === 'depot' ? (
                                 <>
-                                    Order by <strong>4:00pm</strong> for same-day <strong>10:30am–6:00pm</strong> pickup. Add weight or prep requests in <strong>item notes</strong> — final total is weighed at pickup.
+                                    Order by <strong>1:30pm</strong> for same-day pickup. Add weight or prep requests in <strong>item notes</strong> — final total is weighed at pickup.
                                 </>
                             ) : (
                                 <>
@@ -2090,8 +2090,8 @@ export default function CustomOrdersPage({
                         />
                     )}
 
-                    {/* ── Recently Ordered Section ── */}
-                    {recentlyOrdered.length > 0 && !searchQuery.trim() && !showFavoritesOnly && showRecentlyOrdered && (
+                    {/* ── Recently Ordered Section (filtered to active store catalog) ── */}
+                    {recentlyOrdered.filter(item => Boolean(catalogLookup[item.name.toLowerCase()])).length > 0 && !searchQuery.trim() && !showFavoritesOnly && showRecentlyOrdered && (
                         <div className={styles.recentlyOrdered}>
                             <div className={styles.recentlyOrderedHeader}>
                                 <div className={styles.recentlyOrderedTitle}>
@@ -2100,7 +2100,9 @@ export default function CustomOrdersPage({
                                 <button className={styles.recentlyOrderedToggle} onClick={() => setShowRecentlyOrdered(false)}>Hide</button>
                             </div>
                             <div className={styles.recentlyOrderedItems}>
-                                {recentlyOrdered.map(item => (
+                                {recentlyOrdered
+                                    .filter(item => Boolean(catalogLookup[item.name.toLowerCase()]))
+                                    .map(item => (
                                     <div key={item.name} className={styles.recentlyOrderedItem}>
                                         <div className={styles.recentlyOrderedItemInfo}>
                                             <div className={styles.recentlyOrderedItemName}>{item.name}</div>

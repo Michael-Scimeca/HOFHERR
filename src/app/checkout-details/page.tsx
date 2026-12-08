@@ -256,98 +256,6 @@ export default async function CheckoutDetailsPage() {
                 </div>
             </section>
 
-            <section id="depot-social-video" aria-labelledby="depot-social-video-heading" className="section">
-                <div className={`container ${styles.stack}`}>
-                    <div className={styles.sectionHead}>
-                        <h2 id="depot-social-video-heading" className={styles.sectionTitle}>
-                            The Depot — Social Media Video (With Sound)
-                        </h2>
-                        <p className={styles.sectionSub}>
-                            A 17-second widescreen social spot for Hofherr Meat Co. at The Depot featuring Italian Beef,
-                            produced with full audio for Instagram, Facebook, and YouTube.
-                        </p>
-                    </div>
-                    <div className={styles.videoFrame}>
-                        <video
-                            className={styles.video}
-                            controls
-                            playsInline
-                            preload="metadata"
-                            poster="/images/checkout-details/italian-beef-depot-poster.jpg"
-                            aria-label="Hofherr Italian Beef Depot widescreen social media video with sound"
-                        >
-                            <source src="/videos/italian-beef-depot-social.mp4" type="video/mp4" />
-                            <track kind="captions" srcLang="en" label="English captions" />
-                        </video>
-                    </div>
-                    <div className={styles.qrDemoCard}>
-                        <div className={styles.qrImageWrap}>
-                            {/* eslint-disable-next-line @next/next/no-img-element */}
-                            <img
-                                src={depotQrDataUrl}
-                                alt="Scan QR code to open The Depot menu and add Italian Beef Sandwich directly to your cart"
-                                className={styles.qrImage}
-                            />
-                            <span className={styles.qrImageCaption}>Scan → Order Beef</span>
-                        </div>
-                        <div className={styles.qrBody}>
-                            <h3 className={styles.qrTitle}>
-                                📱 Live QR Deep-Link: Goes Straight to The Depot &amp; Adds Italian Beef
-                            </h3>
-                            <p className={styles.qrDesc}>
-                                Any QR code on a video, window poster, table tent, or flyer can point directly to a
-                                specific location and automatically add the featured item to the customer&apos;s cart.
-                                Point your phone camera at this QR code (or click the test button below):
-                            </p>
-                            <code className={styles.qrUrlChip}>{depotItalianBeefPath}</code>
-                            <ol className={styles.qrSteps}>
-                                <li>
-                                    <strong>Switches store automatically</strong> to <strong>The Depot (Winnetka)</strong> via <code>store=depot</code>.
-                                </li>
-                                <li>
-                                    <strong>Auto-adds Italian Beef Sandwich ($14.99)</strong> straight into the cart via <code>add=Italian Beef Sandwich</code>.
-                                </li>
-                                <li>
-                                    <strong>Opens the cart drawer ready for pickup</strong> — works for any cut, sandwich, or holiday roast.
-                                </li>
-                            </ol>
-                            <div className={styles.qrActions}>
-                                <Link href={depotItalianBeefPath} className={styles.qrCta}>
-                                    🥖 Test QR Link → Open The Depot &amp; Add Italian Beef
-                                </Link>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            </section>
-
-            <section id="specials-ad-video" aria-labelledby="specials-ad-video-heading" className="section">
-                <div className={`container ${styles.stack}`}>
-                    <div className={styles.sectionHead}>
-                        <h2 id="specials-ad-video-heading" className={styles.sectionTitle}>
-                            Hofherr Specials — 16×9 Social Ad (With Sound)
-                        </h2>
-                        <p className={styles.sectionSub}>
-                            An 18-second widescreen promotional ad highlighting Hofherr Meat Co.&apos;s weekly specials,
-                            produced in 16×9 with full audio for social media, YouTube, and in-store screens.
-                        </p>
-                    </div>
-                    <div className={styles.videoFrame}>
-                        <video
-                            className={styles.video}
-                            controls
-                            playsInline
-                            preload="metadata"
-                            poster="/images/checkout-details/hofherr-specials-ad-poster.jpg"
-                            aria-label="Hofherr Meat Co. Weekly Specials 16x9 widescreen video ad with sound"
-                        >
-                            <source src="/videos/hofherr-specials-ad-16x9.mp4" type="video/mp4" />
-                            <track kind="captions" srcLang="en" label="English captions" />
-                        </video>
-                    </div>
-                </div>
-            </section>
-
             <section id="deposit" aria-labelledby="deposit-heading" className="section">
                 <div className={`container ${styles.stack}`}>
                     <div className={styles.sectionHead}>
@@ -590,13 +498,11 @@ export default async function CheckoutDetailsPage() {
                             checkout never relies on it for money.
                         </p>
                     </div>
-                    <div className={styles.disclosureGrid}>
+                    <div className={styles.ledgerList}>
                         {PRICE_PROTECTIONS.map((point, idx) => (
-                            <article key={point.title} className={styles.card}>
-                                <div className={styles.disclosureHead}>
-                                    <span className={styles.disclosureNum}>{String(idx + 1).padStart(2, '0')}</span>
-                                    <h3 className={styles.cardTitle}>{point.title}</h3>
-                                </div>
+                            <article key={point.title} className={styles.ledgerRow}>
+                                <span className={styles.ledgerNum}>{String(idx + 1).padStart(2, '0')}</span>
+                                <h3 className={styles.ledgerTitle}>{point.title}</h3>
                                 <p className={styles.body}>{point.body}</p>
                             </article>
                         ))}
@@ -619,23 +525,14 @@ export default async function CheckoutDetailsPage() {
                             customer knows the terms first. These disclosures are built into the page.
                         </p>
                     </div>
-                    <div className={styles.disclosureGrid}>
-                        {DISCLOSURES.map((point, idx) => {
-                            const isLast = idx === DISCLOSURES.length - 1;
-                            const num = String(idx + 1).padStart(2, '0');
-                            return (
-                                <article
-                                    key={point.title}
-                                    className={`${styles.card} ${isLast ? styles.disclosureSummaryCard : ''}`}
-                                >
-                                    <div className={styles.disclosureHead}>
-                                        <span className={styles.disclosureNum}>{num}</span>
-                                        <h3 className={styles.cardTitle}>{point.title}</h3>
-                                    </div>
-                                    <p className={styles.body}>{point.body}</p>
-                                </article>
-                            );
-                        })}
+                    <div className={styles.ledgerList}>
+                        {DISCLOSURES.map((point, idx) => (
+                            <article key={point.title} className={styles.ledgerRow}>
+                                <span className={styles.ledgerNum}>{String(idx + 1).padStart(2, '0')}</span>
+                                <h3 className={styles.ledgerTitle}>{point.title}</h3>
+                                <p className={styles.body}>{point.body}</p>
+                            </article>
+                        ))}
                     </div>
                     <div className={styles.card}>
                         <h3 className={styles.cardTitle}>The exact words next to the checkbox</h3>
@@ -682,12 +579,15 @@ export default async function CheckoutDetailsPage() {
                             <Link href="/sales-psychology">sales psychology page</Link>.
                         </p>
                     </div>
-                    <div className={styles.cardGrid}>
-                        {PRINCIPLES.map(item => (
-                            <article key={item.principle} className={styles.card}>
-                                <h3 className={styles.cardTitle}>{item.principle}</h3>
-                                <p className={styles.built}>{item.built}</p>
-                                <p className={styles.body}>{item.why}</p>
+                    <div className={styles.ledgerList}>
+                        {PRINCIPLES.map((item, idx) => (
+                            <article key={item.principle} className={styles.ledgerRow}>
+                                <span className={styles.ledgerNum}>{String(idx + 1).padStart(2, '0')}</span>
+                                <h3 className={styles.ledgerTitle}>{item.principle}</h3>
+                                <div className={styles.ledgerBodyStack}>
+                                    <p className={styles.built}>{item.built}</p>
+                                    <p className={styles.body}>{item.why}</p>
+                                </div>
                             </article>
                         ))}
                     </div>
@@ -699,6 +599,97 @@ export default async function CheckoutDetailsPage() {
                 </div>
             </section>
 
+            <section id="depot-social-video" aria-labelledby="depot-social-video-heading" className="section">
+                <div className={`container ${styles.stack}`}>
+                    <div className={styles.sectionHead}>
+                        <h2 id="depot-social-video-heading" className={styles.sectionTitle}>
+                            Social Media &amp; Promo Videos (With Sound)
+                        </h2>
+                        <p className={styles.sectionSub}>
+                            Widescreen 16×9 spots produced with full audio for Instagram, Facebook, YouTube, and in-store screens.
+                        </p>
+                    </div>
+                    <div className={styles.videoGridTwo}>
+                        <div className={styles.videoCol}>
+                            <h3 className={styles.cardTitle}>The Depot — Italian Beef (17s)</h3>
+                            <p className={styles.body}>
+                                Widescreen social spot for Hofherr Meat Co. at The Depot featuring Italian Beef.
+                            </p>
+                            <div className={styles.videoFrame}>
+                                <video
+                                    className={styles.video}
+                                    controls
+                                    playsInline
+                                    preload="metadata"
+                                    poster="/images/checkout-details/italian-beef-depot-poster.jpg"
+                                    aria-label="Hofherr Italian Beef Depot widescreen social media video with sound"
+                                >
+                                    <source src="/videos/italian-beef-depot-social.mp4" type="video/mp4" />
+                                    <track kind="captions" srcLang="en" label="English captions" />
+                                </video>
+                            </div>
+                        </div>
+
+                        <div className={styles.videoCol}>
+                            <h3 className={styles.cardTitle}>Hofherr Specials — Weekly Promo (18s)</h3>
+                            <p className={styles.body}>
+                                Widescreen promotional ad highlighting Hofherr Meat Co.&apos;s weekly specials &amp; rotisserie dinners.
+                            </p>
+                            <div className={styles.videoFrame}>
+                                <video
+                                    className={styles.video}
+                                    controls
+                                    playsInline
+                                    preload="metadata"
+                                    poster="/images/checkout-details/hofherr-specials-ad-poster.jpg"
+                                    aria-label="Hofherr Meat Co. Weekly Specials 16x9 widescreen video ad with sound"
+                                >
+                                    <source src="/videos/hofherr-specials-ad-16x9.mp4" type="video/mp4" />
+                                    <track kind="captions" srcLang="en" label="English captions" />
+                                </video>
+                            </div>
+                        </div>
+                    </div>
+                    <div className={styles.qrDemoCard}>
+                        <div className={styles.qrImageWrap}>
+                            {/* eslint-disable-next-line @next/next/no-img-element */}
+                            <img
+                                src={depotQrDataUrl}
+                                alt="Scan QR code to open The Depot menu and add Italian Beef Sandwich directly to your cart"
+                                className={styles.qrImage}
+                            />
+                            <span className={styles.qrImageCaption}>Scan → Order Beef</span>
+                        </div>
+                        <div className={styles.qrBody}>
+                            <h3 className={styles.qrTitle}>
+                                📱 Live QR Deep-Link: Goes Straight to The Depot &amp; Adds Italian Beef
+                            </h3>
+                            <p className={styles.qrDesc}>
+                                Any QR code on a video, window poster, table tent, or flyer can point directly to a
+                                specific location and automatically add the featured item to the customer&apos;s cart.
+                                Point your phone camera at this QR code (or click the test button below):
+                            </p>
+                            <code className={styles.qrUrlChip}>{depotItalianBeefPath}</code>
+                            <ol className={styles.qrSteps}>
+                                <li>
+                                    <strong>Switches store automatically</strong> to <strong>The Depot (Winnetka)</strong> via <code>store=depot</code>.
+                                </li>
+                                <li>
+                                    <strong>Auto-adds Italian Beef Sandwich ($14.99)</strong> straight into the cart via <code>add=Italian Beef Sandwich</code>.
+                                </li>
+                                <li>
+                                    <strong>Opens the cart drawer ready for pickup</strong> — works for any cut, sandwich, or holiday roast.
+                                </li>
+                            </ol>
+                            <div className={styles.qrActions}>
+                                <Link href={depotItalianBeefPath} className={styles.qrCta}>
+                                    🥖 Test QR Link → Open The Depot &amp; Add Italian Beef
+                                </Link>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
         </main>
     );
 }

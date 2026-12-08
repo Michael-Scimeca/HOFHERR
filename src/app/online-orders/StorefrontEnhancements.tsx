@@ -91,9 +91,9 @@ export default function StorefrontEnhancements({
                                     qty: Math.max(1, Number(it.qty) || 1),
                                     note: typeof it.note === 'string' ? it.note : '',
                                 });
-                                if (collected.length >= 6) break;
+                                if (collected.length >= 24) break;
                             }
-                            if (collected.length >= 6) break;
+                            if (collected.length >= 24) break;
                         }
                     }
                 } catch {
@@ -133,10 +133,13 @@ export default function StorefrontEnhancements({
         setTimeout(() => setAddedBundleId((prev) => (prev === bundle.id ? null : prev)), 1800);
     };
 
+    const filteredBuyAgainItems = buyAgainItems.filter(item =>
+        catalogLookup ? Boolean(catalogLookup[item.name.toLowerCase()]) : true
+    );
     const visibleBuyAgain = buyAgainExpanded
-        ? buyAgainItems
-        : buyAgainItems.slice(0, INITIAL_VISIBLE_COUNT);
-    const hiddenBuyAgainCount = Math.max(0, buyAgainItems.length - INITIAL_VISIBLE_COUNT);
+        ? filteredBuyAgainItems
+        : filteredBuyAgainItems.slice(0, INITIAL_VISIBLE_COUNT);
+    const hiddenBuyAgainCount = Math.max(0, filteredBuyAgainItems.length - INITIAL_VISIBLE_COUNT);
 
     const visibleHoliday = holidayExpanded
         ? HOLIDAY_CHRISTMAS_ITEMS
@@ -152,7 +155,7 @@ export default function StorefrontEnhancements({
 
     return (
         <div className={styles.enhancementsWrap}>
-            {(buyAgainLoading || buyAgainItems.length > 0) && (
+            {(buyAgainLoading || filteredBuyAgainItems.length > 0) && (
                 <section className={styles.block} aria-label="Order Again from Past Orders" aria-busy={buyAgainLoading}>
                     <div className={styles.blockHead}>
                         <h2 className={styles.blockTitle}>

@@ -14,7 +14,7 @@ import { useCartCount } from '@/context/CartContext';
 import RestockAlertsShowcase from './RestockAlertsShowcase';
 import StandingOrdersSection from '@/components/StandingOrdersSection';
 import { computeOrderTax } from '@/lib/tax';
-import { getDepositSummary } from '@/app/online-orders/storefrontData';
+import { estimateStandardLb, getDepositSummary } from '@/app/online-orders/storefrontData';
 
 const ANIMAL_REWARD_META: Record<AnimalId, { emoji: string; short: string }> = {
     beef: { emoji: '🐄', short: 'Beef' },
@@ -209,7 +209,7 @@ const TRACKER_SHOP_PHONE = { label: '(847) 441-6328', href: 'tel:+18474416328' }
 
 function parseItemPriceDollars(price?: number | string): number {
     if (typeof price === 'number' && Number.isFinite(price)) {
-        return price >= 100 && Number.isInteger(price) ? price / 100 : price;
+        return price;
     }
     if (typeof price === 'string') {
         const cleaned = parseFloat(price.replace(/[^0-9.]/g, ''));
@@ -246,6 +246,7 @@ interface OrderItemData {
     price?: number | string;
     qty?: number;
     quantity?: number;
+    estLb?: number;
     note?: string;
     desc?: string;
 }
@@ -255,10 +256,27 @@ interface OrderData {
     orderNumber: string;
     status?: string;
     total?: number;
+    pickupTime?: string;
+    weighedData?: {
+        finalTotal?: number;
+        subtotal?: number;
+        groceryTax?: number;
+        generalTax?: number;
+    };
+    consent?: {
+        depositAmount?: number;
+        maxTotalCapped?: number;
+    };
+    balancePayment?: {
+        status?: string;
+        finalTotalCents?: number;
+        amountCents?: number;
+    };
     createdAt: string;
     metadata?: {
         store_id?: string;
         pickup?: string;
+        pickup_time?: string;
     };
     items: OrderItemData[];
 }
@@ -612,11 +630,15 @@ export default function DashboardClient({
     const trackerActiveIndex = getTrackerStageIndex(trackerStatus);
     const trackerActiveStage = trackerActiveIndex >= 0 ? TRACKER_STAGES[trackerActiveIndex] : null;
     const trackerStoreInfo = TRACKER_STORES[trackerStore];
-    const rawPickup = initialOrders[0]?.metadata?.pickup || '';
+    const rawPickup =
+        initialOrders[0]?.pickupTime ||
+        initialOrders[0]?.metadata?.pickup_time ||
+        initialOrders[0]?.metadata?.pickup ||
+        '';
     const pickupTimePart = /[·•]/.test(rawPickup)
         ? rawPickup.split(/[·•]/).pop()?.replace(/\s*window$/i, '').trim()
         : rawPickup.replace(/\s*window$/i, '').trim();
-    const activePickupWindow = pickupTimePart || 'At counter';
+    const activePickupWindow = pickupTimePart || 'Scheduled at checkout';
     const trackerEtaLabel =
         trackerCancelled
             ? 'Status'
@@ -1465,8 +1487,9 @@ export default function DashboardClient({
                                 const realItems = (latestOrder.items || []).map((item, idx) => {
                                     const qty = item.qty || item.quantity || 1;
                                     const unitPrice = parseItemPriceDollars(item.price);
-                                    const linePrice = Number((unitPrice * qty).toFixed(2));
                                     const isWeighed = typeof item.price === 'string' && /\/lb/i.test(item.price);
+                                    const estLb = isWeighed ? (item.estLb || estimateStandardLb(item.name)) : 1;
+                                    const linePrice = Number((unitPrice * estLb * qty).toFixed(2));
                                     return {
                                         key: `${item.name}-${idx}`,
                                         name: item.name,
@@ -1477,16 +1500,41 @@ export default function DashboardClient({
                                     };
                                 });
                                 const computedSubtotal = realItems.reduce((sum, i) => sum + i.price, 0);
-                                const tax = computeOrderTax(
-                                    realItems.map(i => ({ name: i.name, amount: i.price })),
-                                    trackerStore
-                                ).tax;
-                                const total =
-                                    typeof latestOrder.total === 'number' && latestOrder.total > 0
-                                        ? Number((latestOrder.total / 100).toFixed(2))
-                                        : Number((computedSubtotal + tax).toFixed(2));
-                                const subtotal = computedSubtotal > 0 ? computedSubtotal : Number(Math.max(0, total - tax).toFixed(2));
-                                const credit = getDepositSummary(subtotal).deposit;
+                                const tax =
+                                    typeof latestOrder.weighedData?.groceryTax === 'number' ||
+                                    typeof latestOrder.weighedData?.generalTax === 'number'
+                                        ? Number(
+                                              (
+                                                  (latestOrder.weighedData?.groceryTax || 0) +
+                                                  (latestOrder.weighedData?.generalTax || 0)
+                                              ).toFixed(2)
+                                          )
+                                        : computeOrderTax(
+                                              realItems.map(i => ({ name: i.name, amount: i.price })),
+                                              trackerStore
+                                          ).tax;
+                                const storedTotalDollars =
+                                    typeof latestOrder.weighedData?.finalTotal === 'number' &&
+                                    latestOrder.weighedData.finalTotal > 0
+                                        ? latestOrder.weighedData.finalTotal
+                                        : typeof latestOrder.balancePayment?.finalTotalCents === 'number' &&
+                                            latestOrder.balancePayment.finalTotalCents > 0
+                                          ? Number((latestOrder.balancePayment.finalTotalCents / 100).toFixed(2))
+                                          : typeof latestOrder.total === 'number' && latestOrder.total > 0
+                                            ? Number((latestOrder.total / 100).toFixed(2))
+                                            : Number((computedSubtotal + tax).toFixed(2));
+                                const total = Number(storedTotalDollars.toFixed(2));
+                                const subtotal =
+                                    typeof latestOrder.weighedData?.subtotal === 'number' &&
+                                    latestOrder.weighedData.subtotal > 0
+                                        ? latestOrder.weighedData.subtotal
+                                        : computedSubtotal > 0
+                                          ? computedSubtotal
+                                          : Number(Math.max(0, total - tax).toFixed(2));
+                                const credit =
+                                    typeof latestOrder.consent?.depositAmount === 'number'
+                                        ? latestOrder.consent.depositAmount
+                                        : getDepositSummary(subtotal).deposit;
                                 const balance = Math.max(0, Number((total - credit).toFixed(2)));
                                 const approxPrefix = isFinalWeighed ? '' : '≈ ';
 
