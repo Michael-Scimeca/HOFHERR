@@ -98,6 +98,44 @@ const PRICE_PROTECTIONS: Point[] = [
     },
 ];
 
+const EMAIL_ADDRESSES: { address: string; purpose: string; where: string }[] = [
+    { address: 'orders@', purpose: 'Main shared inbox. Customer replies to order emails land here.', where: 'Reply-To on every order email' },
+    { address: 'northfield@', purpose: 'Orders and questions for The Butcher Shop', where: 'Northfield order emails, Visit Us page' },
+    { address: 'winnetka@', purpose: 'Orders and questions for The Depot', where: 'Depot order emails, Visit Us page' },
+    { address: 'info@', purpose: 'General questions and the contact form', where: 'Contact page, footer' },
+    { address: 'press@', purpose: 'Interviews, photos and a look behind the counter', where: '“Writing about us?” Email Us button' },
+    { address: 'catering@', purpose: 'Catering and BBQ requests', where: 'Catering pages and forms' },
+    { address: 'sean@', purpose: 'The owner’s own inbox. Owner alerts and backup account owner.', where: 'Never shown to customers' },
+    { address: 'noreply@', purpose: 'Automated messages nobody should answer', where: 'Not used for order emails, so replies reach orders@' },
+];
+
+const EMAIL_STEPS: Point[] = [
+    {
+        title: 'One shared inbox, many addresses',
+        body: 'Every customer-facing address is an alias of one orders@ mailbox, so nothing is missed and replies go out from the same address. Staff open it from the account switcher in Gmail, on the web or on a phone. Gmail labels sort mail by store and by catering. A catch-all sends mistyped addresses to a separate label that is checked weekly, because it also collects spam.',
+    },
+    {
+        title: 'Staff mailboxes only for people who email',
+        body: 'The plan is Google Workspace Business Starter, about $7 per person per month on the annual plan. Only the owner, managers, counter leads and the shared orders@ mailbox need a license, which comes to about $42 a month. Butchers and counter staff who never answer email only need their counter PIN.',
+    },
+    {
+        title: 'Website emails stay separate from staff mail',
+        body: 'Order emails are sent through Resend from a sending subdomain, mail.hofherrmeatco.com, so they never interfere with staff email on the main domain. Every one carries a Reply-To of orders@ (or the store address), with the pickup store in the subject. Marketing email, if it is ever sent, goes from its own subdomain with a working unsubscribe.',
+    },
+    {
+        title: 'Protecting the domain from spoofing',
+        body: 'The main domain keeps a single SPF record, Google signs its mail with DKIM, and DMARC starts in monitor-only mode. After about three weeks of clean reports it moves to quarantine, then to reject by about week ten, once nothing else is found sending as the domain.',
+    },
+    {
+        title: 'Onboarding and offboarding employees',
+        body: 'Each new employee gets a first-name address, 2-step verification, a password-manager account, the right store group and, if they answer customers, access to orders@. When someone leaves, the counter PIN and back-office access are turned off first, then their mailbox access, shared passwords are changed, and their mail is moved to a manager before the account is deleted.',
+    },
+    {
+        title: 'The rules that apply',
+        body: 'Order confirmations, ready notices and receipts are transactional. Anything promotional needs an honest sender, a postal address and an unsubscribe that is honored within 10 business days. Illinois law also requires reasonable security for customer data, so staff use 2-step verification, access is limited by role, and customer email is never forwarded to personal accounts.',
+    },
+];
+
 const TO_CONFIRM: string[] = [
     '[Before Live Cards] Ask Stripe to confirm the saved-card wording meets its rules, and the card networks’ rules, for charging a stored card later for an amount that is not fixed at checkout.',
     '[Before Live Cards] Sales tax is charged per item and per store (groceries vs hot/prepared food, drinks, catering and merchandise) on the final weighed total. Have an accountant confirm the rates for both addresses in MyTax Illinois and which period Order Deposits are reported in.',
@@ -510,6 +548,53 @@ export default async function CheckoutDetailsPage() {
                     <p className={styles.note}>
                         The weight allowance is {Math.round(WEIGHT_TOLERANCE * 100)}% per cut-to-order item, and the
                         whole order can never be more than ${MAX_OVERAGE_CAP} over the estimated subtotal, plus tax.
+                    </p>
+                </div>
+            </section>
+
+            <section id="email" aria-labelledby="email-heading" className="section">
+                <div className={`container ${styles.stack}`}>
+                    <div className={styles.sectionHead}>
+                        <h2 id="email-heading" className={styles.sectionTitle}>
+                            How email will be set up
+                        </h2>
+                        <p className={styles.sectionSub}>
+                            This is the plan for the shop’s email, from the website’s order emails to every employee’s
+                            inbox. It describes what will be set up. None of it is live yet.
+                        </p>
+                    </div>
+                    <div className={styles.tableWrap}>
+                        <table className={styles.table}>
+                            <thead>
+                                <tr>
+                                    <th scope="col">Address</th>
+                                    <th scope="col">Purpose</th>
+                                    <th scope="col">Where it is used on the site</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {EMAIL_ADDRESSES.map(row => (
+                                    <tr key={row.address}>
+                                        <th scope="row">{row.address}</th>
+                                        <td>{row.purpose}</td>
+                                        <td>{row.where}</td>
+                                    </tr>
+                                ))}
+                            </tbody>
+                        </table>
+                    </div>
+                    <div className={styles.ledgerList}>
+                        {EMAIL_STEPS.map((point, idx) => (
+                            <article key={point.title} className={styles.ledgerRow}>
+                                <span className={styles.ledgerNum}>{String(idx + 1).padStart(2, '0')}</span>
+                                <h3 className={styles.ledgerTitle}>{point.title}</h3>
+                                <p className={styles.body}>{point.body}</p>
+                            </article>
+                        ))}
+                    </div>
+                    <p className={styles.note}>
+                        Also planned: giftcards@, jobs@, wholesale@ and billing@ as the need comes up, and an internal
+                        address for the security reports. Every address ends in @hofherrmeatco.com.
                     </p>
                 </div>
             </section>

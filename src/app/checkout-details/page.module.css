@@ -750,7 +750,7 @@
 
 .ledgerRow {
     display: grid;
-    grid-template-columns: 64px minmax(220px, 290px) 1fr;
+    grid-template-columns: 76px minmax(260px, 400px) 1fr;
     gap: 20px;
     align-items: baseline;
     padding: 20px 0;
@@ -759,7 +759,7 @@
 
 .ledgerNum {
     font-family: var(--font-heading);
-    font-size: 1.75rem;
+    font-size: 2.25rem;
     line-height: 1;
     color: var(--red);
 }
@@ -767,7 +767,8 @@
 .ledgerTitle {
     margin: 0;
     font-family: var(--font-heading);
-    font-size: 1.2rem;
+    font-size: 1.65rem;
+    line-height: 1.15;
     letter-spacing: 0.04em;
     text-transform: uppercase;
     color: var(--fg);
