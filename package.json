@@ -60,7 +60,7 @@
     "twilio": "^5.12.2"
   },
   "devDependencies": {
-    "@axe-core/playwright": "^4.14.0",
+    "@axe-core/playwright": "^4.14.1",
     "@lhci/cli": "^0.16.0",
     "@playwright/test": "^1.65.0",
     "@sanity/client": "^7.17.0",
