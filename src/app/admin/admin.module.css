@@ -3178,3 +3178,60 @@
 .pendingMoveNowBtn:hover {
     opacity: 0.9;
 }
+
+/* ── Admin Session Expired Interstitial ── */
+.sessionExpiredWrap {
+    min-height: 70vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+}
+
+.sessionExpiredCard {
+    width: 100%;
+    max-width: 440px;
+    padding: 32px 28px;
+    border-radius: var(--radius-lg);
+    border: 1px solid rgba(204, 14, 29, 0.45);
+    background: rgba(18, 18, 20, 0.96);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    gap: 14px;
+}
+
+.sessionExpiredIcon {
+    font-size: 2rem;
+}
+
+.sessionExpiredTitle {
+    margin: 0;
+    font-family: var(--font-heading);
+    font-size: 1.75rem;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--fg);
+}
+
+.sessionExpiredBody {
+    margin: 0;
+    font-size: 0.94rem;
+    line-height: 1.55;
+    color: var(--fg-2);
+}
+
+.sessionExpiredBtn {
+    margin-top: 8px;
+    padding: 12px 24px;
+    border-radius: var(--radius);
+    border: none;
+    background: var(--red);
+    color: #fff;
+    font-size: 0.92rem;
+    font-weight: 800;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    cursor: pointer;
+}

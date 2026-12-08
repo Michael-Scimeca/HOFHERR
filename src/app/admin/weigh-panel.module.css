@@ -59,12 +59,13 @@
 
 .gridWithTools {
     display: grid;
-    grid-template-columns: minmax(270px, 340px) minmax(0, 1.4fr) minmax(290px, 360px);
-    gap: 14px;
+    grid-template-columns: minmax(0, 1.35fr) minmax(300px, 380px);
+    gap: 16px;
     align-items: start;
 }
 
 .toolsCol {
+    grid-column: 1 / -1;
     display: flex;
     flex-direction: column;
     gap: 12px;

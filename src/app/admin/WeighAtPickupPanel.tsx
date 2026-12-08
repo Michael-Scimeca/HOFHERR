@@ -381,6 +381,13 @@ export default function WeighAtPickupPanel({
                     reason: refundReason.trim(),
                 }),
             });
+            if (res.status === 401 || res.status === 403) {
+                setRefundNotice({
+                    ok: false,
+                    text: 'Admin session expired — please sign in again at /admin/login.',
+                });
+                return;
+            }
             if (!res.ok) {
                 const errData: { error?: string } = await res.json().catch(() => ({}));
                 setRefundNotice({ ok: false, text: errData.error || 'Refund failed. Please try again.' });
@@ -700,6 +707,13 @@ export default function WeighAtPickupPanel({
                     ...(IS_DEV && testCard ? { testCard } : {}),
                 }),
             });
+            if (res.status === 401 || res.status === 403) {
+                setCharge({
+                    phase: 'failed',
+                    message: 'Admin session expired — please sign in again at /admin/login before charging this order.',
+                });
+                return;
+            }
             if (!res.ok) {
                 const errData: {
                     outcome?: string;
@@ -765,6 +779,13 @@ export default function WeighAtPickupPanel({
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ orderId, balanceDollars: netCardBalance }),
             });
+            if (res.status === 401 || res.status === 403) {
+                setPayLinkNotice({
+                    ok: false,
+                    text: 'Admin session expired — please sign in again at /admin/login.',
+                });
+                return;
+            }
             if (!res.ok) {
                 const errData: { error?: string } = await res.json().catch(() => ({}));
                 setPayLinkNotice({ ok: false, text: errData.error || 'Could not send payment link.' });

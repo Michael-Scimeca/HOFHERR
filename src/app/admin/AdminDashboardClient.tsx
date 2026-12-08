@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useState, useMemo, useRef } from 'react';
+import React, { useCallback, useEffect, useState, useMemo, useRef, useSyncExternalStore } from 'react';
 import dynamic from 'next/dynamic';
 import { useSearchParams } from 'next/navigation';
 import { signOut, useSession } from 'next-auth/react';
@@ -11,6 +11,15 @@ import SubscribersPanel from '@/components/admin/SubscribersPanel';
 import WeighAtPickupPanel from './WeighAtPickupPanel';
 import CounterPickupTab from './CounterPickupTab';
 import StaffPinLockScreen from '@/components/admin/StaffPinLockScreen';
+import {
+    clearStaffPinSession,
+    getClientStaffPinSnapshot,
+    getServerStaffPinSnapshot,
+    isStaffPinIdleExpired,
+    saveStaffPinSession,
+    subscribeStaffPinSession,
+    touchStaffPinActivity,
+} from '@/lib/staffPinSession';
 import { getDepositSummary } from '@/app/online-orders/storefrontData';
 
 const loadPrintStudio = () => import('@/components/admin/print-studio/PrintStudioClient');
@@ -434,11 +443,15 @@ export default function AdminDashboard({
     const moveTimersRef = useRef<Map<string, number>>(new Map());
     const searchParams = useSearchParams();
     const [activeTab, setActiveTab] = useState<'pickup' | 'orders' | 'users' | 'restocks' | 'subscribers' | 'emails' | 'sms' | 'print' | 'identity' | 'google' | 'staff' | 'closeout'>('pickup');
-    // Always start locked on every fresh counter session until an employee enters their Staff PIN
-    const [activeOperator, setActiveOperator] = useState<{ name: string; role: string } | null>(null);
+    // Persists across /admin <-> /admin/inventory navigation; auto-locks after 10 min idle
+    const activeOperator = useSyncExternalStore(
+        subscribeStaffPinSession,
+        getClientStaffPinSnapshot,
+        getServerStaffPinSnapshot
+    );
 
     const handleUnlockedOperator = (actor: { name: string; role: string }) => {
-        setActiveOperator(actor);
+        saveStaffPinSession(actor);
         if (actor.role !== 'owner') {
             setActiveTab(prev =>
                 prev === 'pickup' || prev === 'orders' || prev === 'users' || prev === 'restocks' || prev === 'closeout'
@@ -448,14 +461,37 @@ export default function AdminDashboard({
         }
     };
 
-    const handleLockRegister = async () => {
-        setActiveOperator(null);
+    const handleLockRegister = useCallback(async () => {
+        clearStaffPinSession();
         await fetch('/api/admin/staff-audit', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ action: 'lock_register' }),
         }).catch(() => undefined);
-    };
+    }, []);
+
+    // Sliding 10-minute idle auto-lock watcher
+    useEffect(() => {
+        if (!activeOperator) return;
+        touchStaffPinActivity();
+        const onActivity = () => touchStaffPinActivity();
+        window.addEventListener('pointerdown', onActivity, { passive: true });
+        window.addEventListener('keydown', onActivity, { passive: true });
+        window.addEventListener('touchstart', onActivity, { passive: true });
+
+        const intervalId = window.setInterval(() => {
+            if (isStaffPinIdleExpired()) {
+                void handleLockRegister();
+            }
+        }, 30_000);
+
+        return () => {
+            window.removeEventListener('pointerdown', onActivity);
+            window.removeEventListener('keydown', onActivity);
+            window.removeEventListener('touchstart', onActivity);
+            window.clearInterval(intervalId);
+        };
+    }, [activeOperator, handleLockRegister]);
 
     useEffect(() => {
         const tabParam = searchParams.get('tab');
@@ -480,7 +516,12 @@ export default function AdminDashboard({
     const [inProgressStageFilter, setInProgressStageFilter] = useState<'all' | 'behind' | 'placed' | 'cutting' | 'ready' | 'done' | 'no_show'>('all');
     const [progressSortBy, setProgressSortBy] = useState<'stage_asc' | 'stage_desc' | 'urgent_first' | 'total_desc' | 'newest'>('stage_asc');
     const [storeFilter, setStoreFilter] = useState<'all' | 'butcher' | 'depot'>('all');
-    const { data: session } = useSession();
+    const { data: session, status: sessionStatus } = useSession();
+    const [sessionExpired, setSessionExpired] = useState(false);
+    const isAdminSessionExpired =
+        sessionExpired ||
+        sessionStatus === 'unauthenticated' ||
+        (sessionStatus === 'authenticated' && !session?.user?.isAdmin);
     const isRestrictedAdmin =
         session?.user?.email === 'butcher@hofherrmeats.com' ||
         session?.user?.email === 'depot@hofherrmeats.com';
@@ -526,8 +567,12 @@ export default function AdminDashboard({
             try {
                 const res = await fetch('/api/admin/data');
                 if (cancelled) return;
+                if (res.status === 401 || res.status === 403) {
+                    clearStaffPinSession();
+                    setSessionExpired(true);
+                    return;
+                }
                 if (!res.ok) {
-                    window.location.replace('/admin/login');
                     return;
                 }
                 const data = await res.json();
@@ -1785,6 +1830,30 @@ export default function AdminDashboard({
 
     if (loading) {
         return <div className="route-loading" aria-busy="true" />;
+    }
+
+    if (isAdminSessionExpired) {
+        return (
+            <main className={styles.adminContainer}>
+                <div className={styles.sessionExpiredWrap} role="alert" aria-live="assertive">
+                    <div className={styles.sessionExpiredCard}>
+                        <span className={styles.sessionExpiredIcon} aria-hidden="true">🔒</span>
+                        <h1 className={styles.sessionExpiredTitle}>Admin Session Expired</h1>
+                        <p className={styles.sessionExpiredBody}>
+                            Your counter admin session has expired for security. Please sign in again before weighing
+                            cuts or charging cards.
+                        </p>
+                        <button
+                            type="button"
+                            className={styles.sessionExpiredBtn}
+                            onClick={() => window.location.assign('/admin/login')}
+                        >
+                            Sign In Again →
+                        </button>
+                    </div>
+                </div>
+            </main>
+        );
     }
 
     if (!activeOperator) {
