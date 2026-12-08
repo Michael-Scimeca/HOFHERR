@@ -2,7 +2,7 @@
 
 import { useState, type FormEvent } from 'react';
 import type { Stripe, Appearance } from '@stripe/stripe-js';
-import { Elements, PaymentElement, useStripe, useElements } from '@stripe/react-stripe-js';
+import { Elements, ExpressCheckoutElement, PaymentElement, useStripe, useElements } from '@stripe/react-stripe-js';
 import styles from './checkout.module.css';
 
 interface StripePaymentElementBoxProps {
@@ -78,9 +78,9 @@ function InnerPaymentForm({
     const elements = useElements();
     const [submitting, setSubmitting] = useState(false);
     const [errorMessage, setErrorMessage] = useState<string | null>(null);
+    const [expressAvailable, setExpressAvailable] = useState(false);
 
-    const handlePaySubmit = async (e: FormEvent) => {
-        e.preventDefault();
+    const confirmWithStripe = async () => {
         if (!stripe || !elements || submitting) return;
         setSubmitting(true);
         setErrorMessage(null);
@@ -109,6 +109,11 @@ function InnerPaymentForm({
         }
     };
 
+    const handlePaySubmit = async (e: FormEvent) => {
+        e.preventDefault();
+        await confirmWithStripe();
+    };
+
     const isUpfrontDeposit = intentType === 'payment' && depositAmount > 0;
     const buttonLabel = isUpfrontDeposit
         ? `Pay $${depositAmount.toFixed(2)} Butcher Counter Credit`
@@ -131,18 +136,46 @@ function InnerPaymentForm({
                         {isUpfrontDeposit
                             ? `Butcher Counter Credit — $${depositAmount.toFixed(2)}`
                             : intentType === 'payment'
-                              ? 'Card Pre-Authorization Hold — $0.00 Charged Today'
-                              : 'Card on File — $0.00 Charged Today'}
+                              ? 'Card Authorization Hold — $0.00 Charged Today'
+                              : 'Card Saved on File — $0.00 Reserved Today'}
                     </div>
                     <p className={styles.paymentElementDesc}>
                         {isUpfrontDeposit
                             ? `100% applied toward your pickup ticket (est. ${estimatedTotalFormatted}). Remaining balance charged after weighing.`
                             : intentType === 'payment'
-                              ? `Temporary hold only — $0.00 is charged today. We capture only the exact scale-weighed total (est. ${estimatedTotalFormatted}) at pickup and release any unused hold.`
-                              : `Your card is securely vaulted with Stripe. You pay the exact weighed total (est. ${estimatedTotalFormatted}) at pickup.`}
+                              ? `A temporary hold reserves funds up to your max total — $0.00 is charged today. We capture only the exact scale-weighed total (est. ${estimatedTotalFormatted}) at pickup and release any unused hold.`
+                              : `No funds are held today. Your card is securely saved with Stripe and charged the exact scale-weighed total (est. ${estimatedTotalFormatted}) at pickup.`}
                     </p>
                 </div>
             </div>
+
+            <div className={expressAvailable ? styles.expressWrap : styles.expressWrapHidden}>
+                {expressAvailable && <span className={styles.expressLabel}>Express Checkout · Apple Pay &amp; Google Pay</span>}
+                <ExpressCheckoutElement
+                    options={{
+                        buttonType: {
+                            applePay: 'order',
+                            googlePay: 'order',
+                        },
+                        buttonTheme: {
+                            applePay: 'white-outline',
+                            googlePay: 'white',
+                        },
+                        wallets: {
+                            applePay: 'auto',
+                            googlePay: 'auto',
+                        },
+                    }}
+                    onReady={({ availablePaymentMethods }) => {
+                        setExpressAvailable(Boolean(availablePaymentMethods));
+                    }}
+                    onConfirm={async () => {
+                        await confirmWithStripe();
+                    }}
+                />
+            </div>
+
+            {expressAvailable && <div className={styles.expressDivider}>Or pay with card</div>}
 
             <PaymentElement
                 options={{
@@ -155,8 +188,8 @@ function InnerPaymentForm({
                         },
                     },
                     wallets: {
-                        applePay: 'auto',
-                        googlePay: 'auto',
+                        applePay: 'never',
+                        googlePay: 'never',
                     },
                 }}
             />

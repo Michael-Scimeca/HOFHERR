@@ -854,6 +854,7 @@ export default function CheckoutClient() {
             phone: resolvedPhone,
             email: resolvedEmail,
             pickup: pickupString,
+            pickupIsoDate: activeDate ? activeDate.toISOString().slice(0, 10) : undefined,
         };
         const contactPrefPrefix = `[Reach via: ${contactPref === 'phone' ? 'Phone Call' : 'Email'}]`;
         const subPrefLabel =
@@ -1040,11 +1041,10 @@ export default function CheckoutClient() {
     const isPreAuthHold = (() => {
         if (holidayActive) return false;
         if (paymentMethod !== 'stripe' || maxTotalCapped < 0.5) return false;
-        const raw = String(pickupString || '').trim();
-        if (!raw || /asap|today|tomorrow/i.test(raw)) return true;
-        const parsed = Date.parse(raw.replace(/\s+at\s+/i, ' '));
-        if (Number.isNaN(parsed)) return true;
-        const diffDays = (parsed - Date.now()) / (1000 * 60 * 60 * 24);
+        if (!activeDate) return true;
+        const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+        const startOfPickup = new Date(activeDate.getFullYear(), activeDate.getMonth(), activeDate.getDate()).getTime();
+        const diffDays = (startOfPickup - startOfToday) / (1000 * 60 * 60 * 24);
         return diffDays <= 5;
     })();
     const effectiveUpfrontDeposit = holidayActive

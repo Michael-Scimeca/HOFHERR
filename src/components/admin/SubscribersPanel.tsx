@@ -4,6 +4,7 @@ import { useMemo, useState } from 'react';
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { Toggle } from '@/components/Toggle';
+import OrderSegmentsCard from './OrderSegmentsCard';
 import styles from './SubscribersPanel.module.css';
 
 const SHORT_MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'] as const;
@@ -257,6 +258,11 @@ export default function SubscribersPanel({
 
     // Active sub-tab inside Subscribers & Outreach
     const [activeSection, setActiveSection] = useState<OutreachSectionTab>('subscribers');
+    const [selectedSegment, setSelectedSegment] = useState<{
+        id: string;
+        label: string;
+        emails: string[];
+    } | null>(null);
     const [theme, setTheme] = useState<EmailTheme>(EMAIL_TEMPLATES[0].theme);
     const [subject, setSubject] = useState(EMAIL_TEMPLATES[0].subject);
     const [previewText, setPreviewText] = useState(EMAIL_TEMPLATES[0].previewText);
@@ -422,7 +428,12 @@ export default function SubscribersPanel({
                 body: JSON.stringify({
                     mode,
                     testEmail: mode === 'test' ? testEmail.trim() : undefined,
-                    recipients: mode === 'broadcast' ? filteredSubscribers.map(s => s.email) : undefined,
+                    recipients:
+                        mode === 'broadcast'
+                            ? selectedSegment
+                                ? selectedSegment.emails
+                                : filteredSubscribers.map(s => s.email)
+                            : undefined,
                     subject,
                     previewText,
                     headline,
@@ -564,6 +575,11 @@ export default function SubscribersPanel({
                     </div>
 
                     {/* Split: Editor Left | Live Branded Preview Right */}
+                    <OrderSegmentsCard
+                        activeSegmentId={selectedSegment?.id ?? null}
+                        onSelectSegment={setSelectedSegment}
+                    />
+
                     <div className={styles.builderGrid}>
                         <div className={styles.editorCol}>
                             <label className={styles.fieldLabel}>

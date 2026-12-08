@@ -12,6 +12,7 @@ import {
 } from '@/lib/cutCollector';
 import { useCartCount } from '@/context/CartContext';
 import RestockAlertsShowcase from './RestockAlertsShowcase';
+import StandingOrdersSection from '@/components/StandingOrdersSection';
 import { computeOrderTax } from '@/lib/tax';
 import { getDepositSummary } from '@/app/online-orders/storefrontData';
 
@@ -1838,6 +1839,21 @@ export default function DashboardClient({
                                 </div>
                             </div>
                         )}
+
+                        {/* ── My Usual & Standing Orders (Weekly / Biweekly / Monthly) ── */}
+                        <StandingOrdersSection
+                            pastOrders={effectiveOrders.map(o => ({
+                                _id: o._id,
+                                orderNumber: o.orderNumber,
+                                storeId: o.metadata?.store_id,
+                                items: (o.items || []).map(it => ({
+                                    name: it.name,
+                                    price: it.price,
+                                    qty: it.qty,
+                                    note: it.note,
+                                })),
+                            }))}
+                        />
 
                         {/* ── Buy It Again: Previous Purchases Shelf ── */}
                         {previousPurchases.length > 0 && (

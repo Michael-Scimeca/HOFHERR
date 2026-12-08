@@ -943,8 +943,9 @@ export default function WeighAtPickupPanel({
 <meta charset="utf-8" />
 <title>Hofherr Counter Receipt #${escHtml(orderNumber)}</title>
 <style>
-  @page { margin: 8mm; }
+  @page { margin: 4mm; }
   body { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; color: #111; max-width: 340px; margin: 0 auto; padding: 12px; font-size: 12px; line-height: 1.45; }
+  @media print { body { max-width: 72mm; padding: 0; font-size: 11px; } }
   h1 { font-size: 16px; margin: 0 0 2px; letter-spacing: 0.06em; text-transform: uppercase; text-align: center; }
   .center { text-align: center; }
   .muted { color: #555; font-size: 11px; }

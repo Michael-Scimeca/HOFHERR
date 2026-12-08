@@ -567,14 +567,34 @@ export async function POST(req: Request) {
             });
 
             // Use Stripe manual-capture pre-authorization hold for pickups within 5 days
-            // (Stripe card holds expire after 7 days, so holiday pre-orders >5 days out use deposit + off_session card).
+            // (Stripe card holds genuinely reserve funds for up to 7 days, so pickups >5 days out
+            // switch to an upfront deposit or saved card so the hold never expires before pickup).
             const isWithinFiveDays = (() => {
+                const iso = typeof contact?.pickupIsoDate === 'string' ? contact.pickupIsoDate.trim() : '';
+                if (/^\d{4}-\d{2}-\d{2}$/.test(iso)) {
+                    const pickupMs = Date.parse(`${iso}T12:00:00Z`);
+                    if (!Number.isNaN(pickupMs)) {
+                        const diffDays = (pickupMs - Date.now()) / (1000 * 60 * 60 * 24);
+                        return diffDays <= 5.5;
+                    }
+                }
                 const raw = String(pickup || '').trim();
                 if (!raw || /asap|today|tomorrow/i.test(raw)) return true;
-                const parsed = Date.parse(raw.replace(/\s+at\s+/i, ' '));
-                if (Number.isNaN(parsed)) return true;
-                const diffDays = (parsed - Date.now()) / (1000 * 60 * 60 * 24);
-                return diffDays <= 5;
+                const monthDay = raw.match(/(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\s+(\d{1,2})/i);
+                if (monthDay) {
+                    const nowDate = new Date();
+                    let year = nowDate.getUTCFullYear();
+                    let candidate = Date.parse(`${monthDay[1]} ${monthDay[2]}, ${year} 12:00:00 UTC`);
+                    if (!Number.isNaN(candidate) && candidate < Date.now() - 180 * 86400 * 1000) {
+                        year += 1;
+                        candidate = Date.parse(`${monthDay[1]} ${monthDay[2]}, ${year} 12:00:00 UTC`);
+                    }
+                    if (!Number.isNaN(candidate)) {
+                        const diffDays = (candidate - Date.now()) / (1000 * 60 * 60 * 24);
+                        return diffDays <= 5.5;
+                    }
+                }
+                return true;
             })();
 
             const holdCents = Math.round(consentRecord.maxTotalCapped * 100);
@@ -586,7 +606,7 @@ export async function POST(req: Request) {
                     capture_method: 'manual',
                     setup_future_usage: 'off_session',
                     statement_descriptor_suffix: 'HOFHERR MEAT',
-                    payment_method_types: ['card'],
+                    automatic_payment_methods: { enabled: true, allow_redirects: 'never' },
                     receipt_email: email || undefined,
                     description: `Hofherr Meat Co. Pickup Hold (Max $${consentRecord.maxTotalCapped.toFixed(2)}) — ${name}`,
                     metadata: {
@@ -614,7 +634,7 @@ export async function POST(req: Request) {
                     customer: stripeCustomer.id,
                     setup_future_usage: 'off_session',
                     statement_descriptor_suffix: 'HOFHERR MEAT',
-                    payment_method_types: ['card'],
+                    automatic_payment_methods: { enabled: true, allow_redirects: 'never' },
                     receipt_email: email || undefined,
                     description: `Hofherr Butcher Counter Credit ($${depositSummary.deposit}) — ${name}`,
                     metadata: sessionMetadata,
@@ -631,7 +651,7 @@ export async function POST(req: Request) {
             const si = await stripe.setupIntents.create({
                 customer: stripeCustomer.id,
                 usage: 'off_session',
-                payment_method_types: ['card'],
+                automatic_payment_methods: { enabled: true, allow_redirects: 'never' },
                 description: `Hofherr Meat Co. Card Save ($0 Today) — ${name}`,
                 metadata: sessionMetadata,
             });

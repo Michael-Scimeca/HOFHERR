@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import Image from 'next/image';
 import FireBorder from '@/components/TestimonialWall/FireBorder';
 import GiftCardBalanceChecker from '@/components/GiftCardBalanceChecker';
+import EGiftCardPurchaseForm from '@/components/EGiftCardPurchaseForm';
 import styles from './page.module.css';
 
 export const metadata: Metadata = {
@@ -75,7 +76,7 @@ export default function GiftCardsPage() {
                                             />
                                         </div>
                                         <div className={styles.headerMeta}>
-                                            <span className={styles.headerKicker}>Digital Edition · Square</span>
+                                            <span className={styles.headerKicker}>Digital Edition · Online &amp; In-Store</span>
                                             <h2 className={styles.cardTitle}>Instant eGift Card</h2>
                                         </div>
                                     </div>
@@ -115,50 +116,15 @@ export default function GiftCardsPage() {
                                 </div>
 
                                 <p className={styles.cardDesc}>
-                                    Buy online in seconds and send it directly to the recipient&apos;s inbox. Powered by Square.
+                                    Buy online in seconds with Card, Apple Pay, or Google Pay. Sent instantly to the
+                                    recipient&apos;s inbox with a unique code redeemable online and at both counters.
                                 </p>
-                                <div className={styles.denomRow} aria-label="Popular gift card denominations">
-                                    <a
-                                        href="https://squareup.com/gift/D4T9XAQSCNMKT/order"
-                                        target="_blank"
-                                        rel="noopener noreferrer"
-                                        className={styles.denomChip}
-                                    >
-                                        <span className={styles.denomAmount}>$100</span>
-                                        <span className={styles.denomLabel}>Steak Night</span>
-                                    </a>
-                                    <a
-                                        href="https://squareup.com/gift/D4T9XAQSCNMKT/order"
-                                        target="_blank"
-                                        rel="noopener noreferrer"
-                                        className={`${styles.denomChip} ${styles.denomChipFeatured}`}
-                                    >
-                                        <span className={styles.denomAmount}>$150</span>
-                                        <span className={styles.denomLabel}>Most Popular · +$15 Bonus</span>
-                                    </a>
-                                    <a
-                                        href="https://squareup.com/gift/D4T9XAQSCNMKT/order"
-                                        target="_blank"
-                                        rel="noopener noreferrer"
-                                        className={styles.denomChip}
-                                    >
-                                        <span className={styles.denomAmount}>$250</span>
-                                        <span className={styles.denomLabel}>Holiday Feast</span>
-                                    </a>
-                                </div>
+                                <EGiftCardPurchaseForm />
                                 <ul className={styles.perks}>
-                                    <li>✓ Sent instantly via email</li>
-                                    <li>✓ Any custom amount you choose</li>
-                                    <li>✓ Redeemable in-store &amp; online</li>
+                                    <li>✓ Sent instantly via email with your personal message</li>
+                                    <li>✓ Any amount from $25 to $1,000 — zero fees, never expires</li>
+                                    <li>✓ Redeemable at online checkout &amp; both Hofherr counters</li>
                                 </ul>
-                                <a
-                                    href="https://squareup.com/gift/D4T9XAQSCNMKT/order"
-                                    target="_blank"
-                                    rel="noopener noreferrer"
-                                    className={`btn btn-primary ${styles.btnFull}`}
-                                >
-                                    Buy eGift Card
-                                </a>
                             </div>
 
                             {/* Physical Gift Card */}

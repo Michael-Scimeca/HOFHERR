@@ -1454,3 +1454,44 @@
     color: var(--fg-muted);
     font-size: 0.76rem;
 }
+
+/* ── Express Checkout (Apple Pay / Google Pay) ── */
+.expressWrap {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.expressWrapHidden {
+    height: 0;
+    overflow: hidden;
+    margin: 0;
+    padding: 0;
+}
+
+.expressLabel {
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--gold);
+}
+
+.expressDivider {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    color: var(--fg-3);
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+}
+
+.expressDivider::before,
+.expressDivider::after {
+    content: '';
+    flex: 1;
+    height: 1px;
+    background: rgba(255, 255, 255, 0.12);
+}

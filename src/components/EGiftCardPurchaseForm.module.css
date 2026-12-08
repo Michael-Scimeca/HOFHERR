@@ -1,0 +1,193 @@
+.formWrap {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+}
+
+.denomGrid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 8px;
+}
+
+@media (max-width: 560px) {
+    .denomGrid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+.denomBtn {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    padding: 10px 8px;
+    background: #111114;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    border-radius: var(--radius-sm);
+    color: var(--fg);
+    cursor: pointer;
+    transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.denomBtn:hover {
+    border-color: rgba(201, 169, 110, 0.55);
+}
+
+.denomBtnActive {
+    background: rgba(201, 169, 110, 0.16);
+    border-color: var(--gold);
+}
+
+.denomAmount {
+    font-size: 18px;
+    font-weight: 900;
+    color: var(--fg);
+}
+
+.denomSub {
+    font-size: 10px;
+    font-weight: 700;
+    color: var(--fg-3);
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+}
+
+.fieldGrid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+}
+
+@media (max-width: 560px) {
+    .fieldGrid {
+        grid-template-columns: 1fr;
+    }
+}
+
+.field {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.label {
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--fg-3);
+}
+
+.input,
+.textarea {
+    width: 100%;
+    padding: 10px 12px;
+    background: #0b0b0d;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    border-radius: var(--radius-sm);
+    color: var(--fg);
+    font-size: 14px;
+    font-family: inherit;
+}
+
+.input:focus,
+.textarea:focus {
+    outline: none;
+    border-color: var(--gold);
+}
+
+.errorBox {
+    padding: 10px 12px;
+    border-radius: var(--radius-sm);
+    background: rgba(204, 14, 29, 0.16);
+    border: 1px solid rgba(204, 14, 29, 0.5);
+    color: #fca5a5;
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.submitBtn {
+    width: 100%;
+    padding: 14px 20px;
+    background: var(--red);
+    border: 1px solid var(--red);
+    border-radius: var(--radius-sm);
+    color: #fff;
+    font-size: 14px;
+    font-weight: 800;
+    letter-spacing: 0.07em;
+    text-transform: uppercase;
+    cursor: pointer;
+    transition: opacity 0.15s ease;
+}
+
+.submitBtn:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+}
+
+.legalNote {
+    margin: 0;
+    font-size: 11px;
+    color: var(--fg-3);
+    text-align: center;
+}
+
+.issuedCard {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding: 18px;
+    background: #171411;
+    border: 1px solid var(--gold);
+    border-radius: var(--radius);
+}
+
+.issuedKicker {
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--gold);
+}
+
+.issuedCodeBox {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 12px 14px;
+    background: #0b0b0d;
+    border: 1px solid rgba(201, 169, 110, 0.45);
+    border-radius: var(--radius-sm);
+}
+
+.issuedCode {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 22px;
+    font-weight: 900;
+    letter-spacing: 0.1em;
+    color: var(--fg);
+}
+
+.copyBtn {
+    padding: 7px 12px;
+    background: rgba(201, 169, 110, 0.18);
+    border: 1px solid var(--gold);
+    border-radius: var(--radius-sm);
+    color: var(--gold);
+    font-size: 12px;
+    font-weight: 800;
+    cursor: pointer;
+}
+
+.issuedMeta {
+    margin: 0;
+    font-size: 13px;
+    color: var(--fg-2);
+    line-height: 1.5;
+}
+

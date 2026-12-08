@@ -9,7 +9,7 @@ import { buildCardConsentText, MAX_OVERAGE_CAP, WEIGHT_TOLERANCE } from '@/app/o
 export const metadata: Metadata = {
     title: 'Online Ordering & Checkout Details | Hofherr Meat Co.',
     description:
-        'Walkthrough video, feature list, deposit rules, customer disclosures and the reasoning behind the Hofherr Meat Co. online order and checkout flow.',
+        'Walkthrough video, feature list, payment rules, customer disclosures and the reasoning behind the Hofherr Meat Co. online order and checkout flow.',
     robots: { index: false, follow: false },
 };
 
@@ -21,10 +21,10 @@ interface DepositRow {
 
 const DEPOSIT_ROWS: DepositRow[] = [
     { range: 'Under $50', deposit: 'None', note: 'Card saved only. Nothing charged until the order is weighed.' },
-    { range: '$50 to $100', deposit: '$20', note: 'Flat deposit, charged at checkout.' },
-    { range: '$100 to $200', deposit: '$40', note: 'Flat deposit, charged at checkout.' },
-    { range: '$200 to $400', deposit: '$75', note: 'Flat deposit, charged at checkout.' },
-    { range: 'Over $400', deposit: '$100', note: 'Flat deposit, charged at checkout.' },
+    { range: '$50 to $100', deposit: '$20', note: 'Flat deposit for pickups more than 5 days out.' },
+    { range: '$100 to $200', deposit: '$40', note: 'Flat deposit for pickups more than 5 days out.' },
+    { range: '$200 to $400', deposit: '$75', note: 'Flat deposit for pickups more than 5 days out.' },
+    { range: 'Over $400', deposit: '$100', note: 'Flat deposit for pickups more than 5 days out.' },
 ];
 
 const PERCENT_SCALE_ROWS: { order: string; pct25: string; flat: string }[] = [
@@ -51,15 +51,15 @@ const DISCLOSURES: Point[] = [
     },
     {
         title: 'Clear consent to the later charge',
-        body: 'The checkbox starts unticked and spells out everything the card networks ask for: the card is saved with Stripe, the deposit charged today, the balance charged at pickup for the weighed price plus sales tax, the maximum total, the emailed receipt, and where the refund terms are. The order cannot be placed without it, and the exact wording is stored with the order.',
+        body: 'The checkbox starts unticked and spells out what the card networks ask for: the card is saved with Stripe, what is held or charged today, that the final balance is charged at pickup for the weighed price plus sales tax, and the stated maximum. The exact wording shown is stored with the order.',
     },
     {
-        title: 'The deposit schedule in full',
-        body: 'All five tiers are visible in the cart, so the deposit is never a surprise at the last step.',
+        title: 'Hold today, deposit only for far-out orders',
+        body: 'Pickups within 5 days place a temporary card hold for the most the customer could pay, and nothing is charged today. Pickups more than 5 days out (holiday pre-orders) use the flat Butcher Counter Credit tiers instead, because card holds expire after about 7 days. The tiers are shown in the cart.',
     },
     {
         title: 'Refund terms at the point of payment',
-        body: 'Directly under the checkout button: "Deposit is refundable until we start cutting." Under $50 it reads "Nothing is charged until your order is weighed."',
+        body: 'Directly under the checkout button the customer is told the hold is temporary and any unused amount is released after weighing. For deposit orders it reads "Deposit is refundable until we start cutting."',
     },
     {
         title: 'Pickup terms up front',
@@ -75,14 +75,14 @@ const DISCLOSURES: Point[] = [
     },
     {
         title: 'A record for the customer',
-        body: 'The confirmation page and email give the customer the order, the pickup window and the estimate. Stripe emails a receipt for the deposit and a second one when the balance is charged, and the counter prints a scale receipt at pickup.',
+        body: 'The confirmation page and email give the customer the order, the pickup window and the estimate. A final receipt is emailed when the order is charged, and the counter prints a scale receipt.',
     },
 ];
 
 const CHECKOUT_STEPS: Point[] = [
     {
         title: 'Cart and store',
-        body: 'The customer shops one store at a time (Northfield Butcher Shop or the Winnetka Depot). The cart shows each line’s estimate, the free-butter progress bar, the deposit tier they are in, and the most they could pay.',
+        body: 'The customer shops one store at a time (Northfield Butcher Shop or the Winnetka Depot). The cart shows each line’s estimate, "Buy Again" shortcuts, and the most the order could cost.',
     },
     {
         title: 'Sign in or continue as guest',
@@ -94,27 +94,27 @@ const CHECKOUT_STEPS: Point[] = [
     },
     {
         title: 'Choose how to pay',
-        body: 'Pay Online (card, Apple Pay or Google Pay) is the default. Pay at Store charges nothing online and the whole weighed total is paid at the counter. A Hofherr gift card code can be applied.',
+        body: 'Pay Online (card, with wallets where Stripe enables them) is the default. Pay at Store charges nothing online and the whole weighed total is paid at the counter. A Hofherr gift card code can be applied.',
     },
     {
         title: 'Review the order summary',
-        body: 'Subtotal, sales tax by rate, estimated total, "Most you could pay", the five deposit tiers with theirs highlighted, the Butcher Counter Credit due today and the estimated balance at pickup.',
+        body: 'Subtotal, sales tax by rate, estimated total, "Most you could pay", and what happens today: "Card Hold Only · $0 Charged Today" for pickups within 5 days, or the Butcher Counter Credit for later pickups.',
     },
     {
         title: 'Tick the consent box',
         body: 'Pay Online orders cannot be placed until the unticked box is ticked. If any price changed since the item went in the cart, the box is cleared and the customer sees the new total before agreeing again.',
     },
     {
-        title: 'Pay the credit or save the card',
-        body: 'Orders of $50 or more pay the flat Butcher Counter Credit now and the card is saved for the balance. Orders under $50 only save the card; nothing is charged. Card details are typed into Stripe’s own secure fields.',
+        title: 'Place the hold or pay the credit',
+        body: 'Pickups within 5 days place a temporary hold for the most the customer could pay; nothing is charged. Later pickups with a subtotal of $50 or more pay the flat Butcher Counter Credit now and the card is saved. Card details are typed into Stripe’s own secure form.',
     },
     {
         title: 'Order received',
-        body: 'The confirmation page shows the order number, pickup window and estimate. A confirmation email and text go out, the order appears on the admin board, and stock is reduced.',
+        body: 'The confirmation page shows the order number, pickup window and estimate. A confirmation email goes out, the order appears on the admin board, and stock is reduced. Text confirmations depend on SMS registration (see "Where it stands" below).',
     },
     {
         title: 'Ready, weighed and paid',
-        body: 'The customer gets a "weighed and ready" text. At pickup the order is weighed, the credit is subtracted, the balance is charged to the saved card (or paid at the counter), and a scale receipt is printed.',
+        body: 'The customer gets a "weighed and ready" email (and a text once SMS is live). At pickup the order is weighed, the hold is captured for the exact weighed total (or the balance is charged to the saved card after any credit), and a scale receipt is printed.',
     },
 ];
 
@@ -144,11 +144,11 @@ const STAFF_STEPS: Point[] = [
     },
     {
         title: 'Start cutting',
-        body: 'Moving the order to "On the Block" is the point the customer’s deposit stops being refundable. Before that, a cancellation refunds the deposit in full.',
+        body: 'Moving the order to "On the Block" is the point a cancellation stops being free. Before that, a cancellation releases the hold or refunds the deposit in full.',
     },
     {
         title: 'Mark ready',
-        body: 'One tap sends the "weighed and ready" text and email. Weights do not have to be entered ahead of time.',
+        body: 'One tap sends the "weighed and ready" email, and a text once SMS is live. Weights do not have to be entered ahead of time.',
     },
     {
         title: 'Weigh at pickup',
@@ -156,11 +156,11 @@ const STAFF_STEPS: Point[] = [
     },
     {
         title: 'Charge the balance',
-        body: 'One button charges the saved card for the weighed total plus tax, minus the credit. If the order weighs in under the credit, the difference is refunded to the card. A balance under $0.50 is collected at the counter or waived.',
+        body: 'One button charges the exact weighed total plus tax: it captures the hold (any unused amount is released) or charges the saved card for the balance after the credit. The charge is never more than the stored maximum.',
     },
     {
         title: 'If the card fails',
-        body: 'Staff see a plain reason (declined, not enough funds, expired, or the bank wants the customer to approve it) and can try again or take payment at the counter.',
+        body: 'Staff see a plain reason (declined, not enough funds, expired, or the bank wants the customer to approve it). They can retry (not for an expired card), send a pay link, split the bill with cash or a gift card, or take payment at the counter.',
     },
     {
         title: 'Print the scale receipt',
@@ -187,6 +187,50 @@ const TO_CONFIRM: string[] = [
     '[Ask Owner / Hardware Scale] Live USB / Serial Scale Connector: Do you already have a USB/Serial legal-for-trade digital scale (like a Brecknell 6710U or CAS SW-RS), and do you want to use live 1-click weight streaming on the counter screen (drop a cut on the platter → weight fills automatically, zero typing)? Software support is already built in ($0/mo); if you need new hardware, an NTEP legal-for-trade USB POS scale runs ~$300–$450 one-time — or we can hide the USB Scale buttons if you prefer scanning printed Hobart/CAS stickers or typing weights.',
 ];
 
+
+interface StatusGroup {
+    title: string;
+    items: string[];
+}
+
+const STATUS_GROUPS: StatusGroup[] = [
+    {
+        title: 'Working and tested',
+        items: [
+            'Guest and signed-in ordering, Google sign-in, email verification, pickup slots and caps.',
+            'Card hold or deposit at checkout; exact-weight capture at pickup with the +5% / $15 cap.',
+            'Card failures: declined, insufficient funds, expired and bank-approval (3-D Secure) each show a plain reason.',
+            'Pay link by email, cash plus card split, Paid at Counter, partial and full refunds, void and cancel.',
+            'Scale receipts, Illinois grocery vs prepared-food tax, Close-Out totals and accounting export.',
+            'Order, receipt, pay-link, void and refund emails.',
+        ],
+    },
+    {
+        title: 'Not live yet',
+        items: [
+            'Text messages: built, but no carrier registration yet, so none are sent.',
+            'Stripe live mode: everything so far ran on test cards.',
+            'Coupon and promo codes: not built.',
+            'Order QR codes on confirmations and the counter: only the Depot Italian Beef demo code exists.',
+            'Free-butter progress bar, "Goes with your order" add-ons and the "Ooo yeah!" cheer: prototype page only.',
+            'Accountant sign-off on Depot tax categories and the transit-authority (not county) label on the 1.25% rate.',
+        ],
+    },
+    {
+        title: 'Could be added next',
+        items: [
+            'Apple Pay and Google Pay confirmed on the checkout and for the later charge.',
+            'Decline recovery: email the customer a link to update the card, with alerts to staff.',
+            'Card terminal at both counters for lower fees and tap-to-pay speed.',
+            'Holiday tools: a total cap per product, live sold-out, waitlist, and gift cards sold online.',
+            'One-tap reorder with favorites and standing orders, then a simple loyalty program.',
+            'Email campaigns by past purchase, and Google Business "Order online" links.',
+            'Custom-cut request form and wholesale accounts with invoicing.',
+            'Role permissions with an audit log, backups, order-failure alerts and PIN lockout.',
+        ],
+    },
+];
+
 interface Principle {
     principle: string;
     built: string;
@@ -196,12 +240,12 @@ interface Principle {
 const PRINCIPLES: Principle[] = [
     {
         principle: 'Commitment',
-        built: 'A flat Butcher Counter Credit on orders of $50 or more.',
+        built: 'A temporary card hold on near-term orders, and a flat Butcher Counter Credit on pre-orders more than 5 days out.',
         why: 'People follow through on things they have already paid toward. Loading a small upfront credit cuts no-shows, which matters when the meat is cut to order and cannot go back in the case. Flat dollar tiers are easier to understand at a glance than a percentage.',
     },
     {
         principle: 'Counter Credit, not "deposit"',
-        built: 'Framed as "Butcher Counter Credit" instead of a deposit or down payment, plus the "$0 extra due today" tier nudge.',
+        built: 'Framed as "Butcher Counter Credit" instead of a deposit or down payment, used for pre-orders more than 5 days out.',
         why: 'Words like "deposit" or "down payment" feel like a penalty or a hold. Framing the exact same money as loaded Butcher Counter Credit triggers the "Monopoly Money" effect (Raghubir & Srivastava, 2008): customers feel like they already have credit waiting on their ticket, so they gladly add more cuts online and grab extra rubs, sausages, or sides from the case at pickup.',
     },
     {
@@ -211,12 +255,12 @@ const PRINCIPLES: Principle[] = [
     },
     {
         principle: 'Goal-gradient effect',
-        built: 'The progress bar toward a free compound butter.',
+        built: 'Prototype only (not in the live cart yet): a progress bar toward a free compound butter.',
         why: 'People push harder the closer they are to a goal (Kivetz, Urminsky & Zheng, 2006). Seeing "$2 more" makes adding one small item feel like finishing something.',
     },
     {
         principle: 'Zero-price effect',
-        built: 'The reward is a free item, not a discount.',
+        built: 'Prototype only: the reward is a free item, not a discount.',
         why: 'Free is valued far above its cash price (Shampanier, Mazar & Ariely, 2007). A free $6.99 butter pulls harder than $6.99 off, and it puts a house product in a new kitchen.',
     },
     {
@@ -236,12 +280,12 @@ const PRINCIPLES: Principle[] = [
     },
     {
         principle: 'A person, not a website',
-        built: 'Sean’s photo, "Sean Hofherr & his butchers cut this fresh", and the "Ooo yeah!" when the box is ticked.',
+        built: 'Sean’s photo and "Sean Hofherr & his butchers cut this fresh" at checkout. The "Ooo yeah!" cheer is prototype only.',
         why: 'People feel more obligation to a person than to a company. Putting Sean at the moment of commitment makes the order feel like a promise to someone, which helps pickup rates and loyalty. The cheer also softens the moment of paying.',
     },
     {
         principle: 'Suggest at the moment of decision',
-        built: '"Goes with your order" one-tap add-ons in the cart.',
+        built: 'Prototype only (/buy-test): "Goes with your order" one-tap add-ons in the cart.',
         why: 'The best time to offer a rub or tallow is when the steak is already in the cart. One tap, no leaving the drawer.',
     },
     {
@@ -261,7 +305,7 @@ const PRINCIPLES: Principle[] = [
     },
     {
         principle: 'Keep small orders easy',
-        built: 'No deposit under $50.',
+        built: 'No deposit on small orders, and no charge today on near-term orders.',
         why: 'A deposit on a pound of bratwurst would cost more goodwill than it protects. Small orders stay quick, and the shop’s risk on them is low.',
     },
 ];
@@ -318,7 +362,7 @@ export default async function CheckoutDetailsPage() {
                         </h2>
                         <p className={styles.sectionSub}>
                             A 77-second walkthrough of the whole flow: choose a shop, reorder, build the cart, pay the
-                            deposit, and track the order.
+                            pay or hold the card, and track the order.
                         </p>
                     </div>
                     <div className={styles.videoFrame}>
@@ -406,12 +450,14 @@ export default async function CheckoutDetailsPage() {
                 <div className={`container ${styles.stack}`}>
                     <div className={styles.sectionHead}>
                         <h2 id="deposit-heading" className={styles.sectionTitle}>
-                            How the deposit works
+                            How payment works
                         </h2>
                         <p className={styles.sectionSub}>
-                            Meat sold by the pound cannot be priced exactly until it is cut. The customer pays a flat
-                            deposit at checkout, the card is saved, and the balance is charged for the true weight at
-                            pickup.
+                            Meat sold by the pound cannot be priced exactly until it is cut. For pickups within 5 days a
+                            temporary card hold is placed for the most the customer could pay, and only the true weighed
+                            total is captured at pickup. For pickups further out, such as holiday pre-orders, the table
+                            below applies: a flat deposit is paid at checkout, the card is saved, and the balance is
+                            charged for the true weight at pickup.
                         </p>
                     </div>
                     <div className={styles.depositGrid}>
@@ -743,11 +789,11 @@ export default async function CheckoutDetailsPage() {
                     <div className={styles.card}>
                         <h3 className={styles.cardTitle}>The exact words next to the checkbox</h3>
                         <p className={styles.body}>
-                            <strong>Order of $50 or more (example: $40 credit, $130.16 maximum):</strong> &ldquo;
+                            <strong>Pre-order more than 5 days out, $50 or more (example: $40 credit, $130.16 maximum):</strong> &ldquo;
                             {consentExample}&rdquo;
                         </p>
                         <p className={styles.body}>
-                            <strong>Order under $50 (example: $46.20 maximum):</strong> &ldquo;{consentExampleNoDeposit}
+                            <strong>Card saved only, nothing charged (example: $46.20 maximum):</strong> &ldquo;{consentExampleNoDeposit}
                             &rdquo;
                         </p>
                         <p className={styles.note}>
@@ -798,6 +844,32 @@ export default async function CheckoutDetailsPage() {
                         <Link href="/online-orders" className="btn btn-primary">
                             Open the order page
                         </Link>
+                    </div>
+                </div>
+            </section>
+
+            <section id="status" aria-labelledby="status-heading" className="section">
+                <div className={`container ${styles.stack}`}>
+                    <div className={styles.sectionHead}>
+                        <h2 id="status-heading" className={styles.sectionTitle}>
+                            Where it stands
+                        </h2>
+                        <p className={styles.sectionSub}>
+                            What is working, what is not live yet, and what could be added next. Checked against the
+                            code and a full test round with test cards on December 7, 2026.
+                        </p>
+                    </div>
+                    <div className={styles.cardGrid}>
+                        {STATUS_GROUPS.map(group => (
+                            <article key={group.title} className={styles.card}>
+                                <h3 className={styles.cardTitle}>{group.title}</h3>
+                                <ul className={styles.list}>
+                                    {group.items.map(item => (
+                                        <li key={item}>{item}</li>
+                                    ))}
+                                </ul>
+                            </article>
+                        ))}
                     </div>
                 </div>
             </section>
