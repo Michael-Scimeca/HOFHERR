@@ -101,32 +101,7 @@ export default function StorefrontEnhancements({
                 }
             }
 
-            // 2. For logged-out guests only, fall back to browser-local recent order history
-            // (Signed-in accounts strictly use their own Sanity /api/orders history so new users start clean)
-            if (!isLoggedIn && collected.length < 4 && typeof window !== 'undefined') {
-                try {
-                    const raw = window.localStorage.getItem(RECENT_ORDERS_KEY);
-                    if (raw) {
-                        const parsed = JSON.parse(raw);
-                        if (Array.isArray(parsed)) {
-                            for (const it of parsed) {
-                                if (!it?.name || seen.has(it.name)) continue;
-                                seen.add(it.name);
-                                collected.push({
-                                    name: String(it.name),
-                                    price: String(it.price ?? ''),
-                                    qty: Math.max(1, Number(it.qty) || 1),
-                                    note: String(it.note ?? ''),
-                                });
-                                if (collected.length >= 6) break;
-                            }
-                        }
-                    }
-                } catch {
-                    // ignore malformed storage
-                }
-            }
-
+            // Only show Buy Again for signed-in customers with real past orders
             if (!cancelled) {
                 buyAgainCache = { isLoggedIn, items: collected };
                 setBuyAgainItems(collected);

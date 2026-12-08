@@ -109,10 +109,12 @@ function InnerPaymentForm({
         }
     };
 
-    const buttonLabel =
-        intentType === 'payment'
-            ? `Pay $${depositAmount.toFixed(2)} Butcher Counter Credit`
-            : 'Save Card & Reserve Order ($0 Today)';
+    const isUpfrontDeposit = intentType === 'payment' && depositAmount > 0;
+    const buttonLabel = isUpfrontDeposit
+        ? `Pay $${depositAmount.toFixed(2)} Butcher Counter Credit`
+        : intentType === 'payment'
+          ? 'Authorize Card Hold ($0.00 Charged Today)'
+          : 'Save Card & Reserve Order ($0 Today)';
 
     const normalizedPhone = (() => {
         const digits = (customerPhone || '').replace(/\D/g, '');
@@ -126,14 +128,18 @@ function InnerPaymentForm({
             <div className={styles.paymentElementSummary}>
                 <div>
                     <div className={styles.paymentElementTitle}>
-                        {intentType === 'payment'
+                        {isUpfrontDeposit
                             ? `Butcher Counter Credit — $${depositAmount.toFixed(2)}`
-                            : 'Card on File — $0.00 Charged Today'}
+                            : intentType === 'payment'
+                              ? 'Card Pre-Authorization Hold — $0.00 Charged Today'
+                              : 'Card on File — $0.00 Charged Today'}
                     </div>
                     <p className={styles.paymentElementDesc}>
-                        {intentType === 'payment'
+                        {isUpfrontDeposit
                             ? `100% applied toward your pickup ticket (est. ${estimatedTotalFormatted}). Remaining balance charged after weighing.`
-                            : `Your card is securely vaulted with Stripe. You pay the exact weighed total (est. ${estimatedTotalFormatted}) at pickup.`}
+                            : intentType === 'payment'
+                              ? `Temporary hold only — $0.00 is charged today. We capture only the exact scale-weighed total (est. ${estimatedTotalFormatted}) at pickup and release any unused hold.`
+                              : `Your card is securely vaulted with Stripe. You pay the exact weighed total (est. ${estimatedTotalFormatted}) at pickup.`}
                     </p>
                 </div>
             </div>

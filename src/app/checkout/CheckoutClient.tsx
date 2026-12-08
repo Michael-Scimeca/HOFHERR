@@ -936,13 +936,18 @@ export default function CheckoutClient() {
     };
 
     // ── Derived ────────────────────────────────────────────────────────────
-    const subtotal = round2(cart.reduce((s, i) => s + parseItemPrice(i.price) * i.qty, 0));
+    const estimateLineAmount = (i: CartItem) => {
+        const unit = parseItemPrice(i.price);
+        if (!isWeightedPrice(String(i.price ?? ''))) return round2(unit * i.qty);
+        return round2(unit * estimateStandardLb(i.name, i.desc) * i.qty);
+    };
+    const subtotal = round2(cart.reduce((s, i) => s + estimateLineAmount(i), 0));
     // Per-item, per-location Illinois sales tax (groceries vs prepared food & other items).
     const taxBreakdown = computeOrderTax(
         cart.map((i) => ({
             name: i.name,
             desc: i.desc,
-            amount: parseItemPrice(i.price) * i.qty,
+            amount: estimateLineAmount(i),
             taxCategory: i.taxCategory,
         })),
         activeStore
@@ -1627,7 +1632,7 @@ export default function CheckoutClient() {
                                     </div>
                                     <div className={styles.summaryItemRight}>
                                         <span className={styles.summaryItemQty}>×{item.qty}</span>
-                                        <span className={styles.summaryItemPrice}>{fmtTotal(parseItemPrice(item.price) * item.qty)}</span>
+                                        <span className={styles.summaryItemPrice}>{fmtTotal(estimateLineAmount(item))}</span>
                                     </div>
                                 </div>
                             ))}

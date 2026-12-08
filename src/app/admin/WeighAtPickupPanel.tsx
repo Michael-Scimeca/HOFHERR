@@ -24,6 +24,7 @@ import {
     type ScaleReading,
 } from '@/lib/scaleReader';
 import CameraBarcodeScanner from './CameraBarcodeScanner';
+import WeighItemsLayoutView from './WeighItemsLayoutView';
 import styles from './weigh-panel.module.css';
 
 interface OrderItemInput {
@@ -245,7 +246,9 @@ export default function WeighAtPickupPanel({
         const nextItems =
             idx >= 0
                 ? items.map((it, i) =>
-                      i === idx ? { ...it, qty: (it.qty ?? it.quantity ?? 1) + 1 } : it
+                      i === idx
+                          ? { ...it, qty: (Number(it.qty ?? it.quantity ?? 1) || 1) + 1 }
+                          : it
                   )
                 : [...items, { name, price, qty: 1 }];
         await applyTicketItems(nextItems, `Added ${name} (${price}) at counter`);
@@ -255,7 +258,8 @@ export default function WeighAtPickupPanel({
     const handleChangeLineQty = async (itemIndex: number, delta: number) => {
         const target = items[itemIndex];
         if (!target) return;
-        const currentQty = target.qty ?? target.quantity ?? 1;
+        const rawQty = Number(target.qty ?? target.quantity ?? 1);
+        const currentQty = Number.isFinite(rawQty) && rawQty > 0 ? Math.round(rawQty) : 1;
         const nextQty = currentQty + delta;
         if (nextQty <= 0) {
             if (items.length <= 1) return;
@@ -263,10 +267,11 @@ export default function WeighAtPickupPanel({
             await applyTicketItems(nextItems, `Removed ${target.name} from ticket`);
             return;
         }
-        const nextItems = items.map((it, i) => (i === itemIndex ? { ...it, qty: nextQty } : it));
+        const nextItems = items.map((it, i) =>
+            i === itemIndex ? { ...it, qty: nextQty, quantity: nextQty } : it
+        );
         await applyTicketItems(nextItems, `Updated ${target.name} qty to ${nextQty}`);
     };
-    const inputRefs = useRef<Record<string, HTMLInputElement | null>>({});
 
     useEffect(() => {
         return () => {
@@ -1379,302 +1384,44 @@ export default function WeighAtPickupPanel({
                         </>
                     )}
 
-                    <div className={styles.tableWrap}>
-                        <table className={styles.table}>
-                            <thead>
-                                <tr>
-                                    <th scope="col">Item</th>
-                                    <th scope="col">Ordered</th>
-                                    <th scope="col">Actual weight (lb)</th>
-                                    <th scope="col">Price</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                {summary.weightedLines.map((line, lineIdx) => (
-                                    <tr key={line.key}>
-                                        <td>
-                                            {line.qty} × {line.name}
-                                            <span className={styles.rowNote}>{money(line.pricePerLb)}/lb</span>
-                                            {line.note && <span className={styles.staffNote}>Note: {line.note}</span>}
-                                            {!completed && onUpdateItems && (
-                                                <div className={styles.itemQtyControls}>
-                                                    <button
-                                                        type="button"
-                                                        className={styles.itemQtyBtn}
-                                                        disabled={line.qty <= 1 && items.length <= 1}
-                                                        aria-label={`Decrease quantity of ${line.name}`}
-                                                        onClick={() => void handleChangeLineQty(line.itemIndex, -1)}
-                                                    >
-                                                        −
-                                                    </button>
-                                                    <button
-                                                        type="button"
-                                                        className={styles.itemQtyBtn}
-                                                        aria-label={`Increase quantity of ${line.name}`}
-                                                        onClick={() => void handleChangeLineQty(line.itemIndex, 1)}
-                                                    >
-                                                        +
-                                                    </button>
-                                                    {items.length > 1 && (
-                                                        <button
-                                                            type="button"
-                                                            className={styles.itemRemoveBtn}
-                                                            onClick={() => void handleChangeLineQty(line.itemIndex, -line.qty)}
-                                                        >
-                                                            Remove
-                                                        </button>
-                                                    )}
-                                                </div>
-                                            )}
-                                        </td>
-                                        <td>
-                                            {line.qty} {line.qty === 1 ? 'pc' : 'pcs'} · est. {formatPounds(line.orderedLb)}
-                                            <span className={styles.rowNote}>max {formatPounds(line.maxLb)}</span>
-                                        </td>
-                                        <td>
-                                            {placed ? (
-                                                <span className={styles.pendingCell}>start cutting to weigh</span>
-                                            ) : (
-                                                <>
-                                                    <div className={styles.weightControlsRow}>
-                                                        {!completed && !canTypeWeights && line.actual === null ? (
-                                                            <button
-                                                                type="button"
-                                                                className={styles.lockedWeightTrigger}
-                                                                onClick={() => {
-                                                                    setManualModalOpen(true);
-                                                                    setManualError(null);
-                                                                }}
-                                                            >
-                                                                🔒 Weigh / Unlock
-                                                            </button>
-                                                        ) : (
-                                                            <input
-                                                                ref={el => {
-                                                                    inputRefs.current[line.key] = el;
-                                                                }}
-                                                                className={`${styles.weightInput} ${
-                                                                    line.actual === null && !completed
-                                                                        ? styles.weightInputNeedsFill
-                                                                        : styles.weightInputFilled
-                                                                }`}
-                                                                inputMode="decimal"
-                                                                aria-label={`Actual weight in pounds for ${line.name}`}
-                                                                placeholder={`est. ${line.orderedLb.toFixed(2)} lb`}
-                                                                value={weights[line.key] ?? ''}
-                                                                disabled={completed || !canTypeWeights}
-                                                                title={!canTypeWeights ? 'Use connected USB Scale or click Unlock Manual Entry above' : undefined}
-                                                                onFocus={e => e.currentTarget.select()}
-                                                                onKeyDown={e => {
-                                                                    if (e.key === 'Enter') {
-                                                                        e.preventDefault();
-                                                                        const nextLine = summary.weightedLines[lineIdx + 1];
-                                                                        if (nextLine) {
-                                                                            inputRefs.current[nextLine.key]?.focus();
-                                                                        } else {
-                                                                            e.currentTarget.blur();
-                                                                            setActivePadKey(null);
-                                                                        }
-                                                                    }
-                                                                }}
-                                                                onChange={e => {
-                                                                    setWeightSources(prev => ({ ...prev, [line.key]: 'manual' }));
-                                                                    setWeights(prev => ({ ...prev, [line.key]: e.target.value }));
-                                                                }}
-                                                            />
-                                                        )}
-                                                        {!completed && canTypeWeights && (
-                                                            <>
-                                                                <button
-                                                                    type="button"
-                                                                    className={`${styles.padToggleBtn} ${
-                                                                        activePadKey === line.key ? styles.padToggleBtnActive : ''
-                                                                    }`}
-                                                                    aria-label={`Open number pad for ${line.name}`}
-                                                                    aria-expanded={activePadKey === line.key}
-                                                                    onClick={() =>
-                                                                        setActivePadKey(prev => (prev === line.key ? null : line.key))
-                                                                    }
-                                                                >
-                                                                    ⌨️ Pad
-                                                                </button>
-                                                                <button
-                                                                    type="button"
-                                                                    className={styles.padToggleBtn}
-                                                                    onClick={() => addSplitPackage(line.key, weights[line.key] ?? '')}
-                                                                >
-                                                                    + Split Pkg
-                                                                </button>
-                                                            </>
-                                                        )}
-                                                    </div>
-                                                    {!completed && (
-                                                        <div className={styles.quickFillRow}>
-                                                            {scaleConn && scaleReading && scaleReading.pounds > 0 && (
-                                                                <button
-                                                                    type="button"
-                                                                    className={`${styles.quickFillBtn} ${styles.quickFillScale}`}
-                                                                    onClick={() => {
-                                                                        setWeightSources(prev => ({ ...prev, [line.key]: 'scale' }));
-                                                                        setWeights(prev => ({
-                                                                            ...prev,
-                                                                            [line.key]: scaleReading.pounds.toFixed(2),
-                                                                        }));
-                                                                    }}
-                                                                >
-                                                                    ⚖️ Scale {scaleReading.pounds.toFixed(2)} lb
-                                                                </button>
-                                                            )}
-                                                            {canTypeWeights && (
-                                                                <>
-                                                                    <button
-                                                                        type="button"
-                                                                        className={`${styles.quickFillBtn} ${styles.quickFillExact}`}
-                                                                        onClick={() => {
-                                                                            setWeightSources(prev => ({ ...prev, [line.key]: 'manual' }));
-                                                                            setWeights(prev => ({
-                                                                                ...prev,
-                                                                                [line.key]: line.orderedLb.toFixed(2),
-                                                                            }));
-                                                                        }}
-                                                                    >
-                                                                        = {line.orderedLb.toFixed(2)} lb
-                                                                    </button>
-                                                                    <button
-                                                                        type="button"
-                                                                        className={styles.quickFillBtn}
-                                                                        onClick={() => nudgeWeight(line.key, line.orderedLb, -0.1)}
-                                                                    >
-                                                                        −0.1
-                                                                    </button>
-                                                                    <button
-                                                                        type="button"
-                                                                        className={styles.quickFillBtn}
-                                                                        onClick={() => nudgeWeight(line.key, line.orderedLb, 0.1)}
-                                                                    >
-                                                                        +0.1
-                                                                    </button>
-                                                                    <button
-                                                                        type="button"
-                                                                        className={styles.quickFillBtn}
-                                                                        onClick={() => nudgeWeight(line.key, line.orderedLb, 0.25)}
-                                                                    >
-                                                                        +0.25
-                                                                    </button>
-                                                                </>
-                                                            )}
-                                                        </div>
-                                                    )}
-                                                    {!completed && canTypeWeights && (pkgWeights[line.key]?.length ?? 0) > 0 && (
-                                                        <div className={styles.pkgList}>
-                                                            {(pkgWeights[line.key] || []).map((val, pIdx) => (
-                                                                <div key={`${line.key}-pkg-${pIdx}`} className={styles.pkgRow}>
-                                                                    <span className={styles.pkgTag}>Pkg {pIdx + 1}</span>
-                                                                    <input
-                                                                        type="text"
-                                                                        inputMode="decimal"
-                                                                        className={styles.pkgInput}
-                                                                        aria-label={`Package ${pIdx + 1} weight for ${line.name}`}
-                                                                        placeholder="0.00 lb"
-                                                                        value={val}
-                                                                        onChange={e => updateSplitPackage(line.key, pIdx, e.target.value)}
-                                                                    />
-                                                                    <button
-                                                                        type="button"
-                                                                        className={styles.itemRemoveBtn}
-                                                                        aria-label={`Remove package ${pIdx + 1} for ${line.name}`}
-                                                                        onClick={() => removeSplitPackage(line.key, pIdx)}
-                                                                    >
-                                                                        ✕
-                                                                    </button>
-                                                                </div>
-                                                            ))}
-                                                        </div>
-                                                    )}
-                                                    {line.typoSuspected ? (
-                                                        <span className={styles.typoWarn}>
-                                                            ⚠️ Typo check: {line.actual} lb is way over {formatPounds(line.orderedLb)} — double-check the decimal before charging!
-                                                        </span>
-                                                    ) : line.severeShort ? (
-                                                        <span className={styles.typoWarn}>
-                                                            ⚠️ Short-weight typo check: {line.actual?.toFixed(2)} lb is {line.shortPct}% under the {formatPounds(line.orderedLb)} ordered — check for a missing digit!
-                                                        </span>
-                                                    ) : line.moderateShort ? (
-                                                        <span className={styles.shortWarn}>
-                                                            ⚠️ Short weight ({line.shortPct}% under {formatPounds(line.orderedLb)}) — double-check scale or confirm below.
-                                                        </span>
-                                                    ) : line.over ? (
-                                                        <span className={styles.warn}>
-                                                            Over max — bills at {formatPounds(line.maxLb)}, extra is on us.
-                                                        </span>
-                                                    ) : null}
-                                                </>
-                                            )}
-                                        </td>
-                                        <td>
-                                            {line.actual !== null ? (
-                                                <>
-                                                    <span className={styles.finalPrice}>{money(line.finalPrice)}</span>
-                                                    <span className={styles.finalTag}>Final</span>
-                                                </>
-                                            ) : (
-                                                <>
-                                                    <span className={styles.estPrice}>≈ {money(line.estimate)}</span>
-                                                    <span className={styles.estTag}>Estimate</span>
-                                                </>
-                                            )}
-                                        </td>
-                                    </tr>
-                                ))}
-                                {summary.fixedLines.map(f => (
-                                    <tr key={f.key}>
-                                        <td>
-                                            {f.qty} × {f.name}
-                                            {f.note && <span className={styles.staffNote}>Note: {f.note}</span>}
-                                            {!completed && onUpdateItems && (
-                                                <div className={styles.itemQtyControls}>
-                                                    <button
-                                                        type="button"
-                                                        className={styles.itemQtyBtn}
-                                                        disabled={f.qty <= 1 && items.length <= 1}
-                                                        aria-label={`Decrease quantity of ${f.name}`}
-                                                        onClick={() => void handleChangeLineQty(f.itemIndex, -1)}
-                                                    >
-                                                        −
-                                                    </button>
-                                                    <button
-                                                        type="button"
-                                                        className={styles.itemQtyBtn}
-                                                        aria-label={`Increase quantity of ${f.name}`}
-                                                        onClick={() => void handleChangeLineQty(f.itemIndex, 1)}
-                                                    >
-                                                        +
-                                                    </button>
-                                                    {items.length > 1 && (
-                                                        <button
-                                                            type="button"
-                                                            className={styles.itemRemoveBtn}
-                                                            onClick={() => void handleChangeLineQty(f.itemIndex, -f.qty)}
-                                                        >
-                                                            Remove
-                                                        </button>
-                                                    )}
-                                                </div>
-                                            )}
-                                        </td>
-                                        <td>{f.qty}</td>
-                                        <td>
-                                            <span className={styles.rowNote}>fixed · no weighing</span>
-                                        </td>
-                                        <td>
-                                            <span className={styles.finalPrice}>{money(f.price)}</span>
-                                            <span className={styles.finalTag}>Fixed</span>
-                                        </td>
-                                    </tr>
-                                ))}
-                            </tbody>
-                        </table>
-                    </div>
+                    <WeighItemsLayoutView
+                        weightedLines={summary.weightedLines}
+                        fixedLines={summary.fixedLines.map(f => ({
+                            key: f.key,
+                            itemIndex: f.itemIndex,
+                            name: f.name,
+                            qty: f.qty,
+                            note: f.note,
+                            finalPrice: f.price,
+                        }))}
+                        totalItemsCount={items.length}
+                        weights={weights}
+                        pkgWeights={pkgWeights}
+                        activePadKey={activePadKey}
+                        completed={completed}
+                        placed={placed}
+                        canTypeWeights={canTypeWeights}
+                        canEditItems={Boolean(onUpdateItems)}
+                        liveScalePounds={scaleConn && scaleReading ? scaleReading.pounds : null}
+                        onWeightChange={(key, val, source = 'manual') => {
+                            setWeightSources(prev => ({ ...prev, [key]: source }));
+                            setWeights(prev => ({ ...prev, [key]: val }));
+                        }}
+                        onNudgeWeight={nudgeWeight}
+                        onTogglePad={key => setActivePadKey(prev => (prev === key ? null : key))}
+                        onAddSplitPkg={addSplitPackage}
+                        onUpdateSplitPkg={updateSplitPackage}
+                        onRemoveSplitPkg={removeSplitPackage}
+                        onChangeQty={(itemIndex, delta) => {
+                            void handleChangeLineQty(itemIndex, delta);
+                        }}
+                        onRemoveItem={itemIndex => {
+                            const target = items[itemIndex];
+                            if (!target) return;
+                            void handleChangeLineQty(itemIndex, -(target.qty ?? target.quantity ?? 1));
+                        }}
+                    />
+
 
                     {!completed && activePadKey && (() => {
                         const activeLine = summary.weightedLines.find(l => l.key === activePadKey);

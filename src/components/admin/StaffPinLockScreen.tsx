@@ -60,7 +60,11 @@ export default function StaffPinLockScreen({ onUnlocked }: StaffPinLockScreenPro
     const appendDigit = (digit: string) => {
         if (busy || pin.length >= 6) return;
         setError(null);
-        setPin(prev => `${prev}${digit}`);
+        const next = `${pin}${digit}`;
+        setPin(next);
+        if (next.length === 4) {
+            void submitPin(next);
+        }
     };
 
     const backspace = () => {
@@ -112,7 +116,11 @@ export default function StaffPinLockScreen({ onUnlocked }: StaffPinLockScreenPro
                     disabled={busy}
                     onChange={e => {
                         setError(null);
-                        setPin(e.target.value.replace(/\D/g, '').slice(0, 6));
+                        const next = e.target.value.replace(/\D/g, '').slice(0, 6);
+                        setPin(next);
+                        if (next.length === 4) {
+                            void submitPin(next);
+                        }
                     }}
                 />
 

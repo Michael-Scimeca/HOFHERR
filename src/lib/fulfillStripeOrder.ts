@@ -166,6 +166,7 @@ export async function fulfillStripeOrder(
                 contact: { name: customerName, email: customerEmail, phone: customerPhone, pickup: pickupTime },
                 orderNote,
                 storeId,
+                depositAmount,
                 baseUrl,
             });
             const emailResult = await sendEmail({ to: customerEmail, subject, html, text });

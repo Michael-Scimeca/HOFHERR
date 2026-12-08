@@ -6,7 +6,6 @@ import Link from 'next/link';
 import Image from 'next/image';
 import FireBorder from '@/components/TestimonialWall/FireBorder';
 import { useCartCount } from '@/context/CartContext';
-import { getDepositSummary } from '@/app/online-orders/storefrontData';
 import styles from './page.module.css';
 
 const DEV_SAMPLE_ORDER = {
@@ -102,6 +101,8 @@ function SuccessContent() {
         orderNumber?: string;
         taxAmount?: string;
         totalAmount?: string;
+        depositAmount?: number;
+        paymentFlow?: string;
         pickupTime?: string;
         storeId?: string;
     } | null>(null);
@@ -199,6 +200,8 @@ function SuccessContent() {
                         orderNumber: d.orderNumber,
                         taxAmount: d.taxAmount,
                         totalAmount: d.totalAmount,
+                        depositAmount: typeof d.depositAmount === 'number' ? d.depositAmount : 0,
+                        paymentFlow: typeof d.paymentFlow === 'string' ? d.paymentFlow : '',
                         pickupTime: d.pickupTime,
                         storeId: d.storeId,
                     });
@@ -501,26 +504,37 @@ function SuccessContent() {
                                                 </div>
                                             )}
                                             {orderDetails.totalAmount && (() => {
-                                                const estSubtotal = Math.max(
-                                                    0,
-                                                    Number.parseFloat(orderDetails.totalAmount) -
-                                                        Number.parseFloat(orderDetails.taxAmount || '0')
-                                                );
-                                                const credit = getDepositSummary(estSubtotal);
-                                                if (!credit.hasDeposit) return null;
-                                                return (
-                                                    <div className={styles.creditBanner}>
-                                                        <div className={styles.creditBannerTop}>
-                                                            <span>Butcher Counter Credit Loaded</span>
-                                                            <span>${credit.deposit.toFixed(2)}</span>
+                                                const actualDeposit = typeof orderDetails.depositAmount === 'number' ? orderDetails.depositAmount : 0;
+                                                if (actualDeposit > 0) {
+                                                    return (
+                                                        <div className={styles.creditBanner}>
+                                                            <div className={styles.creditBannerTop}>
+                                                                <span>Butcher Counter Credit Loaded</span>
+                                                                <span>${actualDeposit.toFixed(2)}</span>
+                                                            </div>
+                                                            <p className={styles.creditBannerNote}>
+                                                                Already applied to your ticket — grab extra rubs, sausages,
+                                                                or sides from the case at pickup and we&apos;ll add them
+                                                                right to your tab.
+                                                            </p>
                                                         </div>
-                                                        <p className={styles.creditBannerNote}>
-                                                            Already applied to your ticket — grab extra rubs, sausages,
-                                                            or sides from the case at pickup and we&apos;ll add them
-                                                            right to your tab.
-                                                        </p>
-                                                    </div>
-                                                );
+                                                    );
+                                                }
+                                                if (orderDetails.paymentFlow === 'manual_capture_hold') {
+                                                    return (
+                                                        <div className={styles.creditBanner}>
+                                                            <div className={styles.creditBannerTop}>
+                                                                <span>Card Hold Only · $0.00 Charged Today</span>
+                                                                <span>$0.00</span>
+                                                            </div>
+                                                            <p className={styles.creditBannerNote}>
+                                                                Your card has a temporary hold only — we will charge only the
+                                                                exact scale-weighed total at pickup and release any unused hold.
+                                                            </p>
+                                                        </div>
+                                                    );
+                                                }
+                                                return null;
                                             })()}
                                         </div>
                                     )}
@@ -544,7 +558,7 @@ function SuccessContent() {
                                 </div>
                                 {isDepot ? (
                                     <a
-                                        href="https://maps.google.com/?q=780+Elm+St,+Winnetka,+IL+60093"
+                                        href="https://maps.google.com/?q=754+Elm+St,+Winnetka,+IL+60093"
                                         target="_blank"
                                         rel="noopener noreferrer"
                                         className={styles.infoValue}

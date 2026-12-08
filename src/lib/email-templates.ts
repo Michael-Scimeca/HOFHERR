@@ -382,6 +382,8 @@ export interface OrderConfirmationEmailPayload {
     orderNote?: string;
     storeId: string;
     tipAmount?: number;
+    /** Explicit upfront deposit actually charged (0 for pre-auth holds or pay-at-store). */
+    depositAmount?: number;
     baseUrl?: string;
 }
 
@@ -506,7 +508,19 @@ export function buildOrderConfirmationEmail(payload: OrderConfirmationEmailPaylo
             ) +
             tip
     );
-    const depositInfo = getDepositSummary(subtotal);
+    const tierDepositInfo = getDepositSummary(subtotal);
+    const depositInfo =
+        typeof payload.depositAmount === 'number'
+            ? {
+                  ...tierDepositInfo,
+                  deposit: round2(Math.max(0, payload.depositAmount)),
+                  hasDeposit: payload.depositAmount > 0,
+                  rule:
+                      payload.depositAmount > 0
+                          ? tierDepositInfo.rule
+                          : 'Card hold / pay at pickup · $0.00 charged today',
+              }
+            : tierDepositInfo;
     const estBalanceWithTax = round2(Math.max(0, total - depositInfo.deposit));
     const freeGiftUnlocked = subtotal >= FREE_GIFT_THRESHOLD;
 

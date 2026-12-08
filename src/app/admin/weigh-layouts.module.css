@@ -1,0 +1,200 @@
+/* ── Scale-First Weigh-at-Pickup Item Cards ── */
+
+.stack {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    margin-bottom: 12px;
+}
+
+.card {
+    padding: 14px 16px;
+    border-radius: var(--radius-sm);
+    background: rgba(255, 255, 255, 0.025);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.rowBetween {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+}
+
+.rowWrap {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+}
+
+.dividerTop {
+    padding-top: 10px;
+    border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.itemName {
+    font-size: 15px;
+    font-weight: 800;
+    color: var(--fg);
+}
+
+.metaText {
+    font-size: 12px;
+    color: var(--fg-3);
+}
+
+.metaNote {
+    font-size: 12px;
+    color: var(--gold);
+    font-weight: 600;
+}
+
+.metaPill {
+    font-size: 12px;
+    color: var(--fg-3);
+    padding: 2px 8px;
+    border-radius: 999px;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    background: rgba(255, 255, 255, 0.03);
+}
+
+.priceBox {
+    text-align: right;
+    flex-shrink: 0;
+}
+
+.priceFinal {
+    display: block;
+    font-size: 18px;
+    font-weight: 900;
+    color: #4ade80;
+    font-variant-numeric: tabular-nums;
+}
+
+.priceEst {
+    display: block;
+    font-size: 18px;
+    font-weight: 900;
+    color: var(--gold);
+    font-variant-numeric: tabular-nums;
+}
+
+.priceTag {
+    display: block;
+    font-size: 10px;
+    font-weight: 800;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--fg-3);
+}
+
+.weightInputHero {
+    width: 148px;
+    height: 44px;
+    padding: 0 12px;
+    border-radius: var(--radius-sm);
+    border: 1.5px solid rgba(201, 169, 110, 0.7);
+    background: rgba(0, 0, 0, 0.45);
+    color: var(--fg);
+    font-size: 18px;
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+}
+
+.weightInputHero:focus {
+    outline: none;
+    border-color: var(--gold);
+    box-shadow: 0 0 0 2px rgba(201, 169, 110, 0.3);
+}
+
+.weightInputHero:disabled {
+    opacity: 0.65;
+    cursor: not-allowed;
+}
+
+.btn {
+    padding: 6px 10px;
+    border-radius: var(--radius-sm);
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    background: rgba(255, 255, 255, 0.05);
+    color: var(--fg);
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+    white-space: nowrap;
+}
+
+.btn:hover {
+    border-color: rgba(201, 169, 110, 0.6);
+}
+
+.btn:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+}
+
+.btnGold {
+    border-color: rgba(201, 169, 110, 0.65);
+    background: rgba(201, 169, 110, 0.14);
+    color: var(--gold);
+}
+
+.btnScale {
+    border-color: rgba(74, 222, 128, 0.55);
+    background: rgba(34, 197, 94, 0.14);
+    color: #4ade80;
+}
+
+.btnDanger {
+    border-color: rgba(239, 68, 68, 0.45);
+    color: #f87171;
+    background: rgba(239, 68, 68, 0.08);
+}
+
+.pkgBox {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    padding-top: 4px;
+}
+
+.pkgChip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 8px;
+    border-radius: var(--radius-sm);
+    background: rgba(255, 255, 255, 0.04);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    font-size: 12px;
+    color: var(--fg-2);
+}
+
+.pkgChipInput {
+    width: 68px;
+    padding: 3px 6px;
+    border-radius: 4px;
+    border: 1px solid rgba(201, 169, 110, 0.45);
+    background: rgba(0, 0, 0, 0.4);
+    color: var(--fg);
+    font-size: 13px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+}
+
+.warnLine {
+    font-size: 12px;
+    color: var(--gold);
+    font-weight: 600;
+}
+
+.warnDanger {
+    font-size: 12px;
+    color: #f87171;
+    font-weight: 700;
+}

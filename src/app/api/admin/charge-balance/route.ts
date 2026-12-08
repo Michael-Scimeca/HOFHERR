@@ -127,11 +127,11 @@ export async function POST(req: Request) {
         const splitMethod = body.splitMethod === 'gift_card' ? 'gift_card' : 'cash';
         const splitCashCents = toCents(splitCashDollars);
 
-        // Respect the checkout cap, raised for any counter add-ons on the current ticket (weighted cuts still capped at +5%).
+        // Strictly enforce the customer's signed checkout cap when present (prevents charging above consented max)
         const depositCents = toCents(order.consent?.depositAmount ?? 0);
         const storedCapCents = toCents(order.consent?.maxTotalCapped ?? 0);
         const currentTicketMaxCents = computeTicketMaxCents(order.items, order.metadata?.store_id);
-        const capCents = storedCapCents > 0 ? Math.max(storedCapCents, currentTicketMaxCents) : 0;
+        const capCents = storedCapCents > 0 ? storedCapCents : currentTicketMaxCents;
         const requestedCents = toCents(finalTotal);
 
         // Hard block on charging a card above the customer's authorized cap unless staff explicitly trims to cap or settles at counter

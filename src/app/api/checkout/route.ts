@@ -420,6 +420,7 @@ export async function POST(req: Request) {
                     items,
                     orderNote,
                     tipAmount: tipAmount / 100,
+                    depositAmount: 0,
                     storeId,
                     baseUrl,
                 });

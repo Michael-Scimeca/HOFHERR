@@ -100,6 +100,8 @@ export async function GET(req: Request) {
                 orderSummary: sessionLike.metadata?.order_summary ?? '',
                 taxAmount: sessionLike.metadata?.tax_amount ?? '0.00',
                 totalAmount: sessionLike.metadata?.total_amount ?? '0.00',
+                depositAmount: Number.parseFloat(sessionLike.metadata?.deposit_amount ?? '0') || 0,
+                paymentFlow: sessionLike.metadata?.payment_flow ?? '',
                 storeId: sessionLike.metadata?.store_id ?? 'butcher',
                 pickupTime: sessionLike.metadata?.pickup_time ?? '',
                 emailSent: fulfillment?.emailSent ?? false,
