@@ -383,16 +383,12 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
     },
     async session({ session, token }) {
       if (token && session.user) {
-        // @ts-ignore - appending custom properties to session user
-        session.user.id = token.id as string;
-        // @ts-ignore
-        session.user.isAdmin = token.isAdmin as boolean;
-        // @ts-ignore
-        session.user.role = token.isAdmin ? (token.role as string | undefined) : undefined;
-        // @ts-ignore
-        session.user.phone = token.phone as string;
-        // @ts-ignore
-        session.user.avatar = token.avatar as string;
+        const u = session.user as typeof session.user & { id?: string; isAdmin?: boolean; role?: string; phone?: string; avatar?: string };
+        u.id = token.id as string;
+        u.isAdmin = token.isAdmin as boolean;
+        u.role = token.isAdmin ? (token.role as string | undefined) : undefined;
+        u.phone = token.phone as string;
+        u.avatar = token.avatar as string;
       }
       return session;
     }

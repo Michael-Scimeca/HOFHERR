@@ -1,9 +1,10 @@
 'use client';
 
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect } from 'react';
 import Image from 'next/image';
 import CateringCalendar, { type CateringEvent, type CalendarPricing } from '@/components/CateringCalendar';
 import styles from '../specials/CateringHub.module.css';
+import calcStyles from '../bbq/CateringCalculator.module.css';
 import { cateringTaxNote } from '@/lib/tax';
 
 const CATERING_DEPOSIT_PERCENT = 0.5;
@@ -266,7 +267,6 @@ export default function CateringHub({ events, calendarPricing }: Props) {
         }
     };
 
-    const calcStyles = require('../bbq/CateringCalculator.module.css');
 
     return (
         <section className={styles.hubWrap}>
