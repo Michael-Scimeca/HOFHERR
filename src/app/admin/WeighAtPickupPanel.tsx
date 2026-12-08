@@ -642,13 +642,22 @@ export default function WeighAtPickupPanel({
         setCharge({ phase: 'working' });
         try {
             const receiptLines = [
-                ...summary.weightedLines.map(w => ({
-                    name: w.name,
-                    qty: w.qty,
-                    weightLabel: `${(w.actual ?? w.orderedLb).toFixed(2)} lb net${w.over ? ` (capped at ${w.maxLb.toFixed(2)} lb)` : ''}`,
-                    unitPrice: `${money(w.pricePerLb)}/lb`,
-                    lineTotal: w.actual !== null ? w.finalPrice : w.estimate,
-                })),
+                ...summary.weightedLines.map(w => {
+                    const splitPkgs = (pkgWeights[w.key] || [])
+                        .map((v, i) => ({ idx: i + 1, val: Number.parseFloat(v) }))
+                        .filter(p => Number.isFinite(p.val) && p.val > 0);
+                    const pkgSuffix =
+                        splitPkgs.length > 1
+                            ? ` (${splitPkgs.map(p => `Pkg ${p.idx}: ${p.val.toFixed(2)} lb`).join(' · ')})`
+                            : '';
+                    return {
+                        name: w.name,
+                        qty: w.qty,
+                        weightLabel: `${(w.actual ?? w.orderedLb).toFixed(2)} lb net${pkgSuffix}${w.over ? ` · capped at ${w.maxLb.toFixed(2)} lb` : ''}`,
+                        unitPrice: `${money(w.pricePerLb)}/lb`,
+                        lineTotal: w.actual !== null ? w.finalPrice : w.estimate,
+                    };
+                }),
                 ...summary.fixedLines.map(f => ({
                     name: f.name,
                     qty: f.qty,
