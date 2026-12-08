@@ -1684,7 +1684,7 @@ export default function CustomOrdersPage({
                                 <span className={styles.hoursNoticeIcon}>🕙</span>
                                 <div>
                                     <div className={styles.hoursNoticeTitle}>Depot Pickup Hours (Winnetka)</div>
-                                    <div className={styles.hoursNoticeTime}>Mon–Fri 3:30pm – 6:30pm</div>
+                                    <div className={styles.hoursNoticeTime}>Mon–Fri 10:30am – 6:00pm</div>
                                 </div>
                             </div>
                             <div className={styles.hoursNoticeDivider} />
@@ -1708,7 +1708,7 @@ export default function CustomOrdersPage({
                         <p className={styles.depotInfoText}>
                             {activeStore === 'depot' ? (
                                 <>
-                                    Order by <strong>1:30pm</strong> for <strong>3:30–6:30pm</strong> pickup. Add weight or prep requests in <strong>item notes</strong> — final total is weighed at pickup.
+                                    Order by <strong>4:00pm</strong> for same-day <strong>10:30am–6:00pm</strong> pickup. Add weight or prep requests in <strong>item notes</strong> — final total is weighed at pickup.
                                 </>
                             ) : (
                                 <>

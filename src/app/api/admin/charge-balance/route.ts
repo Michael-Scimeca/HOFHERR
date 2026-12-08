@@ -217,6 +217,13 @@ export async function POST(req: Request) {
                 estimatedTotal: estimatedTotalVal,
                 depositApplied: depositVal,
                 holdReleased: holdReleasedCents > 0 ? holdReleasedCents / 100 : undefined,
+                splitTender:
+                    appliedSplitCents > 0
+                        ? {
+                              label: splitMethod === 'gift_card' ? 'Gift Card Applied at Counter' : 'Cash Paid at Counter',
+                              amount: appliedSplitCents / 100,
+                          }
+                        : undefined,
                 balanceSettled: settledCents / 100,
                 paymentMethodLabel,
             });
@@ -360,11 +367,11 @@ export async function POST(req: Request) {
                     : '';
             const receiptMethodLabel =
                 result.outcome === 'charged'
-                    ? `Charged to Card on File${splitLabel}`
+                    ? 'Charged to Card on File'
                     : result.outcome === 'refunded'
                       ? 'Overpayment Refunded to Card'
                       : appliedSplitCents > 0
-                        ? `Paid via ${splitMethod === 'gift_card' ? 'Gift Card' : 'Cash'} at Counter`
+                        ? 'Remaining Card Balance'
                         : 'Covered by Counter Credit';
             const weightDetailSuffix = weightSummaryList ? ` · Scale weights: ${weightSummaryList}` : '';
             await Promise.all([

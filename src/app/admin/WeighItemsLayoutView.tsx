@@ -43,6 +43,9 @@ interface WeighItemsLayoutViewProps {
     canTypeWeights: boolean;
     canEditItems: boolean;
     liveScalePounds: number | null;
+    lineTares: Record<string, number>;
+    defaultTareLb: number;
+    onLineTareChange: (key: string, tareLb: number) => void;
     onWeightChange: (key: string, val: string, source?: 'manual' | 'scale') => void;
     onNudgeWeight: (key: string, orderedLb: number, delta: number) => void;
     onTogglePad: (key: string) => void;
@@ -68,6 +71,9 @@ export default function WeighItemsLayoutView(props: WeighItemsLayoutViewProps) {
         canTypeWeights,
         canEditItems,
         liveScalePounds,
+        lineTares,
+        defaultTareLb,
+        onLineTareChange,
         onWeightChange,
         onNudgeWeight,
         onTogglePad,
@@ -109,6 +115,9 @@ export default function WeighItemsLayoutView(props: WeighItemsLayoutViewProps) {
                                     <div className={styles.metaText}>
                                         {money(line.pricePerLb)}/lb · ordered {formatPounds(line.orderedLb)} (max{' '}
                                         {formatPounds(line.maxLb)})
+                                        {(lineTares[line.key] ?? defaultTareLb) > 0 && line.actual !== null && (
+                                            <> · <strong>Net: {line.actual.toFixed(2)} lb</strong></>
+                                        )}
                                     </div>
                                     {line.note && <div className={styles.metaNote}>Note: {line.note}</div>}
                                 </div>
@@ -192,6 +201,19 @@ export default function WeighItemsLayoutView(props: WeighItemsLayoutViewProps) {
                                             >
                                                 + Split Pkg
                                             </button>
+                                            <select
+                                                className={`${styles.tareSelect} ${(lineTares[line.key] ?? defaultTareLb) > 0 ? styles.tareSelectActive : ''}`}
+                                                aria-label={`Packaging tare weight for ${line.name}`}
+                                                value={String(lineTares[line.key] ?? defaultTareLb)}
+                                                onChange={e =>
+                                                    onLineTareChange(line.key, Number.parseFloat(e.target.value) || 0)
+                                                }
+                                            >
+                                                <option value="0">📦 Tare: 0.00 lb</option>
+                                                <option value="0.04">📦 Paper (−0.04 lb)</option>
+                                                <option value="0.06">📦 Foam Tray (−0.06 lb)</option>
+                                                <option value="0.08">📦 Deli Tub (−0.08 lb)</option>
+                                            </select>
                                         </>
                                     )}
                                 </div>

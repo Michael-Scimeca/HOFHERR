@@ -459,7 +459,7 @@ export function buildOrderConfirmationEmail(payload: OrderConfirmationEmailPaylo
     const storeAddr = storeLoc.address;
     const orderNum =
         payload.orderNumber ||
-        Math.floor(10000000 + Math.random() * 90000000)
+        Math.floor(0x10000000 + Math.random() * 0xEFFFFFFF)
             .toString(16)
             .toUpperCase();
 
@@ -1012,6 +1012,7 @@ export function buildFinalReceiptEmail(params: {
     estimatedTotal?: number;
     depositApplied: number;
     holdReleased?: number;
+    splitTender?: { label: string; amount: number };
     balanceSettled: number;
     paymentMethodLabel: string;
     baseUrl?: string;
@@ -1104,6 +1105,11 @@ export function buildFinalReceiptEmail(params: {
                                     ? `<tr><td style="padding:4px 0;font-size:12px;color:#999289;">Unused Pre-Auth Hold Released</td><td style="padding:4px 0;font-size:12px;color:#4ade80;text-align:right;">${money(params.holdReleased)}</td></tr>`
                                     : ''
                             }
+                            ${
+                                params.splitTender && params.splitTender.amount > 0
+                                    ? `<tr><td style="padding:4px 0;font-size:13px;color:#999289;">${safeEsc(params.splitTender.label)}</td><td style="padding:4px 0;font-size:13px;color:#4ade80;text-align:right;">${money(params.splitTender.amount)}</td></tr>`
+                                    : ''
+                            }
                             <tr>
                                 <td style="padding:6px 0 0;font-size:13px;font-weight:700;color:#c9a96e;">${safeEsc(params.paymentMethodLabel)}</td>
                                 <td style="padding:6px 0 0;font-size:14px;font-weight:900;color:#c9a96e;text-align:right;">${money(Math.abs(params.balanceSettled))}</td>
@@ -1138,6 +1144,9 @@ export function buildFinalReceiptEmail(params: {
         ...(hasCapTrim ? [`Price-Cap Courtesy Adjustment (Max Cap Honored): -${money(capTrimDiscount)}`] : []),
         `Final Total: ${money(params.finalTotal)}`,
         ...(params.depositApplied > 0 ? [`Butcher Counter Credit Applied: -${money(params.depositApplied)}`] : []),
+        ...(params.splitTender && params.splitTender.amount > 0
+            ? [`${params.splitTender.label}: ${money(params.splitTender.amount)}`]
+            : []),
         `${params.paymentMethodLabel}: ${money(Math.abs(params.balanceSettled))}`,
         ``,
         `View your Butcher Chart & reorder: ${dashboardUrl}`,

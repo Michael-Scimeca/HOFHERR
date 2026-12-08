@@ -473,7 +473,7 @@ export const DEPOT_CATEGORIES: FallbackCategory[] = [
             { name: 'Apple Fritter', price: '$6.00' },
             { name: 'Almond Croissant', price: '$7.00' },
             { name: 'Croissant', price: '$4.00' },
-            { name: 'Kougn Amman', price: '$5.00' },
+            { name: 'Kouign-Amann', price: '$5.00' },
             { name: 'Savory Danish', desc: 'Rotating seasonal filling.', price: '$5.00' },
             { name: 'Fruit Muffin', price: '$5.00' },
         ]

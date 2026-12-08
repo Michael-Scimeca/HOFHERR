@@ -203,6 +203,19 @@ export async function settleOrderBalance(stripe: Stripe, input: SettleBalanceInp
     let receiptEmail: string | undefined = input.receiptEmail;
 
     const sid = input.sessionId.trim();
+    if (input.testCard) {
+        const description = `Hofherr Meat Co. pickup balance${input.orderNumber ? ` — order ${input.orderNumber}` : ''} (test card: ${input.testCard})`;
+        const metadata = { order_id: orderId, kind: 'pickup_balance', checkout_session: input.sessionId };
+        const idempotencyKey = `pickup-balance-${orderId}-${balanceCents}-${input.priorAttempts ?? 0}-${input.testCard}`;
+        return chargeOffSession(stripe, {
+            amountCents: Math.max(STRIPE_MIN_CHARGE_CENTS, Math.abs(balanceCents)),
+            paymentMethod: TEST_CARD_PAYMENT_METHODS[input.testCard],
+            description,
+            metadata,
+            idempotencyKey,
+        });
+    }
+
     if (sid.startsWith('pi_')) {
         depositIntent = await stripe.paymentIntents.retrieve(sid, { expand: ['latest_charge'] });
         customer = idOf(depositIntent.customer);
@@ -317,17 +330,7 @@ export async function settleOrderBalance(stripe: Stripe, input: SettleBalanceInp
 
     const description = `Hofherr Meat Co. pickup balance${input.orderNumber ? ` — order ${input.orderNumber}` : ''}`;
     const metadata = { order_id: orderId, kind: 'pickup_balance', checkout_session: input.sessionId };
-    const idempotencyKey = `pickup-balance-${orderId}-${balanceCents}-${input.priorAttempts ?? 0}${input.testCard ? `-${input.testCard}` : ''}`;
-
-    if (input.testCard) {
-        return chargeOffSession(stripe, {
-            amountCents: balanceCents,
-            paymentMethod: TEST_CARD_PAYMENT_METHODS[input.testCard],
-            description: `${description} (test card: ${input.testCard})`,
-            metadata,
-            idempotencyKey,
-        });
-    }
+    const idempotencyKey = `pickup-balance-${orderId}-${balanceCents}-${input.priorAttempts ?? 0}`;
 
     if (!customer || !paymentMethod) {
         return { outcome: 'no_card', message: 'No saved card was found for this order. Take payment at the counter.' };

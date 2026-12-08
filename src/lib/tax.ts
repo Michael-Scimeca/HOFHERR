@@ -172,13 +172,12 @@ export function getTaxCategory(item: TaxableItemLike, storeId?: string | null): 
     if (item.taxCategory === 'grocery' || item.taxCategory === 'general') return item.taxCategory;
 
     const name = String(item.name ?? '');
-    const haystack = `${name} ${item.desc ?? ''}`;
 
     if (MERCH_RE.test(name)) return 'general';
     if (CANDY_RE.test(name)) return 'general';
     if (SOFT_DRINK_RE.test(name)) return 'general';
     if (PREPARED_DRINK_RE.test(name) && !PACKAGED_COFFEE_RE.test(name)) return 'general';
-    if (HOT_PREPARED_RE.test(name) && !GROCERY_EXCEPTION_RE.test(haystack)) return 'general';
+    if (HOT_PREPARED_RE.test(name) && !GROCERY_EXCEPTION_RE.test(name)) return 'general';
 
     if (DEPOT_ALL_FOOD_AT_GENERAL_RATE && resolveTaxStore(storeId) === 'winnetka') return 'general';
     return 'grocery';

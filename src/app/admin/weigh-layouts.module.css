@@ -156,6 +156,23 @@
     background: rgba(239, 68, 68, 0.08);
 }
 
+.tareSelect {
+    padding: 5px 8px;
+    border-radius: var(--radius-sm);
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    background: rgba(255, 255, 255, 0.05);
+    color: var(--fg);
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.tareSelectActive {
+    border-color: rgba(201, 169, 110, 0.65);
+    background: rgba(201, 169, 110, 0.14);
+    color: var(--gold);
+}
+
 .pkgBox {
     display: flex;
     flex-wrap: wrap;

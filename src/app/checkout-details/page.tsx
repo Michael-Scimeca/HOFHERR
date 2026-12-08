@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
+import QRCode from 'qrcode';
 import DepositCompareSimulator from './DepositCompareSimulator';
 import styles from './page.module.css';
 import { computeOrderTax, formatTaxRate, getTaxRate } from '@/lib/tax';
@@ -264,7 +265,14 @@ const PRINCIPLES: Principle[] = [
     },
 ];
 
-export default function CheckoutDetailsPage() {
+export default async function CheckoutDetailsPage() {
+    const depotItalianBeefPath = '/online-orders?store=depot&add=Italian%20Beef%20Sandwich&price=%2414.99';
+    const depotItalianBeefPublicUrl = `https://meat-hofherr.netlify.app${depotItalianBeefPath}`;
+    const depotQrDataUrl = await QRCode.toDataURL(depotItalianBeefPublicUrl, {
+        width: 320,
+        margin: 1,
+        color: { dark: '#0b0b0b', light: '#ffffff' },
+    });
     // Live figures from the same code the checkout uses, so this page can never drift from it.
     const TAX_ROWS = [
         { store: 'Butcher Shop · 300 Happ Rd, Northfield', id: 'butcher' },
@@ -351,6 +359,44 @@ export default function CheckoutDetailsPage() {
                             <source src="/videos/italian-beef-depot-social.mp4" type="video/mp4" />
                             <track kind="captions" srcLang="en" label="English captions" />
                         </video>
+                    </div>
+                    <div className={styles.qrDemoCard}>
+                        <div className={styles.qrImageWrap}>
+                            {/* eslint-disable-next-line @next/next/no-img-element */}
+                            <img
+                                src={depotQrDataUrl}
+                                alt="Scan QR code to open The Depot menu and add Italian Beef Sandwich directly to your cart"
+                                className={styles.qrImage}
+                            />
+                            <span className={styles.qrImageCaption}>Scan → Order Beef</span>
+                        </div>
+                        <div className={styles.qrBody}>
+                            <h3 className={styles.qrTitle}>
+                                📱 Live QR Deep-Link: Goes Straight to The Depot &amp; Adds Italian Beef
+                            </h3>
+                            <p className={styles.qrDesc}>
+                                Any QR code on a video, window poster, table tent, or flyer can point directly to a
+                                specific location and automatically add the featured item to the customer&apos;s cart.
+                                Point your phone camera at this QR code (or click the test button below):
+                            </p>
+                            <code className={styles.qrUrlChip}>{depotItalianBeefPath}</code>
+                            <ol className={styles.qrSteps}>
+                                <li>
+                                    <strong>Switches store automatically</strong> to <strong>The Depot (Winnetka)</strong> via <code>store=depot</code>.
+                                </li>
+                                <li>
+                                    <strong>Auto-adds Italian Beef Sandwich ($14.99)</strong> straight into the cart via <code>add=Italian Beef Sandwich</code>.
+                                </li>
+                                <li>
+                                    <strong>Opens the cart drawer ready for pickup</strong> — works for any cut, sandwich, or holiday roast.
+                                </li>
+                            </ol>
+                            <div className={styles.qrActions}>
+                                <Link href={depotItalianBeefPath} className={styles.qrCta}>
+                                    🥖 Test QR Link → Open The Depot &amp; Add Italian Beef
+                                </Link>
+                            </div>
+                        </div>
                     </div>
                 </div>
             </section>

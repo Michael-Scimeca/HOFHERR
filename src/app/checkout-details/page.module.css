@@ -339,6 +339,111 @@
     cursor: pointer;
 }
 
+/* ── Scannable Video QR Deep-Link Demo Card ── */
+.qrDemoCard {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: var(--space-6);
+    align-items: center;
+    padding: var(--space-6);
+    border-radius: var(--radius);
+    background: var(--surface-2);
+    border: 1px solid color-mix(in srgb, var(--gold) 45%, var(--border));
+}
+
+.qrImageWrap {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--space-2);
+    padding: var(--space-3);
+    border-radius: var(--radius-sm);
+    background: #ffffff;
+}
+
+.qrImage {
+    width: 164px;
+    height: 164px;
+    display: block;
+}
+
+.qrImageCaption {
+    font-size: 0.7rem;
+    font-weight: 800;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: #111111;
+}
+
+.qrBody {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+}
+
+.qrTitle {
+    margin: 0;
+    font-size: 1.15rem;
+    font-weight: 800;
+    color: var(--fg);
+}
+
+.qrDesc {
+    margin: 0;
+    font-size: 0.92rem;
+    line-height: 1.55;
+    color: var(--fg-2);
+}
+
+.qrUrlChip {
+    display: inline-block;
+    padding: var(--space-2) var(--space-3);
+    border-radius: var(--radius-sm);
+    background: var(--surface-1);
+    border: 1px solid var(--border);
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 0.8rem;
+    color: var(--gold);
+    word-break: break-all;
+}
+
+.qrSteps {
+    margin: 0;
+    padding-left: var(--space-5);
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+    font-size: 0.88rem;
+    color: var(--fg-2);
+}
+
+.qrActions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-3);
+    padding-top: var(--space-1);
+}
+
+.qrCta {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    padding: var(--space-3) var(--space-5);
+    border-radius: var(--radius-sm);
+    background: var(--red);
+    color: var(--fg);
+    font-size: 0.9rem;
+    font-weight: 800;
+    text-decoration: none;
+}
+
+@media (max-width: 720px) {
+    .qrDemoCard {
+        grid-template-columns: 1fr;
+        justify-items: start;
+    }
+}
+
 .simPresets {
     display: flex;
     flex-wrap: wrap;

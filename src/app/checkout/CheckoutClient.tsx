@@ -421,20 +421,46 @@ function getCutoffStatusInfo(activeStore: StoreId, now: Date, firstAvailableDate
     };
 }
 
+function readStoreCart(store: StoreId): CartItem[] {
+    const key = store === 'butcher' ? 'hofherr_cart_butcher' : 'hofherr_cart_depot';
+    for (const candidate of [`${key}_${STORAGE_VERSION}`, key]) {
+        try {
+            const raw = localStorage.getItem(candidate);
+            if (!raw) continue;
+            const parsed = JSON.parse(raw);
+            if (Array.isArray(parsed) && parsed.length > 0) return parsed as CartItem[];
+        } catch {
+            // ignore malformed storage
+        }
+    }
+    return [];
+}
+
 function readInitialCheckoutState(): { store: StoreId; items: CartItem[] } {
     if (typeof window === 'undefined') {
         return { store: 'butcher', items: [] };
     }
     try {
         const rawStore = localStorage.getItem('hofherr_active_store');
-        const store: StoreId = rawStore === 'depot' ? 'depot' : 'butcher';
-        const key = store === 'butcher' ? 'hofherr_cart_butcher' : 'hofherr_cart_depot';
-        const saved =
-            localStorage.getItem(`${key}_${STORAGE_VERSION}`) ||
-            localStorage.getItem(key) ||
-            localStorage.getItem('hofherr_cart');
-        const items: CartItem[] = saved ? JSON.parse(saved) : [];
-        return { store, items };
+        const preferred: StoreId = rawStore === 'depot' ? 'depot' : 'butcher';
+        const other: StoreId = preferred === 'depot' ? 'butcher' : 'depot';
+
+        const preferredItems = readStoreCart(preferred);
+        if (preferredItems.length > 0) {
+            return { store: preferred, items: preferredItems };
+        }
+        const otherItems = readStoreCart(other);
+        if (otherItems.length > 0) {
+            try {
+                localStorage.setItem('hofherr_active_store', other);
+            } catch {
+                // ignore storage errors
+            }
+            return { store: other, items: otherItems };
+        }
+        const legacyRaw = localStorage.getItem('hofherr_cart');
+        const legacyItems: CartItem[] = legacyRaw ? JSON.parse(legacyRaw) : [];
+        return { store: preferred, items: Array.isArray(legacyItems) ? legacyItems : [] };
     } catch {
         return { store: 'butcher', items: [] };
     }
