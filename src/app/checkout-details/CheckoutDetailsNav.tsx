@@ -22,10 +22,7 @@ const SECTIONS: NavSectionItem[] = [
     { id: 'small-stuff', shortLabel: 'Small Trips', label: '08 · Small-stuff counter trips', icon: '🛒' },
     { id: 'email', shortLabel: 'Email Setup', label: '09 · Shop email setup', icon: '✉️' },
     { id: 'depot-social-video', shortLabel: 'Promo Videos', label: '10 · Social media & QR videos', icon: '📱' },
-    { id: 'confirm', shortLabel: 'Pre-Launch', label: '11 · To confirm before launch', icon: '✅' },
-    { id: 'from-sean', shortLabel: 'From Sean', label: '11b · What I need from Sean', icon: '🤝' },
-    { id: 'go-live', shortLabel: 'Go Live', label: '11c · What to figure out to go live', icon: '🚀' },
-    { id: 'sean-form', shortLabel: 'Sean’s Form', label: '11d · Form for Sean to fill out', icon: '📝' },
+    { id: 'sean-form', shortLabel: 'Sean’s Form', label: '11 · Form for Sean to fill out', icon: '📝' },
     { id: 'what-if', shortLabel: 'What If Table', label: '12 · "What if" recovery table', icon: '❓' },
     { id: 'risks-ranked', shortLabel: '14 Risks', label: '13 · What could go wrong, ranked', icon: '🚨' },
     { id: 'legal', shortLabel: 'Consent', label: '14 · What the customer agrees to', icon: '⚖️' },
@@ -85,64 +82,12 @@ export default function CheckoutDetailsNav() {
         rail.scrollTo({ left: Math.max(0, left), behavior: 'smooth' });
     }, [activeId]);
 
-    const jumpTo = (id: string) => {
-        const el = document.getElementById(id);
-        if (!el) return;
-        setActiveId(id);
-        el.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    };
-
-    const activeIdx = Math.max(0, SECTIONS.findIndex(s => s.id === activeId));
-    const prevSec = activeIdx > 0 ? SECTIONS[activeIdx - 1] : null;
-    const nextSec = activeIdx < SECTIONS.length - 1 ? SECTIONS[activeIdx + 1] : null;
-
     const progressStyle = { '--read-progress': `${progress.toFixed(1)}%` } as CSSProperties;
 
     return (
         <>
             <nav className={styles.stickyBar} aria-label="Checkout details sections">
                 <div className={`container ${styles.inner}`}>
-                    <div className={styles.controlsLeft}>
-                        <label htmlFor="checkout-details-jump" className={styles.srOnly}>
-                            Jump to section
-                        </label>
-                        <select
-                            id="checkout-details-jump"
-                            className={styles.jumpSelect}
-                            value={activeId}
-                            onChange={e => jumpTo(e.target.value)}
-                            aria-label="Jump to section"
-                        >
-                            {SECTIONS.map(sec => (
-                                <option key={sec.id} value={sec.id}>
-                                    {sec.icon} {sec.label}
-                                </option>
-                            ))}
-                        </select>
-                        <div className={styles.stepBtns}>
-                            <button
-                                type="button"
-                                className={styles.stepBtn}
-                                disabled={!prevSec}
-                                onClick={() => prevSec && jumpTo(prevSec.id)}
-                                aria-label={prevSec ? `Previous section: ${prevSec.shortLabel}` : 'No previous section'}
-                                title={prevSec ? `Previous: ${prevSec.shortLabel}` : 'At first section'}
-                            >
-                                ↑
-                            </button>
-                            <button
-                                type="button"
-                                className={styles.stepBtn}
-                                disabled={!nextSec}
-                                onClick={() => nextSec && jumpTo(nextSec.id)}
-                                aria-label={nextSec ? `Next section: ${nextSec.shortLabel}` : 'No next section'}
-                                title={nextSec ? `Next: ${nextSec.shortLabel}` : 'At last section'}
-                            >
-                                ↓
-                            </button>
-                        </div>
-                    </div>
-
                     <div ref={railRef} className={styles.pillRail} data-lenis-prevent>
                         {SECTIONS.map(sec => {
                             const isActive = sec.id === activeId;

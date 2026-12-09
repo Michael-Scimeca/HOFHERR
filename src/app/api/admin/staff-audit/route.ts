@@ -29,6 +29,32 @@ interface StaffDoc {
     createdAt?: string;
 }
 
+interface ActiveStaffAuthRow extends StaffDoc {
+    pinHash?: string;
+}
+
+// Short 60s server-side cache of active staff PIN hashes so tapping the 4th PIN digit unlocks
+// in ~15ms instead of waiting on a remote Sanity roundtrip every single shift/unlock.
+const STAFF_CACHE_TTL_MS = 60 * 1000;
+let cachedActiveStaff: { rows: ActiveStaffAuthRow[]; fetchedAt: number } | null = null;
+
+async function getActiveStaffForPinLookup(): Promise<ActiveStaffAuthRow[]> {
+    const now = Date.now();
+    if (cachedActiveStaff && now - cachedActiveStaff.fetchedAt < STAFF_CACHE_TTL_MS) {
+        return cachedActiveStaff.rows;
+    }
+    const rows = await adminClient.fetch<ActiveStaffAuthRow[]>(
+        `*[_type == "staffMember" && active != false]{ _id, name, username, role, store, photoUrl, pinHash }`
+    );
+    const list = Array.isArray(rows) ? rows : [];
+    cachedActiveStaff = { rows: list, fetchedAt: now };
+    return list;
+}
+
+function invalidateActiveStaffCache() {
+    cachedActiveStaff = null;
+}
+
 interface AuditLogDoc {
     _id: string;
     actorName: string;
@@ -120,6 +146,12 @@ export async function POST(req: Request) {
 
     const action = typeof body.action === 'string' ? body.action : '';
 
+    // Lightweight pre-warm fired when StaffPinLockScreen mounts so the 4th digit unlocks instantaneously
+    if (action === 'warmup') {
+        await Promise.all([pinLockMinutesLeft(req), getActiveStaffForPinLookup()]);
+        return NextResponse.json({ ok: true });
+    }
+
     if (action === 'create_staff') {
         const name = typeof body.name === 'string' ? body.name.trim().slice(0, 80) : '';
         const rawUsername = typeof (body as { username?: unknown }).username === 'string'
@@ -169,6 +201,7 @@ export async function POST(req: Request) {
             active: true,
             createdAt: new Date().toISOString(),
         });
+        invalidateActiveStaffCache();
 
         const actor = await getActiveStaffActor(session?.user?.name || session?.user?.email);
         await logAdminAudit({
@@ -198,19 +231,18 @@ export async function POST(req: Request) {
             return NextResponse.json({ error: 'Enter a 4–6 digit staff PIN' }, { status: 400 });
         }
 
-        // Run lockout check and staff PIN lookup in parallel (1 network roundtrip instead of 4-5)
+        // Fast cached lock check + cached staff lookup (~15ms when warm!)
         const masterPin = (process.env.MASTER_STAFF_PIN || '').replace(/\D/g, '');
         const pinHashes = staffPinHashCandidates(pin);
-        const [lockedFor, matched] = await Promise.all([
+        const pinHashSet = new Set(pinHashes);
+        const [lockedFor, staffRows] = await Promise.all([
             pinLockMinutesLeft(req),
-            adminClient.fetch<(StaffDoc & { pinHash?: string }) | null>(
-                `*[_type == "staffMember" && pinHash in $pinHashes && active != false][0]{ _id, name, role, store, photoUrl, pinHash }`,
-                { pinHashes }
-            ),
+            getActiveStaffForPinLookup(),
         ]);
         if (lockedFor > 0) {
             return NextResponse.json(lockedResponseBody(lockedFor), { status: 429 });
         }
+        const matched = staffRows.find(s => Boolean(s.pinHash && pinHashSet.has(s.pinHash))) ?? null;
         const actor: { name: string; role: StaffRole } | null = matched
             ? { name: matched.name, role: matched.role }
             : masterPin.length >= 4 && pin === masterPin
@@ -366,6 +398,7 @@ export async function POST(req: Request) {
             { id: staffId }
         );
         await adminClient.delete(staffId);
+        invalidateActiveStaffCache();
         const actor = await getActiveStaffActor(session?.user?.name || session?.user?.email);
         await logAdminAudit({
             actor,

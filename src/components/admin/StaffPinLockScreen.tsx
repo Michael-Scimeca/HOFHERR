@@ -25,6 +25,12 @@ export default function StaffPinLockScreen({ onUnlocked }: StaffPinLockScreenPro
         const frame = requestAnimationFrame(() => {
             pinInputRef.current?.focus();
         });
+        // Pre-warm the PIN verification endpoint + staff cache while the user taps their 4 digits
+        void fetch('/api/admin/staff-audit', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ action: 'warmup' }),
+        }).catch(() => undefined);
         return () => cancelAnimationFrame(frame);
     }, []);
 

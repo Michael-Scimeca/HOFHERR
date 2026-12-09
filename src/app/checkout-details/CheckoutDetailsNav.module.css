@@ -1,6 +1,6 @@
 .stickyBar {
     position: sticky;
-    top: var(--nav-h, 68px);
+    top: 100px;
     z-index: 40;
     background: rgba(11, 11, 13, 0.94);
     backdrop-filter: blur(12px);

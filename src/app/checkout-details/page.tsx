@@ -1,9 +1,11 @@
 import type { Metadata } from 'next';
+import { existsSync } from 'node:fs';
+import { join } from 'node:path';
 import Link from 'next/link';
 import QRCode from 'qrcode';
 import DepositCompareSimulator from './DepositCompareSimulator';
 import CheckoutDetailsNav from './CheckoutDetailsNav';
-import SeanForm from './SeanForm';
+import SeanFormModal from './SeanFormModal';
 import styles from './page.module.css';
 import { computeOrderTax, formatTaxRate, getTaxRate } from '@/lib/tax';
 import { buildCardConsentText, MAX_OVERAGE_CAP, WEIGHT_TOLERANCE } from '@/app/online-orders/storefrontData';
@@ -162,11 +164,19 @@ const WALK_IN_STEPS: Point[] = [
     },
 ];
 
-const WALK_IN_HARDWARE: { item: string; cost: string; note: string }[] = [
-    { item: 'Stripe card reader (WisePOS E or S700)', cost: '$249 to $299 each', note: 'Takes the card payment. The app talks to it over Wi-Fi or Ethernet. One per store, registered to that store in the admin screen.' },
-    { item: 'USB barcode scanner (for example Zebra DS2208)', cost: '$30 to $80', note: 'Reads the scale sticker. It acts like a keyboard and sends Enter after each scan, so no driver is needed.' },
-    { item: 'Price-computing label scale, NTEP approved (AvaTek PCSP30 at the low end, Hobart HT series at the high end)', cost: 'About $600 to a few thousand dollars', note: 'Weighs the cut and prints the sticker with the price built into the barcode. Basic legal-for-trade Wi-Fi label scales (for example the AvaTek PCSP30) are listed around $600; Hobart-class scales cost several times that. If a current scale already prints one, a new scale may not be needed.' },
-    { item: 'Receipt printer and cash drawer (optional)', cost: '$150 to $350', note: 'Prints receipts and holds cash. The app can also print from the browser, so this can come later.' },
+/** Looks for public/hardware/<slug>.(jpg|jpeg|png|webp); returns its web path, or null if no photo was added yet. */
+function hardwarePhoto(slug: string): string | null {
+    for (const ext of ['jpg', 'jpeg', 'png', 'webp']) {
+        if (existsSync(join(process.cwd(), 'public', 'hardware', `${slug}.${ext}`))) return `/hardware/${slug}.${ext}`;
+    }
+    return null;
+}
+
+const WALK_IN_HARDWARE: { slug: string; item: string; cost: string; note: string; links: { label: string; href: string }[] }[] = [
+    { slug: 'reader', item: 'Stripe card reader (WisePOS E or S700)', cost: '$249 to $299 each', note: 'Takes the card payment. The app talks to it over Wi-Fi or Ethernet. One per store, registered to that store in the admin screen.', links: [{ label: 'Order in the Stripe Dashboard', href: 'https://dashboard.stripe.com/terminal/shop' }, { label: 'Reader details', href: 'https://docs.stripe.com/terminal/readers/bbpos-wisepos-e' }] },
+    { slug: 'scanner', item: 'USB barcode scanner (for example Zebra DS2208)', cost: 'About $30 to $80 for a generic scanner; about $190 to $215 for the Zebra DS2208 kit', note: 'Reads the scale sticker. It acts like a keyboard and sends Enter after each scan, so no driver is needed.', links: [{ label: 'Zebra DS2208 USB kit at CDW', href: 'https://www.cdw.com/product/zebra-ds2208-usb-kit-barcode-scanner/4459797' }] },
+    { slug: 'scale', item: 'Price-computing label scale, NTEP approved (AvaTek PCSP30 at the low end, Hobart HT series at the high end)', cost: 'About $600 to a few thousand dollars', note: 'Weighs the cut and prints the sticker with the price built into the barcode. Basic legal-for-trade Wi-Fi label scales (for example the AvaTek PCSP30) are listed around $600; Hobart-class scales cost several times that. If a current scale already prints one, a new scale may not be needed.', links: [{ label: 'AvaTek PCSP30 at WebstaurantStore', href: 'https://www.webstaurantstore.com/avaweigh-pcsp30-30-lb-digital-wifi-price-computing-scale-with-thermal-label-printer-legal-for-trade/334PCSP30.html' }] },
+    { slug: 'printer', item: 'Receipt printer and cash drawer (optional)', cost: '$150 to $350', note: 'Prints receipts and holds cash. The app can also print from the browser, so this can come later.', links: [{ label: 'Printer + cash drawer bundle at Newegg', href: 'https://www.newegg.com/p/2D5-00RP-00004' }] },
 ];
 
 const WALK_IN_NO_LABEL_SCALE: Point[] = [
@@ -614,6 +624,7 @@ interface RecoveryActionLink {
 
 interface RecoveryHandTask {
     task: string;
+    owner: 'Mikey' | 'Sean' | 'Mikey and Sean';
     effort: string;
     when: string;
     actions: RecoveryActionLink[];
@@ -621,18 +632,19 @@ interface RecoveryHandTask {
 
 const RECOVERY_HAND: RecoveryHandTask[] = [
     {
-        task: 'Replace every key that was ever pasted anywhere (Sanity write token, Stripe test keys, NextAuth secret, Resend, Bird); mark each as secret in Netlify',
+        task: 'Replace every key that was ever pasted anywhere: Stripe test keys, Resend, Bird (the NextAuth secret and Sanity are done locally); mark each as secret in Netlify and copy the new NextAuth secret from .env.local into Netlify',
+        owner: 'Mikey',
         effort: '1 to 2 hrs',
         when: 'This week',
         actions: [
             { label: 'Netlify Env ↗', href: 'https://app.netlify.com/', external: true },
-            { label: 'Sanity API ↗', href: 'https://www.sanity.io/manage/personal/project/a2p2fvte/api', external: true },
             { label: 'Stripe Keys ↗', href: 'https://dashboard.stripe.com/apikeys', external: true },
             { label: 'Resend Keys ↗', href: 'https://resend.com/api-keys', external: true },
         ],
     },
     {
-        task: 'Confirm the Sanity dataset is private; if on the Free plan, move to Growth',
+        task: 'Confirm the Sanity dataset is private; if on the Free plan, move to Growth (~$30/mo)',
+        owner: 'Mikey and Sean',
         effort: '30 min',
         when: 'This week',
         actions: [
@@ -640,7 +652,120 @@ const RECOVERY_HAND: RecoveryHandTask[] = [
         ],
     },
     {
-        task: 'Two-step login or passkeys on every account; Sean as second owner everywhere',
+        task: 'Finish the Sanity token swap: place a test order, then delete the old Hhofherr token once its “Last used” stops moving; set live keys to Production only in Netlify',
+        owner: 'Mikey',
+        effort: '30 min',
+        when: 'This week',
+        actions: [
+            { label: 'Sanity Tokens ↗', href: 'https://www.sanity.io/manage/personal/project/a2p2fvte/api', external: true },
+            { label: 'Netlify Env ↗', href: 'https://app.netlify.com/', external: true },
+        ],
+    },
+    {
+        task: 'New master counter PIN and CRON_SECRET are generated in .env.local (done). Still to do: copy MASTER_STAFF_PIN & CRON_SECRET into Netlify, and add SITE_URL & CRON_SECRET as GitHub secrets so the nightly report email runs',
+        owner: 'Mikey',
+        effort: '20 min',
+        when: 'This week',
+        actions: [
+            { label: 'Netlify Env ↗', href: 'https://app.netlify.com/', external: true },
+            { label: 'GitHub Secrets ↗', href: 'https://github.com/settings/security', external: true },
+            { label: 'Staff & PINs →', href: '/admin?tab=staff' },
+        ],
+    },
+    {
+        task: 'GitHub copy of the backup is restored and checked (done). Still to do: check the Backblaze copy with a separate read-only key, then delete the old github-backup key in Backblaze',
+        owner: 'Mikey',
+        effort: '30 min',
+        when: 'This week',
+        actions: [
+            { label: 'Backblaze B2 ↗', href: 'https://secure.backblaze.com/b2_buckets.htm', external: true },
+            { label: '🛡️ Safety Panel →', href: '/admin?tab=safety' },
+        ],
+    },
+    {
+        task: 'Go-Live #1 · Pick the web address (hofherrmeatco.com or another) and confirm who holds the domain registrar login — order emails, checkout, sign-in and every link depend on it',
+        owner: 'Sean',
+        effort: 'Same day',
+        when: 'Start first',
+        actions: [
+            { label: 'Sean’s Form →', href: '#sean-form' },
+            { label: '🛡️ Domain Check →', href: '/admin?tab=safety' },
+        ],
+    },
+    {
+        task: 'Go-Live #2 · Open the Stripe business account in Hofherr Meat Co.’s name (legal name, EIN, bank account), with Sean as owner and Mikey as second admin',
+        owner: 'Sean',
+        effort: 'A few days to approve',
+        when: 'Start first',
+        actions: [
+            { label: 'Stripe Setup ↗', href: 'https://dashboard.stripe.com/', external: true },
+            { label: 'Sean’s Form →', href: '#sean-form' },
+        ],
+    },
+    {
+        task: 'Go-Live #3 · Get the accountant’s answers (share contact info): store tax rates, which Depot items count as prepared food (seating), how deposits & no-show fees are reported, and Illinois record-keeping location',
+        owner: 'Sean',
+        effort: 'About a week',
+        when: 'Start first',
+        actions: [
+            { label: 'Tax Table ↑', href: '#tax' },
+            { label: 'Sean’s Form →', href: '#sean-form' },
+        ],
+    },
+    {
+        task: 'Go-Live #4 · Sign off policy wording (cancellations, no-show deposit, weighed price changes, refunds, card-on-file notice, breach duties) and have an Illinois attorney approve it + the printed counter register notice',
+        owner: 'Sean',
+        effort: '1 to 2 weeks',
+        when: 'Start first',
+        actions: [
+            { label: 'Disclosures ↓', href: '#legal' },
+            { label: 'Terms →', href: '/terms' },
+            { label: 'Privacy →', href: '/privacy' },
+        ],
+    },
+    {
+        task: 'Go-Live #5 · Start text-number registration & SMS billing (Bird or Twilio) under Hofherr Meat Co. with EIN so order-ready texts aren’t blocked by carriers',
+        owner: 'Sean',
+        effort: '1–3 days toll-free · 1–2 wks local',
+        when: 'Start first',
+        actions: [
+            { label: 'Sean’s Form →', href: '#sean-form' },
+            { label: '🛡️ Safety Panel →', href: '/admin?tab=safety' },
+        ],
+    },
+    {
+        task: 'Go-Live #6 · Add mail.hofherrmeatco.com in Resend (send Sean DNS records), set up Google Workspace shop emails (orders@, store & staff inboxes) & Google Cloud Maps billing, and publish SPF/DKIM/DMARC records',
+        owner: 'Mikey and Sean',
+        effort: '1 day + DNS spread',
+        when: 'Before launch',
+        actions: [
+            { label: 'Email Plan ↓', href: '#email' },
+            { label: 'Resend Domains ↗', href: 'https://resend.com/domains', external: true },
+        ],
+    },
+    {
+        task: 'Go-Live #7 · Finalize prices, in-stock status, house-made allergens, and Sales Tax Category for hot/cold items at both stores, plus this week’s Monday special (name & price)',
+        owner: 'Sean',
+        effort: 'A few hours',
+        when: 'Before launch',
+        actions: [
+            { label: 'Sanity Studio →', href: '/studio' },
+            { label: 'Sean’s Form →', href: '#sean-form' },
+        ],
+    },
+    {
+        task: 'Go-Live #8 · Decide who runs it day to day: confirm pickup hours & same-day cutoffs (Depot Mon–Fri 10:30 AM–6:00 PM, 1:30 PM cutoff), staff list for counter PINs/mailboxes (first name, store, role), and cell numbers for staff alerts',
+        owner: 'Sean',
+        effort: 'One conversation',
+        when: 'Before launch',
+        actions: [
+            { label: 'Staff & PINs →', href: '/admin?tab=staff' },
+            { label: 'Sean’s Form →', href: '#sean-form' },
+        ],
+    },
+    {
+        task: 'Go-Live #9 · Invite Sean as owner on Netlify, Sanity, GitHub, domain registrar, Stripe, Google, Resend & Bird (confirm he can sign in); turn on two-step login or passkeys everywhere and save recovery codes in the shop safe',
+        owner: 'Mikey and Sean',
         effort: '2 to 3 hrs',
         when: 'This week',
         actions: [
@@ -653,49 +778,55 @@ const RECOVERY_HAND: RecoveryHandTask[] = [
         ],
     },
     {
-        task: 'Run the Sanity Backup workflow once, confirm the file lands in the B2 bucket, and test a restore (bucket, write-only key and GitHub secrets are done)',
+        task: 'Set up a shared password manager with emergency access, fill in docs/VENDORS.md, and set ALLOW_STAGING_GOD_MODE=false in Netlify before sharing the staging URL outside the shop',
+        owner: 'Mikey',
+        effort: '1 hr',
+        when: 'This month',
+        actions: [
+            { label: 'Netlify Env ↗', href: 'https://app.netlify.com/', external: true },
+        ],
+    },
+    {
+        task: 'Sort out Test Log loose ends: SMS texts not sending, counter items from the Dec 7 runs, and Netlify re-test of an unrecorded card charge',
+        owner: 'Mikey',
+        effort: '1 to 2 hrs',
+        when: 'This month',
+        actions: [
+            { label: 'Launch Checklist →', href: '/launch-checklist' },
+        ],
+    },
+    {
+        task: 'Confirm counter scale auto-tare (paper, trays, tubs) & whether a USB/serial scale connects, whether to keep or drop subscription-box ideas, and what to do with the gift-card code box (Square, Sanity, or hide)',
+        owner: 'Sean',
+        effort: '15 min',
+        when: 'Before launch',
+        actions: [
+            { label: 'Sean’s Form →', href: '#sean-form' },
+        ],
+    },
+    {
+        task: 'Gather paperwork & assets: supplier farm/grade invoices on file for quality claims, proof that shop scale certification is current, and real team photos for the site',
+        owner: 'Sean',
         effort: '30 min',
-        when: 'This week',
+        when: 'Before launch',
         actions: [
-            { label: 'Backblaze B2 ↗', href: 'https://secure.backblaze.com/b2_buckets.htm', external: true },
-            { label: 'GitHub Secrets ↗', href: 'https://github.com/Michael-Scimeca/HOFHERR/settings/secrets/actions', external: true },
+            { label: 'Sean’s Form →', href: '#sean-form' },
         ],
     },
     {
-        task: 'Make a separate Sanity write token for the app (the read-only backup token is done); scope live keys to Production only',
-        effort: '1 to 2 hrs',
-        when: 'This month',
-        actions: [
-            { label: 'Sanity Tokens ↗', href: 'https://www.sanity.io/manage/personal/project/a2p2fvte/api', external: true },
-        ],
-    },
-    {
-        task: 'Shared password-manager vault with emergency access; break-glass envelope in the safe; fill in docs/VENDORS.md',
-        effort: '3 to 4 hrs',
-        when: 'This month',
-        actions: [
-            { label: 'Open VENDORS.md ↗', href: 'https://github.com/Michael-Scimeca/HOFHERR/blob/main/docs/VENDORS.md', external: true },
-        ],
-    },
-    {
-        task: 'Email protection records (SPF, DKIM, DMARC) for Google and Resend',
-        effort: '1 to 2 hrs',
-        when: 'This month',
-        actions: [
-            { label: 'Resend Domains ↗', href: 'https://resend.com/domains', external: true },
-        ],
-    },
-    {
-        task: 'Stripe restricted live keys, a live webhook with its signing secret, live readers registered per store',
+        task: 'Switch Stripe to restricted live keys, add the live webhook signing secret, register live readers per store, and point AUTH_URL, NEXTAUTH_URL & site URLs to the live domain once picked',
+        owner: 'Mikey and Sean',
         effort: '2 hrs',
         when: 'Before real payments',
         actions: [
             { label: 'Stripe API Keys ↗', href: 'https://dashboard.stripe.com/apikeys', external: true },
             { label: 'Stripe Webhooks ↗', href: 'https://dashboard.stripe.com/webhooks', external: true },
+            { label: 'Netlify Env ↗', href: 'https://app.netlify.com/', external: true },
         ],
     },
     {
-        task: 'Decide the reader fallback (S700/S710 for standalone mode, or a hotspot at each store) and buy a battery backup',
+        task: 'Buy & set up counter hardware: card reader per store (WisePOS E or S700/S710 for standalone mode, ~$249–$299 each, or cellular hotspot), battery backup, barcode scanner & label printer (test a real scale barcode)',
+        owner: 'Sean',
         effort: 'Purchase',
         when: 'Before real payments',
         actions: [
@@ -703,7 +834,8 @@ const RECOVERY_HAND: RecoveryHandTask[] = [
         ],
     },
     {
-        task: 'Complete the card-security forms in Stripe (SAQ C for the readers, SAQ A online)',
+        task: 'Set the card statement name in Stripe and complete the card-security forms (SAQ C for the readers, SAQ A online)',
+        owner: 'Mikey and Sean',
         effort: '1 hr',
         when: 'Before real payments',
         actions: [
@@ -711,19 +843,22 @@ const RECOVERY_HAND: RecoveryHandTask[] = [
         ],
     },
     {
-        task: 'Real $1 card sale and refund at each store, and one online order and refund; confirm close-out and tax against a hand calculation',
+        task: 'Shop time (~1 hr per store): run a real $1 card sale and refund on the reader, one online order and refund (check close-out & tax by hand), run a Paper Mode ticket drill with staff, and walk through the Admin screens',
+        owner: 'Mikey and Sean',
         effort: '2 hrs',
         when: 'Before real payments',
         actions: [
             { label: 'Open Admin POS →', href: '/admin' },
+            { label: '🖨️ Paper Mode Sheet →', href: '/admin/paper-mode' },
         ],
     },
     {
-        task: 'Confirm tax rates, record-keeping location and breach duties with the accountant and an attorney',
-        effort: 'Varies',
-        when: 'Before real payments',
+        task: 'Can wait until after launch: walk-in card readers & counter POS (online ordering can open first), subscription boxes, gift-card codes, phone-number sign-in, and private Sanity Growth plan + extra security hardening soon after launch',
+        owner: 'Mikey and Sean',
+        effort: 'Phase 2',
+        when: 'After launch',
         actions: [
-            { label: 'Legal Checklist →', href: '#confirm' },
+            { label: 'Walk-In POS ↑', href: '#walk-in' },
         ],
     },
 ];
@@ -786,131 +921,6 @@ const EMAIL_STEPS: Point[] = [
         title: 'The rules that apply',
         body: 'Order confirmations, ready notices and receipts are transactional. Anything promotional needs an honest sender, a postal address and an unsubscribe that is honored within 10 business days. Illinois law also requires reasonable security for customer data, so staff use 2-step verification, access is limited by role, and customer email is never forwarded to personal accounts.',
     },
-];
-
-const TO_CONFIRM: string[] = [
-    '[Before Live Cards] Ask Stripe to confirm the saved-card wording meets its rules, and the card networks’ rules, for charging a stored card later for an amount that is not fixed at checkout.',
-    '[Before Live Cards] Sales tax is charged per item and per store (groceries vs hot/prepared food, drinks, catering and merchandise) on the final weighed total. Have an accountant confirm the rates for both addresses in MyTax Illinois and which period Order Deposits are reported in.',
-    '[Ask Owner / Scale Setup] Packaging Tare Weights: Does your physical counter scale already tare out butcher paper, foam trays, and deli tubs automatically (keep default 0.00 lb Scale Tared), or should we adjust the built-in presets to match the exact weights of Hofherr’s paper (0.04 lb), foam trays (0.06 lb), and deli tubs (0.08 lb)?',
-    '[Ask Owner / Hardware Scale] Live USB / Serial Scale Connector: Do you already have a USB/Serial legal-for-trade digital scale (like a Brecknell 6710U or CAS SW-RS), and do you want to use live 1-click weight streaming on the counter screen? Software support is already built in ($0/mo); or keep scanning printed Hobart/CAS stickers / typing weights.',
-    '[Before Live Cards] Walk-In: try a real card reader at The Butcher Shop and The Depot, then a real $1 sale and refund at each store. Only a simulated reader in Stripe test mode has been tried so far.',
-    '[Before Live Cards] Walk-In: send a written question to Illinois Weights & Measures about selling by weight from a price-embedded label, and confirm which card-security category (PCI form) applies to the readers.',
-    '[Before Live Cards] Walk-In: have the accountant check the ST-1 and ST-2 tax-line mapping, and the store-specific rates for Northfield and Winnetka, against the close-out report.',
-    '[Before Launch] Confirm the real web address the shops will use.',
-    '[Before Live Cards] Lock-down: new Sanity token and a private dataset (needs the Growth plan), new NextAuth, Stripe, Resend and Bird keys, new counter PINs, MASTER_STAFF_PIN set in Netlify, two-step login on every account, and Sean as a second owner. The steps are in the Backups and recovery section above.',
-    '[Before Launch] Attorney: have an Illinois attorney review the new counter notice, the privacy-policy paragraph and terms, the texting approach (order texts vs marketing consent, STOP handling, the FCC order effective Nov 25 2026), and confirm no Illinois or Northfield/Winnetka rule limits recording a phone number at a card sale.',
-    '[Before Launch] Accountant: set how long to keep sales records (Illinois minimum is 3.5 years after filing) and confirm the 24-month name/phone removal fits.',
-    '[Before Launch] Print the counter notice for the register: "Your name and phone number are optional. If you share them, we save them with this order so we can look up your past orders and text you when it\u2019s ready. We don\u2019t sell your information and won\u2019t send marketing texts unless you sign up separately. Ask us anytime to see or delete your info."',
-    '[Before Launch] Backups: create the storage bucket and add the backup job’s keys, then run it once and test a restore.',
-];
-
-
-const FROM_SEAN: { group: string; items: string[] }[] = [
-    {
-        group: 'Decisions only Sean can make',
-        items: [
-            'The real web address the shops will use (hofherrmeatco.com or another) and who holds the login for the domain registrar.',
-            'Sign-off on the policy wording: cancellations, the no-show deposit, price changes after weighing, refunds, and the card-on-file notice.',
-            'Confirm the pickup hours and the same-day cutoff for both stores (Depot: Mon–Fri 10:30 AM–6:00 PM, 1:30 PM cutoff).',
-            'Which Depot items count as prepared food (seating) and so carry the higher tax rate. The accountant needs his answer too.',
-            'Keep or drop the subscription-box ideas in the pitch pages, and what to do with the gift-card code box (Square, Sanity, or hide it).',
-            'Does the counter scale already subtract the weight of paper, trays and tubs? And is there a USB or serial scale to connect?',
-            'This week’s Monday special: name and price.',
-        ],
-    },
-    {
-        group: 'Accounts to open or hand over',
-        items: [
-            'Stripe business account in the shop’s name (legal name, EIN, bank account), with Sean as owner and Mikey as second admin.',
-            'Owner role for Sean on Netlify, Sanity, GitHub and the domain registrar, plus the Sanity Growth plan (about $30 a month) so the data can be made private.',
-            'Billing for texts (Bird or Twilio) under Hofherr Meat Co. and the EIN for text-number registration.',
-            'Google Workspace for the shop email addresses, and a Google Cloud account for the Maps key in the shop’s name.',
-            'Two-step login turned on for each of those accounts, with recovery codes kept in the shop safe.',
-            'Names and cell numbers of the people who should receive staff alerts.',
-        ],
-    },
-    {
-        group: 'Information and paperwork',
-        items: [
-            'Final prices and in-stock status for every product at both stores.',
-            'Allergens for the house-made products, and the tax category for any product the name does not settle.',
-            'Supplier paperwork for quality claims: farm and grade invoices on file.',
-            'Proof that the shop scale’s certification is current.',
-            'Staff list for counter PINs and mailboxes (first name, store, role).',
-            'Real team photos for the site.',
-            'Contact details for the shop’s accountant and attorney.',
-        ],
-    },
-    {
-        group: 'Things to buy or set up in the shops',
-        items: [
-            'Card reader for each store (WisePOS E or S700, about $249 to $299 each).',
-            'Barcode scanner and label printer at the counter, and a label made from the real scale to test the barcode.',
-            'Printed counter notice at each register, after the attorney has read it.',
-        ],
-    },
-    {
-        group: 'Time with Sean at the shops',
-        items: [
-            'About an hour at each store to run a real card sale and a refund on the reader.',
-            'A short run of Paper Mode with the staff, entering a test paper ticket.',
-            'A walk through the admin screens so he knows where orders, weights and the backup status live.',
-        ],
-    },
-];
-
-const GO_LIVE_ORDER: { step: string; why: string; wait: string }[] = [
-    {
-        step: 'Pick the web address and own the domain',
-        why: 'Order emails, card checkout, sign-in and every link use it. Nothing else can be finished until it is chosen.',
-        wait: 'Same day',
-    },
-    {
-        step: 'Open the Stripe business account',
-        why: 'Real cards cannot be charged without it, and Stripe reviews the business before approving it. Needs the legal name, EIN and a bank account.',
-        wait: 'A few days to approve',
-    },
-    {
-        step: 'Get the accountant’s tax answers',
-        why: 'Tax is added to every order. The accountant sets the rate for each store, whether the Depot counts as prepared food, and how deposits and no-show fees are reported.',
-        wait: 'About a week',
-    },
-    {
-        step: 'Sign off the policy wording and have an attorney read it',
-        why: 'Customers agree to a card being charged later for the weighed total, and to texts. The wording has to be approved before the first real card.',
-        wait: 'One to two weeks',
-    },
-    {
-        step: 'Start the text-number registration',
-        why: 'Order-ready texts are blocked by carriers until a number is registered. It is the slowest step, so start it first even though it is not the biggest.',
-        wait: 'Toll-free: 1 to 3 days. Local number: 1 to 2 weeks',
-    },
-    {
-        step: 'Set up shop email',
-        why: 'Order emails need a shop address that people can reply to, and the domain needs its email records published so the messages do not land in spam.',
-        wait: 'One day, plus time for records to spread',
-    },
-    {
-        step: 'Finalize prices, stock, allergens and tax categories',
-        why: 'The site charges exactly what is in the catalog, so a wrong price here is a wrong charge.',
-        wait: 'A few hours of Sean’s time',
-    },
-    {
-        step: 'Decide who runs it day to day',
-        why: 'Someone has to weigh and charge each order, receive the alerts, and own the pickup hours and same-day cutoff. Each person needs a counter PIN.',
-        wait: 'One conversation',
-    },
-    {
-        step: 'Take ownership of the accounts with two-step login',
-        why: 'If Mikey is unavailable, Sean must still be able to reach the money, the data and the website. Recovery codes go in the shop safe.',
-        wait: 'About an hour',
-    },
-];
-
-const GO_LIVE_CAN_WAIT: string[] = [
-    'The card reader and walk-in sales at the counter. Online ordering can open first.',
-    'Subscription boxes, gift-card codes and phone-number sign-in.',
-    'Making the Sanity data private (Growth plan) and the stronger-security items. Do these soon after launch.',
 ];
 
 interface Principle {
@@ -1029,23 +1039,6 @@ export default async function CheckoutDetailsPage() {
                         protections, customer MIT consent disclosures, design rationale, promo videos with live QR
                         ordering, and the shop email setup plan.
                     </p>
-                    <nav className={styles.heroTabs} aria-label="Quick highlights">
-                        <a href="#walkthrough" className={`${styles.heroTab} ${styles.heroTabPrimary}`}>
-                            🎬 Watch 1-Min Tour
-                        </a>
-                        <a href="#deposit" className={styles.heroTab}>
-                            💳 Payment &amp; Tax
-                        </a>
-                        <a href="#recovery" className={styles.heroTab}>
-                            🛡️ Backups &amp; Recovery
-                        </a>
-                        <a href="#depot-social-video" className={styles.heroTab}>
-                            📱 Promo Videos
-                        </a>
-                        <a href="#confirm" className={styles.heroTab}>
-                            ✅ Pre-Launch Sign-Off
-                        </a>
-                    </nav>
                 </div>
             </header>
 
@@ -1337,47 +1330,67 @@ export default async function CheckoutDetailsPage() {
 
             <section id="psychology" aria-labelledby="psychology-heading" className="section-sm">
                 <div className={`container ${styles.stack}`}>
-                    <div className={styles.sectionHead}>
-                        <h2 id="psychology-heading" className={styles.sectionTitle}>
-                            Why it was built this way
-                        </h2>
-                        <p className={styles.sectionSub}>
-                            Each choice on the order page has a reason behind it. These are design reasons drawn from
-                            consumer research, not measured results from this site yet. The wider research is on the{' '}
-                            <Link href="/sales-psychology">sales psychology page</Link>.
-                        </p>
-                    </div>
-                    <div className={styles.ledgerList}>
-                        {PRINCIPLES.map((item, idx) => (
-                            <article key={item.principle} className={styles.ledgerRow}>
-                                <span className={styles.ledgerNum}>{String(idx + 1).padStart(2, '0')}</span>
-                                <h3 className={styles.ledgerTitle}>{item.principle}</h3>
-                                <div className={styles.ledgerBodyStack}>
-                                    <p className={styles.built}>{item.built}</p>
-                                    <p className={styles.body}>{item.why}</p>
-                                </div>
-                            </article>
-                        ))}
-                    </div>
-                    <div className={styles.actions}>
-                        <Link href="/online-orders" className="btn btn-primary">
-                            Open the order page
-                        </Link>
-                    </div>
+                    <details className={styles.sectionDetails}>
+                        <summary className={styles.sectionSummary}>
+                            <div className={styles.sectionSummaryHead}>
+                                <h2 id="psychology-heading" className={styles.sectionTitle}>
+                                    Why it was built this way
+                                </h2>
+                                <p className={styles.sectionSub}>
+                                    Each choice on the order page has a reason behind it — click to expand all{' '}
+                                    {PRINCIPLES.length} design principles.
+                                </p>
+                            </div>
+                            <span className={styles.sectionSummaryPill} aria-hidden="true">
+                                {PRINCIPLES.length} principles ▾
+                            </span>
+                        </summary>
+                        <div className={styles.sectionDetailsBody}>
+                            <p className={styles.sectionSub}>
+                                These are design reasons drawn from consumer research, not measured results from this
+                                site yet. The wider research is on the{' '}
+                                <Link href="/sales-psychology">sales psychology page</Link>.
+                            </p>
+                            <div className={styles.ledgerList}>
+                                {PRINCIPLES.map((item, idx) => (
+                                    <article key={item.principle} className={styles.ledgerRow}>
+                                        <span className={styles.ledgerNum}>{String(idx + 1).padStart(2, '0')}</span>
+                                        <h3 className={styles.ledgerTitle}>{item.principle}</h3>
+                                        <div className={styles.ledgerBodyStack}>
+                                            <p className={styles.built}>{item.built}</p>
+                                            <p className={styles.body}>{item.why}</p>
+                                        </div>
+                                    </article>
+                                ))}
+                            </div>
+                            <div className={styles.actions}>
+                                <Link href="/online-orders" className="btn btn-primary">
+                                    Open the order page
+                                </Link>
+                            </div>
+                        </div>
+                    </details>
                 </div>
             </section>
 
             <section id="walk-in" aria-labelledby="walk-in-heading" className="section-sm">
                 <div className={`container ${styles.stack}`}>
-                    <div className={styles.sectionHead}>
-                        <h2 id="walk-in-heading" className={styles.sectionTitle}>
-                            Walk-in sales at the counter
-                        </h2>
-                        <p className={styles.sectionSub}>
-                            The same site can ring up a customer standing at the counter, so every sale lands in one
-                            place. The old register stays as the backup.
-                        </p>
-                    </div>
+                    <details className={styles.sectionDetails}>
+                        <summary className={styles.sectionSummary}>
+                            <div className={styles.sectionSummaryHead}>
+                                <h2 id="walk-in-heading" className={styles.sectionTitle}>
+                                    Walk-in sales at the counter
+                                </h2>
+                                <p className={styles.sectionSub}>
+                                    The same site can ring up a customer standing at the counter, so every sale lands in
+                                    one place. The old register stays as the backup.
+                                </p>
+                            </div>
+                            <span className={styles.sectionSummaryPill} aria-hidden="true">
+                                {WALK_IN_STEPS.length} steps &amp; hardware ▾
+                            </span>
+                        </summary>
+                        <div className={styles.sectionDetailsBody}>
                     <div className={styles.ledgerList}>
                         {WALK_IN_STEPS.map((point, idx) => (
                             <article key={point.title} className={styles.ledgerRow}>
@@ -1391,6 +1404,7 @@ export default async function CheckoutDetailsPage() {
                         <table className={styles.table}>
                             <thead>
                                 <tr>
+                                    {WALK_IN_HARDWARE.some(r => hardwarePhoto(r.slug)) && <th scope="col">Photo</th>}
                                     <th scope="col">Hardware</th>
                                     <th scope="col">Approx. cost</th>
                                     <th scope="col">Note</th>
@@ -1399,7 +1413,29 @@ export default async function CheckoutDetailsPage() {
                             <tbody>
                                 {WALK_IN_HARDWARE.map(row => (
                                     <tr key={row.item}>
-                                        <th scope="row">{row.item}</th>
+                                        {WALK_IN_HARDWARE.some(r => hardwarePhoto(r.slug)) && (
+                                        <td className={styles.hardwarePhotoCell}>
+                                            {hardwarePhoto(row.slug) && (
+                                                // eslint-disable-next-line @next/next/no-img-element
+                                                <img
+                                                    src={hardwarePhoto(row.slug) ?? ''}
+                                                    alt={row.item}
+                                                    className={styles.hardwarePhoto}
+                                                    loading="lazy"
+                                                />
+                                            )}
+                                        </td>
+                                        )}
+                                        <th scope="row">
+                                            {row.item}
+                                            <div>
+                                                {row.links.map(l => (
+                                                    <a key={l.href} href={l.href} target="_blank" rel="noopener noreferrer" style={{ display: 'block', marginTop: 6, fontSize: '0.85em', fontWeight: 600, color: 'var(--gold)' }}>
+                                                        {l.label} ↗
+                                                    </a>
+                                                ))}
+                                            </div>
+                                        </th>
                                         <td>{row.cost}</td>
                                         <td>{row.note}</td>
                                     </tr>
@@ -1427,22 +1463,30 @@ export default async function CheckoutDetailsPage() {
                         mapping; and ask Sean which stores want a reader first. Prices are approximate and should be
                         checked with the vendors.
                     </p>
+                        </div>
+                    </details>
                 </div>
             </section>
 
             <section id="recovery" aria-labelledby="recovery-heading" className="section-sm">
                 <div className={`container ${styles.stack}`}>
-                    <div className={styles.sectionHead}>
-                        <h2 id="recovery-heading" className={styles.sectionTitle}>
-                            Backups, security and what happens when something breaks
-                        </h2>
-                        <p className={styles.sectionSub}>
-                            Nothing in this setup backs up the shop&apos;s data on its own, and the card readers can&apos;t take
-                            payments offline. This is the plan for losing nothing and never stopping the counter, what is
-                            already built, and what still has to be done by hand. Legal and tax points are marked for the
-                            accountant and an attorney to confirm.
-                        </p>
-                    </div>
+                    <details className={styles.sectionDetails}>
+                        <summary className={styles.sectionSummary}>
+                            <div className={styles.sectionSummaryHead}>
+                                <h2 id="recovery-heading" className={styles.sectionTitle}>
+                                    Backups, security and what happens when something breaks
+                                </h2>
+                                <p className={styles.sectionSub}>
+                                    Nothing in this setup backs up the shop&apos;s data on its own, and the card readers
+                                    can&apos;t take payments offline. Click to expand what is built, what to do by hand,
+                                    Paper Mode, and restore steps.
+                                </p>
+                            </div>
+                            <span className={styles.sectionSummaryPill} aria-hidden="true">
+                                {RECOVERY_DONE.length} built · {RECOVERY_HAND.length} by hand ▾
+                            </span>
+                        </summary>
+                        <div className={styles.sectionDetailsBody}>
 
                     <div className={styles.ledgerList}>
                         {RECOVERY_TOP.map((point, idx) => (
@@ -1496,6 +1540,7 @@ export default async function CheckoutDetailsPage() {
                             <thead>
                                 <tr>
                                     <th scope="col">Task</th>
+                                    <th scope="col">Who</th>
                                     <th scope="col">Effort</th>
                                     <th scope="col">When</th>
                                     <th scope="col">Quick Action</th>
@@ -1505,6 +1550,7 @@ export default async function CheckoutDetailsPage() {
                                 {RECOVERY_HAND.map(item => (
                                     <tr key={item.task}>
                                         <th scope="row">{item.task}</th>
+                                        <td className={styles.ownerCell}>{item.owner}</td>
                                         <td>{item.effort}</td>
                                         <td>{item.when}</td>
                                         <td>
@@ -1651,30 +1697,40 @@ export default async function CheckoutDetailsPage() {
                         Prices come from vendor pages and change; recheck at purchase. Sanity&apos;s free plan
                         only offers public datasets, so a private dataset means the paid plan.
                     </p>
+                        </div>
+                    </details>
                 </div>
             </section>
 
             <section id="small-stuff" aria-labelledby="small-stuff-heading" className="section-sm">
                 <div className={`container ${styles.stack}`}>
-                    <div className={styles.sectionHead}>
-                        <h2 id="small-stuff-heading" className={styles.sectionTitle}>
-                            Peanut butter, lemons and the small-stuff trip
-                        </h2>
-                        <p className={styles.sectionSub}>
-                            Pickup &amp; Pay can fix a problem the shop already has: people stop in for one small item
-                            because nothing else is nearby. This is a proposal for turning those trips into larger
-                            orders and quicker counter visits.
-                        </p>
-                    </div>
-                    <div className={styles.ledgerList}>
-                        {SMALL_STUFF_STEPS.map((point, idx) => (
-                            <article key={point.title} className={styles.ledgerRow}>
-                                <span className={styles.ledgerNum}>{String(idx + 1).padStart(2, '0')}</span>
-                                <h3 className={styles.ledgerTitle}>{point.title}</h3>
-                                <p className={styles.body}>{point.body}</p>
-                            </article>
-                        ))}
-                    </div>
+                    <details className={styles.sectionDetails}>
+                        <summary className={styles.sectionSummary}>
+                            <div className={styles.sectionSummaryHead}>
+                                <h2 id="small-stuff-heading" className={styles.sectionTitle}>
+                                    Peanut butter, lemons and the small-stuff trip
+                                </h2>
+                                <p className={styles.sectionSub}>
+                                    Pickup &amp; Pay can fix a problem the shop already has: people stop in for one
+                                    small item because nothing else is nearby. Click to expand the proposal.
+                                </p>
+                            </div>
+                            <span className={styles.sectionSummaryPill} aria-hidden="true">
+                                {SMALL_STUFF_STEPS.length} ideas ▾
+                            </span>
+                        </summary>
+                        <div className={styles.sectionDetailsBody}>
+                            <div className={styles.ledgerList}>
+                                {SMALL_STUFF_STEPS.map((point, idx) => (
+                                    <article key={point.title} className={styles.ledgerRow}>
+                                        <span className={styles.ledgerNum}>{String(idx + 1).padStart(2, '0')}</span>
+                                        <h3 className={styles.ledgerTitle}>{point.title}</h3>
+                                        <p className={styles.body}>{point.body}</p>
+                                    </article>
+                                ))}
+                            </div>
+                        </div>
+                    </details>
                 </div>
             </section>
 
@@ -1857,81 +1913,6 @@ export default async function CheckoutDetailsPage() {
                 </div>
             </section>
 
-            <section id="confirm" aria-labelledby="confirm-heading" className="section-sm">
-                <div className={`container ${styles.stack}`}>
-                    <div className={styles.callout}>
-                        <h2 id="confirm-heading" className={styles.cardTitle}>
-                            To confirm before launch
-                        </h2>
-                        <p className={styles.body}>
-                            This page describes what the site does. It is not legal advice. These points need sign-off
-                            from the payment processor, an attorney or an accountant before real cards are charged.
-                        </p>
-                        <ul className={styles.list}>
-                            {TO_CONFIRM.map(item => (
-                                <li key={item}>{item}</li>
-                            ))}
-                        </ul>
-                        <p className={styles.body}>
-                            Current policies: <Link href="/terms">Terms</Link> and <Link href="/privacy">Privacy</Link>.
-                        </p>
-                    </div>
-                </div>
-            </section>
-
-            <section id="from-sean" aria-labelledby="from-sean-heading" className="section-sm">
-                <div className={`container ${styles.stack}`}>
-                    <div className={styles.callout}>
-                        <h2 id="from-sean-heading" className={styles.cardTitle}>
-                            What I need from Sean
-                        </h2>
-                        <p className={styles.body}>
-                            Everything below depends on Sean, not on code. Tick each box on paper as he answers.
-                        </p>
-                        {FROM_SEAN.map(group => (
-                            <div key={group.group}>
-                                <h3 className={styles.cardTitle}>{group.group}</h3>
-                                <ul className={styles.list}>
-                                    {group.items.map(item => (
-                                        <li key={item}>☐ {item}</li>
-                                    ))}
-                                </ul>
-                            </div>
-                        ))}
-                    </div>
-                </div>
-            </section>
-
-            <section id="go-live" aria-labelledby="go-live-heading" className="section-sm">
-                <div className={`container ${styles.stack}`}>
-                    <div className={styles.callout}>
-                        <h2 id="go-live-heading" className={styles.cardTitle}>
-                            What Sean needs to figure out now to open online ordering
-                        </h2>
-                        <p className={styles.body}>
-                            In the order to start them. The waits are mostly other people’s time, so the sooner each
-                            one begins, the sooner customers can order.
-                        </p>
-                        <ol className={styles.list}>
-                            {GO_LIVE_ORDER.map((row, i) => (
-                                <li key={row.step}>
-                                    <strong>
-                                        {i + 1}. {row.step}
-                                    </strong>{' '}
-                                    {row.why} <em>({row.wait})</em>
-                                </li>
-                            ))}
-                        </ol>
-                        <h3 className={styles.cardTitle}>Can wait until after launch</h3>
-                        <ul className={styles.list}>
-                            {GO_LIVE_CAN_WAIT.map(item => (
-                                <li key={item}>{item}</li>
-                            ))}
-                        </ul>
-                    </div>
-                </div>
-            </section>
-
             <section id="sean-form" aria-labelledby="sean-form-heading" className="section-sm">
                 <div className={`container ${styles.stack}`}>
                     <div className={styles.callout}>
@@ -1941,128 +1922,161 @@ export default async function CheckoutDetailsPage() {
                         <p className={styles.body}>
                             Short answers are fine. Skip anything he is unsure of and write the question in the last box.
                         </p>
-                        <SeanForm />
+                        <SeanFormModal />
                     </div>
                 </div>
             </section>
 
             <section id="what-if" aria-labelledby="what-if-heading" className="section-sm">
                 <div className={`container ${styles.stack}`}>
-                    <div className={styles.sectionHead}>
-                        <h2 id="what-if-heading" className={styles.sectionTitle}>
-                            &quot;What if&quot; table
-                        </h2>
-                        <p className={styles.sectionSub}>
-                            Recovery time is how fast it should be working again. Data loss is how much we can afford to lose.
-                            These are targets for a two-store shop and should be adjusted after the first practice run.
-                        </p>
-                    </div>
-                    <div className={styles.tableWrap}>
-                        <table className={styles.table}>
-                            <thead>
-                                <tr>
-                                    <th scope="col">What if</th>
-                                    <th scope="col">How we notice</th>
-                                    <th scope="col">Customer-facing fallback</th>
-                                    <th scope="col">Recovery steps</th>
-                                    <th scope="col">Who</th>
-                                    <th scope="col">Back in</th>
-                                    <th scope="col">Data lost</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                {RECOVERY_WHATIF.map(row => (
-                                    <tr key={row[0]}>
-                                        <th scope="row">{row[0]}</th>
-                                        <td>{row[1]}</td>
-                                        <td>{row[2]}</td>
-                                        <td>{row[3]}</td>
-                                        <td>{row[4]}</td>
-                                        <td>{row[5]}</td>
-                                        <td>{row[6]}</td>
-                                    </tr>
-                                ))}
-                            </tbody>
-                        </table>
-                    </div>
+                    <details className={styles.sectionDetails}>
+                        <summary className={styles.sectionSummary}>
+                            <div className={styles.sectionSummaryHead}>
+                                <h2 id="what-if-heading" className={styles.sectionTitle}>
+                                    &quot;What if&quot; table
+                                </h2>
+                                <p className={styles.sectionSub}>
+                                    Recovery time is how fast it should be working again. Data loss is how much we can
+                                    afford to lose. Click to expand all {RECOVERY_WHATIF.length} scenarios.
+                                </p>
+                            </div>
+                            <span className={styles.sectionSummaryPill} aria-hidden="true">
+                                {RECOVERY_WHATIF.length} scenarios ▾
+                            </span>
+                        </summary>
+                        <div className={styles.sectionDetailsBody}>
+                            <div className={styles.tableWrap}>
+                                <table className={styles.table}>
+                                    <thead>
+                                        <tr>
+                                            <th scope="col">What if</th>
+                                            <th scope="col">How we notice</th>
+                                            <th scope="col">Customer-facing fallback</th>
+                                            <th scope="col">Recovery steps</th>
+                                            <th scope="col">Who</th>
+                                            <th scope="col">Back in</th>
+                                            <th scope="col">Data lost</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        {RECOVERY_WHATIF.map(row => (
+                                            <tr key={row[0]}>
+                                                <th scope="row">{row[0]}</th>
+                                                <td>{row[1]}</td>
+                                                <td>{row[2]}</td>
+                                                <td>{row[3]}</td>
+                                                <td>{row[4]}</td>
+                                                <td>{row[5]}</td>
+                                                <td>{row[6]}</td>
+                                            </tr>
+                                        ))}
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </details>
                 </div>
             </section>
 
             <section id="risks-ranked" aria-labelledby="risks-ranked-heading" className="section-sm">
                 <div className={`container ${styles.stack}`}>
-                    <div className={styles.sectionHead}>
-                        <h2 id="risks-ranked-heading" className={styles.sectionTitle}>
-                            What could go wrong, ranked
-                        </h2>
-                        <p className={styles.sectionSub}>
-                            Live monitoring, prevention toggles, and 1-click response buttons for all 14 scenarios are
-                            built into <Link href="/admin?tab=safety">Admin Tools → Safety &amp; Alerts</Link>.
-                        </p>
-                    </div>
-                    <div className={styles.tableWrap}>
-                        <table className={styles.table}>
-                            <thead>
-                                <tr>
-                                    <th scope="col">#</th>
-                                    <th scope="col">Scenario</th>
-                                    <th scope="col">Impact</th>
-                                    <th scope="col">Why</th>
-                                    <th scope="col">How it is solved</th>
-                                    <th scope="col">Status</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                {RECOVERY_RISKS.map(([n, a, b, c]) => (
-                                    <tr key={n}>
-                                        <td>{n}</td>
-                                        <th scope="row">{a}</th>
-                                        <td>{b}</td>
-                                        <td>{c}</td>
-                                        <td>{RISK_SOLUTIONS[n]?.[0]}</td>
-                                        <td>{RISK_SOLUTIONS[n]?.[1]}</td>
-                                    </tr>
-                                ))}
-                            </tbody>
-                        </table>
-                    </div>
+                    <details className={styles.sectionDetails}>
+                        <summary className={styles.sectionSummary}>
+                            <div className={styles.sectionSummaryHead}>
+                                <h2 id="risks-ranked-heading" className={styles.sectionTitle}>
+                                    What could go wrong, ranked
+                                </h2>
+                                <p className={styles.sectionSub}>
+                                    Live monitoring, prevention toggles, and 1-click response buttons for all{' '}
+                                    {RECOVERY_RISKS.length} scenarios are built into Admin Tools → Safety &amp; Alerts.
+                                </p>
+                            </div>
+                            <span className={styles.sectionSummaryPill} aria-hidden="true">
+                                {RECOVERY_RISKS.length} scenarios ▾
+                            </span>
+                        </summary>
+                        <div className={styles.sectionDetailsBody}>
+                            <p className={styles.sectionSub}>
+                                Open{' '}
+                                <Link href="/admin?tab=safety">Admin Tools → Safety &amp; Alerts</Link> for live
+                                status checks, prevention toggles, and 1-click response actions.
+                            </p>
+                            <div className={styles.tableWrap}>
+                                <table className={styles.table}>
+                                    <thead>
+                                        <tr>
+                                            <th scope="col">#</th>
+                                            <th scope="col">Scenario</th>
+                                            <th scope="col">Impact</th>
+                                            <th scope="col">Why</th>
+                                            <th scope="col">How it is solved</th>
+                                            <th scope="col">Status</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        {RECOVERY_RISKS.map(([n, a, b, c]) => (
+                                            <tr key={n}>
+                                                <td>{n}</td>
+                                                <th scope="row">{a}</th>
+                                                <td>{b}</td>
+                                                <td>{c}</td>
+                                                <td>{RISK_SOLUTIONS[n]?.[0]}</td>
+                                                <td>{RISK_SOLUTIONS[n]?.[1]}</td>
+                                            </tr>
+                                        ))}
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </details>
                 </div>
             </section>
 
             <section id="legal" aria-labelledby="legal-heading" className="section-sm">
                 <div className={`container ${styles.stack}`}>
-                    <div className={styles.sectionHead}>
-                        <h2 id="legal-heading" className={styles.sectionTitle}>
-                            What the customer is told and agrees to
-                        </h2>
-                        <p className={styles.sectionSub}>
-                            Charging a saved card later for an amount that is not fixed at checkout only works when the
-                            customer knows the terms first. These disclosures are built into the page.
-                        </p>
-                    </div>
-                    <div className={styles.ledgerList}>
-                        {DISCLOSURES.map((point, idx) => (
-                            <article key={point.title} className={styles.ledgerRow}>
-                                <span className={styles.ledgerNum}>{String(idx + 1).padStart(2, '0')}</span>
-                                <h3 className={styles.ledgerTitle}>{point.title}</h3>
-                                <p className={styles.body}>{point.body}</p>
-                            </article>
-                        ))}
-                    </div>
-                    <div className={styles.card}>
-                        <h3 className={styles.cardTitle}>The exact words next to the checkbox</h3>
-                        <p className={styles.body}>
-                            <strong>Orders $50 or more (example: $40 deposit, $130.16 maximum):</strong> &ldquo;
-                            {consentExample}&rdquo;
-                        </p>
-                        <p className={styles.body}>
-                            <strong>Card saved only, nothing charged (example: $46.20 maximum):</strong> &ldquo;{consentExampleNoDeposit}
-                            &rdquo;
-                        </p>
-                        <p className={styles.note}>
-                            The same wording is saved with the order, along with the time it was agreed to, the credit
-                            amount and the maximum total.
-                        </p>
-                    </div>
+                    <details className={styles.sectionDetails}>
+                        <summary className={styles.sectionSummary}>
+                            <div className={styles.sectionSummaryHead}>
+                                <h2 id="legal-heading" className={styles.sectionTitle}>
+                                    What the customer is told and agrees to
+                                </h2>
+                                <p className={styles.sectionSub}>
+                                    Charging a saved card later for an amount that is not fixed at checkout only works
+                                    when the customer knows the terms first. Click to expand all {DISCLOSURES.length}{' '}
+                                    disclosures &amp; exact checkbox wording.
+                                </p>
+                            </div>
+                            <span className={styles.sectionSummaryPill} aria-hidden="true">
+                                {DISCLOSURES.length} disclosures ▾
+                            </span>
+                        </summary>
+                        <div className={styles.sectionDetailsBody}>
+                            <div className={styles.ledgerList}>
+                                {DISCLOSURES.map((point, idx) => (
+                                    <article key={point.title} className={styles.ledgerRow}>
+                                        <span className={styles.ledgerNum}>{String(idx + 1).padStart(2, '0')}</span>
+                                        <h3 className={styles.ledgerTitle}>{point.title}</h3>
+                                        <p className={styles.body}>{point.body}</p>
+                                    </article>
+                                ))}
+                            </div>
+                            <div className={styles.card}>
+                                <h3 className={styles.cardTitle}>The exact words next to the checkbox</h3>
+                                <p className={styles.body}>
+                                    <strong>Orders $50 or more (example: $40 deposit, $130.16 maximum):</strong> &ldquo;
+                                    {consentExample}&rdquo;
+                                </p>
+                                <p className={styles.body}>
+                                    <strong>Card saved only, nothing charged (example: $46.20 maximum):</strong> &ldquo;
+                                    {consentExampleNoDeposit}&rdquo;
+                                </p>
+                                <p className={styles.note}>
+                                    The same wording is saved with the order, along with the time it was agreed to, the
+                                    credit amount and the maximum total.
+                                </p>
+                            </div>
+                        </div>
+                    </details>
                 </div>
             </section>
         </main>

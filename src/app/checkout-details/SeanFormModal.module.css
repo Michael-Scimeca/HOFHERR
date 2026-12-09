@@ -1,0 +1,72 @@
+.openBtn {
+    align-self: flex-start;
+    padding: 14px 24px;
+    border: 1px solid var(--gold);
+    border-radius: var(--radius);
+    background: var(--gold);
+    color: #0b0b0d;
+    font: inherit;
+    font-weight: 800;
+    cursor: pointer;
+}
+
+.openBtn:hover {
+    filter: brightness(1.08);
+}
+
+.dialog {
+    width: min(760px, calc(100vw - 32px));
+    max-height: calc(100vh - 48px);
+    padding: 0;
+    border: 1px solid var(--gold);
+    border-radius: var(--radius);
+    background: var(--surface-2);
+    color: var(--fg);
+    overflow: hidden;
+}
+
+.dialog::backdrop {
+    background: rgba(0, 0, 0, 0.7);
+}
+
+.panel {
+    display: flex;
+    flex-direction: column;
+    max-height: calc(100vh - 48px);
+}
+
+.head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-4);
+    padding: var(--space-4) var(--space-6);
+    border-bottom: 1px solid var(--border);
+}
+
+.title {
+    margin: 0;
+    font-size: var(--text-xl, 1.25rem);
+    color: var(--fg);
+}
+
+.closeBtn {
+    width: 40px;
+    height: 40px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: transparent;
+    color: var(--fg);
+    font: inherit;
+    cursor: pointer;
+}
+
+.closeBtn:hover {
+    border-color: var(--gold);
+    color: var(--gold);
+}
+
+.body {
+    padding: var(--space-6);
+    overflow-y: auto;
+}

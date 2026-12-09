@@ -43,6 +43,9 @@ interface OwnerChecklistDoc {
     githubPrivateRepoDone?: boolean;
     githubSeanOwnerDone?: boolean;
     domainAutoRenewDone?: boolean;
+    passwordVaultDone?: boolean;
+    breakGlassEnvelopeDone?: boolean;
+    vendorsDocDone?: boolean;
     updatedAt?: string;
     updatedBy?: string;
 }
@@ -249,6 +252,9 @@ export async function GET(req: Request) {
             githubPrivateRepoDone: Boolean(ownerChecklistDoc?.githubPrivateRepoDone),
             githubSeanOwnerDone: Boolean(ownerChecklistDoc?.githubSeanOwnerDone),
             domainAutoRenewDone: Boolean(ownerChecklistDoc?.domainAutoRenewDone),
+            passwordVaultDone: Boolean(ownerChecklistDoc?.passwordVaultDone),
+            breakGlassEnvelopeDone: Boolean(ownerChecklistDoc?.breakGlassEnvelopeDone),
+            vendorsDocDone: Boolean(ownerChecklistDoc?.vendorsDocDone),
             updatedAt: ownerChecklistDoc?.updatedAt ?? null,
             updatedBy: ownerChecklistDoc?.updatedBy ?? null,
         },
@@ -271,7 +277,14 @@ export async function POST(req: Request) {
     }
 
     if (body.action === 'update_checklist') {
-        const allowedFields = new Set(['githubPrivateRepoDone', 'githubSeanOwnerDone', 'domainAutoRenewDone']);
+        const allowedFields = new Set([
+            'githubPrivateRepoDone',
+            'githubSeanOwnerDone',
+            'domainAutoRenewDone',
+            'passwordVaultDone',
+            'breakGlassEnvelopeDone',
+            'vendorsDocDone',
+        ]);
         const field = typeof body.field === 'string' ? body.field : '';
         if (!allowedFields.has(field) || typeof body.value !== 'boolean') {
             return NextResponse.json({ error: 'Invalid checklist field or value.' }, { status: 400 });
@@ -285,6 +298,9 @@ export async function POST(req: Request) {
             githubPrivateRepoDone: Boolean(existing?.githubPrivateRepoDone),
             githubSeanOwnerDone: Boolean(existing?.githubSeanOwnerDone),
             domainAutoRenewDone: Boolean(existing?.domainAutoRenewDone),
+            passwordVaultDone: Boolean(existing?.passwordVaultDone),
+            breakGlassEnvelopeDone: Boolean(existing?.breakGlassEnvelopeDone),
+            vendorsDocDone: Boolean(existing?.vendorsDocDone),
             [field]: body.value,
             updatedAt: nowIso,
             updatedBy: actor.name,
@@ -302,6 +318,9 @@ export async function POST(req: Request) {
                 githubPrivateRepoDone: nextDoc.githubPrivateRepoDone,
                 githubSeanOwnerDone: nextDoc.githubSeanOwnerDone,
                 domainAutoRenewDone: nextDoc.domainAutoRenewDone,
+                passwordVaultDone: nextDoc.passwordVaultDone,
+                breakGlassEnvelopeDone: nextDoc.breakGlassEnvelopeDone,
+                vendorsDocDone: nextDoc.vendorsDocDone,
                 updatedAt: nowIso,
                 updatedBy: actor.name,
             },

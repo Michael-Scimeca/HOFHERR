@@ -19,6 +19,9 @@ interface OwnerChecklistState {
     githubPrivateRepoDone: boolean;
     githubSeanOwnerDone: boolean;
     domainAutoRenewDone: boolean;
+    passwordVaultDone: boolean;
+    breakGlassEnvelopeDone: boolean;
+    vendorsDocDone: boolean;
     updatedAt: string | null;
     updatedBy: string | null;
 }
@@ -219,7 +222,13 @@ export default function SafetyAlertsPanel({ onOpenStaffAudit, onOpenPaperMode }:
     };
 
     const handleChecklistToggle = async (
-        field: 'githubPrivateRepoDone' | 'githubSeanOwnerDone' | 'domainAutoRenewDone',
+        field:
+            | 'githubPrivateRepoDone'
+            | 'githubSeanOwnerDone'
+            | 'domainAutoRenewDone'
+            | 'passwordVaultDone'
+            | 'breakGlassEnvelopeDone'
+            | 'vendorsDocDone',
         value: boolean
     ) => {
         if (savingField) return;
@@ -694,6 +703,59 @@ export default function SafetyAlertsPanel({ onOpenStaffAudit, onOpenPaperMode }:
                                     {DATE_TIME_FMT.format(new Date(data.ownerChecklist.updatedAt))} CT
                                 </span>
                             )}
+                        </div>
+
+                        <div className={styles.ownershipCard}>
+                            <div className={styles.ownershipHead}>
+                                <h3 className={styles.sectionTitle}>🔑 Password Vault &amp; Recovery Kit</h3>
+                                <span
+                                    className={`${styles.statusPill} ${
+                                        data.ownerChecklist.passwordVaultDone &&
+                                        data.ownerChecklist.breakGlassEnvelopeDone &&
+                                        data.ownerChecklist.vendorsDocDone
+                                            ? styles.statusOk
+                                            : styles.statusWarn
+                                    }`}
+                                >
+                                    {data.ownerChecklist.passwordVaultDone &&
+                                    data.ownerChecklist.breakGlassEnvelopeDone &&
+                                    data.ownerChecklist.vendorsDocDone
+                                        ? 'Confirmed ✓'
+                                        : 'This Month'}
+                                </span>
+                            </div>
+
+                            <p className={styles.ownershipSub}>
+                                One shared password manager that Mikey and Sean can both open, with emergency access,
+                                so the shop never depends on one person&apos;s memory.
+                            </p>
+
+                            <div className={styles.toggleList}>
+                                <Toggle
+                                    size="sm"
+                                    variant="gold"
+                                    checked={data.ownerChecklist.passwordVaultDone}
+                                    disabled={savingField !== null}
+                                    onChange={val => void handleChecklistToggle('passwordVaultDone', val)}
+                                    label="Shared password-manager vault set up, with emergency access"
+                                />
+                                <Toggle
+                                    size="sm"
+                                    variant="gold"
+                                    checked={data.ownerChecklist.breakGlassEnvelopeDone}
+                                    disabled={savingField !== null}
+                                    onChange={val => void handleChecklistToggle('breakGlassEnvelopeDone', val)}
+                                    label="Break-glass envelope with recovery codes sealed in the shop safe"
+                                />
+                                <Toggle
+                                    size="sm"
+                                    variant="gold"
+                                    checked={data.ownerChecklist.vendorsDocDone}
+                                    disabled={savingField !== null}
+                                    onChange={val => void handleChecklistToggle('vendorsDocDone', val)}
+                                    label="docs/VENDORS.md filled in with every account and its owner"
+                                />
+                            </div>
                         </div>
                     </section>
 
