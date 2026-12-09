@@ -15,18 +15,19 @@
 }
 
 .dialog {
-    width: min(760px, calc(100vw - 32px));
+    width: min(980px, calc(100vw - 32px));
     max-height: calc(100vh - 48px);
     padding: 0;
     border: 1px solid var(--gold);
-    border-radius: var(--radius);
+    border-radius: var(--radius-lg, var(--radius));
     background: var(--surface-2);
     color: var(--fg);
     overflow: hidden;
 }
 
 .dialog::backdrop {
-    background: rgba(0, 0, 0, 0.7);
+    background: rgba(0, 0, 0, 0.78);
+    backdrop-filter: blur(4px);
 }
 
 .panel {
@@ -42,6 +43,8 @@
     gap: var(--space-4);
     padding: var(--space-4) var(--space-6);
     border-bottom: 1px solid var(--border);
+    background: var(--surface);
+    flex-shrink: 0;
 }
 
 .title {
@@ -67,6 +70,31 @@
 }
 
 .body {
-    padding: var(--space-6);
-    overflow-y: auto;
+    display: flex;
+    flex: 1;
+    min-height: 0;
+    padding: 0;
+    overflow: hidden;
+}
+
+@media print {
+    .dialog {
+        width: 100%;
+        max-height: none;
+        border: none;
+        background: #fff;
+        color: #000;
+        overflow: visible;
+    }
+
+    .panel,
+    .body {
+        max-height: none;
+        overflow: visible;
+        display: block;
+    }
+
+    .head {
+        display: none;
+    }
 }

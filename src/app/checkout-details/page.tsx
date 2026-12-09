@@ -5,7 +5,7 @@ import Link from 'next/link';
 import QRCode from 'qrcode';
 import DepositCompareSimulator from './DepositCompareSimulator';
 import CheckoutDetailsNav from './CheckoutDetailsNav';
-import SeanFormModal from './SeanFormModal';
+import SeanForm from './SeanForm';
 import styles from './page.module.css';
 import { computeOrderTax, formatTaxRate, getTaxRate } from '@/lib/tax';
 import { buildCardConsentText, MAX_OVERAGE_CAP, WEIGHT_TOLERANCE } from '@/app/online-orders/storefrontData';
@@ -550,7 +550,7 @@ const RECOVERY_DONE: [string, string][] = [
     ],
     [
         "Scheduled off-site backup",
-        "A GitHub job exports the whole dataset every 4 hours, keeps a nightly copy, writes a manifest of document counts, and fails loudly if the count suddenly drops. It needs its bucket and keys added by hand before it can run."
+        "Done Dec 8: GitHub exports the whole dataset every 4 hours, keeps a 90-day GitHub copy + a private Backblaze B2 Object Lock copy (30-day lock, Content-MD5 verified), writes a manifest of document counts, and fails loudly if the count suddenly drops. Restore tested and confirmed."
     ],
     [
         "Handover documents",
@@ -672,16 +672,6 @@ const RECOVERY_HAND: RecoveryHandTask[] = [
         ],
     },
     {
-        task: 'Backup is restored and checked, and the Backblaze copy is confirmed (3 files, 21.2 MB, private, 30-day lock). Still to do: delete the old github-backup key in Backblaze',
-        owner: 'Mikey',
-        effort: '30 min',
-        when: 'This week',
-        actions: [
-            { label: 'Backblaze B2 ↗', href: 'https://secure.backblaze.com/b2_buckets.htm', external: true },
-            { label: '🛡️ Safety Panel →', href: '/admin?tab=safety' },
-        ],
-    },
-    {
         task: 'Go-Live #1 · Pick the web address (hofherrmeatco.com or another) and confirm who holds the domain registrar login — order emails, checkout, sign-in and every link depend on it',
         owner: 'Sean',
         effort: 'Same day',
@@ -702,7 +692,7 @@ const RECOVERY_HAND: RecoveryHandTask[] = [
         ],
     },
     {
-        task: 'Go-Live #3 · Get the accountant’s answers (share contact info): store tax rates, which Depot items count as prepared food (seating), how deposits & no-show fees are reported, and Illinois record-keeping location',
+        task: 'Go-Live #3 · Review with your accountant: store tax rates, which Depot items count as prepared food (seating), how deposits & no-show fees are reported, and Illinois record-keeping location',
         owner: 'Sean',
         effort: 'About a week',
         when: 'Start first',
@@ -753,7 +743,7 @@ const RECOVERY_HAND: RecoveryHandTask[] = [
         ],
     },
     {
-        task: 'Go-Live #8 · Decide who runs it day to day: confirm pickup hours & same-day cutoffs (Depot Mon–Fri 10:30 AM–6:00 PM, 1:30 PM cutoff), staff list for counter PINs/mailboxes (first name, store, role), and cell numbers for staff alerts',
+        task: 'Go-Live #8 · Decide who runs it day to day: confirm pickup hours & same-day cutoffs (Depot Mon–Fri 10:30 AM–6:00 PM, 1:30 PM cutoff), have staff sign up on the site (/admin/signup) for their own counter PINs, and confirm cell numbers for staff alerts',
         owner: 'Sean',
         effort: 'One conversation',
         when: 'Before launch',
@@ -1045,15 +1035,16 @@ export default async function CheckoutDetailsPage() {
 
             <section id="sean-form" aria-labelledby="sean-form-heading" className="section-sm">
                 <div className={`container ${styles.stack}`}>
-                    <div className={styles.callout}>
-                        <h2 id="sean-form-heading" className={styles.cardTitle}>
+                    <div className={styles.sectionHead}>
+                        <h2 id="sean-form-heading" className={styles.sectionTitle}>
                             Form for Sean to fill out
                         </h2>
-                        <p className={styles.body}>
-                            Short answers are fine. Skip anything he is unsure of and write the question in the last box.
+                        <p className={styles.sectionSub}>
+                            Short answers are fine. Skip anything he is unsure of and write the question in the Notes
+                            section — answers save automatically in this browser.
                         </p>
-                        <SeanFormModal />
                     </div>
+                    <SeanForm />
                 </div>
             </section>
 
