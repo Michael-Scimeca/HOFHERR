@@ -168,6 +168,18 @@ export default function SeanForm() {
                     </div>
 
                     <div className={styles.sidebarActions}>
+                        <button
+                            type="button"
+                            className={styles.btnSend}
+                            onClick={sendToMikey}
+                            disabled={saveState === 'saving'}
+                        >
+                            {saveState === 'saving'
+                                ? 'Sending…'
+                                : sentAt
+                                  ? '✓ Sent — Send Update'
+                                  : '📨 Send to Mikey'}
+                        </button>
                         <button type="button" className={styles.btnPrimary} onClick={copy}>
                             {copied ? '✓ Copied for Mikey!' : '📋 Copy All Answers'}
                         </button>
@@ -183,8 +195,8 @@ export default function SeanForm() {
                             <span aria-hidden="true">🔒</span>
                             <span>
                                 Do not type passwords, full card or bank numbers, or Social Security numbers here. Say
-                                where they are kept instead. Answers save in this browser only — use{' '}
-                                <strong>Copy All Answers</strong> or <strong>Print Sheet</strong> to send them to Mikey.
+                                where they are kept instead. Answers <strong>save automatically on the site</strong> as
+                                you type — tap <strong>Send to Mikey</strong> anytime to notify him.
                             </span>
                         </p>
 

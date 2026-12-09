@@ -139,6 +139,29 @@
     border-top: 1px solid var(--border);
 }
 
+.btnSend {
+    width: 100%;
+    padding: 10px 14px;
+    border: 1px solid var(--red);
+    border-radius: var(--radius);
+    background: var(--red);
+    color: var(--fg);
+    font: inherit;
+    font-size: var(--text-sm);
+    font-weight: 800;
+    cursor: pointer;
+    transition: filter 140ms ease;
+}
+
+.btnSend:hover:not(:disabled) {
+    filter: brightness(1.1);
+}
+
+.btnSend:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
 .btnPrimary {
     width: 100%;
     padding: 10px 14px;
