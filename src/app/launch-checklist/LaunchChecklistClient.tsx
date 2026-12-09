@@ -25,6 +25,8 @@ export interface ManualTask {
     detail: string;
     href?: string;
     hrefLabel?: string;
+    /** Verified finished in code; shows ticked without a browser checkbox. */
+    done?: boolean;
 }
 
 interface LaunchChecklistClientProps {
@@ -72,7 +74,7 @@ export default function LaunchChecklistClient({ items, manualTasks }: LaunchChec
     const requiredNeededCount = items.filter(i => !i.done && i.priority === 'required').length;
     const optionalNeededCount = items.filter(i => !i.done && i.priority === 'optional').length;
     const doneCount = items.filter(i => i.done).length;
-    const manualDoneCount = manualTasks.filter(t => checkedManual[t.id]).length;
+    const manualDoneCount = manualTasks.filter(t => t.done || checkedManual[t.id]).length;
 
     const visibleItems = items.filter(item => {
         if (filter === 'needed') return !item.done;
@@ -205,13 +207,14 @@ export default function LaunchChecklistClient({ items, manualTasks }: LaunchChec
                 </div>
                 <ul className={styles.manualList}>
                     {manualTasks.map(task => {
-                        const checked = Boolean(checkedManual[task.id]);
+                        const checked = Boolean(task.done || checkedManual[task.id]);
                         return (
                             <li key={task.id} className={styles.manualItem}>
                                 <label className={`${styles.manualLabel} ${checked ? styles.manualLabelDone : ''}`}>
                                     <input
                                         type="checkbox"
                                         checked={checked}
+                                        disabled={task.done}
                                         onChange={() => toggleManual(task.id)}
                                         className={styles.manualCheckbox}
                                     />

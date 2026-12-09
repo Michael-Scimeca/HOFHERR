@@ -60,8 +60,8 @@ const SPEEDS = [
 
 const SAMPLE_ROASTS = [
     { name: 'Prime Standing Rib Roast', price: '$39.99/lb', desc: 'Bone-in Christmas centerpiece, trimmed & tied' },
-    { name: 'Prime Beef Tenderloin', price: '$44.99/lb', desc: '3.5–5 lb whole prime tenderloin, oven-ready' },
-    { name: 'Crown Roast of Pork', price: '$13.99/lb', desc: 'Heritage Berkshire center-cut crown roast' },
+    { name: 'Prime Beef Tenderloin', price: '$48.99/lb', desc: '3.5–5 lb whole prime tenderloin, oven-ready' },
+    { name: 'Crown Roast of Pork', price: '$250.00', desc: 'Heritage Berkshire center-cut crown roast' },
     { name: 'Frenched Rack of Lamb', price: '$34.99/lb', desc: '8-rib domestic rack, frenched & ready' },
     { name: 'Cooked Prime Tenderloin', price: '$90.00/lb', desc: 'Medium-rare, sliced to order (48hr notice)' },
 ];

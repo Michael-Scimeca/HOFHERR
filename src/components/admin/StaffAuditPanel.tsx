@@ -67,6 +67,13 @@ const ACTION_LABELS: Record<string, string> = {
     staff_removed: '🗑️ Staff Removed',
     sms_opt_out: '🔕 SMS Opt-Out (STOP)',
     sms_opt_in: '🔔 SMS Re-Subscribed (START)',
+    backup_exported: '💾 Full Data Export',
+    customer_list_exported: '📋 Customer CSV Export',
+    customer_lookup: '🔎 Counter Customer Lookup',
+    customer_data_exported: '📦 Customer Self-Export',
+    customer_data_deleted: '🧹 Customer Self-Delete',
+    guest_orders_anonymized: '🛡️ 24-Mo Guest Clean-Up',
+    safety_test_alert: '🔔 Safety Test Alert',
 };
 
 const LOG_DATE_FMT = new Intl.DateTimeFormat('en-US', {
@@ -262,9 +269,16 @@ export default function StaffAuditPanel() {
                     </div>
                     {inviteMsg && <div className={styles.msgOk}>{inviteMsg}</div>}
                     <div className={styles.formRow}>
-                        <a className={styles.primaryBtn} href="/api/admin/backup" download>
-                            ⬇ Download All Data (Owner Only)
-                        </a>
+                        {activeActor.role === 'owner' && (
+                            <a className={styles.primaryBtn} href="/api/admin/backup" download>
+                                ⬇ Download All Data (Owner Only)
+                            </a>
+                        )}
+                        {(activeActor.role === 'owner' || activeActor.role === 'manager') && (
+                            <a className={styles.primaryBtn} href="/api/admin/customers?format=csv" download>
+                                📋 Export Customer List CSV (Manager+)
+                            </a>
+                        )}
                     </div>
                     <p className={styles.msgOk} style={{ opacity: 0.75 }}>
                         Saves orders, customers, products, gift cards, staff (no PINs), stock history and the audit log as one file. Each download is recorded in the audit log.

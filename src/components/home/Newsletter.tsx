@@ -2,27 +2,45 @@
 
 import { useState } from 'react';
 import ActionButton from '@/components/ActionButton';
+import { EMAIL_MARKETING_CONSENT_TEXT } from '@/lib/smsConsent';
 import styles from './Newsletter.module.css';
 
 export default function Newsletter() {
     const [emailName, setEmailName] = useState('');
     const [email, setEmail] = useState('');
+    const [consent, setConsent] = useState(false);
     const [emailStatus, setEmailStatus] = useState<'idle' | 'loading' | 'success' | 'error'>('idle');
     const [emailError, setEmailError] = useState('');
 
     const handleEmail = async (e: React.FormEvent) => {
         e.preventDefault();
         if (!email.trim()) return;
+        if (!consent) {
+            setEmailError('Please check the box to agree to receive promotional emails.');
+            setEmailStatus('error');
+            return;
+        }
         setEmailStatus('loading');
         setEmailError('');
         try {
             const res = await fetch('/api/newsletter-signup', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ email: email.trim(), name: emailName.trim() }),
+                body: JSON.stringify({
+                    email: email.trim(),
+                    name: emailName.trim(),
+                    consent: true,
+                    source: 'homepage-newsletter-banner',
+                }),
             });
-            const data = await res.json();
-            if (!res.ok || !data.success) {
+            if (!res.ok) {
+                const errData: { error?: string } = await res.json().catch(() => ({}));
+                setEmailError(errData.error || 'Something went wrong.');
+                setEmailStatus('error');
+                return;
+            }
+            const data: { success?: boolean; error?: string } = await res.json().catch(() => ({}));
+            if (!data.success) {
                 setEmailError(data.error || 'Something went wrong.');
                 setEmailStatus('error');
             } else {
@@ -99,6 +117,22 @@ export default function Newsletter() {
                                 </span>
                             </ActionButton>
                         </div>
+
+                        <label className={styles.consentLabel}>
+                            <input
+                                type="checkbox"
+                                checked={consent}
+                                onChange={(e) => {
+                                    setConsent(e.target.checked);
+                                    if (emailStatus === 'error') {
+                                        setEmailStatus('idle');
+                                        setEmailError('');
+                                    }
+                                }}
+                                className={styles.consentBox}
+                            />
+                            <span>{EMAIL_MARKETING_CONSENT_TEXT}</span>
+                        </label>
 
                         {emailStatus === 'error' && (
                             <p className={styles.errorMsg} role="alert">

@@ -17,6 +17,7 @@ import {
 } from '@/lib/scaleReader';
 import { BUTCHER_QUICK_GROUPS, DEPOT_QUICK_GROUPS } from '@/lib/posCatalogGroups';
 import { describeTaxRates } from '@/lib/tax';
+import { SMS_MARKETING_CONSENT_TEXT } from '@/lib/smsConsent';
 import styles from './InStorePosDrawer.module.css';
 
 interface PosLine extends WalkInLineInput {
@@ -137,6 +138,7 @@ export default function InStorePosDrawer({
     const open = alwaysOpen || openState;
     const [phone, setPhone] = useState('');
     const [customerName, setCustomerName] = useState('');
+    const [smsMarketingOptIn, setSmsMarketingOptIn] = useState(false);
     const [storeId, setStoreId] = useState<'butcher' | 'depot'>(defaultStoreId);
     const [prevDefaultStoreId, setPrevDefaultStoreId] = useState<'butcher' | 'depot'>(defaultStoreId);
     const [tender, setTender] = useState<'card' | 'cash'>('card');
@@ -675,6 +677,7 @@ export default function InStorePosDrawer({
         setCashIn('');
         setPhone('');
         setCustomerName('');
+        setSmsMarketingOptIn(false);
         setMatched(null);
         setGuestHistory([]);
         setRecentOrders([]);
@@ -760,6 +763,7 @@ export default function InStorePosDrawer({
                     storeId,
                     tender,
                     cashTendered: tender === 'cash' ? Number(cashIn) : undefined,
+                    smsMarketingOptIn: smsMarketingOptIn && digits.length >= 10,
                     items: lines.map(l => ({ name: l.name, unitPrice: l.unitPrice, qty: l.qty ?? 1, lbs: l.lbs, barcode: l.barcode })),
                 }),
             });
@@ -991,6 +995,7 @@ export default function InStorePosDrawer({
                                                         onClick={() => {
                                                             setPhone('');
                                                             setMatched(null);
+                                                            setSmsMarketingOptIn(false);
                                                             phoneRef.current?.focus();
                                                         }}
                                                         aria-label="Clear phone number"
@@ -1045,6 +1050,20 @@ export default function InStorePosDrawer({
                                             </div>
                                         )}
                                     </div>
+                                    {digits.length >= 10 && (
+                                        <label className={styles.marketingOptInRow}>
+                                            <input
+                                                type="checkbox"
+                                                checked={smsMarketingOptIn}
+                                                onChange={e => setSmsMarketingOptIn(e.target.checked)}
+                                                className={styles.marketingOptInBox}
+                                                disabled={locked}
+                                            />
+                                            <span>
+                                                <strong>Optional SMS Specials Opt-In</strong> — check only if the customer explicitly asked to join marketing texts: {SMS_MARKETING_CONSENT_TEXT}
+                                            </span>
+                                        </label>
+                                    )}
                                 </div>
                                 {!matched && nameSuggestions.length > 0 && (
                                     <div className={styles.suggestRow} role="group" aria-label="Matching customer profiles">

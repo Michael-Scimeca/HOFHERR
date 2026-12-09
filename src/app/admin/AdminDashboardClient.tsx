@@ -262,6 +262,22 @@ function formatCurrency(amountDollars: number): string {
 const ONE_DAY_MS = 24 * 60 * 60 * 1000;
 const INITIAL_ADMIN_NOW_MS = Date.now();
 export const ARCHIVED_INVENTORY_ORDERS_STORAGE_KEY = 'hofherr_archived_inventory_orders_v1';
+const OFFLINE_QUEUE_CACHE_KEY = 'hofherr_offline_queue_v1';
+
+function subscribeBrowserOnline(cb: () => void) {
+    window.addEventListener('online', cb);
+    window.addEventListener('offline', cb);
+    return () => {
+        window.removeEventListener('online', cb);
+        window.removeEventListener('offline', cb);
+    };
+}
+function getClientOnlineSnapshot() {
+    return typeof navigator === 'undefined' ? true : navigator.onLine;
+}
+function getServerOnlineSnapshot() {
+    return true;
+}
 
 export interface ArchivedInventoryOrderRecord {
     _id: string;
@@ -416,7 +432,37 @@ export default function AdminDashboard({
 } = {}) {
     const hasInitialData = Boolean(initialData);
     const [loading, setLoading] = useState(!hasInitialData);
-    const [rawOrders, setRawOrders] = useState<Order[]>(() => initialData?.orders ?? []);
+    const [rawOrders, setRawOrders] = useState<Order[]>(() => {
+        if (initialData?.orders && initialData.orders.length > 0) return initialData.orders;
+        if (typeof window !== 'undefined') {
+            try {
+                const cached = localStorage.getItem(OFFLINE_QUEUE_CACHE_KEY);
+                if (cached) {
+                    const parsed = JSON.parse(cached) as { orders?: Order[] };
+                    if (Array.isArray(parsed.orders)) return parsed.orders;
+                }
+            } catch {
+                // ignore corrupt cache
+            }
+        }
+        return initialData?.orders ?? [];
+    });
+    const isBrowserOnline = useSyncExternalStore(
+        subscribeBrowserOnline,
+        getClientOnlineSnapshot,
+        getServerOnlineSnapshot
+    );
+    useEffect(() => {
+        if (rawOrders.length === 0) return;
+        try {
+            localStorage.setItem(
+                OFFLINE_QUEUE_CACHE_KEY,
+                JSON.stringify({ savedAt: new Date().toISOString(), orders: rawOrders.slice(0, 60) })
+            );
+        } catch {
+            // ignore storage quota errors
+        }
+    }, [rawOrders]);
     const refreshOrders = useCallback(async () => {
         try {
             const res = await fetch('/api/admin/data');
@@ -1979,6 +2025,23 @@ export default function AdminDashboard({
                     </button>
                 </div>
             </header>
+
+            {!isBrowserOnline && (
+                <div className={styles.offlineQueueBanner} role="alert">
+                    <span>
+                        <strong>📡 Store Internet Offline — Cached Counter Queue Active.</strong> You can still view
+                        today&apos;s cached tickets and print scale slips; switch to Paper Mode for new sales and
+                        backfill when internet returns.
+                    </span>
+                    <button
+                        type="button"
+                        className={styles.offlinePaperBtn}
+                        onClick={() => navigateTo('/admin/paper-mode')}
+                    >
+                        🖨️ Paper Mode Sheet
+                    </button>
+                </div>
+            )}
 
             {/* ── Store Switcher & Contextual Sub-Tabs ── */}
             <div className={styles.topBarRow}>

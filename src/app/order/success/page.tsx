@@ -5,6 +5,7 @@ import { useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import Image from 'next/image';
 import FireBorder from '@/components/TestimonialWall/FireBorder';
+import OrderPickupQr from '@/components/shared/OrderPickupQr';
 import { useCartCount } from '@/context/CartContext';
 import styles from './page.module.css';
 
@@ -375,6 +376,11 @@ function SuccessContent() {
                                 Thank you{orderDetails?.name ? <> <strong>{orderDetails.name}</strong></> : ''} — our butchers have your ticket and will hand-cut and wrap your order in kraft butcher paper for pickup. <strong>Please check your email</strong> for your order confirmation and receipt.
                             </p>
                         </div>
+
+                        {/* ── Scannable Counter Pickup QR Pass ── */}
+                        {(orderDetails?.orderNumber || orderNumberParam) && (
+                            <OrderPickupQr orderNumber={orderDetails?.orderNumber || orderNumberParam || ''} />
+                        )}
 
                         {/* ── Live Order Progress Tracker (4 Stages) ── */}
                         <div className={styles.liveTrackerBox}>

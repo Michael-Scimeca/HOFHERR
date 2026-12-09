@@ -618,6 +618,48 @@ export async function POST(req: Request) {
             return NextResponse.json({ success: true, updated, skipped });
         }
 
+        // ── 9. Cooler & Case Temperature Log (PIN-signed + Auto Range Check) ──
+        if (action === 'cooler_temp_log') {
+            const unitName = String(body.unitName || '').trim().slice(0, 80);
+            const unitType =
+                body.unitType === 'freezer' || body.unitType === 'hot_case' || body.unitType === 'dry_age'
+                    ? body.unitType
+                    : 'cooler';
+            const store: 'butcher' | 'depot' = body.store === 'depot' ? 'depot' : 'butcher';
+            const tempF = Number(body.tempF);
+            const notes = String(body.notes || '').trim().slice(0, 240);
+
+            if (!unitName || !Number.isFinite(tempF) || tempF < -40 || tempF > 250) {
+                return NextResponse.json(
+                    { error: 'Unit name and valid temperature (°F) are required.' },
+                    { status: 400 }
+                );
+            }
+
+            const inRange =
+                unitType === 'freezer'
+                    ? tempF <= 0
+                    : unitType === 'hot_case'
+                      ? tempF >= 135
+                      : unitType === 'dry_age'
+                        ? tempF >= 33 && tempF <= 39
+                        : tempF <= 41;
+
+            const doc = await adminClient.create({
+                _type: 'coolerTempLog',
+                unitName,
+                unitType,
+                store,
+                tempF: round2(tempF),
+                inRange,
+                operator: `${actor.name} (${actor.role})`,
+                notes,
+                createdAt: new Date().toISOString(),
+            });
+
+            return NextResponse.json({ success: true, tempLog: doc, inRange });
+        }
+
         return NextResponse.json({ error: `Unknown inventory operation: ${action}` }, { status: 400 });
     } catch (err) {
         console.error('[Inventory Operations] Error:', err);

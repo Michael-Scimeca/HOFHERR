@@ -7,6 +7,7 @@ import Toggle from '@/components/Toggle';
 import BurnModalShell from '@/components/BurnModalShell';
 import { usePageTransition } from '@/components/PageTransition';
 import InventoryOperationsPanels, {
+    type CoolerTempLogEntry,
     type GrindLogEntry,
     type ReceivedLotEntry,
     type StockLedgerEntry,
@@ -200,6 +201,7 @@ export default function InventoryPage() {
     const [transferOrders, setTransferOrders] = useState<StockTransferEntry[]>([]);
     const [grindLogs, setGrindLogs] = useState<GrindLogEntry[]>([]);
     const [receivedLots, setReceivedLots] = useState<ReceivedLotEntry[]>([]);
+    const [coolerTempLogs, setCoolerTempLogs] = useState<CoolerTempLogEntry[]>([]);
     const [toastMessage, setToastMessage] = useState<string | null>(null);
     const [highlightedProductId, setHighlightedProductId] = useState<string | null>(null);
 
@@ -565,6 +567,7 @@ export default function InventoryPage() {
             setTransferOrders(Array.isArray(data.transferOrders) ? data.transferOrders : []);
             setGrindLogs(Array.isArray(data.grindLogs) ? data.grindLogs : []);
             setReceivedLots(Array.isArray(data.receivedLots) ? data.receivedLots : []);
+            setCoolerTempLogs(Array.isArray(data.coolerTempLogs) ? data.coolerTempLogs : []);
 
             let localArchivedOrders: Purchase[] = [];
             try {
@@ -1856,6 +1859,7 @@ export default function InventoryPage() {
                                     transferOrders={transferOrders}
                                     grindLogs={grindLogs}
                                     receivedLots={receivedLots}
+                                    coolerTempLogs={coolerTempLogs}
                                     onRefresh={fetchInventory}
                                 />
                             </div>

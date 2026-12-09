@@ -29,3 +29,11 @@ export const SMS_ORDER_UPDATES_DISCLOSURE =
 export const SMS_WELCOME_MESSAGE =
     `${SMS_PROGRAM_NAME}: You're in! Weekly cut specials, holiday pre-orders & butcher's picks. ` +
     `Up to ${SMS_MAX_MESSAGES_PER_MONTH} msgs/mo. Msg & data rates may apply. Reply HELP for help, STOP to cancel.`;
+
+export const EMAIL_PROGRAM_NAME = 'The Hofherr Weekly Email List';
+
+/** Show this exact text beside an unchecked checkbox on any promotional email opt-in. */
+export const EMAIL_MARKETING_CONSENT_TEXT =
+    `By checking this box, I agree to receive promotional emails (weekly specials, holiday pre-orders ` +
+    `and butcher's picks) from Hofherr Meat Co. Consent is not a condition of any purchase. ` +
+    `Unsubscribe anytime with one click. See our Privacy Policy (hofherrmeatco.com/privacy).`;

@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { adminClient } from '@/sanity/adminClient';
 import { auth } from '@/auth';
+import { getActiveStaffActor, logAdminAudit } from '@/lib/adminAudit';
 import { sendEmail } from '@/lib/email';
 import { sendOrderSms } from '@/lib/sms';
 
@@ -103,6 +104,14 @@ export async function POST(req: Request) {
         }
 
         // action === 'mark_no_show'
+        const actor = await getActiveStaffActor(session.user.name || session.user.email);
+        if (actor.role !== 'owner' && actor.role !== 'manager') {
+            return NextResponse.json(
+                { error: `Manager or Owner PIN required to mark No-Show (current operator: ${actor.name}, ${actor.role}).` },
+                { status: 403 }
+            );
+        }
+
         const disposition = body.disposition === 'restocked' ? 'restocked' : 'spoilage';
         const feeAction = body.feeAction === 'waived' ? 'waived' : 'credit_retained';
         const note = typeof body.note === 'string' ? body.note.trim().slice(0, 500) : '';
@@ -116,6 +125,7 @@ export async function POST(req: Request) {
                     status: 'no_show',
                     noShow: {
                         markedAt: nowIso,
+                        markedBy: `${actor.name} (${actor.role})`,
                         disposition,
                         feeAction,
                         note,
@@ -128,15 +138,15 @@ export async function POST(req: Request) {
                     const qty = Math.max(1, Number(item.qty ?? item.quantity ?? 1));
                     if (!item.name) continue;
                     try {
-                        const matched = await adminClient.fetch<{ _id: string; stockCount?: number } | null>(
-                            `*[_type == "product" && lower(name) == lower($name)][0]{ _id, stockCount }`,
+                        const matched = await adminClient.fetch<{ _id: string; stockQuantity?: number } | null>(
+                            `*[_type == "product" && lower(name) == lower($name)][0]{ _id, stockQuantity }`,
                             { name: item.name }
                         );
                         if (matched?._id) {
-                            const nextStock = (typeof matched.stockCount === 'number' ? matched.stockCount : 0) + qty;
+                            const nextStock = (typeof matched.stockQuantity === 'number' ? matched.stockQuantity : 0) + qty;
                             await adminClient
                                 .patch(matched._id)
-                                .set({ stockCount: nextStock, inStock: true })
+                                .set({ stockQuantity: nextStock, stockStatus: 'in-stock' })
                                 .commit();
                             restockedItemsCount += qty;
                         }
@@ -145,6 +155,13 @@ export async function POST(req: Request) {
                     }
                 }
             }
+
+            await logAdminAudit({
+                actor,
+                action: 'order_no_show',
+                target: `Order ${orderLabel}`,
+                details: `Disposition: ${disposition}, deposit: ${feeAction}${restockedItemsCount > 0 ? `, restocked ${restockedItemsCount} unit(s)` : ''}${note ? ` — ${note}` : ''}`,
+            });
         }
 
         return NextResponse.json({

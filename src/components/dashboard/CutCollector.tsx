@@ -47,6 +47,7 @@ export default function CutCollector({
     const [featuredSteakProduct, setFeaturedSteakProduct] = useState<string | null>(null);
     const [simulationMode, setSimulationMode] = useState<'none' | 'animal' | 'grand_slam'>('none');
     const [activeRecipeCutId, setActiveRecipeCutId] = useState<string | null>(null);
+    const [listViewMode, setListViewMode] = useState(false);
     const popoverRef = useRef<HTMLDivElement | null>(null);
 
     useEffect(() => {
@@ -446,13 +447,23 @@ export default function CutCollector({
                                 </span>
                             </div>
 
-                            <span
-                                className={`${styles.chartStatusPill} ${activeAnimalProgress.isComplete ? styles.chartStatusPillComplete : ''}`}
-                            >
-                                {activeAnimalProgress.isComplete
-                                    ? `★ ${activeAnimal.wholeTitle} Complete`
-                                    : `${activeAnimalProgress.collectedCount} of ${activeAnimalProgress.totalCount} Cuts Ordered`}
-                            </span>
+                            <div className={styles.chartHeaderRight}>
+                                <button
+                                    type="button"
+                                    className={styles.listViewToggleBtn}
+                                    aria-pressed={listViewMode}
+                                    onClick={() => setListViewMode(v => !v)}
+                                >
+                                    {listViewMode ? '🖼️ Diagram View' : '📋 Accessible List View'}
+                                </button>
+                                <span
+                                    className={`${styles.chartStatusPill} ${activeAnimalProgress.isComplete ? styles.chartStatusPillComplete : ''}`}
+                                >
+                                    {activeAnimalProgress.isComplete
+                                        ? `★ ${activeAnimal.wholeTitle} Complete`
+                                        : `${activeAnimalProgress.collectedCount} of ${activeAnimalProgress.totalCount} Cuts Ordered`}
+                                </span>
+                            </div>
                         </div>
                     </div>
 
@@ -462,6 +473,37 @@ export default function CutCollector({
                             setHoveredCutId(null);
                         }}
                     >
+                        {listViewMode ? (
+                            <ul className={styles.accessibleCutList} aria-label={`${activeAnimal.name} primal cuts list`}>
+                                {activeAnimal.cuts.map(cut => {
+                                    const key = `${selectedAnimalId}:${cut.id}`;
+                                    const isCollected = progress.collectedCutKeys.has(key);
+                                    const isSelected = cut.id === selectedCutId;
+                                    return (
+                                        <li key={cut.id} className={styles.accessibleCutRow}>
+                                            <button
+                                                type="button"
+                                                data-cut-interactive="true"
+                                                className={`${styles.accessibleCutBtn} ${isSelected ? styles.accessibleCutBtnSelected : ''}`}
+                                                aria-pressed={isSelected}
+                                                onClick={() => {
+                                                    setSelectedCutId(cut.id);
+                                                    setQuickOrderCutId(cut.id);
+                                                }}
+                                            >
+                                                <span className={styles.accessibleCutName}>
+                                                    {isCollected ? '✓ ' : ''}
+                                                    {cut.name}
+                                                </span>
+                                                <span className={styles.accessibleCutStatus}>
+                                                    {isCollected ? 'Collected' : 'Not yet ordered'} · View &amp; Order →
+                                                </span>
+                                            </button>
+                                        </li>
+                                    );
+                                })}
+                            </ul>
+                        ) : (
                             <svg
                                 viewBox={activeAnimal.viewBox}
                                 className={styles.svgGraphic}
@@ -796,6 +838,7 @@ export default function CutCollector({
                                     })}
                                 </g>
                             </svg>
+                        )}
 
                             {/* On-Chart Quick-Order Popover Card */}
                             {quickOrderCutDef && (

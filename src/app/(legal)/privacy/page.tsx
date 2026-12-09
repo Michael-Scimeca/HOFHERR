@@ -339,7 +339,12 @@ export default function PrivacyPolicyPage() {
                                         information. We do not collect biometric data.
                                     </p>
                                     <p className={styles.clauseProse}>
-                                        To use any of these rights, email{' '}
+                                        To download a copy of your order history or remove your personal contact details
+                                        right now, use our self-service{' '}
+                                        <Link href="/privacy/data-request" className={styles.contactLink}>
+                                            Data Export &amp; Delete Portal
+                                        </Link>{' '}
+                                        (verified by 6-digit text code). You can also email{' '}
                                         <a href="mailto:info@hofherrmeatco.com?subject=Privacy%20Request" className={styles.contactLink}>
                                             info@hofherrmeatco.com
                                         </a>{' '}

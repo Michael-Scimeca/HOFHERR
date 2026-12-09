@@ -1,7 +1,27 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
+import { Toggle } from '@/components/Toggle';
 import styles from './SafetyAlertsPanel.module.css';
+
+interface DomainRdapStatus {
+    ok: boolean;
+    domain: string;
+    registrar: string | null;
+    expiresAt: string | null;
+    daysUntilExpiry: number | null;
+    transferLocked: boolean;
+    deleteLocked: boolean;
+    updateLocked: boolean;
+}
+
+interface OwnerChecklistState {
+    githubPrivateRepoDone: boolean;
+    githubSeanOwnerDone: boolean;
+    domainAutoRenewDone: boolean;
+    updatedAt: string | null;
+    updatedBy: string | null;
+}
 
 interface SafetyStatusResponse {
     checkedAt: string;
@@ -30,6 +50,8 @@ interface SafetyStatusResponse {
         smsAlertsReady: boolean;
         stripeMode: 'live' | 'test' | 'missing';
     };
+    domain: DomainRdapStatus;
+    ownerChecklist: OwnerChecklistState;
     alertEmailTarget: string;
     sensitiveEvents: {
         _id: string;
@@ -55,6 +77,13 @@ const DATE_TIME_FMT = new Intl.DateTimeFormat('en-US', {
     timeZone: 'America/Chicago',
 });
 
+const DATE_ONLY_FMT = new Intl.DateTimeFormat('en-US', {
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+    timeZone: 'UTC',
+});
+
 function formatActionLabel(action?: string): string {
     switch (action) {
         case 'refund_issued':
@@ -62,7 +91,14 @@ function formatActionLabel(action?: string): string {
         case 'order_voided':
             return 'Order Voided';
         case 'backup_export':
+        case 'backup_exported':
             return 'Full Data Backup';
+        case 'customer_list_exported':
+            return 'Customer CSV Export';
+        case 'customer_data_deleted':
+            return 'Customer Self-Delete';
+        case 'safety_checklist_updated':
+            return 'Safety Checklist Updated';
         case 'manual_weight_override':
             return 'Manual Weight Override';
         case 'staff_created':
@@ -83,6 +119,16 @@ export default function SafetyAlertsPanel({ onOpenStaffAudit, onOpenPaperMode }:
     const [alertEmail, setAlertEmail] = useState('');
     const [testBusy, setTestBusy] = useState(false);
     const [testNotice, setTestNotice] = useState<{ ok: boolean; text: string } | null>(null);
+    const [cleanupBusy, setCleanupBusy] = useState<'dry' | 'live' | null>(null);
+    const [cleanupResult, setCleanupResult] = useState<{
+        dryRun: boolean;
+        matched: number;
+        more: boolean;
+        cutoffDate: string;
+        cronSecretConfigured: boolean;
+    } | null>(null);
+    const [cleanupError, setCleanupError] = useState<string | null>(null);
+    const [savingField, setSavingField] = useState<string | null>(null);
 
     const loadStatus = useCallback(async () => {
         setLoading(true);
@@ -136,6 +182,64 @@ export default function SafetyAlertsPanel({ onOpenStaffAudit, onOpenPaperMode }:
         }
     };
 
+    const handleRunCleanup = async (dryRun: boolean) => {
+        if (cleanupBusy) return;
+        setCleanupBusy(dryRun ? 'dry' : 'live');
+        setCleanupError(null);
+        try {
+            const url = dryRun ? '/api/cron/anonymize-guests?dryRun=1' : '/api/cron/anonymize-guests';
+            const res = await fetch(url, { method: 'POST' });
+            if (!res.ok) {
+                const errBody: { error?: string } = await res.json().catch(() => ({}));
+                setCleanupError(errBody.error || `Clean-up request failed (${res.status}).`);
+                return;
+            }
+            const json: {
+                dryRun: boolean;
+                matched: number;
+                more: boolean;
+                cutoffDate?: string;
+                cronSecretConfigured?: boolean;
+            } = await res.json();
+            setCleanupResult({
+                dryRun: json.dryRun,
+                matched: json.matched,
+                more: json.more,
+                cutoffDate: json.cutoffDate || '',
+                cronSecretConfigured: Boolean(json.cronSecretConfigured),
+            });
+            if (!dryRun) {
+                void loadStatus();
+            }
+        } catch {
+            setCleanupError('Network error while checking nightly clean-up job.');
+        } finally {
+            setCleanupBusy(null);
+        }
+    };
+
+    const handleChecklistToggle = async (
+        field: 'githubPrivateRepoDone' | 'githubSeanOwnerDone' | 'domainAutoRenewDone',
+        value: boolean
+    ) => {
+        if (savingField) return;
+        setSavingField(field);
+        try {
+            const res = await fetch('/api/admin/safety-status', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ action: 'update_checklist', field, value }),
+            });
+            if (!res.ok) return;
+            const json: { ownerChecklist?: OwnerChecklistState } = await res.json();
+            if (json.ownerChecklist) {
+                setData(prev => (prev ? { ...prev, ownerChecklist: json.ownerChecklist! } : prev));
+            }
+        } finally {
+            setSavingField(null);
+        }
+    };
+
     const scenarios: {
         num: number;
         risk: string;
@@ -180,8 +284,8 @@ export default function SafetyAlertsPanel({ onOpenStaffAudit, onOpenPaperMode }:
                   num: 3,
                   risk: 'Developer unavailable',
                   impact: 'Critical',
-                  status: 'warn',
-                  statusLabel: 'Add Sean Everywhere',
+                  status: data.ownerChecklist.githubSeanOwnerDone ? 'ok' : 'warn',
+                  statusLabel: data.ownerChecklist.githubSeanOwnerDone ? 'Sean Co-Owner ✓' : 'Add Sean as Owner',
                   prevention: 'Make Sean a co-owner on GitHub, Netlify, Sanity, Stripe & Resend so any trusted person can step in.',
                   actionLabel: 'GitHub Co-Owner ↗',
                   href: 'https://github.com/Michael-Scimeca/HOFHERR/settings/access',
@@ -243,11 +347,23 @@ export default function SafetyAlertsPanel({ onOpenStaffAudit, onOpenPaperMode }:
                   num: 8,
                   risk: 'Domain expires or DNS is hijacked',
                   impact: 'High',
-                  status: 'warn',
-                  statusLabel: 'Verify Auto-Renew',
-                  prevention: 'Enable registrar auto-renew, transfer lock, 2FA, and UptimeRobot SSL/domain expiry alerts.',
-                  actionLabel: 'Open UptimeRobot ↗',
-                  href: 'https://dashboard.uptimerobot.com/',
+                  status:
+                      data.domain.daysUntilExpiry !== null && data.domain.daysUntilExpiry <= 30
+                          ? 'alert'
+                          : !data.domain.transferLocked || !data.ownerChecklist.domainAutoRenewDone
+                            ? 'warn'
+                            : 'ok',
+                  statusLabel:
+                      data.domain.daysUntilExpiry !== null
+                          ? data.domain.daysUntilExpiry <= 30
+                              ? `Expires in ${data.domain.daysUntilExpiry}d!`
+                              : data.domain.transferLocked && data.ownerChecklist.domainAutoRenewDone
+                                ? `Locked · ${data.domain.daysUntilExpiry}d left`
+                                : `${data.domain.daysUntilExpiry}d · Verify Auto-Renew`
+                          : 'Verify Registrar',
+                  prevention: `Live RDAP: ${data.domain.registrar || 'Registrar'} · Transfer Lock ${data.domain.transferLocked ? 'ON' : 'OFF'} · Confirm auto-renew & 2FA.`,
+                  actionLabel: 'GoDaddy Settings ↗',
+                  href: 'https://dcc.godaddy.com/control/portfolio/hofherrmeatco.com/settings',
                   external: true,
               },
               {
@@ -311,11 +427,14 @@ export default function SafetyAlertsPanel({ onOpenStaffAudit, onOpenPaperMode }:
                   num: 14,
                   risk: 'Laptop dies holding the only copy of the code',
                   impact: 'Medium',
-                  status: 'ok',
-                  statusLabel: 'Synced to GitHub',
-                  prevention: 'All code is pushed to GitHub main and auto-deployed to Netlify; never leave unpushed changes on one laptop.',
-                  actionLabel: 'Open GitHub Repo ↗',
-                  href: 'https://github.com/Michael-Scimeca/HOFHERR',
+                  status: data.ownerChecklist.githubPrivateRepoDone && data.ownerChecklist.githubSeanOwnerDone ? 'ok' : 'warn',
+                  statusLabel:
+                      data.ownerChecklist.githubPrivateRepoDone && data.ownerChecklist.githubSeanOwnerDone
+                          ? 'Private Repo + Sean ✓'
+                          : 'Confirm Private + Sean',
+                  prevention: 'Code lives in private GitHub repo (Michael-Scimeca/HOFHERR) with Sean added as owner so no single laptop is a point of failure.',
+                  actionLabel: 'GitHub Access ↗',
+                  href: 'https://github.com/Michael-Scimeca/HOFHERR/settings/access',
                   external: true,
               },
           ]
@@ -425,6 +544,159 @@ export default function SafetyAlertsPanel({ onOpenStaffAudit, onOpenPaperMode }:
                         </div>
                     </div>
 
+                    {/* ── Domain Lock / Expiry & Private GitHub Ownership ── */}
+                    <section className={styles.ownershipGrid} aria-labelledby="ownership-domain-heading">
+                        <div className={styles.ownershipCard}>
+                            <div className={styles.ownershipHead}>
+                                <h3 id="ownership-domain-heading" className={styles.sectionTitle}>
+                                    🌐 Domain: hofherrmeatco.com (Live Check)
+                                </h3>
+                                <span
+                                    className={`${styles.statusPill} ${
+                                        data.domain.daysUntilExpiry !== null && data.domain.daysUntilExpiry <= 30
+                                            ? styles.statusAlert
+                                            : data.domain.transferLocked && data.ownerChecklist.domainAutoRenewDone
+                                              ? styles.statusOk
+                                              : styles.statusWarn
+                                    }`}
+                                >
+                                    {data.domain.daysUntilExpiry !== null
+                                        ? data.domain.daysUntilExpiry <= 30
+                                            ? `⚠️ Renews in ${data.domain.daysUntilExpiry} days`
+                                            : `${data.domain.daysUntilExpiry} days left`
+                                        : 'RDAP Offline'}
+                                </span>
+                            </div>
+
+                            <div className={styles.rdapMetaGrid}>
+                                <div className={styles.rdapMetaItem}>
+                                    <span className={styles.rdapMetaLabel}>Registrar</span>
+                                    <strong className={styles.rdapMetaVal}>
+                                        {data.domain.registrar || 'Check Registrar'}
+                                    </strong>
+                                </div>
+                                <div className={styles.rdapMetaItem}>
+                                    <span className={styles.rdapMetaLabel}>Expiry Date (Live RDAP)</span>
+                                    <strong className={styles.rdapMetaVal}>
+                                        {data.domain.expiresAt
+                                            ? DATE_ONLY_FMT.format(new Date(data.domain.expiresAt))
+                                            : 'Unavailable'}
+                                    </strong>
+                                </div>
+                                <div className={styles.rdapMetaItem}>
+                                    <span className={styles.rdapMetaLabel}>Transfer Lock</span>
+                                    <strong
+                                        className={
+                                            data.domain.transferLocked ? styles.rdapValOk : styles.rdapValWarn
+                                        }
+                                    >
+                                        {data.domain.transferLocked ? '● ON (Locked ✓)' : '⚠️ OFF'}
+                                    </strong>
+                                </div>
+                            </div>
+
+                            <div className={styles.toggleList}>
+                                <Toggle
+                                    size="sm"
+                                    variant="gold"
+                                    checked={data.ownerChecklist.domainAutoRenewDone}
+                                    disabled={savingField !== null}
+                                    onChange={val => void handleChecklistToggle('domainAutoRenewDone', val)}
+                                    label="Auto-renew confirmed ON at GoDaddy (card on file valid)"
+                                />
+                            </div>
+
+                            <div className={styles.notifyControls}>
+                                <a
+                                    href="https://dcc.godaddy.com/control/portfolio/hofherrmeatco.com/settings"
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className={styles.primaryBtn}
+                                >
+                                    Open GoDaddy Domain Settings ↗
+                                </a>
+                                <a
+                                    href="https://lookup.icann.org/en/lookup?name=hofherrmeatco.com"
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className={styles.secondaryBtn}
+                                >
+                                    ICANN Live Lookup ↗
+                                </a>
+                            </div>
+                        </div>
+
+                        <div className={styles.ownershipCard}>
+                            <div className={styles.ownershipHead}>
+                                <h3 className={styles.sectionTitle}>
+                                    🔒 Private GitHub Repo &amp; Sean Co-Owner
+                                </h3>
+                                <span
+                                    className={`${styles.statusPill} ${
+                                        data.ownerChecklist.githubPrivateRepoDone &&
+                                        data.ownerChecklist.githubSeanOwnerDone
+                                            ? styles.statusOk
+                                            : styles.statusWarn
+                                    }`}
+                                >
+                                    {data.ownerChecklist.githubPrivateRepoDone &&
+                                    data.ownerChecklist.githubSeanOwnerDone
+                                        ? 'Confirmed ✓'
+                                        : 'This Week'}
+                                </span>
+                            </div>
+
+                            <p className={styles.ownershipSub}>
+                                Repository: <strong>github.com/Michael-Scimeca/HOFHERR</strong>. Keep the repo
+                                Private and add Sean Hofherr as Admin / Co-Owner so the shop always controls its code.
+                            </p>
+
+                            <div className={styles.toggleList}>
+                                <Toggle
+                                    size="sm"
+                                    variant="gold"
+                                    checked={data.ownerChecklist.githubPrivateRepoDone}
+                                    disabled={savingField !== null}
+                                    onChange={val => void handleChecklistToggle('githubPrivateRepoDone', val)}
+                                    label="Code pushed & repo visibility confirmed Private"
+                                />
+                                <Toggle
+                                    size="sm"
+                                    variant="gold"
+                                    checked={data.ownerChecklist.githubSeanOwnerDone}
+                                    disabled={savingField !== null}
+                                    onChange={val => void handleChecklistToggle('githubSeanOwnerDone', val)}
+                                    label="Sean added as Owner / Admin on GitHub"
+                                />
+                            </div>
+
+                            <div className={styles.notifyControls}>
+                                <a
+                                    href="https://github.com/Michael-Scimeca/HOFHERR/settings/access"
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className={styles.primaryBtn}
+                                >
+                                    Add Sean as Co-Owner (GitHub) ↗
+                                </a>
+                                <a
+                                    href="https://github.com/Michael-Scimeca/HOFHERR/settings"
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className={styles.secondaryBtn}
+                                >
+                                    Check Repo Visibility ↗
+                                </a>
+                            </div>
+                            {data.ownerChecklist.updatedAt && (
+                                <span className={styles.kpiMeta}>
+                                    Last updated by {data.ownerChecklist.updatedBy || 'Owner'} ·{' '}
+                                    {DATE_TIME_FMT.format(new Date(data.ownerChecklist.updatedAt))} CT
+                                </span>
+                            )}
+                        </div>
+                    </section>
+
                     {/* ── Instant Alert Test Bar ── */}
                     <div className={styles.notifyBox}>
                         <div className={styles.notifyLeft}>
@@ -456,6 +728,67 @@ export default function SafetyAlertsPanel({ onOpenStaffAudit, onOpenPaperMode }:
                             <div className={testNotice.ok ? styles.noticeOk : styles.noticeErr} role="status">
                                 {testNotice.ok ? '✓ ' : '⚠️ '}
                                 {testNotice.text}
+                            </div>
+                        )}
+                    </div>
+
+                    {/* ── 24-Month Guest Privacy Clean-Up & Self-Service Controls ── */}
+                    <div className={styles.notifyBox}>
+                        <div className={styles.notifyLeft}>
+                            <strong>🧹 24-Month Guest Privacy Clean-Up &amp; Customer Data Requests</strong>
+                            <span>
+                                Preview how many old counter orders (before the 24-month cutoff) would have name &amp;
+                                phone removed without touching tax records, or open the customer self-service export &amp;
+                                delete portal.
+                            </span>
+                        </div>
+                        <div className={styles.notifyControls}>
+                            <button
+                                type="button"
+                                className={styles.primaryBtn}
+                                disabled={cleanupBusy !== null}
+                                onClick={() => void handleRunCleanup(true)}
+                            >
+                                {cleanupBusy === 'dry' ? 'Checking…' : '🧪 Test Clean-Up (?dryRun=1)'}
+                            </button>
+                            {cleanupResult && cleanupResult.dryRun && cleanupResult.matched > 0 && (
+                                <button
+                                    type="button"
+                                    className={styles.secondaryBtn}
+                                    disabled={cleanupBusy !== null}
+                                    onClick={() => void handleRunCleanup(false)}
+                                >
+                                    {cleanupBusy === 'live'
+                                        ? 'Cleaning…'
+                                        : `🧹 Clean ${cleanupResult.matched} Old Orders Now`}
+                                </button>
+                            )}
+                            <a
+                                href="/privacy/data-request"
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className={styles.secondaryBtn}
+                            >
+                                🔐 Customer Data Portal ↗
+                            </a>
+                            <a href="/api/admin/customers?format=csv" download className={styles.secondaryBtn}>
+                                📋 Export Customers CSV
+                            </a>
+                        </div>
+                        {cleanupError && (
+                            <div className={styles.noticeErr} role="alert">
+                                ⚠️ {cleanupError}
+                            </div>
+                        )}
+                        {cleanupResult && (
+                            <div className={styles.noticeOk} role="status">
+                                ✓{' '}
+                                {cleanupResult.dryRun
+                                    ? `Dry-Run Verified (nothing changed): ${cleanupResult.matched}${cleanupResult.more ? '+' : ''} counter order(s) older than ${cleanupResult.cutoffDate || '24 months'} would be anonymized.`
+                                    : `Cleaned ${cleanupResult.matched} counter order(s) older than ${cleanupResult.cutoffDate || '24 months'} (tax records kept).`}{' '}
+                                {cleanupResult.cronSecretConfigured
+                                    ? 'CRON_SECRET is set on this server.'
+                                    : 'Add CRON_SECRET in Netlify + GitHub Secrets for nightly automation.'}
                             </div>
                         )}
                     </div>

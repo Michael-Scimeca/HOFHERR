@@ -71,6 +71,7 @@
     color: var(--fg);
     font-size: 13px;
     font-weight: 700;
+    text-decoration: none;
     cursor: pointer;
     white-space: nowrap;
 }
@@ -381,9 +382,96 @@
     color: #0b0b0d;
 }
 
+.ownershipGrid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+}
+
+.ownershipCard {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding: 16px;
+    border-radius: var(--radius);
+    background: #121214;
+    border: 1px solid rgba(201, 169, 110, 0.35);
+}
+
+.ownershipHead {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+.ownershipSub {
+    margin: 0;
+    font-size: 13px;
+    line-height: 1.5;
+    color: var(--fg-2);
+}
+
+.rdapMetaGrid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+}
+
+.rdapMetaItem {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding: 10px;
+    border-radius: var(--radius-sm);
+    background: #0b0b0d;
+    border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.rdapMetaLabel {
+    font-size: 10.5px;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--fg-3);
+}
+
+.rdapMetaVal {
+    font-size: 13px;
+    font-weight: 800;
+    color: var(--fg);
+}
+
+.rdapValOk {
+    font-size: 13px;
+    font-weight: 800;
+    color: #4ade80;
+}
+
+.rdapValWarn {
+    font-size: 13px;
+    font-weight: 800;
+    color: #fcd34d;
+}
+
+.toggleList {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 10px 12px;
+    border-radius: var(--radius-sm);
+    background: #0b0b0d;
+    border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
 @media (max-width: 1100px) {
     .kpiGrid {
         grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .ownershipGrid {
+        grid-template-columns: 1fr;
     }
 
     .eventRow {
@@ -393,6 +481,10 @@
 
 @media (max-width: 640px) {
     .kpiGrid {
+        grid-template-columns: 1fr;
+    }
+
+    .rdapMetaGrid {
         grid-template-columns: 1fr;
     }
 

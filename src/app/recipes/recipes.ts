@@ -132,7 +132,7 @@ export const BUNDLES: Bundle[] = [
         blurb: 'A pot roast with stock for the braise, a starter and a green side.',
         recipe: 'chuck',
         items: [
-            { name: 'Pot Roast', price: '$12.99/lb', unitPrice: 12.99, qty: 1, lb: 2.75, label: '1 roast, about 2.75 lb' },
+            { name: 'Pot Roast', price: '$16.99/lb', unitPrice: 12.99, qty: 1, lb: 2.75, label: '1 roast, about 2.75 lb' },
             { name: 'Beef Stock', price: '$10.99', unitPrice: 10.99, qty: 1, label: '1 quart' },
             { name: 'French Onion Soup', price: '$16.99', unitPrice: 16.99, qty: 2, label: '2 quarts' },
             { name: 'Creamed Spinach', price: '$14.99/lb', unitPrice: 14.99, qty: 1, lb: 1.5, label: '1.5 lb' },
@@ -145,7 +145,7 @@ export const BUNDLES: Bundle[] = [
         blurb: 'A first cut brisket with three sides that only need heating.',
         recipe: 'brisket',
         items: [
-            { name: 'First Cut Brisket', price: '$13.99/lb', unitPrice: 13.99, qty: 1, lb: 5, label: '1 brisket, about 5 lb' },
+            { name: 'First Cut Brisket', price: '$14.99/lb', unitPrice: 13.99, qty: 1, lb: 5, label: '1 brisket, about 5 lb' },
             { name: 'Beef Stock', price: '$10.99', unitPrice: 10.99, qty: 1, label: '1 quart' },
             { name: 'Collard Greens', price: '$16.99', unitPrice: 16.99, qty: 1, label: '1 container' },
             { name: 'Large Pimento Mac n Cheese', price: '$14.99', unitPrice: 14.99, qty: 2, label: '2 large' },
@@ -258,7 +258,7 @@ const BASE_RECIPES: Recipe[] = [
         leadDays: 2,
         butcherTip: 'Ask us to tie the roast. It holds its shape through three hours in the oven and slices cleanly.',
         buy: [
-            { name: 'Pot Roast', price: '$12.99/lb', unitPrice: 12.99, unit: 'lb', baseAmount: 2.75, pieceLb: 2.75, pieceLabel: 'roast' },
+            { name: 'Pot Roast', price: '$16.99/lb', unitPrice: 12.99, unit: 'lb', baseAmount: 2.75, pieceLb: 2.75, pieceLabel: 'roast' },
             { name: 'Beef Stock', price: '$10.99', unitPrice: 10.99, unit: 'each', baseAmount: 0.5, pieceLb: 0, pieceLabel: 'quart' },
         ],
         sides: [
@@ -501,7 +501,7 @@ const BASE_RECIPES: Recipe[] = [
         ],
         upgrades: [
             { name: 'Top Sirloin Roast', price: '$13.99/lb', why: 'Trimmed and tied, with a little more marbling.' },
-            { name: 'Prime Beef Tenderloin', price: '$44.99/lb', why: 'The most tender roast we sell, for a special occasion.' },
+            { name: 'Prime Beef Tenderloin', price: '$48.99/lb', why: 'The most tender roast we sell, for a special occasion.' },
         ],
         image: '/assets/recipes/herb-crusted-eye-of-round.webp',
         perfectFor: 'A holiday table for eight, with sandwiches the next day',
@@ -548,7 +548,7 @@ const BASE_RECIPES: Recipe[] = [
         leadDays: 2,
         butcherTip: 'First cut is the leaner half and slices neatly. Ask us to leave a quarter inch of fat on top.',
         buy: [
-            { name: 'First Cut Brisket', price: '$13.99/lb', unitPrice: 13.99, unit: 'lb', baseAmount: 5, pieceLb: 5, pieceLabel: 'brisket' },
+            { name: 'First Cut Brisket', price: '$14.99/lb', unitPrice: 13.99, unit: 'lb', baseAmount: 5, pieceLb: 5, pieceLabel: 'brisket' },
             { name: 'Beef Stock', price: '$10.99', unitPrice: 10.99, unit: 'each', baseAmount: 0.5, pieceLb: 0, pieceLabel: 'quart' },
         ],
         sides: [
@@ -557,7 +557,7 @@ const BASE_RECIPES: Recipe[] = [
             { name: 'Coleslaw', price: '$7.99/lb', why: 'For brisket sandwiches the next day.' },
         ],
         upgrades: [
-            { name: 'Whole Brisket', price: '$10.99/lb', why: '10 to 16 lb with the point, if you want to fire up the smoker.' },
+            { name: 'Whole Brisket', price: '$11.99/lb', why: '10 to 16 lb with the point, if you want to fire up the smoker.' },
         ],
         image: '/assets/recipes/oven-braised-brisket.webp',
         perfectFor: 'A make-ahead feast for eight',
@@ -610,7 +610,7 @@ const BASE_RECIPES: Recipe[] = [
         leadDays: 1,
         butcherTip: 'Outer skirt is the one to buy, and it is the only skirt we sell. Ask us to trim the membrane.',
         buy: [
-            { name: 'Skirt Steak', price: '$28.99/lb', unitPrice: 28.99, unit: 'lb', baseAmount: 1.5, pieceLb: 1.5, pieceLabel: 'package' },
+            { name: 'Skirt Steak', price: '$30.99/lb', unitPrice: 28.99, unit: 'lb', baseAmount: 1.5, pieceLb: 1.5, pieceLabel: 'package' },
         ],
         sides: [
             { name: 'Queso Fundito (Large)', price: '$16.99', why: 'Ready to heat while the grill warms up.' },
@@ -787,8 +787,8 @@ const BASE_RECIPES: Recipe[] = [
         butcherTip: 'Tell us how many you are feeding and we will pick the bird. Order early; holiday turkeys are spoken for fast.',
         buy: [
             { name: 'Ferndale Turkey', price: '$6.59/lb', unitPrice: 6.59, unit: 'lb', baseAmount: 13, pieceLb: 0, pieceLabel: 'bird', single: true },
-            { name: 'Turkey Stock', price: '$10.99', unitPrice: 10.99, unit: 'each', baseAmount: 0.5, pieceLb: 0, pieceLabel: 'quart' },
-            { name: 'Turkey Gravy', price: '$14.99', unitPrice: 14.99, unit: 'each', baseAmount: 2, pieceLb: 0, pieceLabel: 'container' },
+            { name: 'Turkey Stock', price: '$11.99', unitPrice: 10.99, unit: 'each', baseAmount: 0.5, pieceLb: 0, pieceLabel: 'quart' },
+            { name: 'Turkey Gravy', price: '$12.99', unitPrice: 14.99, unit: 'each', baseAmount: 2, pieceLb: 0, pieceLabel: 'container' },
         ],
         sides: [
             { name: 'Andouille Cornbread Stuffing', price: '$12.99/lb', why: 'Made in house.' },
@@ -858,7 +858,7 @@ const BASE_RECIPES: Recipe[] = [
             { name: 'Shrimp De Jonghe', price: '$23.99', why: 'A starter worthy of the roast.' },
         ],
         upgrades: [
-            { name: 'Prime Beef Tenderloin', price: '$44.99/lb', why: 'Trimmed and tied, 3.5 to 5 lb, for guests who want it lean.' },
+            { name: 'Prime Beef Tenderloin', price: '$48.99/lb', why: 'Trimmed and tied, 3.5 to 5 lb, for guests who want it lean.' },
         ],
         image: '/assets/recipes/garlic-herb-prime-rib.webp',
         perfectFor: 'Christmas dinner for six',
@@ -910,7 +910,7 @@ const BASE_RECIPES: Recipe[] = [
         leadDays: 5,
         butcherTip: 'Ask us to remove the hip bone and trim the fat cap. The leg carves far more easily at the table.',
         buy: [
-            { name: 'Bone-In Leg Of Lamb', price: '$20.99/lb', unitPrice: 20.99, unit: 'lb', baseAmount: 6.5, pieceLb: 0, pieceLabel: 'leg', single: true },
+            { name: 'Bone-In Leg Of Lamb', price: '$21.99/lb', unitPrice: 20.99, unit: 'lb', baseAmount: 6.5, pieceLb: 0, pieceLabel: 'leg', single: true },
         ],
         sides: [
             { name: 'Creamed Spinach', price: '$14.99/lb', why: 'Something green beside the potatoes.' },
@@ -918,7 +918,7 @@ const BASE_RECIPES: Recipe[] = [
         ],
         upgrades: [
             { name: 'Domestic Rack of Lamb', price: '$49.99/lb', why: 'French trimmed, for a smaller and fancier table.' },
-            { name: 'Butterflied Leg of Lamb', price: '$26.99/lb', why: 'Boned and opened flat, so it grills in under an hour.' },
+            { name: 'Butterflied Leg of Lamb', price: '$29.99/lb', why: 'Boned and opened flat, so it grills in under an hour.' },
         ],
         image: '/assets/recipes/roast-leg-of-lamb.webp',
         perfectFor: 'Easter lunch for eight',

@@ -277,7 +277,7 @@ export default function PackingListPanel({ orders, storeFilter }: PackingListPan
                     <span>🏪 Winnetka Depot</span>
                     <strong>
                         {locationSummary.depot.openOrders} open · {locationSummary.depot.completedOrders} completed ·{' '}
-                        {locationSummary.depot.itemCount} items · {money(locationSummary.depot.revenue)}
+                        {locationSummary.depot.itemCount} {locationSummary.depot.itemCount === 1 ? 'item' : 'items'} · {money(locationSummary.depot.revenue)}
                     </strong>
                 </div>
                 <div className={`${styles.lineRow} ${styles.lineRowStrong}`}>
@@ -296,7 +296,7 @@ export default function PackingListPanel({ orders, storeFilter }: PackingListPan
                                     {row.slot} ({row.storeLabel})
                                 </span>
                                 <strong>
-                                    {row.orders} {row.orders === 1 ? 'order' : 'orders'} · {row.items} items · ~
+                                    {row.orders} {row.orders === 1 ? 'order' : 'orders'} · {row.items} {row.items === 1 ? 'item' : 'items'} · ~
                                     {row.estPounds.toFixed(1)} lb
                                 </strong>
                             </div>

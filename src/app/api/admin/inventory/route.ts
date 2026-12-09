@@ -36,6 +36,7 @@ export async function GET() {
             transferOrders,
             grindLogs,
             receivedLots,
+            coolerTempLogs,
         ] = await Promise.all([
             adminClient.fetch(`
                 *[_type == "product"] | order(category->label asc, sortOrder asc, name asc) {
@@ -128,6 +129,11 @@ export async function GET() {
                 *[_type == "receivedLot"] | order(createdAt desc)[0...60] {
                     _id, productId, productName, supplier, establishmentNumber, lotNumber,
                     packDate, qty, lbs, unitCost, store, receivedBy, createdAt
+                }
+            `).catch(() => []),
+            adminClient.fetch(`
+                *[_type == "coolerTempLog"] | order(createdAt desc)[0...60] {
+                    _id, unitName, unitType, store, tempF, inRange, operator, notes, createdAt
                 }
             `).catch(() => []),
         ]);
@@ -263,6 +269,7 @@ export async function GET() {
             transferOrders: transferOrders || [],
             grindLogs: grindLogs || [],
             receivedLots: receivedLots || [],
+            coolerTempLogs: coolerTempLogs || [],
             summary: {
                 totalOrders: orders.length,
                 totalRevenue: orders.reduce((sum: number, o: InvOrder) => sum + ((o.total || 0) / 100), 0),

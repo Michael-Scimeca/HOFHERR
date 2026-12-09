@@ -7,6 +7,7 @@ import { decrementStock } from '@/lib/decrementStock';
 import { getActiveStaffActor, logAdminAudit } from '@/lib/adminAudit';
 import { priceWalkInLines, formatCents } from '@/lib/walkIn';
 import { isGodModeActive } from '@/lib/godMode';
+import { recordMarketingOptIn } from '@/lib/marketingConsent';
 
 async function requireAdmin(req: Request) {
     const [session, cookieStore] = await Promise.all([auth(), cookies()]);
@@ -133,6 +134,9 @@ export async function GET(req: Request) {
             favoriteCut?: string;
         };
 
+        const actor = await getActiveStaffActor();
+        const canSeeEmail = actor.role === 'owner' || actor.role === 'manager';
+
         let match: CustomerRow | null = null;
         let suggestions: { _id: string; name: string; phone: string; email: string }[] = [];
 
@@ -162,7 +166,7 @@ export async function GET(req: Request) {
                     _id: c._id,
                     name: c.name || 'Hofherr Customer',
                     phone: c.phone || (c.phoneNormalized ? formatPhoneDisplay(c.phoneNormalized) : ''),
-                    email: c.email || '',
+                    email: canSeeEmail ? c.email || '' : '',
                 }));
                 return NextResponse.json({ customer: null, suggestions });
             }
@@ -241,7 +245,7 @@ export async function GET(req: Request) {
             customer: {
                 _id: match._id,
                 name: match.name || 'Hofherr Customer',
-                email: match.email || '',
+                email: canSeeEmail ? match.email || '' : '',
                 phone: match.phone || (matchPhone ? formatPhoneDisplay(matchPhone) : ''),
                 favoriteCut: match.favoriteCut || undefined,
                 orderCount: typeof orderCount === 'number' ? orderCount : (pastOrders?.length ?? 0),
@@ -428,6 +432,18 @@ export async function POST(req: Request) {
         }
 
         const created = await adminClient.create(orderDoc as { _type: string });
+
+        if (body?.smsMarketingOptIn === true && hasPhone) {
+            after(async () => {
+                await recordMarketingOptIn({
+                    phone: normalizedPhone,
+                    name: resolvedName,
+                    smsOptIn: true,
+                    source: 'counter-pos',
+                    recordedBy: actor.name,
+                });
+            });
+        }
 
         if (paidNow) {
             await decrementStock(totals.lines.map(l => ({ name: l.name, qty: l.qty })), { storeId, orderNumber }).catch((err) =>

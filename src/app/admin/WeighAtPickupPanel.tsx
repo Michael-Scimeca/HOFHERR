@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import Image from 'next/image';
+import QRCode from 'qrcode';
 import {
     MINI_CART_UPSELLS,
     WEIGHT_TOLERANCE,
@@ -16,6 +17,7 @@ import { DEPOT_CATEGORIES } from '@/app/online-orders/fallbackCatalogData';
 import { BUTCHER_QUICK_GROUPS, DEPOT_QUICK_GROUPS } from '@/lib/posCatalogGroups';
 import { computeOrderTax } from '@/lib/tax';
 import { getProductFoodSafety } from '@/lib/allergens';
+import { getDefaultTarePreset } from '@/lib/tarePresets';
 import {
     connectHidScale,
     connectSerialScale,
@@ -879,9 +881,21 @@ export default function WeighAtPickupPanel({
         readyNote = 'One item exceeded its +5% max cap, so it bills at the max and the extra is on us.';
     else if (summary.allWeighed) readyNote = 'Weighed & ready — click to confirm pickup and close ticket.';
 
-    const handlePrintCounterReceipt = () => {
+    const handlePrintCounterReceipt = async () => {
         const win = window.open('', '_blank', 'width=420,height=720');
         if (!win) return;
+        const pickupUrl = `${window.location.origin}/admin?tab=pickup&order=${encodeURIComponent(orderNumber)}`;
+        let qrSvg = '';
+        try {
+            qrSvg = await QRCode.toString(pickupUrl, {
+                type: 'svg',
+                width: 112,
+                margin: 1,
+                color: { dark: '#111111', light: '#ffffff' },
+            });
+        } catch {
+            qrSvg = '';
+        }
         const nowStr = new Date().toLocaleString('en-US', {
             month: 'short',
             day: 'numeric',
@@ -959,11 +973,13 @@ export default function WeighAtPickupPanel({
             : `<div class="cert">
     <strong>ITEMIZED COUNTER RECEIPT</strong><br />
     ${
-        !isFinal
-            ? 'Estimated receipt — final total is set when cuts are weighed at pickup.'
-            : anyManualWeight
-              ? 'Includes manually entered weight(s) recorded at the counter. Price/lb, sales tax by rate, counter credit applied, and final balance shown above.'
-              : 'Price/lb, sales tax by rate, counter credit applied, and final balance shown above.'
+        !hasWeightedItems
+            ? 'Fixed-price counter receipt — no scale weighing required. Sales tax by rate, counter credit applied, and final balance shown above.'
+            : !isFinal
+              ? 'Estimated receipt — final total is set when cuts are weighed at pickup.'
+              : anyManualWeight
+                ? 'Includes manually entered weight(s) recorded at the counter. Price/lb, sales tax by rate, counter credit applied, and final balance shown above.'
+                : 'Price/lb, sales tax by rate, counter credit applied, and final balance shown above.'
     }
   </div>`;
 
@@ -1011,6 +1027,14 @@ export default function WeighAtPickupPanel({
     </tbody>
   </table>
   ${certBoxHtml}
+  ${
+      qrSvg
+          ? `<div style="margin-top:12px;text-align:center;">
+    <div style="display:inline-block;padding:6px;border:1px solid #222;background:#fff;">${qrSvg}</div>
+    <div class="muted" style="margin-top:4px;">Scan at Counter · Order #${escHtml(orderNumber)}</div>
+  </div>`
+          : ''
+  }
   <script>window.onload = function(){ window.print(); };</script>
 </body>
 </html>`;
@@ -2109,10 +2133,34 @@ export default function WeighAtPickupPanel({
                     <button
                         type="button"
                         className={`${styles.printReceiptBtn} ${styles.printReceiptBtnGold}`}
-                        onClick={handlePrintCounterReceipt}
+                        onClick={() => void handlePrintCounterReceipt()}
                     >
                         🖨️ Print Scale Receipt
                     </button>
+                    {summary.weightedLines.length > 0 && (
+                        <button
+                            type="button"
+                            className={styles.printReceiptBtn}
+                            onClick={() => {
+                                const next: Record<string, number> = {};
+                                for (const w of summary.weightedLines) {
+                                    next[w.key] = getDefaultTarePreset(w.name).lbs;
+                                }
+                                setLineTares(next);
+                            }}
+                        >
+                            ⚖️ Apply Default Packaging Tares
+                        </button>
+                    )}
+                    {orderId && (
+                        <a
+                            href={`/api/admin/dispute-packet?orderId=${encodeURIComponent(orderId)}`}
+                            download
+                            className={styles.printReceiptBtn}
+                        >
+                            📑 Export Dispute Packet
+                        </a>
+                    )}
                     {orderId && (
                         <>
                             <button

@@ -79,6 +79,7 @@ export default function Footer() {
                         <Link href="/privacy">Privacy Policy</Link>
                         <Link href="/terms">Terms of Service</Link>
                         <Link href="/card-on-file-policy">Card-on-File &amp; Weight Policy</Link>
+                        <Link href="/accessibility">Accessibility</Link>
                     </div>
                 </div>
             </div>

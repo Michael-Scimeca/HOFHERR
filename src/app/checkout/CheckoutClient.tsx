@@ -19,6 +19,7 @@ import {
     round2,
 } from '@/app/online-orders/storefrontData';
 import styles from './checkout.module.css';
+import { EMAIL_MARKETING_CONSENT_TEXT, SMS_MARKETING_CONSENT_TEXT } from '@/lib/smsConsent';
 import { computeMaxTax, computeOrderTax } from '@/lib/tax';
 import { STORE_LOCATIONS } from '@/lib/siteContact';
 
@@ -521,12 +522,17 @@ export default function CheckoutClient() {
     const [paymentMethod, setPaymentMethod] = useState<'stripe' | 'instore'>('stripe');
     const [weightConsentAgreed, setWeightConsentAgreed] = useState(false);
     const [smsMarketingOptIn, setSmsMarketingOptIn] = useState(false);
+    const [emailMarketingOptIn, setEmailMarketingOptIn] = useState(false);
     const [orderNote, setOrderNote] = useState('');
     const [stripeError, setStripeError] = useState('');
     const [giftCardInput, setGiftCardInput] = useState('');
     const [appliedGiftCard, setAppliedGiftCard] = useState<{ code: string; balanceFormatted: string; balanceCents: number } | null>(null);
     const [giftCardError, setGiftCardError] = useState('');
     const [giftCardChecking, setGiftCardChecking] = useState(false);
+    const [promoInput, setPromoInput] = useState('');
+    const [appliedPromo, setAppliedPromo] = useState<{ code: string; label: string; discountCents: number; discountFormatted: string } | null>(null);
+    const [promoError, setPromoError] = useState('');
+    const [promoChecking, setPromoChecking] = useState(false);
     const [kitchenStatus, setKitchenStatus] = useState<{
         kitchenLoad: 'normal' | 'busy' | 'paused';
         prepMinutes: number;
@@ -879,6 +885,7 @@ export default function CheckoutClient() {
                         orderNote: combinedOrderNote,
                         customerId: sessionUser?.id,
                         giftCardCode: appliedGiftCard?.code ?? null,
+                        promoCode: appliedPromo?.code ?? null,
                         storeId: activeStore,
                         paymentMethod,
                         paymentElement: paymentMethod === 'stripe' && Boolean(stripePromise),
@@ -893,6 +900,7 @@ export default function CheckoutClient() {
                             estimatedTotal: total,
                         },
                         smsMarketingOptIn,
+                        emailMarketingOptIn,
                     }),
                 });
                 const data = await res.json();
@@ -978,6 +986,7 @@ export default function CheckoutClient() {
         return round2(unit * estimateStandardLb(i.name, i.desc) * i.qty);
     };
     const subtotal = round2(cart.reduce((s, i) => s + estimateLineAmount(i), 0));
+    const promoDiscountDollars = appliedPromo ? Math.min(subtotal, round2(appliedPromo.discountCents / 100)) : 0;
     // Per-item, per-location Illinois sales tax (groceries vs prepared food & other items).
     const taxBreakdown = computeOrderTax(
         cart.map((i) => ({
@@ -989,7 +998,41 @@ export default function CheckoutClient() {
         activeStore
     );
     const tax = taxBreakdown.tax;
-    const total = round2(subtotal + tax);
+    const total = round2(Math.max(0, subtotal - promoDiscountDollars) + tax);
+
+    const handleApplyPromo = async () => {
+        if (!promoInput.trim() || promoChecking) return;
+        setPromoChecking(true);
+        setPromoError('');
+        try {
+            const res = await fetch('/api/promo-codes/validate', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ code: promoInput.trim(), subtotalCents: Math.round(subtotal * 100) }),
+            });
+            if (!res.ok) {
+                const errBody: { error?: string } = await res.json().catch(() => ({}));
+                setAppliedPromo(null);
+                setPromoError(errBody.error || 'Invalid promo code.');
+                return;
+            }
+            const data: { code?: string; label?: string; discountCents?: number; discountFormatted?: string } =
+                await res.json();
+            if (data.code && typeof data.discountCents === 'number') {
+                setAppliedPromo({
+                    code: data.code,
+                    label: data.label || data.discountFormatted || '',
+                    discountCents: data.discountCents,
+                    discountFormatted: data.discountFormatted || `$${(data.discountCents / 100).toFixed(2)}`,
+                });
+                setPromoInput('');
+            }
+        } catch {
+            setPromoError('Could not validate promo code right now.');
+        } finally {
+            setPromoChecking(false);
+        }
+    };
     const hasWeightedItems = cart.some((i) => isWeightedPrice(String(i.price ?? '')));
     const rawMaxSubtotal = round2(
         cart.reduce((s, i) => {
@@ -1535,6 +1578,41 @@ export default function CheckoutClient() {
                                 {giftCardError && <p className={styles.stripeError}>⚠️ {giftCardError}</p>}
                             </div>
 
+                            {/* Promo / Coupon Code */}
+                            <div className={styles.section}>
+                                <div className={styles.giftCardRow}>
+                                    <input
+                                        type="text"
+                                        value={promoInput}
+                                        onChange={e => setPromoInput(e.target.value)}
+                                        placeholder="Promo / coupon code (optional)"
+                                        aria-label="Promo or coupon code"
+                                        className={styles.giftCardInput}
+                                    />
+                                    <button
+                                        type="button"
+                                        className={styles.giftCardBtn}
+                                        disabled={promoChecking || !promoInput.trim()}
+                                        onClick={() => void handleApplyPromo()}
+                                    >
+                                        {promoChecking ? 'Checking…' : 'Apply'}
+                                    </button>
+                                </div>
+                                {appliedPromo && (
+                                    <p className={styles.giftCardOk}>
+                                        ✓ Promo <strong>{appliedPromo.code}</strong> ({appliedPromo.label}) applied: −{fmtTotal(promoDiscountDollars)}.{' '}
+                                        <button
+                                            type="button"
+                                            className={styles.giftCardBtn}
+                                            onClick={() => setAppliedPromo(null)}
+                                        >
+                                            Remove
+                                        </button>
+                                    </p>
+                                )}
+                                {promoError && <p className={styles.stripeError}>⚠️ {promoError}</p>}
+                            </div>
+
                             {/* Signed-in users without a saved phone (e.g. Google/Apple OAuth) must add a mobile number for pickup SMS */}
                             {needsAccountPhone && (
                                 <div className={styles.section}>
@@ -1565,11 +1643,17 @@ export default function CheckoutClient() {
                                                 checked={smsMarketingOptIn}
                                                 onChange={e => setSmsMarketingOptIn(e.target.checked)}
                                             />
-                                            <span>
-                                                Optional: Text me occasional butcher specials, holiday roast pre-orders &amp; seasonal drops (separate from order status texts — reply STOP anytime).
-                                            </span>
+                                            <span>Optional SMS specials: {SMS_MARKETING_CONSENT_TEXT}</span>
                                         </label>
                                     )}
+                                    <label className={styles.consentCheck}>
+                                        <input
+                                            type="checkbox"
+                                            checked={emailMarketingOptIn}
+                                            onChange={e => setEmailMarketingOptIn(e.target.checked)}
+                                        />
+                                        <span>Optional weekly specials email: {EMAIL_MARKETING_CONSENT_TEXT}</span>
+                                    </label>
                                 </div>
                             )}
 
@@ -1684,6 +1768,12 @@ export default function CheckoutClient() {
                         </div>
                         <div className={styles.summaryDivider} />
                         <div className={styles.summaryRow}><span>Subtotal</span><span>{fmtTotal(subtotal)}</span></div>
+                        {promoDiscountDollars > 0 && appliedPromo && (
+                            <div className={styles.summaryRow}>
+                                <span>Promo ({appliedPromo.code})</span>
+                                <span>−{fmtTotal(promoDiscountDollars)}</span>
+                            </div>
+                        )}
                         {taxBreakdown.buckets.length === 0 ? (
                             <div className={styles.summaryRow}><span>Est. sales tax</span><span>{fmtTotal(0)}</span></div>
                         ) : (

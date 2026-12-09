@@ -80,6 +80,18 @@ export interface ReceivedLotEntry {
     createdAt: string;
 }
 
+export interface CoolerTempLogEntry {
+    _id: string;
+    unitName: string;
+    unitType: 'cooler' | 'dry_age' | 'freezer' | 'hot_case';
+    store: 'butcher' | 'depot';
+    tempF: number;
+    inRange: boolean;
+    operator: string;
+    notes?: string;
+    createdAt: string;
+}
+
 interface InventoryOperationsPanelsProps {
     mode: 'ledger' | 'counts' | 'compliance';
     products: InventoryOpProduct[];
@@ -87,6 +99,7 @@ interface InventoryOperationsPanelsProps {
     transferOrders: StockTransferEntry[];
     grindLogs: GrindLogEntry[];
     receivedLots: ReceivedLotEntry[];
+    coolerTempLogs?: CoolerTempLogEntry[];
     onRefresh: () => Promise<void>;
 }
 
@@ -103,10 +116,16 @@ export default function InventoryOperationsPanels({
     transferOrders,
     grindLogs,
     receivedLots,
+    coolerTempLogs = [],
     onRefresh,
 }: InventoryOperationsPanelsProps) {
     const [busy, setBusy] = useState(false);
     const [feedback, setFeedback] = useState('');
+    const [tempUnitName, setTempUnitName] = useState('Northfield Walk-In Cooler');
+    const [tempUnitType, setTempUnitType] = useState<'cooler' | 'dry_age' | 'freezer' | 'hot_case'>('cooler');
+    const [tempStore, setTempStore] = useState<'butcher' | 'depot'>('butcher');
+    const [tempF, setTempF] = useState('36');
+    const [tempNotes, setTempNotes] = useState('');
 
     // ── Ledger / Receive Lot / Transfer state ──
     const defaultProductId = products[0]?._id || '';
@@ -1061,6 +1080,135 @@ export default function InventoryOperationsPanels({
                         </tbody>
                     </table>
                 </div>
+            </section>
+
+            {/* Cooler, Dry-Aging Room, Freezer & Hot Case Temperature Log */}
+            <section className={styles.card} aria-labelledby="cooler-temp-heading">
+                <div className={styles.cardHeader}>
+                    <div>
+                        <h3 id="cooler-temp-heading" className={styles.cardTitle}>
+                            🌡️ Cooler, Dry-Age &amp; Hot Case Temperature Log (PIN-Signed)
+                        </h3>
+                        <p className={styles.cardSub}>
+                            Safe targets: Walk-In / Display Cooler ≤41°F · Dry-Age Room 33–39°F · Freezer ≤0°F · Hot Case ≥135°F.
+                            Every entry is stamped with the clocked-in staff member.
+                        </p>
+                    </div>
+                </div>
+                <div className={styles.formGrid}>
+                    <div className={styles.field}>
+                        <label htmlFor="temp-store">Store</label>
+                        <select
+                            id="temp-store"
+                            value={tempStore}
+                            onChange={e => setTempStore(e.target.value === 'depot' ? 'depot' : 'butcher')}
+                        >
+                            <option value="butcher">The Butcher Shop (Northfield)</option>
+                            <option value="depot">The Depot (Winnetka)</option>
+                        </select>
+                    </div>
+                    <div className={styles.field}>
+                        <label htmlFor="temp-unit-name">Unit / Case Name</label>
+                        <input
+                            id="temp-unit-name"
+                            type="text"
+                            value={tempUnitName}
+                            onChange={e => setTempUnitName(e.target.value)}
+                            placeholder="e.g. Northfield Meat Case"
+                        />
+                    </div>
+                    <div className={styles.field}>
+                        <label htmlFor="temp-unit-type">Unit Type</label>
+                        <select
+                            id="temp-unit-type"
+                            value={tempUnitType}
+                            onChange={e =>
+                                setTempUnitType(e.target.value as 'cooler' | 'dry_age' | 'freezer' | 'hot_case')
+                            }
+                        >
+                            <option value="cooler">Cooler / Cold Case (≤41°F)</option>
+                            <option value="dry_age">Dry-Aging Room (33–39°F)</option>
+                            <option value="freezer">Freezer (≤0°F)</option>
+                            <option value="hot_case">Hot Holding Case (≥135°F)</option>
+                        </select>
+                    </div>
+                    <div className={styles.field}>
+                        <label htmlFor="temp-reading">Temperature (°F)</label>
+                        <input
+                            id="temp-reading"
+                            type="number"
+                            step="0.5"
+                            value={tempF}
+                            onChange={e => setTempF(e.target.value)}
+                        />
+                    </div>
+                    <div className={styles.field}>
+                        <label htmlFor="temp-notes">Notes / Corrective Action</label>
+                        <input
+                            id="temp-notes"
+                            type="text"
+                            value={tempNotes}
+                            onChange={e => setTempNotes(e.target.value)}
+                            placeholder="Optional (e.g. AM check, door gasket ok)"
+                        />
+                    </div>
+                </div>
+                <div className={styles.btnRow}>
+                    <button
+                        type="button"
+                        className={styles.btnGold}
+                        disabled={busy || !tempUnitName.trim() || !tempF.trim()}
+                        onClick={() =>
+                            postOp(
+                                {
+                                    action: 'cooler_temp_log',
+                                    unitName: tempUnitName.trim(),
+                                    unitType: tempUnitType,
+                                    store: tempStore,
+                                    tempF: Number(tempF),
+                                    notes: tempNotes.trim(),
+                                },
+                                `✓ Logged ${tempUnitName.trim()} at ${tempF}°F`
+                            )
+                        }
+                    >
+                        {busy ? 'Saving…' : '🌡️ Log Signed Temperature Check'}
+                    </button>
+                </div>
+                {coolerTempLogs.length > 0 && (
+                    <div className={styles.tableWrap}>
+                        <table className={styles.table}>
+                            <thead>
+                                <tr>
+                                    <th>Time</th>
+                                    <th>Store</th>
+                                    <th>Unit</th>
+                                    <th>Temp</th>
+                                    <th>Status</th>
+                                    <th>Signed By</th>
+                                    <th>Notes</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {coolerTempLogs.slice(0, 20).map(log => (
+                                    <tr key={log._id}>
+                                        <td>{formatShortTimestamp(log.createdAt)}</td>
+                                        <td>{log.store === 'depot' ? 'Depot' : 'Butcher'}</td>
+                                        <td>{log.unitName}</td>
+                                        <td><strong>{log.tempF}°F</strong></td>
+                                        <td>
+                                            <span className={log.inRange ? styles.badgeOk : styles.badgeDanger}>
+                                                {log.inRange ? 'IN RANGE ✓' : '⚠️ OUT OF RANGE'}
+                                            </span>
+                                        </td>
+                                        <td>{log.operator}</td>
+                                        <td>{log.notes || '—'}</td>
+                                    </tr>
+                                ))}
+                            </tbody>
+                        </table>
+                    </div>
+                )}
             </section>
         </div>
     );

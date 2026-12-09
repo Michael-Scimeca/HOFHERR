@@ -4,6 +4,7 @@ import { useState } from 'react';
 import Link from 'next/link';
 import FireBorder from '@/components/TestimonialWall/FireBorder';
 import PageHero from '@/components/PageHero';
+import { EMAIL_MARKETING_CONSENT_TEXT } from '@/lib/smsConsent';
 import styles from './page.module.css';
 
 const WORTH_IT_REASONS = [
@@ -61,6 +62,7 @@ export default function NewsletterPage() {
     const [step, setStep] = useState<'form' | 'done'>('form');
     const [firstName, setFirstName] = useState('');
     const [email, setEmail] = useState('');
+    const [consent, setConsent] = useState(false);
     const [emailError, setEmailError] = useState('');
     const [loading, setLoading] = useState(false);
 
@@ -79,16 +81,30 @@ export default function NewsletterPage() {
             setEmailError('Please enter a valid email address (e.g. name@domain.com).');
             return;
         }
+        if (!consent) {
+            setEmailError('Please check the box to agree to receive promotional emails.');
+            return;
+        }
         setEmailError('');
         setLoading(true);
         try {
             const res = await fetch('/api/newsletter-signup', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ email: email.trim(), name: firstName.trim() }),
+                body: JSON.stringify({
+                    email: email.trim(),
+                    name: firstName.trim(),
+                    consent: true,
+                    source: 'newsletter-page',
+                }),
             });
-            const data = await res.json();
-            if (!res.ok || !data.success) {
+            if (!res.ok) {
+                const errData: { error?: string } = await res.json().catch(() => ({}));
+                setEmailError(errData.error || 'Unable to subscribe. Please try again.');
+                return;
+            }
+            const data: { success?: boolean; error?: string } = await res.json().catch(() => ({}));
+            if (!data.success) {
                 setEmailError(data.error || 'Unable to subscribe. Please try again.');
             } else {
                 setStep('done');
@@ -240,6 +256,18 @@ export default function NewsletterPage() {
                                                 </span>
                                             )}
                                         </div>
+                                        <label className={styles.consentLabel}>
+                                            <input
+                                                type="checkbox"
+                                                checked={consent}
+                                                onChange={e => {
+                                                    setConsent(e.target.checked);
+                                                    if (emailError) setEmailError('');
+                                                }}
+                                                className={styles.consentBox}
+                                            />
+                                            <span>{EMAIL_MARKETING_CONSENT_TEXT}</span>
+                                        </label>
                                         <button type="submit" className={`btn btn-primary ${styles.submit}`} disabled={loading}>
                                             {loading ? 'Subscribing…' : "Subscribe — It's Free"}
                                         </button>

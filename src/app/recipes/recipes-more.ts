@@ -22,7 +22,7 @@ export const MORE_RECIPES: Recipe[] = [
             { name: 'French Onion Soup', price: '$16.99', why: 'A starter for a cold night.' },
         ],
         upgrades: [
-            { name: 'Boneless Short Ribs', price: '$16.99/lb', why: 'All meat, no bones to work around at the table.' },
+            { name: 'Boneless Short Ribs', price: '$18.99/lb', why: 'All meat, no bones to work around at the table.' },
         ],
         perfectFor: 'A slow Sunday dinner for four',
         occasions: ['sunday-dinner', 'date-night'],
@@ -72,7 +72,7 @@ export const MORE_RECIPES: Recipe[] = [
         leadDays: 5,
         butcherTip: 'Our tenderloin comes trimmed and tied. Ask for a center cut if you want every slice the same size.',
         buy: [
-            { name: 'Prime Beef Tenderloin', price: '$44.99/lb', unitPrice: 44.99, unit: 'lb', baseAmount: 4, pieceLb: 0, pieceLabel: 'roast', single: true },
+            { name: 'Prime Beef Tenderloin', price: '$48.99/lb', unitPrice: 44.99, unit: 'lb', baseAmount: 4, pieceLb: 0, pieceLabel: 'roast', single: true },
             { name: 'Beef Stock', price: '$10.99', unitPrice: 10.99, unit: 'each', baseAmount: 0.25, pieceLb: 0, pieceLabel: 'quart' },
         ],
         sides: [
@@ -139,7 +139,7 @@ export const MORE_RECIPES: Recipe[] = [
         leadDays: 1,
         butcherTip: 'Our standard filet is 8 oz. Ask for a 10 oz cut if you want a thicker steak and a wider band of pink.',
         buy: [
-            { name: 'Filet Mignon', price: '$46.99/lb', unitPrice: 46.99, unit: 'lb', baseAmount: 1, pieceLb: 0.5, pieceLabel: 'steak' },
+            { name: 'Filet Mignon', price: '$49.99/lb', unitPrice: 46.99, unit: 'lb', baseAmount: 1, pieceLb: 0.5, pieceLabel: 'steak' },
         ],
         sides: [
             { name: 'Twice Baked Potatoes', price: '$4.99', why: 'One per person.' },
@@ -242,7 +242,7 @@ export const MORE_RECIPES: Recipe[] = [
         leadDays: 1,
         butcherTip: 'Hanger has a tough sinew down the middle. Ask us to remove it and you get two even strips.',
         buy: [
-            { name: 'Hanger Steak', price: '$19.99/lb', unitPrice: 19.99, unit: 'lb', baseAmount: 1.25, pieceLb: 1.25, pieceLabel: 'package' },
+            { name: 'Hanger Steak', price: '$26.99/lb', unitPrice: 19.99, unit: 'lb', baseAmount: 1.25, pieceLb: 1.25, pieceLabel: 'package' },
         ],
         sides: [
             { name: 'Fingerling Potatoes', price: '$4.99/lb', why: 'Roast them while the steak rests.' },
@@ -409,7 +409,7 @@ export const MORE_RECIPES: Recipe[] = [
         leadDays: 1,
         butcherTip: 'Our stew meat is chuck, cubed. Ask for larger 1.5-inch pieces so they stay juicy through the simmer.',
         buy: [
-            { name: 'Beef Stew Meat', price: '$13.99/lb', unitPrice: 13.99, unit: 'lb', baseAmount: 2.5, pieceLb: 0, pieceLabel: 'package' },
+            { name: 'Beef Stew Meat', price: '$18.99/lb', unitPrice: 13.99, unit: 'lb', baseAmount: 2.5, pieceLb: 0, pieceLabel: 'package' },
             { name: 'Beef Stock', price: '$10.99', unitPrice: 10.99, unit: 'each', baseAmount: 1, pieceLb: 0, pieceLabel: 'quart' },
         ],
         sides: [
@@ -474,7 +474,7 @@ export const MORE_RECIPES: Recipe[] = [
         ],
         sides: [
             { name: "Lillie's Q Smoky BBQ Sauce", price: '$11.99', why: 'For the final glaze.' },
-            { name: 'Large Baked Beans', price: '$12.99', why: 'Heat them while the ribs finish.' },
+            { name: 'Large Baked Beans', price: '$16.99', why: 'Heat them while the ribs finish.' },
             { name: 'Coleslaw', price: '$7.99/lb', why: 'Cool and crisp next to the ribs.' },
         ],
         upgrades: [
@@ -592,7 +592,7 @@ export const MORE_RECIPES: Recipe[] = [
         sides: [
             { name: '12 Pack Golden Slider Buns', price: '$7.99', why: 'For sliders.' },
             { name: 'Coleslaw', price: '$7.99/lb', why: 'On the sandwich or beside it.' },
-            { name: 'Large Baked Beans', price: '$12.99', why: 'Ready to heat.' },
+            { name: 'Large Baked Beans', price: '$16.99', why: 'Ready to heat.' },
         ],
         upgrades: [
             { name: 'BBQ Pulled Pork', price: '$22.99/lb', why: 'Ours, smoked in house, if you would rather just heat and serve.' },
@@ -641,7 +641,7 @@ export const MORE_RECIPES: Recipe[] = [
         leadDays: 1,
         butcherTip: 'A rack runs about 2.5 lb. Ask us to pull the membrane off the back so the rub gets into the meat.',
         buy: [
-            { name: 'Baby Back Ribs', price: '$11.99/lb', unitPrice: 11.99, unit: 'lb', baseAmount: 5, pieceLb: 2.5, pieceLabel: 'rack' },
+            { name: 'Baby Back Ribs', price: '$12.99/lb', unitPrice: 11.99, unit: 'lb', baseAmount: 5, pieceLb: 2.5, pieceLabel: 'rack' },
             { name: 'Spice House Rib Rub', price: '$8.99', unitPrice: 8.99, unit: 'each', baseAmount: 0.5, pieceLb: 0, pieceLabel: 'jar' },
         ],
         sides: [
@@ -694,7 +694,7 @@ export const MORE_RECIPES: Recipe[] = [
         leadDays: 1,
         butcherTip: 'Our standard chop is 1.25 inches thick and on the bone, which is right for a pan. Thinner chops dry out.',
         buy: [
-            { name: 'Pork Chops', price: '$13.99/lb', unitPrice: 13.99, unit: 'lb', baseAmount: 3, pieceLb: 0.75, pieceLabel: 'chop' },
+            { name: 'Pork Chops', price: '$14.99/lb', unitPrice: 13.99, unit: 'lb', baseAmount: 3, pieceLb: 0.75, pieceLabel: 'chop' },
         ],
         sides: [
             { name: 'Creamed Spinach', price: '$14.99/lb', why: 'Something green and rich.' },
@@ -919,11 +919,11 @@ export const MORE_RECIPES: Recipe[] = [
         butcherTip: 'Ask for the sausage in bulk, without casings, so it crumbles straight into the pan.',
         buy: [
             { name: 'Maple Sage Breakfast', price: '$12.99/lb', unitPrice: 12.99, unit: 'lb', baseAmount: 1, pieceLb: 0, pieceLabel: 'package' },
-            { name: 'Turkey Stock', price: '$10.99', unitPrice: 10.99, unit: 'each', baseAmount: 0.75, pieceLb: 0, pieceLabel: 'quart' },
+            { name: 'Turkey Stock', price: '$11.99', unitPrice: 10.99, unit: 'each', baseAmount: 0.75, pieceLb: 0, pieceLabel: 'quart' },
         ],
         sides: [
-            { name: 'Turkey Gravy', price: '$14.99', why: 'Stuffing wants gravy.' },
-            { name: 'Cranberry Sauce', price: '$11.99', why: 'The sharp note on the plate.' },
+            { name: 'Turkey Gravy', price: '$12.99', why: 'Stuffing wants gravy.' },
+            { name: 'Cranberry Sauce', price: '$12.99', why: 'The sharp note on the plate.' },
         ],
         upgrades: [
             { name: 'Sweet Italian Sausage', price: '$10.99/lb', why: 'Fennel and garlic in place of maple and sage.' },
@@ -1086,12 +1086,12 @@ export const MORE_RECIPES: Recipe[] = [
         butcherTip: 'Ask us to spatchcock the bird: we cut out the backbone and flatten it. Keep the backbone for stock.',
         buy: [
             { name: 'Ferndale Turkey', price: '$6.59/lb', unitPrice: 6.59, unit: 'lb', baseAmount: 12, pieceLb: 0, pieceLabel: 'bird', single: true },
-            { name: 'Turkey Stock', price: '$10.99', unitPrice: 10.99, unit: 'each', baseAmount: 0.5, pieceLb: 0, pieceLabel: 'quart' },
-            { name: 'Turkey Gravy', price: '$14.99', unitPrice: 14.99, unit: 'each', baseAmount: 2, pieceLb: 0, pieceLabel: 'container' },
+            { name: 'Turkey Stock', price: '$11.99', unitPrice: 10.99, unit: 'each', baseAmount: 0.5, pieceLb: 0, pieceLabel: 'quart' },
+            { name: 'Turkey Gravy', price: '$12.99', unitPrice: 14.99, unit: 'each', baseAmount: 2, pieceLb: 0, pieceLabel: 'container' },
         ],
         sides: [
             { name: 'Andouille Cornbread Stuffing', price: '$12.99/lb', why: 'Made in house.' },
-            { name: 'Cranberry Sauce', price: '$11.99', why: 'One less thing to make.' },
+            { name: 'Cranberry Sauce', price: '$12.99', why: 'One less thing to make.' },
             { name: 'Creamed Spinach', price: '$14.99/lb', why: 'One side you do not have to cook.' },
         ],
         upgrades: [
@@ -1147,11 +1147,11 @@ export const MORE_RECIPES: Recipe[] = [
         butcherTip: 'Bone in and skin on keeps the breast juicy. Tell us how many you are feeding and we will pick the size.',
         buy: [
             { name: 'Ferndale Bone-In Turkey Breast', price: '$10.99/lb', unitPrice: 10.99, unit: 'lb', baseAmount: 6, pieceLb: 0, pieceLabel: 'breast', single: true },
-            { name: 'Turkey Gravy', price: '$14.99', unitPrice: 14.99, unit: 'each', baseAmount: 1, pieceLb: 0, pieceLabel: 'container' },
+            { name: 'Turkey Gravy', price: '$12.99', unitPrice: 14.99, unit: 'each', baseAmount: 1, pieceLb: 0, pieceLabel: 'container' },
         ],
         sides: [
             { name: 'Wild Rice And Pecan Stuffing', price: '$12.99/lb', why: 'Made in house.' },
-            { name: 'Cranberry Sauce', price: '$11.99', why: 'One less thing to make.' },
+            { name: 'Cranberry Sauce', price: '$12.99', why: 'One less thing to make.' },
             { name: 'Twice Baked Potatoes', price: '$4.99', why: 'One per person.' },
         ],
         upgrades: [
@@ -1206,14 +1206,14 @@ export const MORE_RECIPES: Recipe[] = [
         butcherTip: 'Wings have the most skin, bone and cartilage for the money, which is what gives gravy its body.',
         buy: [
             { name: 'Turkey Wings', price: '$5.99/lb', unitPrice: 5.99, unit: 'lb', baseAmount: 2.5, pieceLb: 0, pieceLabel: 'package' },
-            { name: 'Turkey Stock', price: '$10.99', unitPrice: 10.99, unit: 'each', baseAmount: 1.5, pieceLb: 0, pieceLabel: 'quart' },
+            { name: 'Turkey Stock', price: '$11.99', unitPrice: 10.99, unit: 'each', baseAmount: 1.5, pieceLb: 0, pieceLabel: 'quart' },
         ],
         sides: [
             { name: 'Andouille Cornbread Stuffing', price: '$12.99/lb', why: 'Something to pour it over.' },
             { name: 'Twice Baked Potatoes', price: '$4.99', why: 'One per person.' },
         ],
         upgrades: [
-            { name: 'Turkey Gravy', price: '$14.99', why: 'Ours, ready to warm, if you would rather skip this step.' },
+            { name: 'Turkey Gravy', price: '$12.99', why: 'Ours, ready to warm, if you would rather skip this step.' },
             { name: 'Smoked Turkey Wings', price: '$9.99/lb', why: 'Use one in place of a fresh wing for a smoky gravy.' },
         ],
         perfectFor: 'Gravy for twelve, made days ahead',
@@ -1429,7 +1429,7 @@ export const MORE_RECIPES: Recipe[] = [
         sides: [
             { name: 'Wild Rice And Pecan Stuffing', price: '$12.99/lb', why: 'Wild rice is the classic with duck.' },
             { name: 'Fingerling Potatoes', price: '$4.99/lb', why: 'Roast them in the duck fat from the pan.' },
-            { name: 'Cranberry Sauce', price: '$11.99', why: 'A sharp fruit note on the plate.' },
+            { name: 'Cranberry Sauce', price: '$12.99', why: 'A sharp fruit note on the plate.' },
         ],
         upgrades: [
             { name: 'Duck Breast', price: '$18.99/lb', why: 'Just the breast, seared in a pan, for two.' },
@@ -1608,7 +1608,7 @@ export const MORE_RECIPES: Recipe[] = [
         ],
         upgrades: [
             { name: 'Veal Chop', price: '$32.99/lb', why: 'A thick chop to sear and roast, for a bigger appetite.' },
-            { name: 'Boneless Skinless Chicken Breast', price: '$9.99/lb', why: 'Sliced and pounded thin, it makes chicken piccata.' },
+            { name: 'Boneless Skinless Chicken Breast', price: '$10.99/lb', why: 'Sliced and pounded thin, it makes chicken piccata.' },
         ],
         perfectFor: 'An Italian dinner in 25 minutes',
         occasions: ['weeknight', 'date-night'],
@@ -1801,7 +1801,7 @@ export const MORE_RECIPES: Recipe[] = [
         leadDays: 1,
         butcherTip: 'Bone-in heritage chops stay remarkably juicy when baked with shallots, grain mustard, and a splash of apple cider inside crimped parchment.',
         buy: [
-            { name: 'Pork Chops', price: '$13.99/lb', unitPrice: 13.99, unit: 'lb', baseAmount: 3, pieceLb: 0.75, pieceLabel: 'chop' },
+            { name: 'Pork Chops', price: '$14.99/lb', unitPrice: 13.99, unit: 'lb', baseAmount: 3, pieceLb: 0.75, pieceLabel: 'chop' },
         ],
         sides: [
             { name: 'Creamed Spinach', price: '$14.99/lb', why: 'Warm alongside while the parcel bakes.' },

@@ -1,11 +1,13 @@
 'use client';
 
 import { useState } from 'react';
+import { EMAIL_MARKETING_CONSENT_TEXT } from '@/lib/smsConsent';
 import styles from './NewsletterInline.module.css';
 
 export default function NewsletterInline() {
     const [email, setEmail] = useState('');
     const [firstName, setFirstName] = useState('');
+    const [consent, setConsent] = useState(false);
     const [emailError, setEmailError] = useState('');
     const [loading, setLoading] = useState(false);
     const [done, setDone] = useState(false);
@@ -25,16 +27,30 @@ export default function NewsletterInline() {
             setEmailError('Please enter a valid email address.');
             return;
         }
+        if (!consent) {
+            setEmailError('Please check the box to agree to receive promotional emails.');
+            return;
+        }
         setEmailError('');
         setLoading(true);
         try {
             const res = await fetch('/api/newsletter-signup', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ email: email.trim(), name: firstName.trim() }),
+                body: JSON.stringify({
+                    email: email.trim(),
+                    name: firstName.trim(),
+                    consent: true,
+                    source: 'website-newsletter-inline',
+                }),
             });
-            const data = await res.json();
-            if (!res.ok || !data.success) {
+            if (!res.ok) {
+                const errData: { error?: string } = await res.json().catch(() => ({}));
+                setEmailError(errData.error || 'Something went wrong.');
+                return;
+            }
+            const data: { success?: boolean; error?: string } = await res.json().catch(() => ({}));
+            if (!data.success) {
                 setEmailError(data.error || 'Something went wrong.');
             } else {
                 setDone(true);
@@ -86,6 +102,18 @@ export default function NewsletterInline() {
                         autoComplete="email"
                         aria-invalid={!!emailError}
                     />
+                    <label className={styles.consentLabel}>
+                        <input
+                            type="checkbox"
+                            checked={consent}
+                            onChange={e => {
+                                setConsent(e.target.checked);
+                                if (emailError) setEmailError('');
+                            }}
+                            className={styles.consentBox}
+                        />
+                        <span>{EMAIL_MARKETING_CONSENT_TEXT}</span>
+                    </label>
                     {emailError && (
                         <div className={styles.crimsonError} role="alert">
                             <span>⚠</span> {emailError}

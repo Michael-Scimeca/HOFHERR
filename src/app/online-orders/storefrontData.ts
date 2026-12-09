@@ -35,7 +35,7 @@ export const CURATED_BUNDLES: CuratedBundle[] = [
         items: [
             { name: 'Marinated Skirt Steak', price: '$30.99/lb', qty: 2, note: 'House marinade' },
             { name: 'House Bratwurst', price: '$8.99/lb', qty: 2, note: 'Fresh links' },
-            { name: 'Sirloin Burger', price: '$11.99/lb', qty: 4, note: 'Hand-pattied' },
+            { name: 'Sirloin Burger', price: '$12.99/lb', qty: 4, note: 'Hand-pattied' },
         ],
     },
     {
@@ -390,7 +390,7 @@ export const HOLIDAY_CHRISTMAS_ITEMS: StorefrontQuickItem[] = [
     },
     {
         name: 'Prime Beef Tenderloin',
-        price: '$44.99/lb',
+        price: '$48.99/lb',
         qty: 1,
         note: 'Trimmed & tied whole roast',
         subtitle: '3.5–5 lb whole prime tenderloin, trimmed & tied ready for the oven',

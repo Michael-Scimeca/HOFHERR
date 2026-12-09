@@ -308,6 +308,24 @@
     animation: errorShake 0.3s ease-out;
 }
 
+.consentLabel {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    font-size: 12px;
+    line-height: 1.5;
+    color: var(--fg-2);
+    cursor: pointer;
+}
+
+.consentBox {
+    margin-top: 2px;
+    width: 16px;
+    height: 16px;
+    flex-shrink: 0;
+    accent-color: var(--red);
+}
+
 @keyframes errorShake {
     0%, 100% { transform: translateX(0); }
     20%, 60% { transform: translateX(-4px); }

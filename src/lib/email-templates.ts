@@ -1124,13 +1124,70 @@ export function buildFinalReceiptEmail(params: {
                     </td>
                 </tr>`;
 
+    // Build tailored Butcher's Cooking & Safe Temp Guide from the cuts on this receipt
+    const guideTips: Array<{ cut: string; temp: string; tip: string }> = [];
+    const seenGuideKeys = new Set<string>();
+    const addGuide = (key: string, cut: string, temp: string, tip: string) => {
+        if (seenGuideKeys.has(key)) return;
+        seenGuideKeys.add(key);
+        guideTips.push({ cut, temp, tip });
+    };
+    for (const line of params.lines) {
+        const n = line.name.toLowerCase();
+        if (/(ground|burger|patt|sausage|brat|chorizo|meatball)/.test(n)) {
+            addGuide('ground', 'Ground Meats & Sausages', '160°F USDA safe', 'Sear over medium heat so casings stay snappy; rest 3 min.');
+        } else if (/(chicken|turkey|duck|poultry|wing|thigh|breast|drumstick)/.test(n)) {
+            addGuide('poultry', 'Poultry', '165°F USDA safe', 'Pat dry, salt generously, and rest 5–10 min before carving.');
+        } else if (/(ribeye|strip|filet|tenderloin|porterhouse|t-bone|sirloin|flank|skirt|hanger|bavette|steak|wagyu|picanha|tomahawk|tri-?tip|roast|brisket|chuck)/.test(n)) {
+            addGuide('beef', 'Beef Steaks & Roasts', '125–130°F med-rare pull (145°F USDA)', 'Bring to room temp 30 min, sear hot, rest 5–10 min (15+ min for roasts) and slice against the grain.');
+        } else if (/(pork|chop|loin|baby back|spare rib|bacon)/.test(n)) {
+            addGuide('pork', 'Pork Chops & Roasts', '145°F USDA safe', 'Pull at 142–145°F and rest 3–5 min for juicy, rosy center.');
+        } else if (/(lamb|rack|shank)/.test(n)) {
+            addGuide('lamb', 'Lamb Cuts', '130–135°F med-rare pull (145°F USDA)', 'Season with garlic & rosemary; rest 8–10 min before slicing.');
+        } else if (/(salmon|fish|shrimp|scallop|seafood)/.test(n)) {
+            addGuide('seafood', 'Seafood', '145°F USDA safe', 'Cook until just opaque and flaky; squeeze fresh lemon off heat.');
+        }
+    }
+
+    const recipesUrl = `${(params.baseUrl || 'https://hofherrmeatco.com').replace(/\/$/, '')}/recipes`;
+    const cookingGuideHtml =
+        guideTips.length > 0
+            ? `
+                <tr>
+                    <td style="padding:18px 28px 0;">
+                        <table width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#141210;border:1px solid #30281c;border-radius:10px;padding:16px 18px;">
+                            <tr>
+                                <td style="font-size:11px;font-weight:800;letter-spacing:0.12em;text-transform:uppercase;color:#c9a96e;padding-bottom:8px;">
+                                    🔥 BUTCHER&apos;S COOKING &amp; TEMP GUIDE
+                                </td>
+                            </tr>
+                            ${guideTips
+                                .map(
+                                    g => `<tr>
+                                        <td style="padding:5px 0;font-size:13px;line-height:1.5;color:#e5e2dc;border-top:1px solid #24211c;">
+                                            <strong style="color:#ffffff;">${safeEsc(g.cut)}</strong> · <span style="color:#c9a96e;font-weight:700;">${safeEsc(g.temp)}</span><br/>
+                                            <span style="font-size:12px;color:#a8a29e;">${safeEsc(g.tip)}</span>
+                                        </td>
+                                    </tr>`
+                                )
+                                .join('')}
+                            <tr>
+                                <td style="padding-top:10px;font-size:12px;">
+                                    <a href="${recipesUrl}" style="color:#c9a96e;font-weight:700;text-decoration:underline;">Open Hofherr Recipe &amp; Parcel Sheet Guides →</a>
+                                </td>
+                            </tr>
+                        </table>
+                    </td>
+                </tr>`
+            : '';
+
     const html = wrapEditorial({
         title: subject,
         eyebrow: `HOFHERR MEAT CO. · FINAL RECEIPT${safeEsc(orderTag)}`,
         headlineWhite: 'THANKS FOR',
         headlineRed: 'STOPPING IN.',
         leadHtml: `Thank you, ${firstName}. Here is your final scale-weighed receipt from <strong style="color:#ffffff;">${safeEsc(storeName)}</strong>. Enjoy your cuts!`,
-        bodyRowsHtml,
+        bodyRowsHtml: `${bodyRowsHtml}${cookingGuideHtml}`,
         ctaLabel: 'REORDER OR VIEW BUTCHER CHART →',
         ctaUrl: dashboardUrl,
         secondaryNoteHtml: `Questions about your receipt? Reply to this email or call <strong style="color:#c9a96e;">(847) 441-MEAT</strong>.`,
@@ -1154,6 +1211,14 @@ export function buildFinalReceiptEmail(params: {
             ? [`${params.splitTender.label}: ${money(params.splitTender.amount)}`]
             : []),
         `${params.paymentMethodLabel}: ${money(Math.abs(params.balanceSettled))}`,
+        ...(guideTips.length > 0
+            ? [
+                  ``,
+                  `BUTCHER'S COOKING & TEMP GUIDE:`,
+                  ...guideTips.map(g => `• ${g.cut} (${g.temp}): ${g.tip}`),
+                  `Full recipes & guides: ${recipesUrl}`,
+              ]
+            : []),
         ``,
         `View your Butcher Chart & reorder: ${dashboardUrl}`,
         PLAIN_TEXT_FOOTER,

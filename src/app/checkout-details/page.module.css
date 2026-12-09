@@ -4,6 +4,11 @@
     color: var(--fg);
 }
 
+.page > section {
+    padding-block: var(--space-6);
+    scroll-margin-top: calc(var(--nav-h, 68px) + 84px);
+}
+
 .hero {
     padding: var(--space-8) 0 var(--space-6);
     border-bottom: 1px solid var(--border);
@@ -659,6 +664,69 @@
     font-weight: 600;
     color: var(--fg);
     white-space: nowrap;
+}
+
+.costTable tbody th {
+    width: 30%;
+    white-space: normal;
+}
+
+.costTable td:nth-child(2) {
+    color: var(--fg-2);
+}
+
+.costTable .costAmount,
+.costAmount {
+    text-align: right;
+    white-space: nowrap;
+    font-weight: 700;
+    color: var(--fg);
+    font-variant-numeric: tabular-nums;
+}
+
+.costTable thead th:last-child {
+    text-align: right;
+}
+
+.costTable tfoot th,
+.costTable tfoot td {
+    padding: var(--space-4) var(--space-6);
+    border-top: 2px solid var(--gold);
+    border-bottom: 0;
+    background: color-mix(in srgb, var(--gold) 10%, transparent);
+    font-weight: 800;
+    color: var(--gold);
+    text-align: left;
+}
+
+.costTable tfoot td {
+    text-align: right;
+    font-size: 1.1em;
+}
+
+.handTable {
+    table-layout: auto;
+}
+
+.handTable th,
+.handTable td {
+    padding: var(--space-3) var(--space-4);
+    vertical-align: top;
+}
+
+.handTable tbody th {
+    width: 38%;
+    min-width: 260px;
+    white-space: normal;
+}
+
+.handTable td:nth-child(2),
+.handTable td:nth-child(3) {
+    white-space: nowrap;
+}
+
+.handTable td:last-child {
+    min-width: 280px;
 }
 
 .amount {

@@ -10,6 +10,7 @@ import { staffPurchaseBlocked } from '@/lib/staffPurchaseGuard';
 import { rateLimited } from '@/lib/rateLimit';
 import { splitOrderSummaryMeta } from '@/lib/orderSummaryMeta';
 import { buildOrderConfirmedSmsLive, sendOrderSms } from '@/lib/sms';
+import { recordMarketingOptIn } from '@/lib/marketingConsent';
 import {
     WEIGHT_TOLERANCE,
     buildCardConsentText,
@@ -21,6 +22,7 @@ import {
 } from '@/app/online-orders/storefrontData';
 import { computeMaxTax, computeOrderTax, formatTaxRate, getTaxCategory, type TaxCategory } from '@/lib/tax';
 import { isOrderableOnline, priceKey, resolveServerPrices, samePrice } from '@/lib/serverPrices';
+import { evaluatePromoCode, type PromoCodeRecord } from '@/lib/promoCodes';
 
 type CartItem = { name: string; price: string; qty: number; note?: string };
 
@@ -69,6 +71,7 @@ export async function POST(req: Request) {
                 : 'contact';
         const customerId = body?.customerId;
         const giftCardCodeInput = sanitize(body?.giftCardCode, 40).toUpperCase();
+        const promoCodeInput = sanitize(body?.promoCode, 40).toUpperCase();
         const storeId = sanitize(body?.storeId) || 'butcher'; // 'butcher' or 'depot'
         const paymentMethod = body?.paymentMethod || 'stripe';
         const useEmbedded = body?.embedded === true;
@@ -248,6 +251,30 @@ export async function POST(req: Request) {
         );
         const taxCents = Math.round(taxBreakdown.tax * 100);
 
+        // ── Optional Server-Validated Promo / Coupon Code ──
+        let validatedPromoCode: string | null = null;
+        let promoDiscountCents = 0;
+        let promoDocId: string | null = null;
+        const rawSubtotalCentsForPromo = Math.round(
+            round2(items.reduce((s, item) => s + estimateItemDollarsWithDesc(item), 0)) * 100
+        );
+        if (promoCodeInput) {
+            const promoDoc = await adminClient
+                .fetch<PromoCodeRecord | null>(
+                    `*[_type == "promoCode" && upper(code) == $code][0]{
+                        _id, code, label, discountType, value, valueCents, minOrderCents, maxUses, usedCount, expiresAt, active
+                    }`,
+                    { code: promoCodeInput }
+                )
+                .catch(() => null);
+            const promoCheck = evaluatePromoCode(promoDoc, rawSubtotalCentsForPromo);
+            if (promoCheck.ok && promoCheck.discountCents > 0) {
+                validatedPromoCode = promoCheck.code || promoCodeInput;
+                promoDiscountCents = promoCheck.discountCents;
+                promoDocId = promoDoc?._id ?? null;
+            }
+        }
+
         // ── Optional Server-Validated Gift Card Redemption ──
         let validatedGiftCardCode: string | null = null;
         let giftCardAppliedCents = 0;
@@ -297,7 +324,10 @@ export async function POST(req: Request) {
 
         // ── Authoritative Counter Credit / Deposit & Max Cap Proof of Consent ──
         const subtotalDollars = round2(items.reduce((s, item) => s + estimateItemDollarsWithDesc(item), 0));
-        const serverDiscountedSubtotalCents = Math.max(0, Math.round(subtotalDollars * 100) - (subtotalCents - discountedSubtotal));
+        const serverDiscountedSubtotalCents = Math.max(
+            0,
+            Math.round(subtotalDollars * 100) - (subtotalCents - discountedSubtotal) - promoDiscountCents
+        );
         const totalCents = Math.max(0, serverDiscountedSubtotalCents + taxCents + tipAmount - giftCardAppliedCents);
         const estimatedTotalDollars = round2((serverDiscountedSubtotalCents + taxCents) / 100);
         const rawMaxSubtotalDollars = round2(
@@ -417,6 +447,10 @@ export async function POST(req: Request) {
                     pickup_time: pickup,
                     store_id: storeId,
                     sms_marketing_opt_in: body.smsMarketingOptIn === true ? 'true' : 'false',
+                    email_marketing_opt_in: body.emailMarketingOptIn === true ? 'true' : 'false',
+                    ...(validatedPromoCode
+                        ? { promo_code: validatedPromoCode, promo_discount: (promoDiscountCents / 100).toFixed(2) }
+                        : {}),
                     substitution_preference: substitutionPreference,
                     order_note: orderNote.slice(0, 500),
                     tip_amount: (tipAmount / 100).toFixed(2),
@@ -492,6 +526,31 @@ export async function POST(req: Request) {
                     )
                 );
             }
+            // Increment promo code redemption count when applied
+            if (promoDocId) {
+                notifyTasks.push(
+                    adminClient
+                        .patch(promoDocId)
+                        .setIfMissing({ usedCount: 0 })
+                        .inc({ usedCount: 1 })
+                        .commit()
+                        .catch(err => console.error('[Checkout] Promo count increment failed:', err))
+                );
+            }
+            // ── Record explicit separate marketing opt-ins (only if unchecked boxes were ticked) ──
+            if (body.smsMarketingOptIn === true || body.emailMarketingOptIn === true) {
+                notifyTasks.push(
+                    recordMarketingOptIn({
+                        email,
+                        phone,
+                        name,
+                        smsOptIn: body.smsMarketingOptIn === true,
+                        emailOptIn: body.emailMarketingOptIn === true,
+                        source: 'online-checkout-instore',
+                        ip: consentRecord.ipAddress,
+                    })
+                );
+            }
             if (notifyTasks.length > 0) {
                 await Promise.all(notifyTasks);
             }
@@ -520,6 +579,10 @@ export async function POST(req: Request) {
             customer_id: customerId || '',
             store_id: storeId,
             sms_marketing_opt_in: body.smsMarketingOptIn === true ? 'true' : 'false',
+            email_marketing_opt_in: body.emailMarketingOptIn === true ? 'true' : 'false',
+            ...(validatedPromoCode
+                ? { promo_code: validatedPromoCode, promo_discount: (promoDiscountCents / 100).toFixed(2) }
+                : {}),
             substitution_preference: substitutionPreference,
             tax_amount: (taxCents / 100).toFixed(2),
             tax_grocery_amount: taxBreakdown.groceryTax.toFixed(2),
@@ -543,6 +606,18 @@ export async function POST(req: Request) {
             max_total_capped: consentRecord.maxTotalCapped.toFixed(2),
             estimated_total: consentRecord.estimatedTotal.toFixed(2),
         };
+
+        if (body.smsMarketingOptIn === true || body.emailMarketingOptIn === true) {
+            await recordMarketingOptIn({
+                email,
+                phone,
+                name,
+                smsOptIn: body.smsMarketingOptIn === true,
+                emailOptIn: body.emailMarketingOptIn === true,
+                source: 'online-checkout-stripe',
+                ip: consentRecord.ipAddress,
+            });
+        }
 
         const fullStructuredItems = items.map((i, idx) => ({
             _key: `item-${idx}`,

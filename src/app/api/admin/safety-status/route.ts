@@ -39,6 +39,93 @@ async function isAuthorized(req: Request): Promise<{ ok: boolean; email?: string
     return { ok: false };
 }
 
+interface OwnerChecklistDoc {
+    githubPrivateRepoDone?: boolean;
+    githubSeanOwnerDone?: boolean;
+    domainAutoRenewDone?: boolean;
+    updatedAt?: string;
+    updatedBy?: string;
+}
+
+interface DomainRdapStatus {
+    ok: boolean;
+    domain: string;
+    registrar: string | null;
+    expiresAt: string | null;
+    daysUntilExpiry: number | null;
+    transferLocked: boolean;
+    deleteLocked: boolean;
+    updateLocked: boolean;
+}
+
+const CHECKLIST_DOC_ID = 'safetyOwnerChecklist';
+const PRIMARY_DOMAIN = 'hofherrmeatco.com';
+
+async function checkDomainRdap(domain = PRIMARY_DOMAIN): Promise<DomainRdapStatus> {
+    try {
+        const res = await fetch(`https://rdap.verisign.com/com/v1/domain/${encodeURIComponent(domain)}`, {
+            cache: 'no-store',
+            signal: AbortSignal.timeout(4000),
+            headers: { Accept: 'application/rdap+json, application/json' },
+        });
+        if (!res.ok) {
+            return {
+                ok: false,
+                domain,
+                registrar: null,
+                expiresAt: null,
+                daysUntilExpiry: null,
+                transferLocked: false,
+                deleteLocked: false,
+                updateLocked: false,
+            };
+        }
+        const json = (await res.json()) as {
+            status?: string[];
+            events?: Array<{ eventAction?: string; eventDate?: string }>;
+            entities?: Array<{ roles?: string[]; vcardArray?: [string, Array<[string, unknown, string, string]>] }>;
+        };
+        const statuses = (json.status ?? []).map(s => s.toLowerCase());
+        const expEvent = (json.events ?? []).find(e => e.eventAction?.toLowerCase() === 'expiration');
+        const expiresAt = expEvent?.eventDate ?? null;
+        const daysUntilExpiry = expiresAt
+            ? Math.ceil((Date.parse(expiresAt) - Date.now()) / (24 * 60 * 60 * 1000))
+            : null;
+        let registrar: string | null = null;
+        for (const entity of json.entities ?? []) {
+            const roleSet = new Set(entity.roles ?? []);
+            if (roleSet.has('registrar')) {
+                const fnField = entity.vcardArray?.[1]?.find(v => v[0] === 'fn');
+                if (typeof fnField?.[3] === 'string') {
+                    registrar = fnField[3];
+                    break;
+                }
+            }
+        }
+        return {
+            ok: true,
+            domain,
+            registrar,
+            expiresAt,
+            daysUntilExpiry,
+            transferLocked: statuses.some(s => s.includes('transfer prohibited')),
+            deleteLocked: statuses.some(s => s.includes('delete prohibited')),
+            updateLocked: statuses.some(s => s.includes('update prohibited')),
+        };
+    } catch {
+        return {
+            ok: false,
+            domain,
+            registrar: null,
+            expiresAt: null,
+            daysUntilExpiry: null,
+            transferLocked: false,
+            deleteLocked: false,
+            updateLocked: false,
+        };
+    }
+}
+
 async function pingSanity(): Promise<{ ok: boolean; ms: number }> {
     const start = Date.now();
     try {
@@ -73,36 +160,47 @@ export async function GET(req: Request) {
 
     const since7d = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString();
 
-    const [sanityPing, stripePing, throttles, lastBackup, sensitiveEvents, staffCount, failedPayments7d] =
-        await Promise.all([
-            pingSanity(),
-            pingStripe(),
-            adminClient
-                .fetch<PinThrottleRow[]>(
-                    `*[_type == "pinThrottle"] | order(lastFailureAt desc)[0...10]{ _id, failures, lastFailureAt, lockedUntil, lockCount }`
-                )
-                .catch(() => [] as PinThrottleRow[]),
-            adminClient
-                .fetch<{ createdAt?: string; actorName?: string } | null>(
-                    `*[_type == "adminAuditLog" && action == "backup_export"] | order(createdAt desc)[0]{ createdAt, actorName }`
-                )
-                .catch(() => null),
-            adminClient
-                .fetch<AuditAlertRow[]>(
-                    `*[_type == "adminAuditLog" && createdAt >= $since && action in ["refund_issued", "order_voided", "backup_export", "manual_weight_override", "staff_created", "staff_deactivated", "staff_pin_changed"]] | order(createdAt desc)[0...25]{ _id, actorName, actorRole, action, target, details, createdAt }`,
-                    { since: since7d }
-                )
-                .catch(() => [] as AuditAlertRow[]),
-            adminClient
-                .fetch<number>(`count(*[_type == "staffMember" && active != false])`)
-                .catch(() => 0),
-            adminClient
-                .fetch<number>(
-                    `count(*[_type == "order" && createdAt >= $since && (status == "payment_failed" || balancePayment.status == "failed")])`,
-                    { since: since7d }
-                )
-                .catch(() => 0),
-        ]);
+    const [
+        sanityPing,
+        stripePing,
+        domainRdap,
+        ownerChecklistDoc,
+        throttles,
+        lastBackup,
+        sensitiveEvents,
+        staffCount,
+        failedPayments7d,
+    ] = await Promise.all([
+        pingSanity(),
+        pingStripe(),
+        checkDomainRdap(PRIMARY_DOMAIN),
+        adminClient.getDocument<OwnerChecklistDoc>(CHECKLIST_DOC_ID).catch(() => null),
+        adminClient
+            .fetch<PinThrottleRow[]>(
+                `*[_type == "pinThrottle"] | order(lastFailureAt desc)[0...10]{ _id, failures, lastFailureAt, lockedUntil, lockCount }`
+            )
+            .catch(() => [] as PinThrottleRow[]),
+        adminClient
+            .fetch<{ createdAt?: string; actorName?: string } | null>(
+                `*[_type == "adminAuditLog" && action in ["backup_export", "backup_exported"]] | order(createdAt desc)[0]{ createdAt, actorName }`
+            )
+            .catch(() => null),
+        adminClient
+            .fetch<AuditAlertRow[]>(
+                `*[_type == "adminAuditLog" && createdAt >= $since && action in ["refund_issued", "order_voided", "backup_export", "backup_exported", "customer_list_exported", "customer_data_deleted", "manual_weight_override", "staff_created", "staff_deactivated", "staff_pin_changed", "safety_checklist_updated"]] | order(createdAt desc)[0...25]{ _id, actorName, actorRole, action, target, details, createdAt }`,
+                { since: since7d }
+            )
+            .catch(() => [] as AuditAlertRow[]),
+        adminClient
+            .fetch<number>(`count(*[_type == "staffMember" && active != false])`)
+            .catch(() => 0),
+        adminClient
+            .fetch<number>(
+                `count(*[_type == "order" && createdAt >= $since && (status == "payment_failed" || balancePayment.status == "failed")])`,
+                { since: since7d }
+            )
+            .catch(() => 0),
+    ]);
 
     const now = Date.now();
     const activeLockouts = throttles.filter(t => t.lockedUntil && Date.parse(t.lockedUntil) > now);
@@ -146,6 +244,14 @@ export async function GET(req: Request) {
             failedPayments7d: typeof failedPayments7d === 'number' ? failedPayments7d : 0,
         },
         envChecks,
+        domain: domainRdap,
+        ownerChecklist: {
+            githubPrivateRepoDone: Boolean(ownerChecklistDoc?.githubPrivateRepoDone),
+            githubSeanOwnerDone: Boolean(ownerChecklistDoc?.githubSeanOwnerDone),
+            domainAutoRenewDone: Boolean(ownerChecklistDoc?.domainAutoRenewDone),
+            updatedAt: ownerChecklistDoc?.updatedAt ?? null,
+            updatedBy: ownerChecklistDoc?.updatedBy ?? null,
+        },
         alertEmailTarget,
         sensitiveEvents,
     });
@@ -157,11 +263,49 @@ export async function POST(req: Request) {
         return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
     }
 
-    let body: { action?: unknown; email?: unknown };
+    let body: { action?: unknown; email?: unknown; field?: unknown; value?: unknown };
     try {
         body = await req.json();
     } catch {
         return NextResponse.json({ error: 'Invalid JSON' }, { status: 400 });
+    }
+
+    if (body.action === 'update_checklist') {
+        const allowedFields = new Set(['githubPrivateRepoDone', 'githubSeanOwnerDone', 'domainAutoRenewDone']);
+        const field = typeof body.field === 'string' ? body.field : '';
+        if (!allowedFields.has(field) || typeof body.value !== 'boolean') {
+            return NextResponse.json({ error: 'Invalid checklist field or value.' }, { status: 400 });
+        }
+        const actor = await getActiveStaffActor(access.name || access.email);
+        const existing = await adminClient.getDocument<OwnerChecklistDoc>(CHECKLIST_DOC_ID).catch(() => null);
+        const nowIso = new Date().toISOString();
+        const nextDoc = {
+            _id: CHECKLIST_DOC_ID,
+            _type: 'safetyOwnerChecklist',
+            githubPrivateRepoDone: Boolean(existing?.githubPrivateRepoDone),
+            githubSeanOwnerDone: Boolean(existing?.githubSeanOwnerDone),
+            domainAutoRenewDone: Boolean(existing?.domainAutoRenewDone),
+            [field]: body.value,
+            updatedAt: nowIso,
+            updatedBy: actor.name,
+        };
+        await adminClient.createOrReplace(nextDoc);
+        await logAdminAudit({
+            actor,
+            action: 'safety_checklist_updated',
+            target: field,
+            details: `${field} marked ${body.value ? 'CONFIRMED' : 'UNCHECKED'}`,
+        });
+        return NextResponse.json({
+            success: true,
+            ownerChecklist: {
+                githubPrivateRepoDone: nextDoc.githubPrivateRepoDone,
+                githubSeanOwnerDone: nextDoc.githubSeanOwnerDone,
+                domainAutoRenewDone: nextDoc.domainAutoRenewDone,
+                updatedAt: nowIso,
+                updatedBy: actor.name,
+            },
+        });
     }
 
     if (body.action === 'send_test_alert') {

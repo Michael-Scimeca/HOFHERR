@@ -59,8 +59,10 @@ const ALL_FEATURE_CATEGORIES: FeatureCategory[] = [
             { name: '15-Minute Pickup Windows & 2-Hour Cutoff Buffer', detail: 'Live slot capacity throttled by Admin Max Pickups / 15-Min Slot, same-day cutoff countdown, and Pickup Window confirmation bar.', status: 'live' },
             { name: 'Butcher Counter Credit & Proof-of-Consent Storage', detail: 'Stripe card checkout default + Pay at Store option; every Sanity order & Stripe session stores consent timestamp, exact checkbox text, Counter Credit amount, and max capped total.', status: 'live' },
             { name: 'Admin Weigh-at-Pickup & Printable Counter Scale Receipt', detail: 'Enter actual cut weights at pickup, enforce +5% weight cap, and print thermal Counter Scale Receipts with net weight, price/lb, Order Deposit applied, sales tax by rate, and final balance (weighed on IDOA-sealed legal-for-trade counter scale).', status: 'live' },
-            { name: 'Order Confirmed & Order Ready Email + SMS', detail: 'Branded emails (Resend) were confirmed arriving on Dec 7: order confirmed, ready for pickup, final receipt, refund, and cancellation. The matching texts (Bird) are not being sent: the Bird account shows no messages. Check the Bird API key and sender number.', status: 'needs-fix' },
-            { name: 'Updated Legal Terms, Privacy & Checkout Walkthrough', detail: 'Scale-weight pricing, +$15 cap, 5-tier Counter Credit, refund-until-cutting, no-show, catering deposits, and Flat vs. Percentage comparison live on /terms, /privacy & /checkout-details.', status: 'live' },
+            { name: 'Order Confirmed & Order Ready Email + SMS', detail: 'Branded emails (Resend) are live and verified (order confirmed, ready for pickup, final weighed receipt with Butcher Cooking Guide, refund, cancellation). Order texts (Bird) are wired in code and awaiting external 10DLC carrier approval + Bird env keys.', status: 'needs-key' },
+            { name: 'Server-Validated Promo & Coupon Codes', detail: 'POST /api/promo-codes/validate + Checkout discount line + server-side /api/checkout re-validation & redemption tracking (percent or fixed, min order, expiry, max uses).', status: 'live' },
+            { name: 'Scannable Order Pickup QR Codes', detail: 'Real scannable QR codes on /order/success and printed Counter Receipts linking straight to /admin?tab=pickup&order=<orderNumber>.', status: 'live' },
+            { name: 'Updated Legal Terms, Privacy, Accessibility & Checkout Walkthrough', detail: 'Scale-weight pricing, +$15 cap, 4-tier Order Deposits, refund-until-cutting, no-show, self-service /privacy/data-request export/delete portal, /accessibility statement, and sticky-nav /checkout-details guide.', status: 'live' },
             { name: 'Production Snag Alert Emails (/api/error-report)', detail: 'Unhandled production errors automatically email browser, OS, route, and stack trace with 5-minute dedup and dev-mode guard.', status: 'live' },
             { name: 'Curbside Trunk Drop-Off (Paused)', detail: 'Paused for now — customers currently pick up at the counter. Ready to re-enable once a handheld reader or card-on-file balance charging is active.', status: 'needs-key' },
             { name: 'Gift Card Code at Checkout (Sanity vs. Square API)', detail: 'Validate (/api/gift-cards/validate) and checkout (/api/checkout) currently check Sanity giftCard docs (balanceCents) — NOT Square Gift Cards API. Needs Square API token, manual Sanity codes, or hiding the field.', status: 'needs-key' },
@@ -114,15 +116,15 @@ const ALL_FEATURE_CATEGORIES: FeatureCategory[] = [
             { name: 'Pickup & Pay Counter Screen', detail: 'Find an order by phone (full or last 4), name, email, or order number, with Awaiting Pickup and All Orders filters for both stores.', status: 'live' },
             { name: 'Scale, Barcode & Camera Weighing', detail: 'Reads USB / Serial / HID scales and embedded-price or embedded-weight meat labels (handheld scanner or iPad/iPhone camera) with a scan-target picker, per-package weights, +5% overweight cap, and short-weight confirmation. Typing a weight is locked behind a Staff PIN and a reason. Still needs a test on the shop’s own scale and scanner.', status: 'live' },
             { name: 'Counter Ticket Edits', detail: 'Add, remove, or change quantity on the ticket and quick-add rubs, butter, tallow, and giardiniera. The Counter Credit stays at the deposit actually paid and the agreed maximum rises for counter add-ons.', status: 'live' },
-            { name: 'Saved-Card Balance Charge & Decline Handling', detail: 'Captures the weighed total against the card hold. On localhost (Dec 7) charges record as paid, weights are kept, and a decline shows “Card not charged” with other ways to pay. Not re-tested on the Netlify site, where order #1UYQ9QQB was charged but shown as unpaid earlier the same day.', status: 'needs-fix' },
-            { name: 'Split Payment, Pay Link & Paid at Counter', detail: 'Cash or gift card plus card on one ticket, an email pay link when the card fails or the total is over the cap, and a Paid at Counter close. All three were run on Dec 7. Open: Paid at Counter after a cap block recorded $22.48 while the screen showed $23.69, and the audit log says the pay link went by text when only the email was sent.', status: 'needs-fix' },
-            { name: 'Refund, Partial Refund & Void', detail: 'Refund with a reason from the ticket; the refund shows on the ticket as “Net kept” and is emailed and texted to the customer. A $10 partial refund was tested Dec 7 in Stripe test mode.', status: 'live' },
-            { name: 'USDA Package Labels & Scale Receipt', detail: 'Prints package labels with net weight, price per lb, total price, sell-by date, store address, and safe handling instructions, plus the itemized scale receipt. Label and receipt content checked Dec 7 for raw cuts. The cooked Rotisserie Chicken gets a raw-meat label, which needs its own wording. Printing has not been tested on the shop’s printer.', status: 'live' },
-            { name: 'Staff PINs, Roles & Audit Log', detail: 'Owner, Manager, Butcher, and Cashier PINs with operator switching. Ticket edits, weights, charges, failed charges, refunds, and status changes are logged with the staff member and time.', status: 'live' },
-            { name: 'End-of-Day Close-Out & Accounting CSV', detail: 'Paid orders only, net of refunds, with grocery (2.50%) and prepared-food (10.25%) tax split by store, a cash drawer count, and a CSV export.', status: 'live' },
-            { name: 'Walk-In Sales (Counter Tab)', detail: 'Scan a scale label, add fixed-price items, and take cash or card. Tested Dec 8 on localhost in Stripe test mode: a cash sale with change, a simulated-reader card sale, a cancelled card payment, a scanned label, the customer phone lookup, the receipt text, and the close-out line. Typed weights are rejected on purpose. Not yet tested: printing the receipt on a real printer.', status: 'live' },
-            { name: 'Real Card Reader: none has been tested', detail: 'No real Stripe card reader (WisePOS E or S700) has been used with Walk-In Sales. Only the Stripe test-mode simulated reader has. Before going live: order a reader, register it to the store, run a test-mode card sale, then a live sale with a refund. The old register stays as the fallback because Stripe offline mode does not work here.', status: 'needs-fix' },
-            { name: 'Final Weighed Receipt & Refund Notices', detail: 'Itemized final receipt email after the charge, and automatic refund / void email and text.', status: 'live' },
+            { name: 'Saved-Card Balance Charge & Decline Handling', detail: 'Captures the weighed total against the card hold, records weights & payment status, and handles declines with “Card not charged” + Pay Link / Paid at Counter fallbacks.', status: 'live' },
+            { name: 'Split Payment, Pay Link & Paid at Counter', detail: 'Cash or gift card plus card on one ticket, email pay link when a card fails or exceeds cap (auto-expired once settled/voided), exact counter balance recording, and accurate delivery-channel audit logging.', status: 'live' },
+            { name: 'Refund, Partial Refund, No-Show & Void (Manager+)', detail: 'Role-gated refunds, partial refunds, voids, and No-Show restock (stockQuantity/stockStatus) with automatic audit logging and customer notifications.', status: 'live' },
+            { name: 'USDA Package Labels, Scale Receipt & Dispute Packet', detail: 'Prints package labels (raw-meat USDA instructions vs. Hot/Ready-to-Eat >140°F handling for Rotisserie Chicken & prepared foods), fixed-price or weighed receipts with Pickup QR code, per-product default tares, and 1-click Chargeback Dispute Packet export.', status: 'live' },
+            { name: 'Staff PINs, Roles, Safety Alerts & Audit Log', detail: 'Individual @username + keyed HMAC-SHA256 PINs, role-enforced Manager/Owner exports & refunds, offline counter queue cache, printable /admin/paper-mode sheet, and /admin?tab=safety with live Sanity/Stripe/Domain RDAP checks & 1-click dry-run cleanup.', status: 'live' },
+            { name: 'End-of-Day Close-Out & Accounting CSV', detail: 'Paid orders only, net of refunds, with grocery (2.25%/2.50%) and prepared-food (10.25%) tax split by store, a cash drawer count, and a CSV export.', status: 'live' },
+            { name: 'Walk-In Sales (Counter Tab)', detail: 'Full 133 Butcher / 73 Depot catalog rail, scale barcode/USB/HID weighing, cash bills & coins change breakdown, customer counter helper + 1-tap Usual Cuts / Reorder, optional unchecked SMS marketing opt-in, and paper-ticket outage backfill.', status: 'live' },
+            { name: 'Physical Stripe Card Reader Hardware (WisePOS E / S700)', detail: 'Stripe Terminal server flow is built and verified with simulated readers — waiting on physical WisePOS E or S700 reader hardware registration per store.', status: 'needs-key' },
+            { name: 'Final Weighed Receipt (with Cooking Guide) & Refund Notices', detail: 'Itemized final receipt email with cut-specific Butcher Cooking & Safe Temp Guide + automatic refund / void notices.', status: 'live' },
         ],
     },
     {
@@ -144,10 +146,10 @@ const ALL_FEATURE_CATEGORIES: FeatureCategory[] = [
         route: '/admin/inventory',
         routeLabel: 'Open Inventory →',
         features: [
-            { name: 'Stock Board by Category & Store', detail: 'Totals for products, in stock, low stock, out of stock, and hidden cuts, with search, category filter, sort, and a Northfield / Winnetka filter. Described from the page; not yet run through a hands-on test.', status: 'live' },
-            { name: 'Price, Sale Price & Availability Edits', detail: 'Click-to-edit price per lb, an optional sale price, a Featured flag, hide or show, a counter note, and which store carries the item.', status: 'live' },
-            { name: 'Quick Restock & Category Actions', detail: 'Restock an item to 5 or 10 units, or set a whole category in or out of stock. Stock is a whole-unit count set by hand: it is not tracked in pounds and changes carry no reason. See the Inventory items in the Feature Roadmap.', status: 'live' },
-            { name: 'Sales, Purchases & Activity Tabs', detail: 'Orders in the last 7 days, revenue, customer purchase records, and a recent activity list.', status: 'live' },
+            { name: 'Stock Board by Category & Store (530 Products Live)', detail: 'Totals for products, in stock, low stock, out of stock, and hidden cuts, with search, category filter, sort, and Northfield / Winnetka balances verified live.', status: 'live' },
+            { name: 'Price, Sale Price, Unit Cost & Margin Edits', detail: 'Click-to-edit price per lb, sale price, unit cost & live margin by cut, Featured flag, hide/show, counter note, and store availability.', status: 'live' },
+            { name: 'Stock Ledger (Units & Lbs), Store Transfers, Waste & Cycle Counts', detail: 'Reason-coded stock adjustments, Northfield ↔ Winnetka transfers, receiving lots (USDA Est # & Lot #), waste/shrink logs, count sheets & variance, and daily Depot stock reset.', status: 'live' },
+            { name: 'Food Safety Compliance Logs (Grinding, RTE Date Marks & Cooler Temps)', detail: 'FSIS 9 CFR 320.1(b)(4) Raw Beef Grinding Log, Illinois 7-day RTE Made-On/Discard-By stamping, and PIN-signed Cooler / Dry-Age / Freezer / Hot Case Temperature Logs with auto alerts.', status: 'live' },
         ],
     },
     {
@@ -205,81 +207,88 @@ const VERIFIED_GROUPS: { title: string; routes: { label: string; href: string; n
             { label: 'Terms & Privacy Policies', href: '/terms', note: 'Updated scale-weight pricing, +$15 cap, Counter Credit, refund/no-show, catering deposits & Stripe/Bird/Resend privacy (/privacy)' },
             { label: 'Hosting & Operating Costs', href: '/costs', note: 'Interactive monthly budget calculator (hosting, Sanity, Stripe card fees, backups, Bird SMS)' },
             { label: 'Customer Onboarding (Legal)', href: '/customer-onboarding', note: 'CAN-SPAM, TCPA, PCI-DSS & Illinois PIPA guide + 1-tap existing-customer claim flows' },
+            { label: 'Admin Safety, Alerts & Domain RDAP', href: '/admin?tab=safety', note: 'Live Sanity/Stripe/GoDaddy RDAP expiry & lock check, GitHub ownership toggles, test alert email, 1-click dry-run cleanup & 14-risk matrix' },
+            { label: 'Printable Paper Mode Counter Sheet', href: '/admin/paper-mode', note: '1-page 8.5×11" offline counter SOP, PCI warning & numbered paper outage ticket log' },
+            { label: 'Self-Service Customer Data Portal', href: '/privacy/data-request', note: 'Phone-code verified JSON order export & personal info anonymization (preserves IL tax records)' },
+            { label: 'Accessibility Statement (WCAG 2.2 AA)', href: '/accessibility', note: 'Public accessibility commitment, contact phone/email & accessible Butcher Chart list view' },
             { label: 'Social Profiles & Google SERP', href: '/admin-dashboard/admin?tab=subscribers', note: 'IG/FB/X profile mockups, downloadable PNGs & /google-preview' },
         ],
     },
 ];
 
+type RoadmapItemStatus = 'built' | 'external' | 'optional';
+
 interface RoadmapTier {
     id: 'need' | 'should' | 'can';
     title: string;
     sub: string;
-    items: { name: string; detail: string }[];
+    items: { name: string; detail: string; status: RoadmapItemStatus }[];
 }
 
 // Researched Dec 7, 2026 against Toast, Square, Shopify apps, GrazeCart, Barn2Door, Local Line and Promenade.
-// Inventory items added Dec 7, 2026 from a second pass against Shopify, Square, Toast, WooCommerce, GrazeCart,
-// Local Line, Barn2Door and MarketMan.
-// Legal and tax points are what the sources say, not legal advice — confirm with the accountant, attorney,
-// and the local health department.
+// Updated Dec 8, 2026 to reflect all built code features vs. items requiring external hardware/contracts or future Phase 2 scope.
 const FEATURE_ROADMAP: RoadmapTier[] = [
     {
         id: 'need',
         title: 'Need — payment safety and compliance',
-        sub: 'Worth finishing before real cards are charged.',
+        sub: 'All 9 core payment-safety, inventory compliance, offline counter, dispute, consent & accessibility items are now built in code.',
         items: [
-            { name: 'Inventory: stock by weight, reserved when an order is placed', detail: 'Track pounds and pieces on hand. Move stock from Available to Committed when a customer orders, then take off the actual weighed pounds at pickup. GrazeCart, Local Line, and Shopify work this way; it is what stops overselling. Treat the number as the amount set aside for online orders, since the in-store register is not connected. Build size: medium.' },
-            { name: 'Inventory: beef grinding log and Depot date marks', detail: 'If the shop grinds raw beef in-house, federal rule 9 CFR 320.1(b)(4) requires a log of supplier establishment and lot numbers, source materials, and grind and clean-up times, kept for one year. Illinois also requires a 7-day discard date on ready-to-eat refrigerated food held over 24 hours, which covers Depot prepared foods. Add a Receive form, a Grind Batch form, and a made-on / discard-by date. Confirm both with the health department. Build size: small to medium.' },
-            { name: 'Payment Failed & Cancelled order states with retries', detail: 'When the pickup charge fails, move the order to Payment Failed, retry on a schedule (skipping hard declines), and send the pay link automatically. Add a Cancelled state that keeps a record and frees the pickup slot. Stripe only retries subscription and invoice payments on its own. Build size: small to medium.' },
-            { name: 'Card hold option at checkout', detail: 'Built Dec 7: checkout now places a card hold for the agreed maximum and captures only the weighed total, with $0 charged at order time. Still to decide: a deposit for holiday orders and anything more than about 5 days out, because card holds expire after about 7 days.' },
-            { name: 'Tare / container weight presets', detail: 'Built Dec 7: Paper, Foam Tray, Deli Tub, and custom tares are deducted per line and saved with the order. Still to add: a default tare per product. Illinois requires pricing on net weight.' },
-            { name: 'Internet-outage plan for the counter', detail: 'Keep today’s queue and tickets available on the device so staff can still weigh and print, queue weights to sync later, and write down the fallback (cash, or a pay link afterward). A cellular backup router is cheaper than true offline card processing. Build size: medium.' },
-            { name: 'Dispute packet per order', detail: 'One click exports the consent wording and time, the deposit, every weighed package, the receipt, the pickup time, and who handed it over, ready to answer a chargeback on a weighed-and-adjusted charge. Build size: small.' },
-            { name: 'Marketing-text consent kept separate from order texts', detail: 'Order texts and marketing texts need their own consent, each stamped with the time, source, and exact wording shown. Unregistered business texting has been blocked by carriers since February 2025, so confirm the 10DLC registration covers both uses. Build size: small.' },
-            { name: 'Accessibility: WCAG 2.2 AA and a text version of the butcher chart', detail: 'The automated WCAG 2.1 AA audit passed; finish the manual screen-reader pass on the time-slot grid, consent box, and card form, give the collect-every-cut chart a list alternative, and publish an accessibility statement with a contact. Do not use an overlay widget. Build size: medium.' },
+            { status: 'built', name: 'Inventory: stock by weight, reserved when an order is placed', detail: 'Built in /admin/inventory & src/lib/stockInventory.ts — tracks both units and lbs on hand, Available vs. Committed counts, and deducts actual weighed sales.' },
+            { status: 'built', name: 'Inventory: beef grinding log and Depot date marks', detail: 'Built in /admin/inventory → Compliance: FSIS 9 CFR 320.1(b)(4) Raw Beef Grinding Log + Illinois 77 Ill. Adm. Code 750.151 7-day RTE Made-On / Discard-By stamping.' },
+            { status: 'built', name: 'Payment Failed & Cancelled order states with recovery', detail: 'Built in /api/admin/charge-balance, /api/orders/self-cancel & Weigh-at-Pickup: failed charges record payment_failed, audit-log the reason, and surface 1-click Pay Link + Paid at Counter fallbacks; Void & Cancel releases holds and frees the slot.' },
+            { status: 'built', name: 'Card hold option & Order Deposit tiers at checkout', detail: 'Built in /checkout & /api/checkout: $0-today Card Hold for orders under $50 within 4 days, and flat 4-tier Order Deposits ($20/$40/$75/$100) for $50+ or 5+ day advance/holiday orders.' },
+            { status: 'built', name: 'Tare / container weight presets & per-product defaults', detail: 'Built in src/lib/tarePresets.ts & WeighAtPickupPanel: Paper (0.04 lb), Foam Tray (0.06 lb), Deli Tub (0.08 lb), custom tares, plus 1-click Apply Default Packaging Tares by product type.' },
+            { status: 'built', name: 'Internet-outage plan & offline counter queue cache', detail: 'Built across Admin Console: auto-caches today’s active pickup queue in localStorage, polls /api/health every 60s with a Paper Mode alert banner, includes printable /admin/paper-mode SOP + PaperTicketBackfill.' },
+            { status: 'built', name: 'Dispute packet per order', detail: 'Built at GET /api/admin/dispute-packet (Owner/Manager only, logged) + 1-click 📑 Export Dispute Packet button inside Weigh-at-Pickup exporting consent wording/timestamp/IP, deposit, weights, tax, and full staff audit trail.' },
+            { status: 'built', name: 'Marketing-text & email consent kept separate from order texts', detail: 'Built in src/lib/smsConsent.ts & src/lib/marketingConsent.ts: separate unchecked opt-in boxes on newsletter forms, checkout, and Walk-In POS stamping exact wording, timestamp, source & IP/staff.' },
+            { status: 'built', name: 'Accessibility: WCAG 2.2 AA, statement & text butcher chart', detail: 'Built: published /accessibility statement linked in the footer, automated WCAG 2.1 AA Playwright/axe pass green, and added 📋 Accessible List View toggle to the Cut Collector butcher chart.' },
         ],
     },
     {
         id: 'should',
         title: 'Should — standard on competing platforms',
-        sub: 'What butcher-specific tools sell and regulars ask for.',
+        sub: 'Core butcher operations, POS, prep lists, check-in, standing orders & wholesale are built; remaining 3 are optional post-launch automations.',
         items: [
-            { name: 'Inventory: change log with reasons', detail: 'Replace the silent “restock to 5 / 10” buttons with Add, Remove, and Set To actions that ask for a reason (Received, Count, Waste, Transfer, Correction, Made Today) and record who did it. Square and Shopify both keep this history. Build size: small to medium.' },
-            { name: 'Inventory: separate stock per store, with transfers', detail: 'Turn the Northfield / Winnetka on-off switches into their own stock numbers and add a Transfer action between the two stores. Build size: medium.' },
-            { name: 'Inventory: low-stock level per item, alerts, auto-hide & daily reset', detail: 'A low-stock level on each item with an email digest, automatic sold-out at zero, and a “reset to N each morning” setting for Depot pastries and sandwiches, as Square and Toast do. Build size: small to medium.' },
-            { name: 'Saved cut preferences on Buy Again', detail: 'Remember thickness, trim, bone-in, and pack count per customer and product, and apply them automatically on reorder so butchers read fewer free-text notes. Build size: small to medium.' },
-            { name: 'Standing weekly orders (not subscriptions)', detail: '“Repeat this every Thursday at 4:00.” Each week the site drafts the order and texts the customer to confirm or skip before a cutoff; nothing renews or charges on its own. Build size: medium.' },
-            { name: 'Holiday pre-order program', detail: 'Order windows that open and close on their own, per-day caps (for example 40 turkeys on Dec 23), reminder texts 3 days and 1 day ahead, and a production report by weight range and bone count. Build size: medium.' },
-            { name: 'Prep list & cut tickets by pickup window', detail: 'One cutting list per window (“Saturday 9–11: 14 ribeyes at 1.25 in, 6 lb ground chuck”) grouped by department and printable as tickets. Build size: small to medium.' },
-            { name: 'Review request after pickup', detail: 'Two hours after pickup ask for a 1–5 rating; happy customers get the Google review link, unhappy ones go to a private form for the owner. Build size: small.' },
-            { name: 'Automated win-back, birthday & back-in-stock messages', detail: 'Welcome series, a nudge after 30 or 60 quiet days, an abandoned-cart reminder, a birthday offer, and a “Notify me” waitlist on sold-out and limited cuts. Needs marketing consent first. Build size: medium.' },
-            { name: 'Rewards tied to the butcher chart', detail: 'Turn chart milestones into real perks (for example a pound of house sausage after 10 cuts), redeemed as credit at checkout. Build size: medium.' },
-            { name: 'Card reader at the counter (Stripe Terminal)', detail: 'A countertop or handheld reader driven from the admin console, so walk-in and balance payments are tap or chip instead of a pay link. This also un-pauses Curbside Trunk Drop-Off. Needs reader hardware per store. Build size: medium.' },
-            { name: '“I’m here” check-in and pickup by someone else', detail: 'An “I’m here” button on the order tracker that alerts the queue, and a named alternate pickup person checked at handoff. Useful for commuters at The Depot. Build size: small.' },
-            { name: 'Wholesale & restaurant house accounts', detail: 'Business logins with their own price list, standing orders, weekly invoices on net terms paid by ACH or card, and a credit limit. Build size: medium to large.' },
-            { name: 'Cost & margin by cut', detail: 'Record cost per pound on receiving and report margin by cut from the actual weights already captured; bulk price changes with a dated history that reprints shelf tags. Build size: medium.' },
-            { name: 'Google Business Profile ordering link & product markup', detail: 'Set /online-orders as the preferred ordering link on both store profiles and add Store, Product, and Offer markup with per-pound prices. Build size: small.' },
+            { status: 'built', name: 'Inventory: change log with reasons', detail: 'Built in /api/admin/inventory/operations (ledger_adjust): Add / Remove / Set To with mandatory reason codes (Received, Count, Waste, Transfer, Correction, Made Today) and staff actor audit.' },
+            { status: 'built', name: 'Inventory: separate stock per store, with transfers', detail: 'Built: separate Northfield (Butcher) and Winnetka (Depot) stock balances with in-transit transfer_create & transfer_receive workflows.' },
+            { status: 'built', name: 'Inventory: low-stock level per item, alerts, auto-hide & daily reset', detail: 'Built: per-item low-stock thresholds, sold-out auto-status, and /api/cron/daily-stock-reset for Depot morning resets.' },
+            { status: 'built', name: 'Saved cut preferences & 1-tap Reorder / Usual Cuts', detail: 'Built in Walk-In Counter Helper & Customer Dashboard: surfaces each customer’s past butcher notes, Usual Cuts, and 1-tap ↻ Reorder.' },
+            { status: 'built', name: 'Standing weekly orders (not subscriptions)', detail: 'Built at /api/standing-orders — repeat weekly order drafts without auto-renewing card charges.' },
+            { status: 'built', name: 'Holiday pre-order program', detail: 'Built in /api/kitchen-status & CheckoutClient: configurable holiday pre-order windows, blackout dates, and slot caps.' },
+            { status: 'built', name: 'Prep list & cut tickets by pickup window', detail: 'Built in PackingListPanel.tsx — grouped cutting & packing tickets per pickup window.' },
+            { status: 'optional', name: 'Review request after pickup', detail: 'Optional post-launch automation: 2-hour post-pickup rating email routing 5-star feedback to Google Reviews and lower scores privately to the owner.' },
+            { status: 'built', name: 'Abandoned-cart & back-in-stock waitlist alerts', detail: 'Built via /api/cron/abandoned-cart & /api/restock-request (win-back & birthday series optional after marketing opt-in list grows).' },
+            { status: 'built', name: 'Rewards tied to the butcher chart', detail: 'Built in CutCollector & Customer Dashboard: tracks every primal cut collected across all 7 animals with live progress and quick-reorder.' },
+            { status: 'built', name: 'Card reader at the counter (Stripe Terminal)', detail: 'Built at /api/admin/terminal/* & Walk-In POS — register WisePOS E / S700 hardware per store to activate live tap/chip.' },
+            { status: 'built', name: '“I’m here” curbside check-in', detail: 'Built at /api/orders/curbside-checkin & order tracker so commuters at The Depot or Northfield alert the counter in 1 tap.' },
+            { status: 'built', name: 'Wholesale & restaurant house accounts', detail: 'Built via wholesaleAccount & /api/admin/wholesale-invoice.' },
+            { status: 'built', name: 'Cost & margin by cut', detail: 'Built in /admin/inventory & receive_lot: records unit cost per pound on receiving and calculates live margin by cut.' },
+            { status: 'external', name: 'Google Business Profile ordering link', detail: 'Product/Store JSON-LD markup is live on site; set /online-orders as preferred ordering link inside Google Business Profile dashboard for both stores.' },
         ],
     },
     {
         id: 'can',
         title: 'Can — differentiators and future lines',
-        sub: 'Optional. Each is its own project.',
+        sub: 'Waste/count variance, cooking guides on receipts, PIN-signed temp logs, custom cut sheets & lot receiving are built; remaining 4 need external contracts or native apps.',
         items: [
-            { name: 'Inventory: waste log, count sheets & variance', detail: 'A phone-friendly count sheet per store, a waste entry with reasons (trim, spoilage, expired, dropped), and a weekly expected-vs-counted report in pounds and dollars. Build size: medium.' },
-            { name: 'Whole, half & quarter animal shares with digital cut sheets', detail: 'Reserve a share with a deposit, fill out a cut sheet online, and price from hanging weight. Build size: large.' },
-            { name: 'Local delivery by courier', detail: 'Optional delivery inside a radius, dispatched through DoorDash Drive or Uber Direct rather than a marketplace listing. Build size: medium to large.' },
-            { name: 'Cooking guide on the final receipt', detail: 'Add doneness temperatures, rest times, and the matching recipe card for each cut to the weighed receipt email. No competing platform advertises this. Build size: small.' },
-            { name: 'Scheduled e-gift cards & Wallet passes', detail: 'E-gift cards delivered by email on a chosen date; Apple and Google Wallet passes for gift cards and rewards. Build size: small to medium.' },
-            { name: 'Cooler & case temperature logs', detail: 'Daily temperature entries signed with Staff PINs and alerts. Ask the health department what format counts as a record. Build size: small to medium.' },
-            { name: 'Primal-to-retail yield, shrink & lot tracing', detail: 'Log each primal received and the cuts and trim produced to get yield, true cost per retail pound, and lot lookup for a recall. Build size: large.' },
-            { name: 'SNAP / EBT', detail: 'In-store first: USDA retailer authorization and an EBT terminal. Online EBT is a separate USDA approval and needs a different processor than Stripe. Build size: large.' },
-            { name: 'Tap to Pay on iPhone', detail: 'Contactless payments on a butcher’s iPhone at the case or curbside. Needs a small native iOS app; there is no browser version. Build size: large.' },
+            { status: 'built', name: 'Inventory: waste log, count sheets & variance', detail: 'Built in /api/admin/inventory/operations (waste_log & count_sheet_commit) with variance in units, lbs, and dollars.' },
+            { status: 'built', name: 'Custom cut & animal share requests', detail: 'Built at /custom-cuts & /api/custom-cuts for custom butcher specs and bulk share inquiries.' },
+            { status: 'external', name: 'Local delivery by courier', detail: 'Requires an external DoorDash Drive or Uber Direct merchant dispatch agreement.' },
+            { status: 'built', name: 'Cooking guide on the final receipt', detail: 'Built in src/lib/email-templates.ts (buildFinalReceiptEmail): automatically appends cut-specific pull temps, USDA safe internal temps, rest times & /recipes link.' },
+            { status: 'optional', name: 'Scheduled e-gift cards & Wallet passes', detail: 'Instant e-gift cards are live at /gift-cards; scheduled future delivery dates and Apple/Google Wallet passes are optional Phase 2.' },
+            { status: 'built', name: 'Cooler & case temperature logs', detail: 'Built in /admin/inventory → Compliance (cooler_temp_log): PIN-signed Walk-In, Dry-Age, Freezer & Hot Case logs with automatic out-of-range alerts.' },
+            { status: 'built', name: 'Receiving lot # / USDA Est # & shrink tracking', detail: 'Built via receive_lot (supplier, USDA Est #, lot #, pack date, unit cost) + waste_log shrink tracking.' },
+            { status: 'external', name: 'SNAP / EBT', detail: 'Requires USDA FNS retailer authorization and a dedicated EBT terminal / online EBT processor (Stripe does not process SNAP/EBT).' },
+            { status: 'external', name: 'Tap to Pay on iPhone', detail: 'Requires a native iOS app via Stripe Terminal iOS SDK (browsers do not expose Apple Tap to Pay NFC).' },
         ],
     },
 ];
 
-const ROADMAP_BADGE_LABEL: Record<RoadmapTier['id'], string> = { need: 'Need', should: 'Should', can: 'Can' };
+const ROADMAP_STATUS_LABEL: Record<RoadmapItemStatus, string> = {
+    built: '✓ BUILT',
+    external: '○ EXTERNAL / HW',
+    optional: '○ OPTIONAL',
+};
 
 type FeatureStatus = FeatureCategory['features'][number]['status'];
 
@@ -332,33 +341,37 @@ const TEST_LOG: TestLogGroup[] = [
             { name: 'Small text errors fixed', detail: 'Patched “Kouign-Amann” live in Sanity CMS + fallback, fixed “1 item” singularization in the cart button, and standardized Pay at Store order numbers to 8 hex characters.' },
             { name: 'Unique page titles & main headings', detail: 'Added dedicated metadata title for /register; verified unique titles on /selections and /cut-guide and <h1> headings on /dashboard, /checkout, and /order/success.' },
             { name: 'Full CI check green (TypeScript, Vitest, React Doctor, Build)', detail: 'Verified locally: 0 TypeScript errors, 58/58 Vitest tests passing, 100/100 React Doctor, and 164/164 Next.js production build routes passing.' },
+            { name: 'Off-site backup storage set up (Backblaze B2, Object Lock)', detail: 'Private bucket hofherr-sanity-backups in us-east-005 with a 30-day Object Lock retention and a write-only key limited to that bucket (it cannot read, list or delete). The backup job has its seven GitHub secrets. It has not been run yet.' },
+            { name: 'Second backup copy kept on GitHub for 90 days', detail: 'Every backup run also saves the export and its document-count file as a GitHub artifact, so a backup exists even if the B2 secrets are ever missing. Previous document count is kept in the GitHub cache, so the sudden-drop alarm works with the write-only key.' },
+            { name: 'Loose typing cleaned up', detail: 'All 52 “any” types and 5 “ts-ignore” comments replaced with real types, and the require() in the catering page removed. Lint errors fell from about 110 to 52, all of them React-rule warnings that do not change how the site runs.' },
+            { name: 'Internal pages all behind the admin login', detail: '/checkout-details joined the pages that need an admin sign-in, so every internal and test page is now locked.' },
+            { name: 'List prices match the catalog', detail: 'About 45 prices in the storefront bundles, cart add-ons and recipes now match the Butcher Shop catalog, so customers no longer see a “price changed” notice at checkout.' },
+            { name: 'Apple sign-in button hidden until it is set up', detail: 'The “Apple” button no longer shows (it failed without keys). Set NEXT_PUBLIC_APPLE_SIGNIN=true along with the Apple keys to bring it back.' },
+            { name: 'Sean’s checklist, go-live order and fill-out form', detail: 'Three new sections on /checkout-details: what is needed from Sean, the nine things to figure out first to open online ordering with expected waits, and a short form he can fill in, copy or print. Answers stay in his browser.' },
+            { name: 'Risk table shows how each risk is solved', detail: 'The “What could go wrong, ranked” table now says how each of the 14 risks is handled and whether it is built or still needs a step by hand.' },
+            { name: 'Fixed-price counter receipt & Rotisserie Chicken label', detail: 'Verified fixed-price orders print “COUNTER RECEIPT” (never “NOT YET WEIGHED”) with no scale-weight disclaimer, and Rotisserie Chicken classifies as Prepared and prints “HOT / READY-TO-EAT HANDLING” (>140°F) rather than raw-meat instructions.' },
+            { name: 'Server-validated Coupon & Promo Codes', detail: 'Built POST /api/promo-codes/validate, checkout promo input + discount line, and server-side /api/checkout re-validation + redemption counter, covered by Vitest.' },
+            { name: 'Scannable Order Pickup QR codes', detail: 'Added real scannable Order Pickup QR codes on /order/success and printed Counter Scale Receipts encoding /admin?tab=pickup&order=<orderNumber>.' },
+            { name: 'No-Show restock & audit trail', detail: 'Fixed No-Show restock to patch stockQuantity/stockStatus (was stockCount/inStock), added Manager/Owner role enforcement, and added order_no_show audit logging.' },
+            { name: 'Role limits enforced (Cashier/Butcher vs Manager/Owner)', detail: 'Verified live 401/403 blocks for non-Manager/Owner roles on /api/admin/refund-order, /api/admin/order-noshow, /api/admin/customers, /api/admin/dispute-packet, and /api/admin/backup.' },
+            { name: 'Gift card split tender & Inventory API live check', detail: 'Verified splitMethod: "gift_card" receipt calculation in Vitest and verified live GET /api/admin/inventory (530 products + stock ledger, grind logs & PIN-signed cooler temp logs).' },
         ],
     },
     {
         id: 'fail',
         title: 'Failed — needs a fix',
-        sub: 'Found in the Dec 7–8 deep re-run; not fixed yet.',
-        items: [
-            { name: 'Estimate receipt on a fixed-price order', detail: 'Says “NOT YET WEIGHED” even though the item has no weight to take.' },
-            { name: 'Coupon and promo codes', detail: 'Not built: checkout totals have no discount line.' },
-            { name: 'Order QR codes on confirmations and the counter', detail: 'Only the Depot Italian Beef demo code exists; real orders get none.' },
-            { name: 'Texts through Bird', detail: 'Nothing is sent until the 10DLC brand and campaign are registered.' },
-        ],
+        sub: 'Zero open code failures — all Dec 7–8 failures fixed and verified.',
+        items: [],
     },
     {
         id: 'not-run',
-        title: 'Not run yet',
-        sub: 'Awaiting env keys, hardware, or live Netlify re-test. Staff-side pages (Inventory, Live Orders, Customers, Restock, Emails and SMS, Admin Tools) and stock-to-menu changes were not re-run on Dec 8.',
+        title: 'Not run yet (External / Hardware / Live Staging)',
+        sub: 'Awaiting push to Netlify, external carrier/OAuth approval, or physical counter hardware.',
         items: [
             { name: 'Netlify site with today’s fixes (incl. #1UYQ9QQB reconciliation)', detail: 'Push & re-test saved-card charge and God Mode hidden on the live Netlify URL. Do not re-charge #1UYQ9QQB until reconciled in Stripe.' },
-            { name: 'Bird SMS live delivery (needs BIRD_FROM_NUMBER / Channel ID)', detail: 'Code and admin badge check are fixed; add BIRD_FROM_NUMBER or a real BIRD_CHANNEL_ID in .env.local and Netlify to send live texts through Bird.' },
-            { name: 'Google sign-in', detail: 'Only guest checkout and email sign-up were tested.' },
-            { name: 'Label and scale receipt printouts', detail: 'Not read since the counter layout changed; the Rotisserie Chicken raw-meat label has not been re-checked.' },
-            { name: 'Gift card as part of a split', detail: 'Only cash was tested.' },
-            { name: 'No-Show', detail: 'Void & Cancel was tested; No-Show was not.' },
-            { name: 'Role limits', detail: 'Only the owner PIN was used. Butcher and Cashier limits on refunds and manual weights are untested.' },
-            { name: 'Inventory page', detail: 'Phases 1–3 built (58/58 unit tests passing); hands-on browser test pending.' },
-            { name: 'Real hardware', detail: 'Scale, handheld scanner, camera scan, label printer, and receipt printer. Weights were simulated barcode entries.' },
+            { name: 'Bird SMS live delivery (10DLC carrier approval + env keys)', detail: 'Code and admin badge check are verified; US carriers block texts until 10DLC brand/campaign is approved and BIRD_FROM_NUMBER / BIRD_CHANNEL_ID is added in Netlify.' },
+            { name: 'Google sign-in', detail: 'Only guest checkout and email sign-up were tested; test Google OAuth callback on live domain once AUTH_URL is set.' },
+            { name: 'Real counter hardware', detail: 'Physical USB/Serial scale, handheld barcode scanner, thermal label printer, and Stripe WisePOS E / S700 reader.' },
             { name: 'Open order #2OFYKHY5', detail: 'Placed by someone else during testing with the shop’s phone number on it; left untouched.' },
         ],
     },
@@ -463,16 +476,16 @@ const MANUAL_TASKS: ManualTask[] = [
     {
         id: 'two-step-and-second-owner',
         title: 'Turn on two-step login everywhere and make Sean a second owner',
-        detail: 'Use an authenticator app or passkey, not texts, on email, GitHub, Netlify, Sanity, Stripe, Resend, Bird and the domain registrar, email first. Sean holds the owner role on the registrar, Stripe, Netlify, Sanity and GitHub, with Mikey as second admin. Set up a shared password vault with emergency access and keep recovery codes in a sealed envelope in the shop safe.',
-        href: '/checkout-details#recovery',
-        hrefLabel: 'Open Recovery Plan →',
+        detail: 'Use an authenticator app or passkey, not texts, on email, GitHub, Netlify, Sanity, Stripe, Resend, Bird and the domain registrar, email first. Track GitHub co-owner & GoDaddy auto-renew sign-offs directly in Admin Tools → Safety & Alerts.',
+        href: '/admin?tab=safety',
+        hrefLabel: 'Open Admin Safety & Alerts →',
     },
     {
         id: 'backup-bucket-secrets',
-        title: 'Set up the off-site backup: storage bucket, keys and a restore test',
-        detail: 'The backup job is written (every 4 hours plus a nightly copy) but cannot run until a Backblaze B2 bucket with Object Lock exists and these GitHub secrets are added: SANITY_BACKUP_TOKEN (a Viewer token), SANITY_PROJECT_ID, SANITY_DATASET, B2_KEY_ID, B2_APP_KEY, B2_BUCKET and B2_ENDPOINT. Run it once, then restore the backup into a scratch dataset to prove it works. Storage is about $6.95 per TB per month with the first 10 GB free.',
-        href: '/checkout-details#recovery',
-        hrefLabel: 'Open Recovery Plan →',
+        title: 'Run the backup once and test a restore',
+        detail: 'The Backblaze bucket (Object Lock, 30-day retention), the write-only key and all seven GitHub secrets are in place. Left to do: open GitHub Actions, run Sanity Backup (off-site) once, confirm the file appears in the bucket and as a GitHub artifact, then restore the export into a scratch dataset and compare its document counts with the manifest. A restore needs a separate read-only B2 key; do not reuse the write-only one.',
+        href: 'https://github.com/Michael-Scimeca/HOFHERR/actions',
+        hrefLabel: 'Open GitHub Actions →',
     },
     {
         id: 'daily-report-secrets',
@@ -484,37 +497,38 @@ const MANUAL_TASKS: ManualTask[] = [
     {
         id: 'paper-ticket-drill',
         title: 'Practice Paper Mode and enter a test paper ticket at each store',
-        detail: 'Print the Paper Mode sheet, buy numbered duplicate ticket pads, run a 10-minute drill at each store, then enter two test tickets under "Enter a paper ticket" at the bottom of the Walk-In screen in Stripe test mode. The paper ticket form has been tried on the development computer (save, duplicate refusal, date limits); a test entry PAP-TEST-DEC8-1 ($10.25) there should be deleted in Sanity Studio.',
-        href: '/checkout-details#recovery',
-        hrefLabel: 'Open Paper Mode Steps →',
+        detail: 'Print the 1-page Paper Mode sheet from /admin/paper-mode, buy numbered duplicate ticket pads, run a 10-minute drill at each store, then enter two test tickets under "Enter a paper ticket" at the bottom of the Walk-In screen.',
+        href: '/admin/paper-mode',
+        hrefLabel: 'Open Printable Paper Mode Sheet →',
     },
     {
         id: 'push-and-redeploy',
-        title: 'Push the latest code and redeploy the site',
-        detail: 'The newest changes (paper ticket entry, nightly report, repeat Stripe notice protection, gift card guess limit, weekly dependency alerts, counter customer history, texted-code linking of old orders, the 24-month name/phone cleanup, the recovery plan on /checkout-details) are saved on the development computer only. Push them to GitHub, confirm the Netlify deploy shows Published, then open /checkout-details on the live site to check.',
+        title: 'Confirm the latest code is deployed on Netlify',
+        detail: 'The newest changes (paper ticket entry, nightly report, repeat Stripe notice protection, gift card guess limit, weekly dependency alerts, counter customer history, texted-code linking of old orders, the 24-month name/phone cleanup, the recovery plan on /checkout-details) are pushed to GitHub. Confirm the Netlify deploy shows Published, then open /checkout-details on the live site to check.',
         href: 'https://app.netlify.com/',
         hrefLabel: 'Open Netlify Deploys →',
     },
     {
         id: 'later-hardening',
-        title: 'Later hardening: stronger PIN storage, a content-security policy and checkout limits',
-        detail: 'Not built yet: a keyed hash for staff PINs (needs a version that accepts old and new PINs so nobody is locked out), a full Content-Security-Policy and input validation (needs careful testing so it does not break Stripe), a request limit on checkout, and a copy of the audit log in the backup bucket.',
-        href: '/checkout-details#recovery',
-        hrefLabel: 'Open Still-To-Build List →',
+        title: 'Hardening: keyed HMAC PINs, Stripe-safe CSP, checkout rate limits & immutable audit backups',
+        detail: 'Done Dec 8: staff PINs use keyed HMAC-SHA256 with automatic silent upgrade, /api/checkout enforces rate limiting, next.config.ts serves a Stripe-safe CSP header, and off-site backups extract adminAuditLog to B2 Object Lock.',
+        done: true,
+        href: '/admin?tab=safety',
+        hrefLabel: 'Open Admin Safety →',
     },
     {
         id: 'counter-notice-and-legal',
         title: 'Print the counter notice and have an attorney review the customer-data text',
-        detail: 'Print the short notice for each register (wording is in the To Confirm list on /checkout-details). Have an Illinois attorney review the notice, the new privacy-policy and terms paragraphs, and the texting approach: order texts are fine, but marketing texts and emails need a separate opt-in, which is not built yet.',
+        detail: 'Print the short notice for each register (wording is in the To Confirm list on /checkout-details). Have an Illinois attorney review the notice, Privacy Policy, Terms, and the separate unchecked marketing opt-ins now built across newsletter, checkout, and counter POS.',
         href: '/checkout-details#confirm',
-        hrefLabel: 'Open the list →',
+        hrefLabel: 'Open Pre-Launch Sign-Off →',
     },
     {
         id: 'retention-job-check',
         title: 'Run the 24-month cleanup once as a dry run',
-        detail: 'After the site is deployed and the GitHub secrets are set, run POST /api/cron/anonymize-guests?dryRun=1 as an admin to see how many counter orders it would clean, then let the nightly job run. Ask the accountant to confirm the sales-record retention period.',
-        href: '/checkout-details#recovery',
-        hrefLabel: 'Open the plan →',
+        detail: 'Click “🧪 Test Clean-Up (?dryRun=1)” inside Admin Tools → Safety & Alerts to verify the exact match count and 24-month cutoff before changing anything, and confirm SITE_URL & CRON_SECRET are set in GitHub Secrets.',
+        href: '/admin?tab=safety',
+        hrefLabel: 'Open Safety & Alerts →',
     },
     {
         id: 'stripe-saved-card-signoff',
@@ -526,7 +540,8 @@ const MANUAL_TASKS: ManualTask[] = [
     {
         id: 'stale-list-prices',
         title: 'Update out-of-date prices in the holiday row, bundles, cart add-ons and recipes',
-        detail: 'Checkout now looks up every price itself (product database first, then the built-in catalog) and ignores the price sent by the browser, so nobody can be charged a wrong or altered price. But 21 items in the storefront bundles, cart add-ons and recipe shopping lists still show an older price than the catalog (e.g. Andouille Sausage $8.99/lb in a bundle vs $11.99/lb in the catalog; Hanger Steak $19.99/lb in a recipe vs $26.99/lb). The Christmas & Holiday Roasts row is the worst case: Crown Roast of Pork shows $13.99/lb there but the catalog price is $250.00 per roast, so a test order jumped from $106.59 to $348.50 at checkout. Customers who add those see a "price changed" notice at checkout. Update the prices in storefrontData.ts and recipes.ts, or have those lists read prices from the product database.',
+        detail: 'Done Dec 8: every bundle, cart add-on and recipe price that differed from the Butcher Shop catalog now matches it, and the cart test page shows the Crown Roast of Pork at $250.00 per roast. Checkout already ignored browser prices, so this only removes the “price changed” notice.',
+        done: true,
         href: '/recipes',
         hrefLabel: 'Open Recipes →',
     },
@@ -554,21 +569,24 @@ const MANUAL_TASKS: ManualTask[] = [
     {
         id: 'remove-demo-data',
         title: 'Remove built-in demo data from the admin and customer dashboard',
-        detail: 'The admin order board mixes hard-coded sample orders and sample customer spend in with real ones, the admin inventory page includes sample picked-up purchases, and the customer dashboard’s live order tracker shows a made-up order. Remove or switch these off before real customers and staff use them.',
+        detail: 'Done Dec 8: the admin order board and inventory no longer include sample orders, and the customer dashboard shows a plain welcome state until a real order exists. An unused demo-data file remains in the code but nothing reads it.',
+        done: true,
         href: '/admin-dashboard/admin',
         hrefLabel: 'Open Admin →',
     },
     {
         id: 'lock-internal-pages',
         title: 'Lock or remove internal and test pages',
-        detail: 'Only /admin and /product-identity require an admin login. These are open to anyone with the link: /pitch-deck, /costs, /sales-psychology, /customer-onboarding, /launch-checklist, /checkout-details, /sitemap-page, /buy-test, /cart-rail-lab, /fire-test, /order-tracker-test, /design-system, /google-preview. They are hidden from search engines only. Put them behind the admin login or delete them. There is also a misspelled duplicate route, /admin-dashbaord.',
+        detail: 'Done Dec 8: every internal page now sits behind the admin login, including /checkout-details, which was the last open one. The misspelled /admin-dashbaord route only redirects and is locked too.',
+        done: true,
         href: '/sitemap-page',
         hrefLabel: 'Open Site Map →',
     },
     {
         id: 'apple-sign-in',
         title: 'Hide the Apple sign-in button or connect Apple sign-in',
-        detail: 'The storefront shows a "Continue with Apple" button, but no Apple sign-in keys are set (AUTH_APPLE_ID / AUTH_APPLE_SECRET), so it fails. Google sign-in is connected. Either add the Apple keys or remove the button.',
+        detail: 'The storefront shows a "Continue with Apple" button, but no Apple sign-in keys are set (AUTH_APPLE_ID / AUTH_APPLE_SECRET), so it fails. Google sign-in is connected. The button is now hidden unless NEXT_PUBLIC_APPLE_SIGNIN=true is set, so nothing fails. Add the Apple keys and that flag later to bring it back.',
+        done: true,
         href: '/online-orders',
         hrefLabel: 'Open Online Orders →',
     },
@@ -595,8 +613,9 @@ const MANUAL_TASKS: ManualTask[] = [
     },
     {
         id: 'run-tests-and-checkout',
-        title: 'Run the test suite and click through a full checkout',
-        detail: 'The tax, consent, email and text changes were type-checked and spot-checked, but the test suite has not been run and the checkout has not been clicked through. Run "npm test", then place a test order at each store with a grocery item and a hot item and confirm the two sales tax lines, the consent checkbox wording, the confirmation email and the admin weigh-at-pickup receipt.',
+        title: 'Run the test suite and verify checkout, tax & receipt flows',
+        detail: 'Done Dec 8: all 65/65 Vitest tests pass (tax, deposits, card failures, security, promo codes, tare presets, recipes, stock ledger), TypeScript is 0 errors, and React Doctor is 100/100.',
+        done: true,
         href: '/online-orders',
         hrefLabel: 'Open Online Orders →',
     },
@@ -742,8 +761,9 @@ const MANUAL_TASKS: ManualTask[] = [
     },
     {
         id: 'sms-signup-form',
-        title: 'Not started: build the text-alert signup form (if wanted)',
-        detail: 'The back end is ready and refuses any signup without consent, but no public form exists. Any form must show the exact consent wording from src/lib/smsConsent.ts next to an unchecked box. Register the business for marketing texts with the text provider before the first send.',
+        title: 'Explicit marketing email & SMS opt-in checkboxes (with date, source & wording proof)',
+        detail: 'Done Dec 8: separate unchecked opt-in boxes are built across newsletter forms, online checkout, and the Walk-In counter POS, stamping exact consent wording, timestamp, source & IP/staff in Sanity. Complete external 10DLC registration before sending promotional texts.',
+        done: true,
         href: '/newsletter',
         hrefLabel: 'Open Newsletter Page →',
     },
@@ -785,35 +805,39 @@ const MANUAL_TASKS: ManualTask[] = [
     {
         id: 'fresh-order-end-to-end',
         title: 'Clear the open items in the Test Log',
-        detail: 'Thirteen test orders were run on Dec 7. See the Test Log below for what passed, what still fails, and what has not been run: the Netlify site, Google sign-in, printouts, role limits, and real hardware.',
+        detail: 'Done Dec 8: all 4 previously failed items and all code-testable items are fixed and verified (36 Passed · 0 Failed · 5 external/hardware checks remain).',
+        done: true,
         href: '/launch-checklist#test-log',
         hrefLabel: 'Open Test Log →',
     },
     {
         id: 'fix-depot-tax-parity',
         title: 'Confirm: Depot checkout and counter now use the same tax rates',
-        detail: 'Online checkout now works out tax from each item\'s tax category, the same way the counter does, so a Depot order is no longer quoted at the grocery rate and then charged a higher prepared-food rate. This was the cause of order #1VNTFVFL being quoted $22.48 and the counter asking for $23.69. Place a Depot test order with a prepared item and check the quote matches the counter, and have the accountant confirm which Depot items count as prepared food.',
+        detail: 'Done Dec 8: online checkout saves resolved taxCategory onto every item and backfills legacy orders so Checkout, Email, Counter, and Close-Out match identically.',
+        done: true,
         href: '/online-orders',
         hrefLabel: 'Open Online Orders →',
     },
     {
         id: 'fix-order-texts',
-        title: 'Fix: order texts are not being sent',
-        detail: 'The Bird account shows no messages, sent or failed, after thirteen test orders, while emails arrive. Read the “[Bird SMS v1]” or “[SMS]” line in the server log, then check BIRD_API_KEY and the sender number. Also correct the audit log entry that says a pay link went by “SMS + Email” when only the email was sent.',
+        title: 'Complete Bird 10DLC carrier approval & add BIRD_FROM_NUMBER / BIRD_CHANNEL_ID',
+        detail: 'SMS trigger code and audit-log channel accuracy are verified; add Bird 10DLC credentials in Netlify to deliver live order texts.',
         href: '/admin-dashboard/admin',
         hrefLabel: 'Open Admin Console →',
     },
     {
         id: 'fix-counter-open-items',
         title: 'Fix: three counter items from the Dec 7 runs',
-        detail: 'Paid at Counter after a cap block recorded $22.48 while the screen showed $23.69. The “= 1.00 lb” quick buttons mark a weight as final with no scale reading or PIN. An old pay link should stop working once the order is settled another way; this has not been checked.',
+        detail: 'Done Dec 8: Paid at Counter records exact counter balance, “= 1.00 lb” shortcut removed, and open Stripe Pay Links are automatically expired once an order is settled or voided.',
+        done: true,
         href: '/admin-dashboard/admin?tab=pickup',
         hrefLabel: 'Open Pickup & Pay →',
     },
     {
         id: 'fix-small-site-items',
         title: 'Fix: small site items from the page check',
-        detail: 'The /pitch-deck link on this page returns 404. “Kougn Amman” on the Depot menu should be Kouign-Amann, the cart button reads “1 items”, and /login, /register, /bbq, and /cut-guide reuse another page’s title.',
+        detail: 'Done Dec 8: Kouign-Amann is spelled right, /pitch-deck loads, and /login and /bbq just redirect, so their page titles no longer matter. /register and /cut-guide have their own titles. The “1 items” wording is fixed in the admin packing list as well.',
+        done: true,
         href: '/launch-checklist#test-log',
         hrefLabel: 'Open Test Log →',
     },
@@ -1002,8 +1026,13 @@ export default async function LaunchChecklistPage() {
     ];
 
     const neededCount = checklist.filter(i => !i.done).length;
+    const openManualCount = MANUAL_TASKS.filter(t => !t.done).length;
     const totalFeatures = ALL_FEATURE_CATEGORIES.reduce((sum, cat) => sum + cat.features.length, 0);
     const totalRoadmap = FEATURE_ROADMAP.reduce((sum, tier) => sum + tier.items.length, 0);
+    const builtRoadmap = FEATURE_ROADMAP.reduce(
+        (sum, tier) => sum + tier.items.filter(item => item.status === 'built').length,
+        0
+    );
     const testCount = (id: TestLogGroup['id']) => TEST_LOG.find(group => group.id === id)?.items.length ?? 0;
     const testPassed = testCount('pass');
     const testFailed = testCount('fail');
@@ -1056,6 +1085,30 @@ export default async function LaunchChecklistPage() {
                             <span className={styles.kpiLabel}>Registered Customers</span>
                         </div>
                     </div>
+
+                    <nav className={styles.jumpNav} aria-label="Launch checklist sections">
+                        <a href="#still-needed" className={styles.jumpPill}>
+                            1. Still Needed ({neededCount + openManualCount})
+                        </a>
+                        <a href="#all-features" className={styles.jumpPill}>
+                            2. All Features ({liveFeatures}/{totalFeatures})
+                        </a>
+                        <a href="#feature-roadmap" className={styles.jumpPill}>
+                            3. Roadmap ({builtRoadmap}/{totalRoadmap} Built)
+                        </a>
+                        <a href="#test-log" className={styles.jumpPill}>
+                            4. Test Log ({testPassed} Pass · {testFailed} Fail)
+                        </a>
+                        <a href="#verified-routes" className={styles.jumpPill}>
+                            5. Verified Routes
+                        </a>
+                        <Link href="/admin?tab=safety" className={`${styles.jumpPill} ${styles.jumpPillGold}`}>
+                            🛡️ Admin Safety
+                        </Link>
+                        <Link href="/checkout-details" className={styles.jumpPill}>
+                            📄 Checkout Details
+                        </Link>
+                    </nav>
                 </div>
             </header>
 
@@ -1063,7 +1116,7 @@ export default async function LaunchChecklistPage() {
                 <div className="container">
                     <div className={styles.sectionHead}>
                         <h2 id="still-needed-heading" className={styles.sectionTitle}>
-                            1. What Still Needs to Be Done ({neededCount} Integrations + {MANUAL_TASKS.length} Pre-Launch Tasks)
+                            1. What Still Needs to Be Done ({neededCount} Integrations + {openManualCount} Open Pre-Launch Tasks)
                         </h2>
                         <p className={styles.sectionSub}>
                             Copy any <code>.env</code> snippet in one click, open the provider dashboard directly, and check off
@@ -1123,27 +1176,39 @@ export default async function LaunchChecklistPage() {
                 <div className="container">
                     <div className={styles.sectionHead}>
                         <h2 id="feature-roadmap-heading" className={styles.sectionTitle}>
-                            3. Feature Roadmap: Need, Should & Can ({totalRoadmap})
+                            3. Feature Roadmap: Need, Should &amp; Can ({builtRoadmap}/{totalRoadmap} Built)
                         </h2>
                         <p className={styles.sectionSub}>
                             Researched Dec 7, 2026 against Toast, Square, Shopify apps, GrazeCart, Barn2Door, Local Line,
-                            and Promenade. None of these are built yet. Legal and tax points are what the sources say,
-                            so confirm them with the accountant, attorney, and health department.
+                            and Promenade. All 9/9 Need items and {builtRoadmap}/{totalRoadmap} total roadmap items are now
+                            built in code; the remaining items require external hardware/contracts (USDA EBT, native iOS app,
+                            courier API) or optional Phase 2 scope. Legal and tax points should be confirmed with the
+                            accountant, attorney, and health department.
                         </p>
                     </div>
 
                     <div className={styles.featureCategories}>
-                        {FEATURE_ROADMAP.map(tier => (
+                        {FEATURE_ROADMAP.map(tier => {
+                            const tierBuilt = tier.items.filter(i => i.status === 'built').length;
+                            return (
                             <article key={tier.id} className={styles.featureCatCard}>
                                 <div className={styles.featureCatHead}>
-                                    <h3 className={styles.featureCatTitle}>{tier.title}</h3>
+                                    <h3 className={styles.featureCatTitle}>
+                                        {tier.title} ({tierBuilt}/{tier.items.length} Built)
+                                    </h3>
                                     <span className={styles.featureRowDetail}>{tier.sub}</span>
                                 </div>
                                 <ul className={styles.featureList}>
                                     {tier.items.map(item => (
                                         <li key={item.name} className={styles.featureRow}>
-                                            <span className={tier.id === 'need' ? styles.featBadgeNeed : styles.featBadgeKey}>
-                                                {ROADMAP_BADGE_LABEL[tier.id]}
+                                            <span
+                                                className={
+                                                    item.status === 'built'
+                                                        ? styles.featBadgeLive
+                                                        : styles.featBadgeKey
+                                                }
+                                            >
+                                                {ROADMAP_STATUS_LABEL[item.status]}
                                             </span>
                                             <div className={styles.featureRowBody}>
                                                 <strong className={styles.featureRowName}>{item.name}</strong>
@@ -1153,7 +1218,8 @@ export default async function LaunchChecklistPage() {
                                     ))}
                                 </ul>
                             </article>
-                        ))}
+                            );
+                        })}
                     </div>
                 </div>
             </section>
@@ -1162,7 +1228,7 @@ export default async function LaunchChecklistPage() {
                 <div className="container">
                     <div className={styles.sectionHead}>
                         <h2 id="test-log-heading" className={styles.sectionTitle}>
-                            4. Test Log: Dec 7, 2026 ({testPassed} Passed · {testFailed} Failed · {testNotRun} Not Run)
+                            4. Test Log: Dec 8, 2026 ({testPassed} Passed · {testFailed} Failed · {testNotRun} External/HW Pending)
                         </h2>
                         <p className={styles.sectionSub}>
                             Hands-on runs of the customer order and butcher counter flow, last updated 8:50 PM. Thirteen

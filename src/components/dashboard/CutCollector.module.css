@@ -3173,4 +3173,72 @@
     color: #ffffff;
 }
 
+.chartHeaderRight {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+}
+
+.listViewToggleBtn {
+    padding: 6px 12px;
+    border-radius: 999px;
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    background: rgba(255, 255, 255, 0.06);
+    color: var(--fg);
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.listViewToggleBtn:hover {
+    border-color: var(--gold);
+    color: var(--gold);
+}
+
+.accessibleCutList {
+    list-style: none;
+    margin: 0;
+    padding: var(--space-4);
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+    gap: 10px;
+}
+
+.accessibleCutRow {
+    margin: 0;
+}
+
+.accessibleCutBtn {
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 4px;
+    padding: 12px 14px;
+    border-radius: var(--radius-sm);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    background: rgba(255, 255, 255, 0.04);
+    color: var(--fg);
+    text-align: left;
+    cursor: pointer;
+}
+
+.accessibleCutBtn:hover,
+.accessibleCutBtnSelected {
+    border-color: var(--gold);
+    background: rgba(201, 169, 110, 0.14);
+}
+
+.accessibleCutName {
+    font-size: 14px;
+    font-weight: 800;
+    color: var(--fg);
+}
+
+.accessibleCutStatus {
+    font-size: 12px;
+    color: var(--fg-3);
+}
+
 

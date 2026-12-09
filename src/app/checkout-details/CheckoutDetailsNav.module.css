@@ -1,0 +1,207 @@
+.stickyBar {
+    position: sticky;
+    top: var(--nav-h, 68px);
+    z-index: 40;
+    background: rgba(11, 11, 13, 0.94);
+    backdrop-filter: blur(12px);
+    border-bottom: 1px solid var(--border);
+}
+
+.inner {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    padding-top: var(--space-2);
+    padding-bottom: var(--space-2);
+}
+
+.controlsLeft {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-shrink: 0;
+}
+
+.srOnly {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
+}
+
+.jumpSelect {
+    max-width: 220px;
+    padding: 8px 10px;
+    border-radius: var(--radius-sm);
+    border: 1px solid rgba(201, 169, 110, 0.45);
+    background: #141417;
+    color: var(--fg);
+    font-size: 0.8rem;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.jumpSelect:focus {
+    outline: none;
+    border-color: var(--gold);
+}
+
+.stepBtns {
+    display: inline-flex;
+    gap: 4px;
+}
+
+.stepBtn {
+    width: 32px;
+    height: 34px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--border);
+    background: #141417;
+    color: var(--fg-2);
+    font-size: 0.85rem;
+    font-weight: 800;
+    cursor: pointer;
+}
+
+.stepBtn:hover:not(:disabled) {
+    border-color: var(--gold);
+    color: var(--gold);
+}
+
+.stepBtn:disabled {
+    opacity: 0.35;
+    cursor: not-allowed;
+}
+
+.pillRail {
+    flex: 1 1 auto;
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scrollbar-width: none;
+    padding: 2px 0;
+}
+
+.pillRail::-webkit-scrollbar {
+    display: none;
+}
+
+.pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 7px 11px;
+    border-radius: 999px;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    background: rgba(255, 255, 255, 0.04);
+    color: var(--fg-2);
+    font-size: 0.78rem;
+    font-weight: 700;
+    white-space: nowrap;
+    text-decoration: none;
+    flex-shrink: 0;
+    transition: border-color 0.15s ease, background-color 0.15s ease, color 0.15s ease;
+}
+
+.pill:hover {
+    border-color: rgba(201, 169, 110, 0.6);
+    color: #fff;
+}
+
+.pillActive {
+    border-color: var(--gold);
+    background: rgba(201, 169, 110, 0.2);
+    color: var(--gold-light, #f3dcab);
+}
+
+.adminQuickBtn {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 7px 12px;
+    border-radius: var(--radius-sm);
+    border: 1px solid rgba(204, 14, 29, 0.55);
+    background: rgba(204, 14, 29, 0.18);
+    color: #fecaca;
+    font-size: 0.78rem;
+    font-weight: 800;
+    white-space: nowrap;
+    text-decoration: none;
+    flex-shrink: 0;
+    transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.adminQuickBtn:hover {
+    background: var(--red);
+    border-color: var(--red);
+    color: #fff;
+}
+
+.progressTrack {
+    width: 100%;
+    height: 2px;
+    background: rgba(255, 255, 255, 0.06);
+    overflow: hidden;
+}
+
+.progressFill {
+    height: 100%;
+    width: var(--read-progress, 0%);
+    background: linear-gradient(90deg, var(--red), var(--gold));
+    transition: width 0.08s linear;
+}
+
+.backToTop {
+    position: fixed;
+    right: 20px;
+    bottom: 24px;
+    z-index: 45;
+    padding: 10px 14px;
+    border-radius: 999px;
+    border: 1px solid rgba(201, 169, 110, 0.6);
+    background: rgba(17, 17, 20, 0.94);
+    backdrop-filter: blur(8px);
+    color: var(--gold-light, #f3dcab);
+    font-size: 0.8rem;
+    font-weight: 800;
+    cursor: pointer;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.55);
+}
+
+.backToTop:hover {
+    background: var(--gold);
+    color: #0b0b0d;
+}
+
+@media (max-width: 900px) {
+    .pillRail {
+        display: none;
+    }
+
+    .jumpSelect {
+        max-width: none;
+        flex: 1 1 auto;
+    }
+
+    .controlsLeft {
+        flex: 1 1 auto;
+        min-width: 0;
+    }
+}
+
+@media (max-width: 540px) {
+    .adminQuickBtn {
+        display: none;
+    }
+}

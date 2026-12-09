@@ -2,14 +2,14 @@ import { NextResponse } from 'next/server';
 import { adminClient } from '@/sanity/adminClient';
 import { normalizeEmail, subscriberDocId, suppressionDocId } from '@/lib/unsubscribe';
 import { isRateLimited, getClientIp } from '@/lib/security';
+import { EMAIL_MARKETING_CONSENT_TEXT, EMAIL_PROGRAM_NAME } from '@/lib/smsConsent';
 
 /**
  * POST /api/newsletter-signup
- * Body: { email: string, name?: string }
+ * Body: { email: string, name?: string, consent: true, source?: string }
  *
- * Called from the homepage Newsletter component's Email List tab.
- * Saves the address to the site's own email list (Sanity) and optionally
- * sets the FNAME merge field.
+ * Requires an explicit unchecked opt-in checkbox (`consent: true`) and records
+ * exact consent wording, timestamp, source, and IP in Sanity.
  */
 export async function POST(request: Request) {
     try {
@@ -19,7 +19,18 @@ export async function POST(request: Request) {
             return NextResponse.json({ error: 'Too many requests. Please try again later.' }, { status: 429 });
         }
 
-        const { email, name } = await request.json();
+        const body = await request.json();
+        const { email, name, consent, source } = body ?? {};
+
+        if (consent !== true) {
+            return NextResponse.json(
+                {
+                    error: 'Please check the box to agree to receive promotional emails.',
+                    consentText: EMAIL_MARKETING_CONSENT_TEXT,
+                },
+                { status: 400 }
+            );
+        }
 
         if (!email || typeof email !== 'string' || !email.includes('@')) {
             return NextResponse.json({ error: 'A valid email address is required.' }, { status: 400 });
@@ -28,14 +39,22 @@ export async function POST(request: Request) {
         // The email list lives on the site itself (Sanity); emails are sent through Resend.
         const cleanEmail = normalizeEmail(email);
         const cleanName = typeof name === 'string' ? name.trim().slice(0, 80) : '';
+        const cleanSource =
+            typeof source === 'string' && source.trim()
+                ? source.trim().slice(0, 64)
+                : 'website-newsletter-signup';
+        const nowIso = new Date().toISOString();
         try {
             await adminClient.createOrReplace({
                 _id: subscriberDocId(cleanEmail),
                 _type: 'newsletterSubscriber',
                 email: cleanEmail,
                 ...(cleanName ? { name: cleanName } : {}),
-                subscribedAt: new Date().toISOString(),
-                source: 'website-newsletter-signup',
+                program: EMAIL_PROGRAM_NAME,
+                subscribedAt: nowIso,
+                consentedAt: nowIso,
+                consentText: EMAIL_MARKETING_CONSENT_TEXT,
+                source: cleanSource,
                 ip,
             });
             // A fresh signup is a fresh opt-in: clear any earlier unsubscribe for this address.
