@@ -25,7 +25,7 @@ export async function GET() {
         checks.sanity = 'down';
     }
 
-    const key = process.env.STRIPE_SECRET_KEY;
+    const key = (process.env.STRIPE_SECRET_KEY || '').trim().replace(/^["']|["']$/g, '');
     if (key) {
         try {
             await withTimeout(new Stripe(key).balance.retrieve());

@@ -37,7 +37,7 @@ export async function POST(req: Request) {
             if (!session?.user?.isAdmin) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
         }
 
-        const stripeKey = process.env.STRIPE_SECRET_KEY;
+        const stripeKey = (process.env.STRIPE_SECRET_KEY || '').trim().replace(/^["']|["']$/g, '');
         if (!stripeKey) return NextResponse.json({ error: 'Stripe not configured' }, { status: 503 });
         const stripe = new Stripe(stripeKey);
 
@@ -114,6 +114,16 @@ export async function POST(req: Request) {
         return NextResponse.json({ ok: true, walkIns, online, cashCents, cardCents, unmatched, emailed: Boolean(alertTo) });
     } catch (err) {
         console.error('[daily-report] failed', err);
-        return NextResponse.json({ error: 'Report failed' }, { status: 500 });
+        const e = err as { type?: string; code?: string; statusCode?: number; message?: string };
+        return NextResponse.json(
+            {
+                error: 'Report failed',
+                type: e?.type || 'unknown',
+                code: e?.code || null,
+                statusCode: e?.statusCode || null,
+                detail: (e?.message || 'Unexpected error').replace(/([sr]k_(?:live|test)_[A-Za-z0-9]+)/g, '***'),
+            },
+            { status: 500 }
+        );
     }
 }
