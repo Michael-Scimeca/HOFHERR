@@ -28,6 +28,8 @@ jobs:
       AWS_DEFAULT_REGION: us-east-005
       AWS_REQUEST_CHECKSUM_CALCULATION: when_required
       AWS_RESPONSE_CHECKSUM_VALIDATION: when_required
+      AWS_MAX_ATTEMPTS: '5'
+      AWS_RETRY_MODE: standard
       B2_BUCKET: ${{ secrets.B2_BUCKET }}
       B2_ENDPOINT: ${{ secrets.B2_ENDPOINT }}                  # https://s3.us-east-005.backblazeb2.com
       ALERT_DROP_PERCENT: '10'
@@ -102,11 +104,31 @@ jobs:
           B2_BUCKET="$(printf '%s' "$B2_BUCKET" | tr -d '\r\n' | sed 's/^[[:space:]]*//;s/[[:space:]]*$//')"
           B2_ENDPOINT="$(printf '%s' "$B2_ENDPOINT" | tr -d '\r\n' | sed 's/^[[:space:]]*//;s/[[:space:]]*$//')"
           echo "B2 secret lengths (safe): keyID=${#AWS_ACCESS_KEY_ID} (expect 25), appKey=${#AWS_SECRET_ACCESS_KEY} (expect 31)"
+          upload_b2() {
+            local src="$1" key="$2" attempt=1 size md5
+            size=$(stat -c%s "$src")
+            while [ "$attempt" -le 4 ]; do
+              if [ "$size" -lt 8388608 ]; then
+                # Single-part PutObject into a B2 Object Lock bucket needs an explicit Content-MD5 header
+                md5=$(openssl md5 -binary "$src" | base64 | tr -d '\r\n')
+                if aws s3api put-object --bucket "$B2_BUCKET" --key "$key" --body "$src" --content-md5 "$md5" --endpoint-url "$B2_ENDPOINT" >/dev/null; then
+                  echo "upload: ./$src to s3://$B2_BUCKET/$key ($size bytes, Content-MD5 verified)"
+                  return 0
+                fi
+              else
+                if aws s3 cp "$src" "s3://$B2_BUCKET/$key" --endpoint-url "$B2_ENDPOINT"; then return 0; fi
+              fi
+              echo "::warning::B2 upload attempt $attempt failed for $src; retrying in $((attempt * 3))s..."
+              sleep $((attempt * 3))
+              attempt=$((attempt + 1))
+            done
+            return 1
+          }
           KIND=frequent
           if [ "$(date -u +%H)" = "06" ]; then KIND=nightly; fi
-          aws s3 cp "backup-$STAMP.tar.gz" "s3://$B2_BUCKET/$KIND/backup-$STAMP.tar.gz" --endpoint-url "$B2_ENDPOINT"
-          aws s3 cp "manifest-$STAMP.json" "s3://$B2_BUCKET/$KIND/manifest-$STAMP.json" --endpoint-url "$B2_ENDPOINT"
-          aws s3 cp "audit-log-$STAMP.ndjson" "s3://$B2_BUCKET/audit-logs/audit-log-$STAMP.ndjson" --endpoint-url "$B2_ENDPOINT"
+          upload_b2 "backup-$STAMP.tar.gz" "$KIND/backup-$STAMP.tar.gz"
+          upload_b2 "manifest-$STAMP.json" "$KIND/manifest-$STAMP.json"
+          upload_b2 "audit-log-$STAMP.ndjson" "audit-logs/audit-log-$STAMP.ndjson"
 
       - name: Fail loudly if documents suddenly disappeared
         run: |

@@ -1043,6 +1043,20 @@ export default async function CheckoutDetailsPage() {
 
             <CheckoutDetailsNav />
 
+            <section id="sean-form" aria-labelledby="sean-form-heading" className="section-sm">
+                <div className={`container ${styles.stack}`}>
+                    <div className={styles.callout}>
+                        <h2 id="sean-form-heading" className={styles.cardTitle}>
+                            Form for Sean to fill out
+                        </h2>
+                        <p className={styles.body}>
+                            Short answers are fine. Skip anything he is unsure of and write the question in the last box.
+                        </p>
+                        <SeanFormModal />
+                    </div>
+                </div>
+            </section>
+
             <section id="walkthrough" aria-labelledby="walkthrough-heading" className="section-sm">
                 <div className={`container ${styles.stack}`}>
                     <div className={styles.sectionHead}>
@@ -1302,28 +1316,38 @@ export default async function CheckoutDetailsPage() {
 
             <section id="prices" aria-labelledby="prices-heading" className="section-sm">
                 <div className={`container ${styles.stack}`}>
-                    <div className={styles.sectionHead}>
-                        <h2 id="prices-heading" className={styles.sectionTitle}>
-                            How prices are protected
-                        </h2>
-                        <p className={styles.sectionSub}>
-                            A shopping cart lives in the customer’s browser, where it can be out of date or altered. The
-                            checkout never relies on it for money.
-                        </p>
-                    </div>
-                    <div className={styles.ledgerList}>
-                        {PRICE_PROTECTIONS.map((point, idx) => (
-                            <article key={point.title} className={styles.ledgerRow}>
-                                <span className={styles.ledgerNum}>{String(idx + 1).padStart(2, '0')}</span>
-                                <h3 className={styles.ledgerTitle}>{point.title}</h3>
-                                <p className={styles.body}>{point.body}</p>
-                            </article>
-                        ))}
-                    </div>
-                    <p className={styles.note}>
-                        The weight allowance is {Math.round(WEIGHT_TOLERANCE * 100)}% per cut-to-order item, and the
-                        whole order can never be more than ${MAX_OVERAGE_CAP} over the estimated subtotal, plus tax.
-                    </p>
+                    <details className={styles.sectionDetails}>
+                        <summary className={styles.sectionSummary}>
+                            <div className={styles.sectionSummaryHead}>
+                                <h2 id="prices-heading" className={styles.sectionTitle}>
+                                    How prices are protected
+                                </h2>
+                                <p className={styles.sectionSub}>
+                                    A shopping cart lives in the customer’s browser, where it can be out of date or
+                                    altered. The checkout never relies on it for money.
+                                </p>
+                            </div>
+                            <span className={styles.sectionSummaryPill} aria-hidden="true">
+                                {PRICE_PROTECTIONS.length} safeguards ▾
+                            </span>
+                        </summary>
+                        <div className={styles.sectionDetailsBody}>
+                            <div className={styles.ledgerList}>
+                                {PRICE_PROTECTIONS.map((point, idx) => (
+                                    <article key={point.title} className={styles.ledgerRow}>
+                                        <span className={styles.ledgerNum}>{String(idx + 1).padStart(2, '0')}</span>
+                                        <h3 className={styles.ledgerTitle}>{point.title}</h3>
+                                        <p className={styles.body}>{point.body}</p>
+                                    </article>
+                                ))}
+                            </div>
+                            <p className={styles.note}>
+                                The weight allowance is {Math.round(WEIGHT_TOLERANCE * 100)}% per cut-to-order item,
+                                and the whole order can never be more than ${MAX_OVERAGE_CAP} over the estimated
+                                subtotal, plus tax.
+                            </p>
+                        </div>
+                    </details>
                 </div>
             </section>
 
@@ -1908,20 +1932,6 @@ export default async function CheckoutDetailsPage() {
                                 </div>
                             </div>
                         </div>
-                    </div>
-                </div>
-            </section>
-
-            <section id="sean-form" aria-labelledby="sean-form-heading" className="section-sm">
-                <div className={`container ${styles.stack}`}>
-                    <div className={styles.callout}>
-                        <h2 id="sean-form-heading" className={styles.cardTitle}>
-                            Form for Sean to fill out
-                        </h2>
-                        <p className={styles.body}>
-                            Short answers are fine. Skip anything he is unsure of and write the question in the last box.
-                        </p>
-                        <SeanFormModal />
                     </div>
                 </div>
             </section>
