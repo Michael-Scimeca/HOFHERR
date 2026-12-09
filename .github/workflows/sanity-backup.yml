@@ -25,9 +25,9 @@ jobs:
       NEXT_PUBLIC_SANITY_DATASET: ${{ secrets.SANITY_DATASET }}
       AWS_ACCESS_KEY_ID: ${{ secrets.B2_KEY_ID }}              # B2 application key that can write but not delete
       AWS_SECRET_ACCESS_KEY: ${{ secrets.B2_APP_KEY }}
-      AWS_DEFAULT_REGION: us-west-004
+      AWS_DEFAULT_REGION: us-east-005
       B2_BUCKET: ${{ secrets.B2_BUCKET }}
-      B2_ENDPOINT: ${{ secrets.B2_ENDPOINT }}                  # e.g. https://s3.us-west-004.backblazeb2.com
+      B2_ENDPOINT: ${{ secrets.B2_ENDPOINT }}                  # https://s3.us-east-005.backblazeb2.com
       ALERT_DROP_PERCENT: '10'
     steps:
       - uses: actions/checkout@v4
