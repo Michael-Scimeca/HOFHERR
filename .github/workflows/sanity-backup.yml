@@ -30,7 +30,7 @@ jobs:
       B2_ENDPOINT: ${{ secrets.B2_ENDPOINT }}                  # https://s3.us-east-005.backblazeb2.com
       ALERT_DROP_PERCENT: '10'
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
