@@ -32,6 +32,7 @@ const loadGoogleSeo = () => import('@/components/admin/GoogleSeoEditorPanel');
 const loadTransactionalEmails = () => import('@/components/admin/TransactionalEmailsSection');
 const loadSmsTemplates = () => import('@/components/admin/SmsTemplatesSection');
 const loadStaffAudit = () => import('@/components/admin/StaffAuditPanel');
+const loadSafetyAlerts = () => import('@/components/admin/SafetyAlertsPanel');
 const loadCloseOut = () => import('@/components/admin/CloseOutPanel');
 
 const PrintStudioInline = dynamic(loadPrintStudio, {
@@ -62,6 +63,11 @@ const SmsTemplatesInline = dynamic(loadSmsTemplates, {
 const StaffAuditInline = dynamic(loadStaffAudit, {
     ssr: false,
     loading: () => <div className={styles.tabPanelInner}>Loading Staff PINs &amp; Audit Log…</div>,
+});
+
+const SafetyAlertsInline = dynamic(loadSafetyAlerts, {
+    ssr: false,
+    loading: () => <div className={styles.tabPanelInner}>Loading Safety, Prevention &amp; Live Alerts…</div>,
 });
 
 const CloseOutInline = dynamic(loadCloseOut, {
@@ -456,7 +462,7 @@ export default function AdminDashboard({
     const [moveClockMs, setMoveClockMs] = useState<number>(0);
     const moveTimersRef = useRef<Map<string, number>>(new Map());
     const searchParams = useSearchParams();
-    const [activeTab, setActiveTab] = useState<'pickup' | 'orders' | 'users' | 'restocks' | 'subscribers' | 'emails' | 'sms' | 'print' | 'identity' | 'google' | 'staff' | 'closeout' | 'walkin'>('pickup');
+    const [activeTab, setActiveTab] = useState<'pickup' | 'orders' | 'users' | 'restocks' | 'subscribers' | 'emails' | 'sms' | 'print' | 'identity' | 'google' | 'staff' | 'safety' | 'closeout' | 'walkin'>('pickup');
     // Persists across /admin <-> /admin/inventory navigation; auto-locks after 10 min idle
     const activeOperator = useSyncExternalStore(
         subscribeStaffPinSession,
@@ -521,6 +527,7 @@ export default function AdminDashboard({
             tabParam === 'identity' ||
             tabParam === 'google' ||
             tabParam === 'staff' ||
+            tabParam === 'safety' ||
             tabParam === 'closeout' ||
             tabParam === 'walkin'
         ) {
@@ -1932,6 +1939,7 @@ export default function AdminDashboard({
                             activeTab === 'identity' ||
                             activeTab === 'google' ||
                             activeTab === 'staff' ||
+                            activeTab === 'safety' ||
                             activeTab === 'emails' ||
                             activeTab === 'sms' ||
                             activeTab === 'subscribers';
@@ -2002,6 +2010,7 @@ export default function AdminDashboard({
                     activeTab === 'identity' ||
                     activeTab === 'google' ||
                     activeTab === 'staff' ||
+                    activeTab === 'safety' ||
                     activeTab === 'emails' ||
                     activeTab === 'sms' ||
                     activeTab === 'subscribers' ? (
@@ -2044,6 +2053,15 @@ export default function AdminDashboard({
                             </button>
                             <button
                                 type="button"
+                                className={`${styles.tab} ${activeTab === 'safety' ? styles.activeTab : ''}`}
+                                onClick={() => setActiveTab('safety')}
+                                onMouseEnter={() => { void loadSafetyAlerts(); }}
+                                onFocus={() => { void loadSafetyAlerts(); }}
+                            >
+                                🛡️ Safety &amp; Alerts
+                            </button>
+                            <button
+                                type="button"
                                 className={`${styles.tab} ${activeTab === 'emails' ? styles.activeTab : ''}`}
                                 onClick={() => setActiveTab('emails')}
                                 onMouseEnter={() => { void loadTransactionalEmails(); }}
@@ -2067,6 +2085,24 @@ export default function AdminDashboard({
                             >
                                 📬 Subscribers &amp; Outreach ({users.filter(u => u.newsletter).length + listSignups.filter(sub => !users.some(u => u.newsletter && u.email?.toLowerCase() === sub.email.toLowerCase())).length})
                             </button>
+                            {activeOperator.role === 'owner' && (
+                                <>
+                                    <a
+                                        href="/api/admin/backup"
+                                        download
+                                        className={`${styles.tab} ${styles.tabExportBtn}`}
+                                    >
+                                        💾 Download All Data
+                                    </a>
+                                    <button
+                                        type="button"
+                                        onClick={() => navigateTo('/admin/paper-mode')}
+                                        className={`${styles.tab} ${styles.tabExportBtn}`}
+                                    >
+                                        🖨️ Paper Mode Sheet
+                                    </button>
+                                </>
+                            )}
                         </>
                     ) : (
                         <>
@@ -2151,7 +2187,7 @@ export default function AdminDashboard({
             </div>
 
             {/* ── KPI Summary Row (Interactive Progress Filters — hidden on Pickup & Pay / Staff tabs for clean view) ── */}
-            {activeTab !== 'pickup' && activeTab !== 'walkin' && activeTab !== 'staff' && activeTab !== 'closeout' && (
+            {activeTab !== 'pickup' && activeTab !== 'walkin' && activeTab !== 'staff' && activeTab !== 'safety' && activeTab !== 'closeout' && (
             <div className={styles.statsGrid}>
                 <button
                     type="button"
@@ -2415,6 +2451,13 @@ export default function AdminDashboard({
             ) : activeTab === 'staff' ? (
                 <div className={styles.tabPanelInner}>
                     <StaffAuditInline />
+                </div>
+            ) : activeTab === 'safety' ? (
+                <div className={styles.tabPanelInner}>
+                    <SafetyAlertsInline
+                        onOpenStaffAudit={() => setActiveTab('staff')}
+                        onOpenPaperMode={() => navigateTo('/admin/paper-mode')}
+                    />
                 </div>
             ) : activeTab === 'closeout' ? (
                 <div className={styles.tabPanelInner}>

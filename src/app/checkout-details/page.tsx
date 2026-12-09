@@ -615,92 +615,167 @@ const RECOVERY_TODO: [string, string][] = [
     ],
 ];
 
-const RECOVERY_HAND: [string, string, string][] = [
-    [
-        "Push the code to a private GitHub repo and make Sean an owner",
-        "30 min",
-        "This week"
-    ],
-    [
-        "Replace every key that was ever pasted anywhere (Sanity write token, Stripe test keys, NextAuth secret, Resend, Bird); mark each as secret in Netlify",
-        "1 to 2 hrs",
-        "This week"
-    ],
-    [
-        "Confirm the Sanity dataset is private; if on the Free plan, move to Growth",
-        "30 min",
-        "This week"
-    ],
-    [
-        "Take one manual export now (Download All Data) and keep it in two places",
-        "15 min",
-        "This week"
-    ],
-    [
-        "Two-step login or passkeys on every account; Sean as second owner everywhere",
-        "2 to 3 hrs",
-        "This week"
-    ],
-    [
-        "Domain: auto-renew on, transfer lock on, check the expiry date",
-        "15 min",
-        "This week"
-    ],
-    [
-        "Print the Paper Mode sheet and buy numbered duplicate ticket pads for both stores",
-        "1 hr",
-        "This week"
-    ],
-    [
-        "Create the Backblaze B2 bucket with Object Lock, a write-only key, and add the GitHub secrets so the backup job can run; run it once and test a restore",
-        "2 to 3 hrs",
-        "This month"
-    ],
-    [
-        "Set up UptimeRobot or Better Stack on /api/health with text alerts to Mikey and Sean; a status page hosted away from Netlify",
-        "1 to 2 hrs",
-        "This month"
-    ],
-    [
-        "Make a read-only Sanity token for backups and a separate write token for the app; scope live keys to Production only",
-        "1 to 2 hrs",
-        "This month"
-    ],
-    [
-        "Shared password-manager vault with emergency access; break-glass envelope in the safe; fill in docs/VENDORS.md",
-        "3 to 4 hrs",
-        "This month"
-    ],
-    [
-        "Email protection records (SPF, DKIM, DMARC) for Google and Resend",
-        "1 to 2 hrs",
-        "This month"
-    ],
-    [
-        "Stripe restricted live keys, a live webhook with its signing secret, live readers registered per store",
-        "2 hrs",
-        "Before real payments"
-    ],
-    [
-        "Decide the reader fallback (S700/S710 for standalone mode, or a hotspot at each store) and buy a battery backup",
-        "Purchase",
-        "Before real payments"
-    ],
-    [
-        "Complete the card-security forms in Stripe (SAQ C for the readers, SAQ A online)",
-        "1 hr",
-        "Before real payments"
-    ],
-    [
-        "Real $1 card sale and refund at each store, and one online order and refund; confirm close-out and tax against a hand calculation",
-        "2 hrs",
-        "Before real payments"
-    ],
-    [
-        "Confirm tax rates, record-keeping location and breach duties with the accountant and an attorney; get cyber insurance quotes",
-        "Varies",
-        "Before real payments"
-    ]
+interface RecoveryActionLink {
+    label: string;
+    href: string;
+    external?: boolean;
+}
+
+interface RecoveryHandTask {
+    task: string;
+    effort: string;
+    when: string;
+    actions: RecoveryActionLink[];
+}
+
+const RECOVERY_HAND: RecoveryHandTask[] = [
+    {
+        task: 'Push the code to a private GitHub repo and make Sean an owner',
+        effort: '30 min',
+        when: 'This week',
+        actions: [
+            { label: 'GitHub Access ↗', href: 'https://github.com/Michael-Scimeca/HOFHERR/settings/access', external: true },
+        ],
+    },
+    {
+        task: 'Replace every key that was ever pasted anywhere (Sanity write token, Stripe test keys, NextAuth secret, Resend, Bird); mark each as secret in Netlify',
+        effort: '1 to 2 hrs',
+        when: 'This week',
+        actions: [
+            { label: 'Netlify Env ↗', href: 'https://app.netlify.com/', external: true },
+            { label: 'Sanity API ↗', href: 'https://www.sanity.io/manage/personal/project/a2p2fvte/api', external: true },
+            { label: 'Stripe Keys ↗', href: 'https://dashboard.stripe.com/apikeys', external: true },
+            { label: 'Resend Keys ↗', href: 'https://resend.com/api-keys', external: true },
+        ],
+    },
+    {
+        task: 'Confirm the Sanity dataset is private; if on the Free plan, move to Growth',
+        effort: '30 min',
+        when: 'This week',
+        actions: [
+            { label: 'Sanity Datasets ↗', href: 'https://www.sanity.io/manage/personal/project/a2p2fvte/datasets', external: true },
+        ],
+    },
+    {
+        task: 'Take one manual export now (Download All Data) and keep it in two places',
+        effort: '15 min',
+        when: 'This week',
+        actions: [
+            { label: 'Download All Data ↓', href: '/api/admin/backup' },
+        ],
+    },
+    {
+        task: 'Two-step login or passkeys on every account; Sean as second owner everywhere',
+        effort: '2 to 3 hrs',
+        when: 'This week',
+        actions: [
+            { label: 'GitHub 2FA ↗', href: 'https://github.com/settings/security', external: true },
+            { label: 'Netlify 2FA ↗', href: 'https://app.netlify.com/user/settings', external: true },
+            { label: 'Sanity Team ↗', href: 'https://www.sanity.io/manage/personal/project/a2p2fvte/members', external: true },
+            { label: 'Stripe Team ↗', href: 'https://dashboard.stripe.com/settings/team', external: true },
+            { label: 'Resend Team ↗', href: 'https://resend.com/settings/team', external: true },
+        ],
+    },
+    {
+        task: 'Domain: auto-renew on, transfer lock on, check the expiry date',
+        effort: '15 min',
+        when: 'This week',
+        actions: [
+            { label: 'Launch Checklist →', href: '/launch-checklist' },
+        ],
+    },
+    {
+        task: 'Print the Paper Mode sheet and buy numbered duplicate ticket pads for both stores',
+        effort: '1 hr',
+        when: 'This week',
+        actions: [
+            { label: '🖨️ Print Paper Mode Sheet →', href: '/admin/paper-mode' },
+            { label: 'Buy Ticket Pads ↗', href: 'https://www.amazon.com/s?k=numbered+duplicate+sales+order+book+carbonless', external: true },
+        ],
+    },
+    {
+        task: 'Create the Backblaze B2 bucket with Object Lock, a write-only key, and add the GitHub secrets so the backup job can run; run it once and test a restore',
+        effort: '2 to 3 hrs',
+        when: 'This month',
+        actions: [
+            { label: 'Backblaze B2 ↗', href: 'https://secure.backblaze.com/b2_buckets.htm', external: true },
+            { label: 'GitHub Secrets ↗', href: 'https://github.com/Michael-Scimeca/HOFHERR/settings/secrets/actions', external: true },
+        ],
+    },
+    {
+        task: 'Set up UptimeRobot or Better Stack on /api/health with text alerts to Mikey and Sean; a status page hosted away from Netlify',
+        effort: '1 to 2 hrs',
+        when: 'This month',
+        actions: [
+            { label: 'UptimeRobot ↗', href: 'https://dashboard.uptimerobot.com/', external: true },
+            { label: 'Check /api/health →', href: '/api/health' },
+        ],
+    },
+    {
+        task: 'Make a read-only Sanity token for backups and a separate write token for the app; scope live keys to Production only',
+        effort: '1 to 2 hrs',
+        when: 'This month',
+        actions: [
+            { label: 'Sanity Tokens ↗', href: 'https://www.sanity.io/manage/personal/project/a2p2fvte/api', external: true },
+        ],
+    },
+    {
+        task: 'Shared password-manager vault with emergency access; break-glass envelope in the safe; fill in docs/VENDORS.md',
+        effort: '3 to 4 hrs',
+        when: 'This month',
+        actions: [
+            { label: 'Open VENDORS.md ↗', href: 'https://github.com/Michael-Scimeca/HOFHERR/blob/main/docs/VENDORS.md', external: true },
+        ],
+    },
+    {
+        task: 'Email protection records (SPF, DKIM, DMARC) for Google and Resend',
+        effort: '1 to 2 hrs',
+        when: 'This month',
+        actions: [
+            { label: 'Resend Domains ↗', href: 'https://resend.com/domains', external: true },
+        ],
+    },
+    {
+        task: 'Stripe restricted live keys, a live webhook with its signing secret, live readers registered per store',
+        effort: '2 hrs',
+        when: 'Before real payments',
+        actions: [
+            { label: 'Stripe API Keys ↗', href: 'https://dashboard.stripe.com/apikeys', external: true },
+            { label: 'Stripe Webhooks ↗', href: 'https://dashboard.stripe.com/webhooks', external: true },
+        ],
+    },
+    {
+        task: 'Decide the reader fallback (S700/S710 for standalone mode, or a hotspot at each store) and buy a battery backup',
+        effort: 'Purchase',
+        when: 'Before real payments',
+        actions: [
+            { label: 'Terminal Readers ↗', href: 'https://dashboard.stripe.com/terminal/shop', external: true },
+        ],
+    },
+    {
+        task: 'Complete the card-security forms in Stripe (SAQ C for the readers, SAQ A online)',
+        effort: '1 hr',
+        when: 'Before real payments',
+        actions: [
+            { label: 'Stripe PCI Forms ↗', href: 'https://dashboard.stripe.com/settings/compliance', external: true },
+        ],
+    },
+    {
+        task: 'Real $1 card sale and refund at each store, and one online order and refund; confirm close-out and tax against a hand calculation',
+        effort: '2 hrs',
+        when: 'Before real payments',
+        actions: [
+            { label: 'Open Admin POS →', href: '/admin' },
+        ],
+    },
+    {
+        task: 'Confirm tax rates, record-keeping location and breach duties with the accountant and an attorney; get cyber insurance quotes',
+        effort: 'Varies',
+        when: 'Before real payments',
+        actions: [
+            { label: 'Legal Checklist →', href: '#confirm' },
+        ],
+    },
 ];
 
 const RECOVERY_COST: [string, string][] = [
@@ -944,8 +1019,7 @@ export default async function CheckoutDetailsPage() {
                             Watch the ordering flow
                         </h2>
                         <p className={styles.sectionSub}>
-                            A 4-minute walkthrough of the whole flow: choose a shop, reorder, build the cart, place a
-                            hold or deposit, and track the order.
+                            A 1-minute feature tour of the whole Pickup &amp; Pay online ordering and counter system.
                         </p>
                     </div>
                     <div className={styles.videoFrame}>
@@ -954,10 +1028,10 @@ export default async function CheckoutDetailsPage() {
                             controls
                             playsInline
                             preload="metadata"
-                            poster="/images/checkout-details/ordering-flow-poster.jpg?v=2"
-                            aria-label="Walkthrough video of the Hofherr online ordering and checkout flow"
+                            poster="/images/checkout-details/ordering-flow-poster.jpg?v=3"
+                            aria-label="Feature tour video of the Hofherr Pickup & Pay online ordering and counter system"
                         >
-                            <source src="/videos/ordering-flow.mp4?v=2" type="video/mp4" />
+                            <source src="/videos/ordering-flow.mp4?v=3" type="video/mp4" />
                             <track kind="captions" srcLang="en" label="English captions" />
                         </video>
                     </div>
@@ -1257,21 +1331,6 @@ export default async function CheckoutDetailsPage() {
                             amount and the maximum total.
                         </p>
                     </div>
-                    <div id="confirm" className={styles.callout}>
-                        <h3 className={styles.cardTitle}>To confirm before launch</h3>
-                        <p className={styles.body}>
-                            This page describes what the site does. It is not legal advice. These points need sign-off
-                            from the payment processor, an attorney or an accountant before real cards are charged.
-                        </p>
-                        <ul className={styles.list}>
-                            {TO_CONFIRM.map(item => (
-                                <li key={item}>{item}</li>
-                            ))}
-                        </ul>
-                        <p className={styles.body}>
-                            Current policies: <Link href="/terms">Terms</Link> and <Link href="/privacy">Privacy</Link>.
-                        </p>
-                    </div>
                 </div>
             </section>
 
@@ -1430,11 +1489,45 @@ export default async function CheckoutDetailsPage() {
                     <div className={styles.tableWrap}>
                         <table className={styles.table}>
                             <thead>
-                                <tr><th scope="col">Task</th><th scope="col">Effort</th><th scope="col">When</th></tr>
+                                <tr>
+                                    <th scope="col">Task</th>
+                                    <th scope="col">Effort</th>
+                                    <th scope="col">When</th>
+                                    <th scope="col">Quick Action</th>
+                                </tr>
                             </thead>
                             <tbody>
-                                {RECOVERY_HAND.map(([a, b, c]) => (
-                                    <tr key={a}><th scope="row">{a}</th><td>{b}</td><td>{c}</td></tr>
+                                {RECOVERY_HAND.map(item => (
+                                    <tr key={item.task}>
+                                        <th scope="row">{item.task}</th>
+                                        <td>{item.effort}</td>
+                                        <td>{item.when}</td>
+                                        <td>
+                                            <div className={styles.taskActionGroup}>
+                                                {item.actions.map(act =>
+                                                    act.external ? (
+                                                        <a
+                                                            key={act.label}
+                                                            href={act.href}
+                                                            target="_blank"
+                                                            rel="noopener noreferrer"
+                                                            className={styles.taskActionBtn}
+                                                        >
+                                                            {act.label}
+                                                        </a>
+                                                    ) : act.href.startsWith('/api/') || act.href.startsWith('#') ? (
+                                                        <a key={act.label} href={act.href} className={styles.taskActionBtn}>
+                                                            {act.label}
+                                                        </a>
+                                                    ) : (
+                                                        <Link key={act.label} href={act.href} className={styles.taskActionBtn}>
+                                                            {act.label}
+                                                        </Link>
+                                                    )
+                                                )}
+                                            </div>
+                                        </td>
+                                    </tr>
                                 ))}
                             </tbody>
                         </table>
@@ -1785,6 +1878,28 @@ export default async function CheckoutDetailsPage() {
                                 </div>
                             </div>
                         </div>
+                    </div>
+                </div>
+            </section>
+
+            <section id="confirm" aria-labelledby="confirm-heading" className="section-sm">
+                <div className={`container ${styles.stack}`}>
+                    <div className={styles.callout}>
+                        <h2 id="confirm-heading" className={styles.cardTitle}>
+                            To confirm before launch
+                        </h2>
+                        <p className={styles.body}>
+                            This page describes what the site does. It is not legal advice. These points need sign-off
+                            from the payment processor, an attorney or an accountant before real cards are charged.
+                        </p>
+                        <ul className={styles.list}>
+                            {TO_CONFIRM.map(item => (
+                                <li key={item}>{item}</li>
+                            ))}
+                        </ul>
+                        <p className={styles.body}>
+                            Current policies: <Link href="/terms">Terms</Link> and <Link href="/privacy">Privacy</Link>.
+                        </p>
                     </div>
                 </div>
             </section>

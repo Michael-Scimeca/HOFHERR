@@ -846,3 +846,33 @@
     background: rgba(204, 14, 29, 0.28);
     color: #fff;
 }
+
+.taskActionGroup {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.taskActionBtn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    padding: 8px 14px;
+    border-radius: var(--radius-sm);
+    border: 1px solid rgba(201, 169, 110, 0.55);
+    background: rgba(201, 169, 110, 0.14);
+    color: var(--gold);
+    font-size: 0.8rem;
+    font-weight: 800;
+    letter-spacing: 0.03em;
+    white-space: nowrap;
+    text-decoration: none;
+    transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.taskActionBtn:hover {
+    background: var(--gold);
+    border-color: var(--gold);
+    color: #0b0b0d;
+}

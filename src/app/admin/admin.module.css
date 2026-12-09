@@ -366,6 +366,20 @@
     color: #1d4ed8;
 }
 
+.tabExportBtn {
+    border-radius: var(--radius-sm, 6px);
+    border: 1px solid rgba(201, 169, 110, 0.55);
+    background: rgba(201, 169, 110, 0.14);
+    color: var(--gold-light, #f3dcab);
+    margin-bottom: 4px;
+}
+
+.tabExportBtn:hover {
+    background: var(--gold, #c9a96e);
+    border-color: var(--gold, #c9a96e);
+    color: #0b0b0d;
+}
+
 .tabIconBadge {
     width: 24px;
     height: 24px;
