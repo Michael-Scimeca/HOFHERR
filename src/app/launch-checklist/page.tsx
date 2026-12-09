@@ -462,7 +462,7 @@ const MANUAL_TASKS: ManualTask[] = [
     {
         id: 'lock-down-keys-pins',
         title: 'Replace every key and PIN that was shown in a chat, and set the master PIN',
-        detail: 'The Sanity write token was replaced on Dec 8 (delete the old one named Hhofherr once the live site works with the new one). Still to replace: the NextAuth secret, Stripe test keys, Resend and Bird keys, and the counter PINs 2014 and 1674. Set MASTER_STAFF_PIN in Netlify as well as .env.local, because the master PIN no longer has a built-in default and will be rejected on the live site without it.',
+        detail: 'The Sanity write token was replaced on Dec 8 (delete the old one named Hhofherr once the live site works with the new one). Still to replace: the NextAuth secret, Stripe test keys, Resend and Bird keys, and the starter counter PINs. Set MASTER_STAFF_PIN in Netlify as well as .env.local, because the master PIN no longer has a built-in default and will be rejected on the live site without it.',
         href: 'https://app.netlify.com/',
         hrefLabel: 'Open Netlify →',
     },
@@ -482,8 +482,8 @@ const MANUAL_TASKS: ManualTask[] = [
     },
     {
         id: 'backup-bucket-secrets',
-        title: 'Run the backup once and test a restore',
-        detail: 'The Backblaze bucket (Object Lock, 30-day retention), the write-only key and all seven GitHub secrets are in place. Left to do: open GitHub Actions, run Sanity Backup (off-site) once, confirm the file appears in the bucket and as a GitHub artifact, then restore the export into a scratch dataset and compare its document counts with the manifest. A restore needs a separate read-only B2 key; do not reuse the write-only one.',
+        title: 'Test a restore of the backup',
+        detail: 'Done Dec 8: the first Sanity Backup run finished green. Left to do: confirm the file shows in the B2 bucket and as a GitHub artifact, then restore the export into a scratch dataset and compare its document counts with the manifest. A restore needs a separate read-only B2 key; do not reuse the write-only one.',
         href: 'https://github.com/Michael-Scimeca/HOFHERR/actions',
         hrefLabel: 'Open GitHub Actions →',
     },
