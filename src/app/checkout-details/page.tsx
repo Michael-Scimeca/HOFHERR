@@ -632,13 +632,12 @@ interface RecoveryHandTask {
 
 const RECOVERY_HAND: RecoveryHandTask[] = [
     {
-        task: 'Replace every key that was ever pasted anywhere: Stripe test keys, Resend, Bird (the NextAuth secret and Sanity are done locally); mark each as secret in Netlify and copy the new NextAuth secret from .env.local into Netlify',
+        task: 'Replace the last keys that were ever pasted anywhere: Resend and Bird (Stripe, Sanity and the NextAuth secret are done locally); mark each as secret in Netlify and copy the new Stripe key and NextAuth secret from .env.local into Netlify',
         owner: 'Mikey',
         effort: '1 to 2 hrs',
         when: 'This week',
         actions: [
             { label: 'Netlify Env ↗', href: 'https://app.netlify.com/', external: true },
-            { label: 'Stripe Keys ↗', href: 'https://dashboard.stripe.com/apikeys', external: true },
             { label: 'Resend Keys ↗', href: 'https://resend.com/api-keys', external: true },
         ],
     },
@@ -673,7 +672,7 @@ const RECOVERY_HAND: RecoveryHandTask[] = [
         ],
     },
     {
-        task: 'GitHub copy of the backup is restored and checked (done). Still to do: check the Backblaze copy with a separate read-only key, then delete the old github-backup key in Backblaze',
+        task: 'Backup is restored and checked, and the Backblaze copy is confirmed (3 files, 21.2 MB, private, 30-day lock). Still to do: delete the old github-backup key in Backblaze',
         owner: 'Mikey',
         effort: '30 min',
         when: 'This week',
