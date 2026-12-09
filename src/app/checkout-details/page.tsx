@@ -1041,7 +1041,8 @@ export default async function CheckoutDetailsPage() {
                         </h2>
                         <p className={styles.sectionSub}>
                             Short answers are fine. Skip anything he is unsure of and write the question in the Notes
-                            section — answers save automatically in this browser.
+                            section — answers save automatically on the site. When he is done he taps “Send to Mikey”.{' '}
+                            <Link href="/checkout-details/answers">See the saved answers →</Link>
                         </p>
                     </div>
                     <SeanForm />
