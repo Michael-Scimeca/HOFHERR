@@ -41,9 +41,14 @@ jobs:
 
       - name: Check secrets are present
         run: |
-          for v in SANITY_AUTH_TOKEN SANITY_PROJECT_ID SANITY_DATASET AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY B2_BUCKET B2_ENDPOINT; do
+          for v in SANITY_AUTH_TOKEN SANITY_PROJECT_ID SANITY_DATASET; do
             if [ -z "${!v}" ]; then echo "::error::Missing secret for $v"; exit 1; fi
           done
+          B2_READY=true
+          for v in AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY B2_BUCKET B2_ENDPOINT; do
+            if [ -z "${!v}" ]; then B2_READY=false; echo "::warning::B2 secret $v is missing, so only the GitHub copy will be kept"; fi
+          done
+          echo "B2_READY=$B2_READY" >> "$GITHUB_ENV"
 
       - name: Export dataset
         run: |
@@ -68,7 +73,18 @@ jobs:
           cat "manifest-$STAMP.json"
           echo "TOTAL=$TOTAL" >> "$GITHUB_ENV"
 
+      - name: Keep a second copy on GitHub (90 days, private to this repo)
+        uses: actions/upload-artifact@v4
+        with:
+          name: sanity-backup-${{ env.STAMP }}
+          path: |
+            backup-${{ env.STAMP }}.tar.gz
+            manifest-${{ env.STAMP }}.json
+          retention-days: 90
+          if-no-files-found: error
+
       - name: Upload to B2 (Object Lock bucket)
+        if: env.B2_READY == 'true'
         run: |
           pip install --quiet awscli
           KIND=frequent
