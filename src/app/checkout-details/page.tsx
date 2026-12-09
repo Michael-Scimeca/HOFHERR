@@ -785,7 +785,7 @@ const RECOVERY_HAND: RecoveryHandTask[] = [
         ],
     },
     {
-        task: 'Confirm counter scale auto-tare (paper, trays, tubs) & whether a USB/serial scale connects, whether to keep or drop subscription-box ideas, and what to do with the gift-card code box (Square, Sanity, or hide)',
+        task: 'Confirm counter scale auto-tare (paper, trays, tubs) & whether a USB/serial scale connects, and what to do with the gift-card code box (Square, Sanity, or hide)',
         owner: 'Sean',
         effort: '15 min',
         when: 'Before launch',
