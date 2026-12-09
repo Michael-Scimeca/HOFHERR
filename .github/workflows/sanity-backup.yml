@@ -23,7 +23,7 @@ jobs:
       SANITY_DATASET: ${{ secrets.SANITY_DATASET }}
       NEXT_PUBLIC_SANITY_PROJECT_ID: ${{ secrets.SANITY_PROJECT_ID }}   # read by sanity.cli.ts
       NEXT_PUBLIC_SANITY_DATASET: ${{ secrets.SANITY_DATASET }}
-      AWS_ACCESS_KEY_ID: ${{ secrets.B2_KEY_ID }}              # B2 application key that can write but not delete
+      AWS_ACCESS_KEY_ID: ${{ secrets.B2_KEY_ID }}              # B2 WRITE-ONLY application key (cannot read, list or delete)
       AWS_SECRET_ACCESS_KEY: ${{ secrets.B2_APP_KEY }}
       AWS_DEFAULT_REGION: us-east-005
       B2_BUCKET: ${{ secrets.B2_BUCKET }}
@@ -73,6 +73,13 @@ jobs:
           cat "manifest-$STAMP.json"
           echo "TOTAL=$TOTAL" >> "$GITHUB_ENV"
 
+      - name: Load the previous document count (kept in GitHub cache, so the B2 key never needs read access)
+        uses: actions/cache/restore@v4
+        with:
+          path: state
+          key: backup-total-none
+          restore-keys: backup-total-
+
       - name: Keep a second copy on GitHub (90 days, private to this repo)
         uses: actions/upload-artifact@v4
         with:
@@ -92,13 +99,10 @@ jobs:
           aws s3 cp "backup-$STAMP.tar.gz" "s3://$B2_BUCKET/$KIND/backup-$STAMP.tar.gz" --endpoint-url "$B2_ENDPOINT"
           aws s3 cp "manifest-$STAMP.json" "s3://$B2_BUCKET/$KIND/manifest-$STAMP.json" --endpoint-url "$B2_ENDPOINT"
           aws s3 cp "audit-log-$STAMP.ndjson" "s3://$B2_BUCKET/audit-logs/audit-log-$STAMP.ndjson" --endpoint-url "$B2_ENDPOINT"
-          echo "$TOTAL" > latest-total.txt
-          PREV=$(aws s3 cp "s3://$B2_BUCKET/state/latest-total.txt" - --endpoint-url "$B2_ENDPOINT" 2>/dev/null || echo 0)
-          echo "PREV=${PREV:-0}" >> "$GITHUB_ENV"
-          aws s3 cp latest-total.txt "s3://$B2_BUCKET/state/latest-total.txt" --endpoint-url "$B2_ENDPOINT"
 
       - name: Fail loudly if documents suddenly disappeared
         run: |
+          PREV=$(cat state/latest-total.txt 2>/dev/null || echo 0)
           if [ "${PREV:-0}" -gt 100 ]; then
             LIMIT=$(( PREV * (100 - ALERT_DROP_PERCENT) / 100 ))
             if [ "$TOTAL" -lt "$LIMIT" ]; then
@@ -107,3 +111,14 @@ jobs:
             fi
           fi
           echo "Document count OK: $PREV -> $TOTAL"
+
+      - name: Remember this document count for the next run
+        run: |
+          mkdir -p state
+          echo "$TOTAL" > state/latest-total.txt
+
+      - name: Save the document count
+        uses: actions/cache/save@v4
+        with:
+          path: state
+          key: backup-total-${{ github.run_id }}
