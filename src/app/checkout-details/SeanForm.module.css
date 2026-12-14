@@ -2,6 +2,7 @@
     display: grid;
     grid-template-columns: 256px minmax(0, 1fr);
     width: 100%;
+    max-width: 100%;
     min-height: 0;
     border: 1px solid rgba(212, 175, 100, 0.55);
     border-radius: var(--radius-lg, var(--radius));
@@ -412,11 +413,12 @@
 
 @media (max-width: 760px) {
     .shell {
-        grid-template-columns: 1fr;
+        grid-template-columns: minmax(0, 1fr);
         grid-template-rows: auto minmax(0, 1fr);
     }
 
     .sidebar {
+        min-width: 0;
         border-right: none;
         border-bottom: 1px solid var(--border);
         padding: var(--space-3) var(--space-4);
@@ -424,25 +426,55 @@
         overflow-y: visible;
     }
 
+    .sidebarTop {
+        min-width: 0;
+    }
+
     .progressBox {
         padding-bottom: var(--space-2);
     }
 
+    /* Tabs scroll sideways instead of stretching the whole form */
     .navList {
         flex-direction: row;
+        min-width: 0;
+        max-width: 100%;
         overflow-x: auto;
+        overscroll-behavior-x: contain;
+        -webkit-overflow-scrolling: touch;
+        scrollbar-width: none;
         padding-bottom: 4px;
     }
 
+    .navList::-webkit-scrollbar {
+        display: none;
+    }
+
     .navItem {
+        flex: 0 0 auto;
         width: auto;
         white-space: nowrap;
         padding: 8px 12px;
     }
 
+    /* Send on its own line, Copy and Print side by side under it */
     .sidebarActions {
         flex-direction: row;
+        flex-wrap: wrap;
+        gap: var(--space-2);
         padding-top: var(--space-2);
+    }
+
+    .btnSend {
+        flex: 1 1 100%;
+        width: auto;
+    }
+
+    .btnPrimary,
+    .btnSecondary {
+        flex: 1 1 0;
+        min-width: 0;
+        white-space: nowrap;
     }
 
     .mainScroll {
@@ -454,7 +486,48 @@
     }
 
     .footer {
+        flex-wrap: wrap;
+        row-gap: var(--space-2);
         padding: var(--space-3) var(--space-4);
+    }
+
+    .footerStep {
+        order: 3;
+        flex: 1 1 100%;
+        text-align: center;
+    }
+}
+
+@media (max-width: 480px) {
+    .sidebar {
+        padding: var(--space-3);
+    }
+
+    .mainScroll {
+        padding: var(--space-3);
+        gap: var(--space-4);
+    }
+
+    .sectionHeader {
+        flex-wrap: wrap;
+        row-gap: 4px;
+    }
+
+    .footer {
+        padding: var(--space-3);
+    }
+
+    /* Previous / Next fill the row rather than running off the edge */
+    .navBtn,
+    .navBtnNext {
+        flex: 1 1 0;
+        min-width: 0;
+        padding: 10px 12px;
+        text-align: center;
+    }
+
+    .choicePill {
+        padding: 8px 12px;
     }
 }
 
