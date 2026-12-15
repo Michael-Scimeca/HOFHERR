@@ -85,7 +85,7 @@ jobs:
           restore-keys: backup-total-
 
       - name: Keep a second copy on GitHub (90 days, private to this repo)
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: sanity-backup-${{ env.STAMP }}
           path: |
