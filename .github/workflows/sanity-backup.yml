@@ -78,7 +78,7 @@ jobs:
           echo "TOTAL=$TOTAL" >> "$GITHUB_ENV"
 
       - name: Load the previous document count (kept in GitHub cache, so the B2 key never needs read access)
-        uses: actions/cache/restore@v4
+        uses: actions/cache/restore@v6
         with:
           path: state
           key: backup-total-none
@@ -148,7 +148,7 @@ jobs:
           echo "$TOTAL" > state/latest-total.txt
 
       - name: Save the document count
-        uses: actions/cache/save@v4
+        uses: actions/cache/save@v6
         with:
           path: state
           key: backup-total-${{ github.run_id }}
