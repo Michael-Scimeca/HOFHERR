@@ -1,9 +1,11 @@
 import type { Metadata } from 'next';
+import { SITE_CONTACT } from '@/lib/siteContact';
 import Link from 'next/link';
 import { draftMode } from 'next/headers';
 import { getClient } from '@/sanity/client';
 import { SIGNATURE_PRODUCTS_QUERY, ROTISSERIE_STATUS_QUERY } from '@/sanity/queries';
 import NewsletterInline from '@/components/NewsletterInline';
+import DropAlertsSignup from '@/components/DropAlertsSignup';
 import PageHero from '@/components/PageHero';
 import SignatureDishesSection, {
     FALLBACK_SIGNATURES,
@@ -107,9 +109,9 @@ export default async function SpecialsPage() {
                                 <span className={styles.allocBonusLabel}>Included Free</span>
                                 <span className={styles.allocBonusValue}>Free $14 House Jus &amp; Herb Butter included</span>
                             </div>
-                            <Link href="/online-orders" className={`btn btn-primary ${styles.allocCta}`}>
-                                Reserve on Online Orders →
-                            </Link>
+                            <a href={SITE_CONTACT.phoneHref} className={`btn btn-primary ${styles.allocCta}`}>
+                                Call to order · {SITE_CONTACT.phoneDisplay}
+                            </a>
                         </article>
 
                         <article className={styles.allocCard}>
@@ -173,6 +175,22 @@ export default async function SpecialsPage() {
             </section>
 
 
+
+            {/* ── Drop alerts: Italian beef + holiday, by text or email ── */}
+            <section id="drop-alerts" aria-labelledby="drop-alerts-heading" className={styles.newsletter}>
+                <div className={`container ${styles.newsletterInner}`}>
+                    <div className={styles.nlLeft}>
+                        <h2 id="drop-alerts-heading" className={styles.nlTitle}>Italian Beef Drop Alerts</h2>
+                        <p className={styles.nlSub}>
+                            The Depot&apos;s Italian beef sells out. Get a text or email the moment a batch is up, and
+                            when holiday pre-orders open.
+                        </p>
+                    </div>
+                    <div className={styles.nlRight}>
+                        <DropAlertsSignup source="specials-drop-alerts" />
+                    </div>
+                </div>
+            </section>
 
             {/* ── Newsletter ── */}
             <section id="specials-newsletter" aria-labelledby="specials-newsletter-heading" className={styles.newsletter}>

@@ -1542,3 +1542,40 @@
     font-size: 0.8125rem;
     color: var(--fg-3);
 }
+
+/* Deposit and balance disclosure shown above the pay button */
+.payDisclosure {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 16px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+}
+
+.payDisclosureRow {
+    display: flex;
+    justify-content: space-between;
+    gap: 16px;
+}
+
+.payDisclosureRow dt {
+    color: var(--fg-2);
+    flex-shrink: 0;
+}
+
+.payDisclosureRow dd {
+    color: var(--fg);
+    text-align: right;
+}
+
+@media (max-width: 600px) {
+    .payDisclosureRow {
+        flex-direction: column;
+        gap: 0;
+    }
+
+    .payDisclosureRow dd {
+        text-align: left;
+    }
+}

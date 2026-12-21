@@ -8,6 +8,7 @@ import { TEAM_MEMBERS_QUERY, TIMELINE_QUERY } from '@/sanity/queries';
 import InteractiveTimeline from '@/components/InteractiveTimeline';
 import AccoladesSection from '@/components/AccoladesSection';
 import PressSection from '@/components/PressSection';
+import HeritageArchive from '@/components/HeritageArchive';
 import TeamBentoGrid from '@/components/TeamBentoGrid';
 import TestimonialWall from '@/components/TestimonialWall';
 import FireBorder from '@/components/TestimonialWall/FireBorder';
@@ -46,7 +47,7 @@ const FALLBACK_TIMELINE: TimelineItem[] = [
         imageAlt: 'Old-world village butcher working by lantern light with hanging cured cuts',
     },
     {
-        era: 'Early 1900s',
+        era: 'Late 1800s · Chicago',
         title: 'Chicago\'s South Side',
         body: 'His son, an immigrant, establishes the original Hofherr Meat Company on Chicago\'s storied South Side, building a name among the city\'s legendary stockyard community.',
         image: '/assets/timeline/chicago-south-side-1900s.webp',
@@ -253,6 +254,9 @@ export default async function OurStoryPage() {
                             </div>
                         </div>
                     </section>
+
+                    {/* ── From the archive: dated primary documents ── */}
+                    <HeritageArchive />
 
                     {/* ── The Man ── */}
                         <section id="founder" aria-labelledby="founder-heading" className={styles.bio}>

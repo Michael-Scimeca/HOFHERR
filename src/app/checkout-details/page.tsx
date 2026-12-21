@@ -24,7 +24,7 @@ interface DepositRow {
 }
 
 const DEPOSIT_ROWS: DepositRow[] = [
-    { range: 'Under $50', deposit: 'None', note: 'Temp. card hold (≤ 4 days) or card saved via SetupIntent ($0 reserved, 5+ days out).' },
+    { range: 'Under $50', deposit: '$10', note: 'Capped at the order estimate, so a very small order is simply paid in full. Card saved for the balance.' },
     { range: '$50 to $100', deposit: '$20', note: 'Flat Order Deposit on all online card orders (100% applied to your order).' },
     { range: '$100 to $200', deposit: '$40', note: 'Flat Order Deposit on all online card orders (100% applied to your order).' },
     { range: '$200 to $400', deposit: '$75', note: 'Flat Order Deposit on all online card orders (100% applied to your order).' },
@@ -59,11 +59,11 @@ const DISCLOSURES: Point[] = [
     },
     {
         title: 'Flat Order Deposit on all $50+ card orders; $0 upfront under $50',
-        body: 'Every online card order of $50 or more collects a flat Order Deposit ($20 / $40 / $75 / $100) applied 100% to the pickup ticket, saves the card with Stripe, and settles the remaining weighed balance at pickup. Orders under $50 charge $0 today — placing a temporary Stripe manual-capture hold (≤ 4 days out, with a 24h+ safety margin before Visa’s ~5-day hold expiry) or saving the card via SetupIntent ($0 reserved, 5+ days out).',
+        body: 'Every online card order collects a real, captured Order Deposit ($10 / $20 / $40 / $75 / $100 by subtotal, or the holiday deposit for holiday pre-orders) applied 100% to the order, saves the card with Stripe for off-session use, and settles the weighed balance as a new charge at pickup. No authorization holds are used: Stripe card holds expire after 2–7 days, before many pickups.',
     },
     {
-        title: 'Refund & hold release terms at the point of payment',
-        body: 'Directly under the checkout button the customer is told that the temporary hold reduces available credit, only the exact weighed total is captured, and banks may take 3–7 business days to release any unused hold. For deposit orders it states the deposit is 100% applied to the order and refundable until 48 hours before pickup (or before cutting begins).',
+        title: 'Deposit and balance terms at the point of payment',
+        body: 'Directly above the pay button the customer sees the estimated total and the most it can be, the deposit due today, the estimated balance, how the balance is computed (net weight × posted price per lb, plus tax, minus the deposit) and that the deposit is 100% applied and refundable until cutting begins.',
     },
     {
         title: 'Pickup terms up front',
@@ -971,7 +971,7 @@ const PRINCIPLES: Principle[] = [
     },
     {
         principle: 'Keep small orders easy',
-        built: 'No deposit on orders under $50 ($0 charged today — temporary hold ≤ 4 days or card saved 5+ days out).',
+        built: 'Orders under $50 take a $10 deposit (capped at the estimate); no card holds.',
         why: 'A deposit on a pound of bratwurst would cost more goodwill than it protects. Small orders stay quick, and the shop’s risk on them is low.',
     },
 ];
@@ -1013,7 +1013,7 @@ export default async function CheckoutDetailsPage() {
     );
     const taxExampleSubtotal = 85.98 + 17.98 + 12 + 30;
     const consentExample = buildCardConsentText(40, '$130.16');
-    const consentExampleNoDeposit = buildCardConsentText(0, '$46.20');
+    const consentExampleNoDeposit = buildCardConsentText(10, '$46.20');
     const money = (n: number) => `$${n.toFixed(2)}`;
     return (
         <main className={styles.page}>
@@ -1085,7 +1085,7 @@ export default async function CheckoutDetailsPage() {
                             Meat sold by the pound cannot be priced exactly until it is cut. Every online card order of
                             $50 or more collects a flat Order Deposit ($20 / $40 / $75 / $100) applied 100% to the pickup
                             ticket, saves the card with Stripe, and settles the exact remaining weighed balance at pickup.
-                            Orders under $50 charge $0 upfront (temporary hold ≤ 4 days, or card saved 5+ days out).
+                            Orders under $50 take a $10 deposit (or the full estimate if it is smaller).
                         </p>
                     </div>
                     <div className={styles.depositGrid}>

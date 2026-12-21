@@ -12,19 +12,48 @@ import { splitOrderSummaryMeta } from '@/lib/orderSummaryMeta';
 import { buildOrderConfirmedSmsLive, sendOrderSms } from '@/lib/sms';
 import { recordMarketingOptIn } from '@/lib/marketingConsent';
 import {
+    CARD_CONSENT_POLICY_VERSION,
     WEIGHT_TOLERANCE,
     buildCardConsentText,
     capOrderMaxTotal,
+    cartHasHolidayItem,
     estimateStandardLb,
     getDepositSummary,
+    getUpfrontDeposit,
     isWeightedPrice,
     round2,
 } from '@/app/online-orders/storefrontData';
 import { computeMaxTax, computeOrderTax, formatTaxRate, getTaxCategory, type TaxCategory } from '@/lib/tax';
 import { isOrderableOnline, priceKey, resolveServerPrices, samePrice } from '@/lib/serverPrices';
+import { checkPickupCapacity } from '@/lib/pickupCapacity';
 import { evaluatePromoCode, type PromoCodeRecord } from '@/lib/promoCodes';
+import {
+    attributionToMetadata,
+    attributionToOrderField,
+    parseAttributionCookie,
+} from '@/lib/attribution';
 
 type CartItem = { name: string; price: string; qty: number; note?: string };
+
+/**
+ * The holiday pre-order deposit, when the shop has holiday pre-orders turned on in settings.
+ * Read from the same setting the checkout page shows, so the deposit charged always matches the one displayed.
+ */
+async function getActiveHolidayDeposit(): Promise<number | null> {
+    try {
+        const doc = await adminClient.fetch<{ holidayPreOrderJson?: string } | null>(
+            `*[_type == "siteSettings"][0]{ holidayPreOrderJson }`
+        );
+        if (!doc?.holidayPreOrderJson?.trim()) return null;
+        const cfg = JSON.parse(doc.holidayPreOrderJson) as { enabled?: boolean; depositDollars?: number };
+        if (!cfg?.enabled) return null;
+        // Matches DEFAULT_HOLIDAY_PREORDER.depositDollars in /api/kitchen-status when no amount is set.
+        return typeof cfg.depositDollars === 'number' && cfg.depositDollars > 0 ? cfg.depositDollars : 50;
+    } catch (err) {
+        console.error('[checkout] Holiday pre-order settings lookup failed:', err);
+        return null;
+    }
+}
 
 /** Parse "$42.99/lb", "$12.99" → cents */
 function parsePriceCents(price: string): number | null {
@@ -136,7 +165,7 @@ export async function POST(req: Request) {
         const priceUpdates: { name: string; price: string }[] = [];
         for (const c of cleaned) {
             const found = serverPrices.get(priceKey(c.name));
-            if (!found || !isOrderableOnline(found.price)) {
+            if (!found || !isOrderableOnline(found.price) || found.callToOrder) {
                 unavailable.push(c.name);
                 continue;
             }
@@ -169,6 +198,15 @@ export async function POST(req: Request) {
 
         if (items.length === 0) {
             return NextResponse.json({ error: 'No valid items in cart' }, { status: 400 });
+        }
+
+        // Holiday and slot capacity: orders per pickup slot, and units per item per pickup day.
+        const capacity = await checkPickupCapacity(
+            (query, params) => adminClient.fetch(query, params ?? {}),
+            { storeId, pickup, items: items.map(i => ({ name: i.name, qty: i.qty })) }
+        );
+        if (!capacity.ok) {
+            return NextResponse.json({ error: capacity.message, capacity: capacity.reason }, { status: 409 });
         }
 
         // ── Build Stripe line items ───────────────────────────────────────────
@@ -352,6 +390,10 @@ export async function POST(req: Request) {
                 )
         );
         const depositSummary = getDepositSummary(subtotalDollars);
+        const holidayDeposit = cartHasHolidayItem(items.map(i => i.name)) ? await getActiveHolidayDeposit() : null;
+        // A real captured deposit on every card order, with the card saved for the weighed balance.
+        const upfrontDeposit = paymentMethod === 'instore' ? 0 : getUpfrontDeposit(subtotalDollars, holidayDeposit);
+        const hasUpfrontDeposit = upfrontDeposit >= 0.5;
         const rawConsent = body?.consent && typeof body.consent === 'object' ? body.consent : null;
         const parsedAgreedAt =
             typeof rawConsent?.agreedAt === 'string' && !Number.isNaN(Date.parse(rawConsent.agreedAt))
@@ -360,7 +402,7 @@ export async function POST(req: Request) {
         const fallbackConsentText =
             paymentMethod === 'instore'
                 ? `Pay at Store · Final total based on exact scale weight at pickup (est. $${estimatedTotalDollars.toFixed(2)}, max $${maxTotalCappedDollars.toFixed(2)}).`
-                : buildCardConsentText(depositSummary.deposit, `$${maxTotalCappedDollars.toFixed(2)}`);
+                : buildCardConsentText(upfrontDeposit, `$${maxTotalCappedDollars.toFixed(2)}`);
         const clientIp =
             req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ||
             req.headers.get('x-real-ip')?.trim() ||
@@ -368,10 +410,10 @@ export async function POST(req: Request) {
         const consentRecord = {
             agreedAt: parsedAgreedAt,
             ipAddress: clientIp.slice(0, 64),
-            policyVersion: 'cof-2026-12-07',
+            policyVersion: CARD_CONSENT_POLICY_VERSION,
             policyUrl: '/card-on-file-policy',
             checkboxText: sanitize(rawConsent?.checkboxText, 480) || fallbackConsentText,
-            depositAmount: paymentMethod === 'instore' ? 0 : depositSummary.deposit,
+            depositAmount: upfrontDeposit,
             maxTotalCapped: maxTotalCappedDollars,
             estimatedTotal: estimatedTotalDollars,
             paymentMethod,
@@ -422,6 +464,12 @@ export async function POST(req: Request) {
             `${i.name} x${i.qty} (${i.price})${i.note ? ` [${i.note}]` : ''}`
         ).join(', ');
 
+        /* First-touch campaign, set on arrival by AttributionCapture. Read from the
+           cookie rather than the request body so a tampered payload cannot claim
+           credit for a campaign. See docs/attribution-links.md. */
+        const attribution = parseAttributionCookie(req.headers.get('cookie'));
+        const attributionField = attributionToOrderField(attribution);
+
         // ── Handle In-Store Payment ───────────────────────────────────────────
         if (paymentMethod === 'instore') {
             const orderNumber = Math.floor(0x10000000 + Math.random() * 0xEFFFFFFF).toString(16).toUpperCase();
@@ -439,6 +487,7 @@ export async function POST(req: Request) {
                     ...(isWeightedPrice(i.price) ? { estLb: getItemEstLb(i) } : {}),
                 })),
                 consent: consentRecord,
+                ...(attributionField ? { attribution: attributionField } : {}),
                 createdAt: new Date().toISOString(),
                 metadata: {
                     customer_name: name,
@@ -572,6 +621,7 @@ export async function POST(req: Request) {
             origin && origin.startsWith('http://localhost') ? origin : baseUrl;
 
         const sessionMetadata: Record<string, string> = {
+            ...attributionToMetadata(attribution),
             customer_name: name,
             customer_email: email,
             customer_phone: phone,
@@ -645,7 +695,7 @@ export async function POST(req: Request) {
             }
         };
 
-        // ── Dark-themed in-page Stripe PaymentElement (Pre-Auth Hold <=5d / Deposit >5d) ──
+        // ── Dark-themed in-page Stripe PaymentElement (captured deposit + saved card) ──
         if (usePaymentElement) {
             const stripeCustomer = await stripe.customers.create({
                 name: name || undefined,
@@ -654,80 +704,19 @@ export async function POST(req: Request) {
                 metadata: { customer_id: customerId || '', store_id: storeId },
             });
 
-            // Use Stripe manual-capture pre-authorization hold for pickups within 4 days
-            // (Visa MIT holds expire around 5 days, so pickups >4 days out switch to an
-            // upfront order deposit or saved card to keep a safe 24h+ margin before expiry).
-            const isWithinHoldWindow = (() => {
-                const iso = typeof contact?.pickupIsoDate === 'string' ? contact.pickupIsoDate.trim() : '';
-                if (/^\d{4}-\d{2}-\d{2}$/.test(iso)) {
-                    const pickupMs = Date.parse(`${iso}T12:00:00Z`);
-                    if (!Number.isNaN(pickupMs)) {
-                        const diffDays = (pickupMs - Date.now()) / (1000 * 60 * 60 * 24);
-                        return diffDays <= 4.5;
-                    }
-                }
-                const raw = String(pickup || '').trim();
-                if (!raw || /asap|today|tomorrow/i.test(raw)) return true;
-                const monthDay = raw.match(/(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\s+(\d{1,2})/i);
-                if (monthDay) {
-                    const nowDate = new Date();
-                    let year = nowDate.getUTCFullYear();
-                    let candidate = Date.parse(`${monthDay[1]} ${monthDay[2]}, ${year} 12:00:00 UTC`);
-                    if (!Number.isNaN(candidate) && candidate < Date.now() - 180 * 86400 * 1000) {
-                        year += 1;
-                        candidate = Date.parse(`${monthDay[1]} ${monthDay[2]}, ${year} 12:00:00 UTC`);
-                    }
-                    if (!Number.isNaN(candidate)) {
-                        const diffDays = (candidate - Date.now()) / (1000 * 60 * 60 * 24);
-                        return diffDays <= 4.5;
-                    }
-                }
-                return true;
-            })();
-
             const descriptorSuffix = storeId === 'depot' ? 'HOFHERR DEPOT' : 'HOFHERR MEAT';
-            const holdCents = Math.round(consentRecord.maxTotalCapped * 100);
-            // All $50+ orders charge the flat Order Deposit ($20/$40/$75/$100) + vault card off-session.
-            // Orders under $50 place a temporary manual-capture hold (<=4d) or SetupIntent (5+d).
-            if (!depositSummary.hasDeposit && isWithinHoldWindow && holdCents >= 50) {
+            // No authorization holds: card holds expire in 2–7 days, before many pickups. Every card order
+            // pays a real deposit today and saves the card; the weighed balance is a new charge at pickup.
+            if (hasUpfrontDeposit) {
                 const pi = await stripe.paymentIntents.create({
-                    amount: holdCents,
-                    currency: 'usd',
-                    customer: stripeCustomer.id,
-                    capture_method: 'manual',
-                    setup_future_usage: 'off_session',
-                    statement_descriptor_suffix: descriptorSuffix,
-                    automatic_payment_methods: { enabled: true, allow_redirects: 'never' },
-                    receipt_email: email || undefined,
-                    description: `Hofherr Meat Co. Pickup Hold (Max $${consentRecord.maxTotalCapped.toFixed(2)}) — ${name}`,
-                    metadata: {
-                        ...sessionMetadata,
-                        payment_flow: 'manual_capture_hold',
-                        hold_amount: consentRecord.maxTotalCapped.toFixed(2),
-                        deposit_amount: '0.00',
-                    },
-                });
-                await saveCheckoutPayload(pi.id);
-                return NextResponse.json({
-                    clientSecret: pi.client_secret,
-                    intentId: pi.id,
-                    intentType: 'payment',
-                    paymentFlow: 'manual_capture_hold',
-                    holdAmount: consentRecord.maxTotalCapped,
-                    depositAmount: 0,
-                });
-            }
-
-            if (depositSummary.hasDeposit) {
-                const pi = await stripe.paymentIntents.create({
-                    amount: Math.round(depositSummary.deposit * 100),
+                    amount: Math.round(upfrontDeposit * 100),
                     currency: 'usd',
                     customer: stripeCustomer.id,
                     setup_future_usage: 'off_session',
                     statement_descriptor_suffix: descriptorSuffix,
                     automatic_payment_methods: { enabled: true, allow_redirects: 'never' },
                     receipt_email: email || undefined,
-                    description: `Hofherr Meat Co. Order Deposit ($${depositSummary.deposit}) — ${name}`,
+                    description: `Hofherr Meat Co. Order Deposit ($${upfrontDeposit.toFixed(2)}) — ${name}`,
                     metadata: sessionMetadata,
                 });
                 await saveCheckoutPayload(pi.id);
@@ -735,7 +724,7 @@ export async function POST(req: Request) {
                     clientSecret: pi.client_secret,
                     intentId: pi.id,
                     intentType: 'payment',
-                    depositAmount: depositSummary.deposit,
+                    depositAmount: upfrontDeposit,
                 });
             }
 
@@ -755,7 +744,7 @@ export async function POST(req: Request) {
             });
         }
 
-        // ── Create Stripe session: flat Butcher Counter Credit ($50+) or $0 card-save (<$50) ──
+        // ── Create Stripe session: captured Order Deposit + saved card ──
         const redirectFields: Partial<Stripe.Checkout.SessionCreateParams> = useEmbedded
             ? {
                   ui_mode: 'embedded',
@@ -766,7 +755,7 @@ export async function POST(req: Request) {
                   cancel_url: `${redirectBase}/checkout`,
               };
 
-        const sessionParams: Stripe.Checkout.SessionCreateParams = depositSummary.hasDeposit
+        const sessionParams: Stripe.Checkout.SessionCreateParams = hasUpfrontDeposit
             ? {
                   mode: 'payment',
                   line_items: [
@@ -774,14 +763,16 @@ export async function POST(req: Request) {
                           price_data: {
                               currency: 'usd',
                               product_data: {
-                                  name: `Hofherr Meat Co. Order Deposit ($${depositSummary.deposit})`,
+                                  name: `Hofherr Meat Co. Order Deposit ($${upfrontDeposit.toFixed(2)})`,
                                   description: [
-                                      `100% applied to your pickup ticket (${depositSummary.tier.label})`,
+                                      holidayDeposit !== null
+                                          ? '100% applied to your holiday pre-order'
+                                          : `100% applied to your pickup ticket (${depositSummary.tier.label})`,
                                       `Est. total $${estimatedTotalDollars.toFixed(2)} (max $${maxTotalCappedDollars.toFixed(2)})`,
                                       `Items: ${orderSummary.slice(0, 260)}`,
                                   ].join(' · '),
                               },
-                              unit_amount: Math.round(depositSummary.deposit * 100),
+                              unit_amount: Math.round(upfrontDeposit * 100),
                           },
                           quantity: 1,
                       },

@@ -102,7 +102,7 @@ export default function SalesPsychologyClient() {
                                         marbling, and hand-cut to your exact thickness. Includes our free Parcel Sheet sear guide.
                                     </p>
                                     <div className={styles.demoFoot}>
-                                        <span className={styles.demoScarcity}>Small-batch Tuesday cut · 6 steaks left today</span>
+                                        <span className={styles.demoScarcity}>Small-batch Tuesday cut · Available today</span>
                                         <span className={styles.demoBtnPsych}>+ Add (1-Tap)</span>
                                     </div>
                                 </>

@@ -49,7 +49,7 @@ const MEDIA_ASSETS: MediaAsset[] = [
         ratio: '1.91:1',
         description: 'Rich preview image displayed in iMessage, WhatsApp, Twitter/X cards, and LinkedIn posts when sharing hofherrmeatco.com.',
         nanoBananaPrompt:
-            'Cinematic landscape photo of a master butcher block with a 45-day dry-aged USDA Prime bone-in ribeye steak with exquisite marbling, next to an antique carbon-steel butcher knife and freshly cracked peppercorns. Dark rustic slate background with atmospheric wood smoke. Superimposed with an elegant oxblood banner on the left featuring "HOFHERR MEAT CO." in bold vintage cream woodblock stencil typography, accompanied by the tagline "Quality Meats. No Compromise." and subtext "Craft Butchery Since 1903 · Northfield & Winnetka, IL". High-end editorial food photography, 8k resolution, dramatic rim lighting.',
+            'Cinematic landscape photo of a master butcher block with a 45-day dry-aged USDA Prime bone-in ribeye steak with exquisite marbling, next to an antique carbon-steel butcher knife and freshly cracked peppercorns. Dark rustic slate background with atmospheric wood smoke. Superimposed with an elegant oxblood banner on the left featuring "HOFHERR MEAT CO." in bold vintage cream woodblock stencil typography, accompanied by the tagline "Quality Meats. No Compromise." and subtext "Chicago Butchers Since the Late 1800s · Northfield & Winnetka, IL". High-end editorial food photography, 8k resolution, dramatic rim lighting.',
         technicalRequirements:
             'Saved at /public/images/og-card.jpg or /public/assets/digital/og-link-preview.jpg under 300KB for rapid crawler fetch. Critical typography kept inside the central safe area to prevent edge clipping.',
     },
@@ -258,7 +258,7 @@ const COPY_SNIPPETS: CopySnippet[] = [
 <meta property="og:type" content="website" />
 <meta property="og:locale" content="en_US" />
 <meta property="og:title" content="Hofherr Meat Co. | Quality Meats. No Compromise." />
-<meta property="og:description" content="Craft butchery since 1903. Hand-trimmed custom cuts, 45-day dry-aged USDA Prime beef, house-made sausages, rotisserie chicken, and full catering in Northfield & Winnetka, IL." />
+<meta property="og:description" content="Chicago butchers since the late 1800s. Hand-trimmed custom cuts, 45-day dry-aged USDA Prime beef, house-made sausages, rotisserie chicken, and full catering in Northfield & Winnetka, IL." />
 <meta property="og:url" content="https://hofherrmeatco.com" />
 <meta property="og:image" content="https://hofherrmeatco.com/OG/og-home.jpg" />
 <meta property="og:image:width" content="1200" />
@@ -269,7 +269,7 @@ const COPY_SNIPPETS: CopySnippet[] = [
 <meta name="twitter:card" content="summary_large_image" />
 <meta name="twitter:site" content="@hofherrmeatco" />
 <meta name="twitter:title" content="Hofherr Meat Co. | Quality Meats. No Compromise." />
-<meta name="twitter:description" content="Craft butchery since 1903. Custom cuts, dry-aged beef & BBQ catering. Northfield & Winnetka, IL." />
+<meta name="twitter:description" content="Chicago butchers since the late 1800s. Custom cuts, dry-aged beef & BBQ catering. Northfield & Winnetka, IL." />
 <meta name="twitter:image" content="https://hofherrmeatco.com/OG/og-home.jpg" />
 
 // NEXT.JS APP ROUTER METADATA OBJECT (src/app/layout.tsx or page.tsx)
@@ -279,13 +279,13 @@ export const metadata: Metadata = {
         default: 'Hofherr Meat Co. | Quality Meats. No Compromise.',
         template: '%s | Hofherr Meat Co.',
     },
-    description: 'Craft butchery since 1903. 100% pasture-raised Midwest farm-traceable cuts, dry-aged steaks, and BBQ catering.',
+    description: 'Chicago butchers since the late 1800s. 100% pasture-raised Midwest farm-traceable cuts, dry-aged steaks, and BBQ catering.',
     openGraph: {
         siteName: 'Hofherr Meat Co.',
         type: 'website',
         locale: 'en_US',
         title: 'Hofherr Meat Co. | Quality Meats. No Compromise.',
-        description: 'Craft butchery since 1903. Hand-trimmed custom cuts, dry-aged prime beef & world-class catering.',
+        description: 'Chicago butchers since the late 1800s. Hand-trimmed custom cuts, dry-aged prime beef & world-class catering.',
         url: 'https://hofherrmeatco.com',
         images: [{ url: '/OG/og-home.jpg', width: 1200, height: 630, alt: 'Hofherr Meat Co.' }],
     },
@@ -304,7 +304,7 @@ export const metadata: Metadata = {
 "Quality Meats. No Compromise."
 
 HERITAGE LOCKUP:
-"Craft Butchery Since 1903 · Re-Established 2014"
+"Chicago Butchers Since the Late 1800s · Revived 2014"
 
 SIGNATURE BRAND HOOK:
 "An artisanal butcher shop. Combined with a charcuterie. Around a sandwich shop. Inside an event space."
@@ -320,14 +320,14 @@ TONE PILLARS:
     },
     {
         id: 'story-short-long',
-        title: 'The "Since 1903, Restarted 2014" Story',
+        title: 'The "Since the Late 1800s, Revived 2014" Story',
         description: 'Ready-to-use short and long forms for headers, web bios, and the full About section.',
         content: `[SHORT FORM — 30-Second Elevator Pitch & Hero Text]
 Four generations of craft. Zero shortcuts.
-The Hofherr butchering lineage began in the 19th century in Germany and took root in 1903 on Chicago’s storied South Side with the original Hofherr Meat Company. After the family spent two generations away from the butcher block, Chef Sean Hofherr revived the family name in March 2014 in Northfield—bringing old-world craftsmanship, 100% pasture-raised Midwest farm traceability, and chef-driven culinary standards back to the North Shore.
+The Hofherr butchering lineage began in the 19th century in Germany and took root in Chicago in the late 1800s with the original Hofherr Meat Company. After the family spent two generations away from the butcher block, Chef Sean Hofherr revived the family name in March 2014 in Northfield—bringing old-world craftsmanship, 100% pasture-raised Midwest farm traceability, and chef-driven culinary standards back to the North Shore.
 
 [LONG FORM — Official Brand Narrative for About / Our Story]
-The Hofherr butchering heritage begins across the Atlantic with Sean Hofherr’s great-great-grandfather, a respected village butcher in Germany who mastered the trade by hand. When his son emigrated to America, he brought those time-tested techniques with him to the bustling meatpacking capital of the world, establishing the original Hofherr Meat Company in 1903 on Chicago’s South Side. For decades, the Hofherr name stood proudly alongside the city's legendary stockyard tradition.
+The Hofherr butchering heritage begins across the Atlantic with Sean Hofherr’s great-great-grandfather, a respected village butcher in Germany who mastered the trade by hand. When his son emigrated to America, he brought those time-tested techniques with him to the bustling meatpacking capital of the world, establishing the original Hofherr Meat Company in Chicago in the late 1800s. For decades, the Hofherr name stood proudly alongside the city's legendary stockyard tradition.
 
 While the family stepped away from commercial butchering for two generations, the craft remained in Sean’s blood. Driven by a single-minded purpose to resurrect his family’s culinary legacy, Sean immersed himself in the food industry. He sharpened his palate in fine-dining kitchens—including Chicago’s acclaimed Keefer’s Restaurant in River North—before committing himself to the cutting board with an intensive four-year traditional apprenticeship at Zier’s Prime Meats in Wilmette. Along the way, he took top honors at the North Shore Chili Cookoff and Lake Bluff Ribfest and ran the kitchen at Northfield’s beloved Stormy’s Tavern.
 

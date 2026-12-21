@@ -52,6 +52,7 @@ export default async function AdminDashboardUserPage({ params }: Props) {
                     weighedData,
                     refunds,
                     source,
+                    attribution,
                     subtotalCents,
                     taxCents,
                     taxBreakdown,

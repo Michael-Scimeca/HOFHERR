@@ -15,8 +15,8 @@ export const SMS_MAX_MESSAGES_PER_MONTH = 4;
 
 /** Show this exact text beside an unchecked checkbox on any SMS signup form. */
 export const SMS_MARKETING_CONSENT_TEXT =
-    `By checking this box, I agree to receive recurring automated marketing text messages (specials, holiday ` +
-    `pre-orders and butcher's picks) from Hofherr Meat Co. at the mobile number provided. Consent is not a ` +
+    `By checking this box, I agree to receive recurring automated marketing text messages (Italian beef drop ` +
+    `alerts, specials, holiday pre-orders and butcher's picks) from Hofherr Meat Co. at the mobile number provided. Consent is not a ` +
     `condition of any purchase. Up to ${SMS_MAX_MESSAGES_PER_MONTH} msgs/month. Msg & data rates may apply. ` +
     `Reply HELP for help, STOP to cancel. See our Terms (hofherrmeatco.com/terms) and Privacy Policy ` +
     `(hofherrmeatco.com/privacy).`;
@@ -31,6 +31,26 @@ export const SMS_WELCOME_MESSAGE =
     `Up to ${SMS_MAX_MESSAGES_PER_MONTH} msgs/mo. Msg & data rates may apply. Reply HELP for help, STOP to cancel.`;
 
 export const EMAIL_PROGRAM_NAME = 'The Hofherr Weekly Email List';
+
+/**
+ * What a subscriber wants to hear about. Stored with the SMS consent record and the email subscriber, so a
+ * "the Italian beef is up" text only goes to people who asked for it.
+ */
+export const ALERT_TOPICS = [
+    { id: 'italian-beef', label: 'Italian beef drops at the Depot' },
+    { id: 'holiday', label: 'Holiday pre-order openings' },
+    { id: 'specials', label: "Weekly specials & butcher's picks" },
+    { id: 'delivery', label: 'Local delivery launch' },
+] as const;
+
+export type AlertTopicId = (typeof ALERT_TOPICS)[number]['id'];
+
+/** Keeps only known topic ids from a request body. */
+export function parseAlertTopics(raw: unknown): AlertTopicId[] {
+    if (!Array.isArray(raw)) return [];
+    const known = new Set<string>(ALERT_TOPICS.map((t) => t.id));
+    return [...new Set(raw.filter((t): t is AlertTopicId => typeof t === 'string' && known.has(t)))];
+}
 
 /** Show this exact text beside an unchecked checkbox on any promotional email opt-in. */
 export const EMAIL_MARKETING_CONSENT_TEXT =

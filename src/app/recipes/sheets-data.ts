@@ -1072,7 +1072,7 @@ export const SHEET_STYLE_CONCEPTS: SheetStyleConcept[] = [
     {
         number: '03',
         slug: 'chicago-stockyards-letterpress',
-        title: '1903 Chicago Stockyards Letterpress',
+        title: 'Chicago Stockyards Letterpress',
         register: 'Wood-Type Broadside & Rubber Stamp',
         summary:
             'Distressed wood-type headlines, ruled wholesale butcher ledger boxes, meat-scale dial ticks, and turned-wood crimson rubber stamps.',

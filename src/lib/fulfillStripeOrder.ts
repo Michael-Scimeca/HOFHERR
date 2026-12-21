@@ -8,6 +8,7 @@ import { buildOrderConfirmedSmsLive, sendOrderSms } from '@/lib/sms';
 import { getBaseUrl } from '@/lib/getBaseUrl';
 import { getTaxCategory, type TaxCategory } from '@/lib/tax';
 import { estimateStandardLb, isWeightedPrice } from '@/app/online-orders/storefrontData';
+import { attributionFromMetadata, attributionToOrderField } from './attribution';
 
 /**
  * Everything that has to happen once after a Stripe Checkout session is confirmed:
@@ -41,7 +42,7 @@ export interface ParsedOrderItem {
     estLb?: number;
 }
 
-/** A paid deposit, or a completed card-save (orders under $50 charge nothing up front). */
+/** A paid deposit, or a completed card-save (only when an order has no deposit, e.g. a $0 estimate). */
 export function isSessionConfirmed(session: Stripe.Checkout.Session): boolean {
     return session.payment_status === 'paid' || (session.mode === 'setup' && session.status === 'complete');
 }
@@ -145,6 +146,10 @@ export async function fulfillStripeOrder(
 
     // ── 1. Save the order (this create is also the once-only lock) ─────────────
     const fallbackPrice = `$${((session.amount_total ?? 0) / 100).toFixed(2)}`;
+    /* First-touch campaign, carried through Stripe session metadata because the
+       webhook has no access to the browser's cookies. See docs/attribution-links.md. */
+    const attributionField = attributionToOrderField(attributionFromMetadata(meta));
+
     const orderDoc: Record<string, unknown> = {
         _id: `order-${session.id}`,
         _type: 'order',
@@ -180,6 +185,7 @@ export async function fulfillStripeOrder(
             store_id: storeId,
             order_note: orderNote,
         },
+        ...(attributionField ? { attribution: attributionField } : {}),
         createdAt: new Date().toISOString(),
     };
 

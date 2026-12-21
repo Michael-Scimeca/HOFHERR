@@ -6,6 +6,7 @@ import FireBorder from '@/components/TestimonialWall/FireBorder';
 import styles from './dashboard.module.css';
 import { usePageTransition } from '@/components/PageTransition';
 import CutCollector from '@/components/dashboard/CutCollector';
+import ButcherCard from '@/components/dashboard/ButcherCard';
 import { ANIMAL_IDS, CUT_MAP_DATA, type AnimalId } from '@/data/cutMap';
 import {
     calculateCutProgress,
@@ -26,71 +27,6 @@ const ANIMAL_REWARD_META: Record<AnimalId, { emoji: string; short: string }> = {
     turkey: { emoji: '🦃', short: 'Turkey' },
     duck: { emoji: '🦆', short: 'Duck' },
 };
-
-const ORDER_REWARD_MILESTONES = [1, 3, 5, 10, 25] as const;
-
-interface OrderRewardTier {
-    minOrders: number;
-    title: string;
-    badge: string;
-    nextAt: number | null;
-    perk: string;
-}
-
-const ORDER_REWARD_TIERS: readonly OrderRewardTier[] = [
-    {
-        minOrders: 0,
-        title: 'Guild Initiate',
-        badge: '🥩',
-        nextAt: 1,
-        perk: 'Place your 1st order to earn the Apprentice Butcher Seal',
-    },
-    {
-        minOrders: 1,
-        title: 'Apprentice',
-        badge: '🔪',
-        nextAt: 3,
-        perk: 'Priority Counter Cut Queue Unlocked',
-    },
-    {
-        minOrders: 3,
-        title: 'Journeyman',
-        badge: '🔥',
-        nextAt: 5,
-        perk: 'Early Access to Weekend Smokehouse Drops',
-    },
-    {
-        minOrders: 5,
-        title: 'Artisan Cutter',
-        badge: '🏅',
-        nextAt: 10,
-        perk: 'Custom Thickness & Dry-Age Locker Priority',
-    },
-    {
-        minOrders: 10,
-        title: 'Pitmaster',
-        badge: '👑',
-        nextAt: 25,
-        perk: 'VIP Holiday Roast Reservation & Reserve Cuts',
-    },
-    {
-        minOrders: 25,
-        title: 'Grand Butcher',
-        badge: '🏆',
-        nextAt: null,
-        perk: 'Lifetime Hofherr Master Guild Honor',
-    },
-];
-
-function getOrderRewardTier(orderCount: number): OrderRewardTier {
-    let activeTier = ORDER_REWARD_TIERS[0];
-    for (const tier of ORDER_REWARD_TIERS) {
-        if (orderCount >= tier.minOrders) {
-            activeTier = tier;
-        }
-    }
-    return activeTier;
-}
 
 function polarToCartesian(cx: number, cy: number, r: number, angleDeg: number) {
     const rad = (angleDeg * Math.PI) / 180;
@@ -946,12 +882,6 @@ export default function DashboardClient({
         () => ANIMAL_IDS.filter(id => cutProgress.animals[id]?.isComplete).length,
         [cutProgress]
     );
-
-    const totalRewardOrders = Math.max(effectiveOrders.length, cutProgress.qualifyingOrderCount);
-    const activeOrderTier = getOrderRewardTier(totalRewardOrders);
-    const orderMilestoneProgressPct = activeOrderTier.nextAt
-        ? Math.min(100, Math.round((totalRewardOrders / activeOrderTier.nextAt) * 100))
-        : 100;
 
     const handleSelectAnimalFromProfile = (animalId: AnimalId) => {
         window.dispatchEvent(new CustomEvent('select-cut-animal', { detail: { animalId } }));
@@ -1980,6 +1910,8 @@ export default function DashboardClient({
                         )}
                         </>
                         )}
+
+                        <ButcherCard qualifyingOrderCount={cutProgress.qualifyingOrderCount} />
 
                         {/* ── Cut Collection Gamified Butcher Chart ── */}
                         <CutCollector

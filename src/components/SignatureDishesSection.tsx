@@ -238,13 +238,9 @@ export default async function SignatureDishesSection({
                 const stockMessage = rStatus?.note
                     ? rStatus.note
                     : rStatus?.status === 'available'
-                        ? rStatus.birdsLeft
-                            ? `${rStatus.birdsLeft} bird${rStatus.birdsLeft !== 1 ? 's' : ''} left today — call to reserve!`
-                            : 'Available today — call to reserve your bird'
+                        ? 'Available today — call to reserve your bird'
                         : rStatus?.status === 'low'
-                            ? rStatus.birdsLeft
-                                ? `Only ${rStatus.birdsLeft} left — call now!`
-                                : 'Almost sold out — call now!'
+                            ? 'Available today — call to reserve your bird'
                             : rStatus?.status === 'sold_out'
                                 ? `Sold out today${rStatus.nextAvailable ? ` · ${rStatus.nextAvailable}` : ''}`
                                 : rStatus?.status === 'unavailable'

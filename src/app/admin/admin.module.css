@@ -3436,3 +3436,22 @@
     cursor: pointer;
     white-space: nowrap;
 }
+
+/* ── "Came from" line on an order card: the first-touch campaign ── */
+.trackerAttribution {
+    margin: 0;
+    font-size: 13px;
+    color: #a8a29e;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 6px;
+}
+
+.trackerAttributionLabel {
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--gold, #d4af37);
+}

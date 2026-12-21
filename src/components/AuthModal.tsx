@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import { signIn, useSession } from 'next-auth/react';
+import { getProviders, signIn, useSession } from 'next-auth/react';
 import { usePageTransition } from '@/components/PageTransition';
 import BurnModalShell from '@/components/BurnModalShell';
 import { lockScroll } from '@/lib/scrollLock';
@@ -38,7 +38,27 @@ const PROVIDERS: { id: string; label: string; icon: ReactNode }[] = [
             </svg>
         ),
     },
+    {
+        id: 'facebook',
+        label: 'Continue with Facebook',
+        icon: (
+            <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M24 12.07C24 5.41 18.63 0 12 0S0 5.4 0 12.07C0 18.1 4.39 23.1 10.13 24v-8.44H7.08v-3.49h3.04V9.41c0-3.02 1.8-4.7 4.54-4.7 1.31 0 2.68.24 2.68.24v2.97h-1.5c-1.5 0-1.96.93-1.96 1.89v2.26h3.32l-.53 3.5h-2.8V24C19.62 23.1 24 18.1 24 12.07z" fill="#1877F2" />
+            </svg>
+        ),
+    },
 ];
+
+/* In production only show buttons for providers that have keys set (see auth-config.ts),
+   so a shopper never clicks into an error page. In dev every button shows for preview. */
+const SHOW_ALL_PROVIDERS = process.env.NODE_ENV !== 'production';
+let configuredProvidersCache: Promise<string[]> | null = null;
+function loadConfiguredProviders(): Promise<string[]> {
+    configuredProvidersCache ??= getProviders()
+        .then((list) => Object.keys(list ?? {}))
+        .catch(() => PROVIDERS.map((p) => p.id));
+    return configuredProvidersCache;
+}
 
 const EMPTY_LOGIN = { email: '', password: '' };
 const EMPTY_REGISTER = { name: '', email: '', phone: '', address: '', password: '' };
@@ -68,6 +88,21 @@ export default function AuthModal({ initialRequest = null }: AuthModalProps) {
     const [showPassword, setShowPassword] = useState(false);
     const [loginData, setLoginData] = useState(EMPTY_LOGIN);
     const [registerData, setRegisterData] = useState(EMPTY_REGISTER);
+    const [configuredProviders, setConfiguredProviders] = useState<string[] | null>(null);
+
+    useEffect(() => {
+        if (SHOW_ALL_PROVIDERS) return;
+        let cancelled = false;
+        loadConfiguredProviders().then((ids) => {
+            if (!cancelled) setConfiguredProviders(ids);
+        });
+        return () => {
+            cancelled = true;
+        };
+    }, []);
+    const visibleProviders = SHOW_ALL_PROVIDERS
+        ? PROVIDERS
+        : PROVIDERS.filter((p) => configuredProviders?.includes(p.id));
     const [forgotEmail, setForgotEmail] = useState('');
     const [closing, setClosing] = useState(false);
     const panelRef = useRef<HTMLDialogElement>(null);
@@ -244,10 +279,10 @@ export default function AuthModal({ initialRequest = null }: AuthModalProps) {
 
     if (!open || typeof document === 'undefined') return null;
 
-    const socialButtons = (
+    const socialButtons = visibleProviders.length === 0 ? null : (
         <>
             <div className={styles.socialGrid}>
-                {PROVIDERS.map((p) => (
+                {visibleProviders.map((p) => (
                     <button
                         key={p.id}
                         type="button"

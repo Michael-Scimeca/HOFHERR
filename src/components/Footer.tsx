@@ -53,6 +53,7 @@ export default function Footer() {
                         <Link href="/online-orders?store=depot">The Depot</Link>
                         <Link href="/specials">Weekly Specials</Link>
                         <Link href="/gift-cards">Gift Cards</Link>
+                        <Link href="/freezer-beef">Freezer Beef</Link>
                     </div>
                     <div className={styles.col}>
                         <div className={styles.colTitle}>BBQ &amp; Catering</div>

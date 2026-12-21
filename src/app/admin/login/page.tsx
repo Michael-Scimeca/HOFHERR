@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useSyncExternalStore } from 'react';
 import { useSession, signIn } from 'next-auth/react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
@@ -8,8 +8,19 @@ import Image from 'next/image';
 import { usePageTransition } from '@/components/PageTransition';
 import styles from './login.module.css';
 
+const IS_DEV_BUILD = process.env.NODE_ENV !== 'production';
+const noopSubscribe = () => () => {};
+
+/** God Mode is offered on local dev and Netlify staging previews, never on hofherrmeatco.com. */
+function readGodModeAvailable(): boolean {
+    const host = window.location.hostname.toLowerCase();
+    if (host.includes('hofherrmeatco.com')) return false;
+    return IS_DEV_BUILD || host === 'localhost' || host === '127.0.0.1' || host.endsWith('.netlify.app');
+}
+
 export default function AdminLoginPage() {
     const { status } = useSession();
+    const godModeAvailable = useSyncExternalStore(noopSubscribe, readGodModeAvailable, () => IS_DEV_BUILD);
     const [email, setEmail] = useState('');
     const [password, setPassword] = useState('');
     const [error, setError] = useState('');
@@ -240,7 +251,7 @@ export default function AdminLoginPage() {
                                 {loading ? 'Authenticating…' : 'Sign In to Dashboard'}
                             </button>
 
-                            {process.env.NODE_ENV !== 'production' && (
+                            {godModeAvailable && (
                                 <button
                                     type="button"
                                     className={styles.godModeBtn}

@@ -201,7 +201,7 @@ export default function DesignSystemPage() {
                             <div className={styles.bodyRow}>
                                 <code>&lt;p&gt;</code>
                                 <p style={{ lineHeight: 1.8, maxWidth: 600 }}>
-                                    Craft butchery since 1903. Every cut made to order, every animal traceable to a named family farm. We don&apos;t just sell meat — we craft experiences.
+                                    Chicago butchers since the late 1800s. Every cut made to order, every animal traceable to a named family farm. We don&apos;t just sell meat — we craft experiences.
                                 </p>
                             </div>
                             <div className={styles.bodyRow}>

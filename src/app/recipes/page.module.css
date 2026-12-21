@@ -1333,3 +1333,37 @@ button.orderBtn {
     border-color: var(--gold);
     color: var(--dark);
 }
+
+/* ── Breadcrumb row on a single-recipe page (/recipes/[slug]) ── */
+.detailBreadcrumbs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-3);
+    align-items: center;
+    margin-bottom: var(--space-4);
+}
+
+.detailBreadcrumbs a {
+    color: var(--fg-2);
+    font-size: 0.9375rem;
+    text-decoration: none;
+    transition: color 0.2s var(--ease-out);
+}
+
+.detailBreadcrumbs a:hover {
+    color: var(--gold);
+}
+
+/* ── Link from an accordion card to that recipe's own page ── */
+.recipePermalink {
+    display: inline-block;
+    margin-top: var(--space-2);
+    color: var(--red);
+    font-size: 0.875rem;
+    text-decoration: none;
+    transition: color 0.2s var(--ease-out);
+}
+
+.recipePermalink:hover {
+    color: var(--red-light);
+}

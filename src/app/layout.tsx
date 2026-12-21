@@ -22,6 +22,7 @@ import ParallaxImages from "@/components/ParallaxImages";
 import LazyGlobalCartDrawer from "@/components/LazyGlobalCartDrawer";
 import LazyAuthModal from "@/components/LazyAuthModal";
 import ServiceWorkerRegistrar from "@/components/ServiceWorkerRegistrar";
+import AttributionCapture from "@/components/AttributionCapture";
 // ── Lazy-loaded heavy & interactive-only components (code-split from initial JS/CSS bundle) ──
 const EmbersBackground = dynamic(() => import("@/components/EmbersBackground"));
 const Preloader = dynamic(() => import("@/components/Preloader"));
@@ -242,6 +243,7 @@ export default async function RootLayout({
               <JsonLd settings={settings} />
               <SmoothScroll />
               <ScrollToTop />
+              <AttributionCapture />
               <a href="#main-content" className="skip-link">
                 Skip to main content
               </a>

@@ -14,6 +14,8 @@ export type FallbackItem = {
     stockQuantity?: number;
     lowStockThreshold?: number;
     maxPerOrder?: number;
+    /** Phone-only item: shows "Call to order" instead of Add to Cart. */
+    callToOrder?: boolean;
     origin?: string;
     grade?: string;
     preparation?: string[];

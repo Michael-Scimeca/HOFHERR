@@ -19,9 +19,12 @@ type Props = {
     /** Whether the full recipe is showing. Collapsed cards show only the summary line. */
     open: boolean;
     onToggle: () => void;
+    /** Rendered as its own page at /recipes/[slug]: the title becomes the page h1 and the
+     *  show/hide toggle is dropped, since there is nothing to collapse into. */
+    standalone?: boolean;
 };
 
-export default function RecipeCard({ recipe: r, today, onPickOccasion, open, onToggle }: Props) {
+export default function RecipeCard({ recipe: r, today, onPickOccasion, open, onToggle, standalone = false }: Props) {
     const { addItem, openCart, triggerFlyAnimation } = useCartCount();
     const [selectedServings, setSelectedServings] = useState<number | null>(null);
     const [justAdded, setJustAdded] = useState<string | null>(null);
@@ -124,22 +127,33 @@ export default function RecipeCard({ recipe: r, today, onPickOccasion, open, onT
             <header className={`${styles.recipeHeader} ${open ? '' : styles.recipeHeaderClosed}`}>
                 <div className={styles.recipeHeaderText}>
                     <span className={styles.recipeCut}>{r.cut}</span>
-                    <h2 className={styles.recipeTitle}>
-                        <button
-                            type="button"
-                            className={styles.recipeToggle}
-                            aria-expanded={open}
-                            aria-controls={`${r.slug}-body`}
-                            onClick={onToggle}
-                        >
+                    {standalone ? (
+                        <h1 className={styles.recipeTitle}>
                             <span>{r.title}</span>
-                            <span className={styles.recipeToggleHint}>{open ? 'Hide recipe' : 'Show recipe'}</span>
-                        </button>
-                    </h2>
+                        </h1>
+                    ) : (
+                        <h2 className={styles.recipeTitle}>
+                            <button
+                                type="button"
+                                className={styles.recipeToggle}
+                                aria-expanded={open}
+                                aria-controls={`${r.slug}-body`}
+                                onClick={onToggle}
+                            >
+                                <span>{r.title}</span>
+                                <span className={styles.recipeToggleHint}>{open ? 'Hide recipe' : 'Show recipe'}</span>
+                            </button>
+                        </h2>
+                    )}
                     <p className={styles.perfectFor}>
                         <span>Perfect for</span>
                         {r.perfectFor}
                     </p>
+                    {!standalone && (
+                        <Link href={`/recipes/${r.slug}`} className={styles.recipePermalink}>
+                            Open full recipe page →
+                        </Link>
+                    )}
                     {!open && (
                         <div className={styles.closedMetaRow}>
                             <p className={styles.closedMeta}>

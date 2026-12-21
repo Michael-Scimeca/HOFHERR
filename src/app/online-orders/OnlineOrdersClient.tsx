@@ -28,8 +28,10 @@ import {
     capOrderMaxTotal,
     estimateStandardLb,
     formatDisplayPrice,
+    formatEstimateEach,
     formatPounds,
     getDepositSummary,
+    isCallToOrderItem,
     getSteakhouseAnchor,
     isWeightedPrice,
     round2,
@@ -37,6 +39,7 @@ import {
 } from './storefrontData';
 import { computeMaxTax, computeOrderTax } from '@/lib/tax';
 import { getProductFoodSafety } from '@/lib/allergens';
+import { SITE_CONTACT } from '@/lib/siteContact';
 import { DEPOT_CATEGORIES, MAIN_CATEGORIES } from './fallbackCatalogData';
 
 /* ─── Payment Brand Badges ───────────────────────────────────────────── */
@@ -81,6 +84,8 @@ type Item = {
     stockQuantity?: number;
     lowStockThreshold?: number;
     maxPerOrder?: number;
+    /** Phone-only item: shows "Call to order" instead of Add to Cart. */
+    callToOrder?: boolean;
     origin?: string;
     grade?: string;
     preparation?: string[];
@@ -2240,15 +2245,17 @@ export default function CustomOrdersPage({
                                                             </button>
                                                             {flagshipBeefName === item.name && <span className={styles.flagshipBadge}>★ Butcher&apos;s Reserve</span>}
                                                             {item.isNew && <span className={styles.stockBadge} data-status="new">✨ NEW</span>}
-                                                            {typeof item.stockQuantity === 'number' &&
-                                                            item.stockQuantity > 0 &&
-                                                            item.stockQuantity <= (item.lowStockThreshold || 5) ? (
-                                                                <span className={styles.stockBadge} data-status="low">
-                                                                    🔥 Only {item.stockQuantity} left
+                                                            {/* Counts are not shown until they come from the shop's real inventory (in-store
+                                                                sales don't update them yet), so a shopper only sees "Available today" or "Sold out". */}
+                                                            {item.inStock === false || item.stockQuantity === 0 ? (
+                                                                <span className={styles.stockBadge} data-status="soldout">
+                                                                    Sold out
                                                                 </span>
-                                                            ) : item.stockStatus === 'low-stock' ? (
-                                                                <span className={styles.stockBadge} data-status="low">
-                                                                    🔥 Almost Gone
+                                                            ) : item.stockStatus === 'low-stock' ||
+                                                              (typeof item.stockQuantity === 'number' &&
+                                                                  item.stockQuantity <= (item.lowStockThreshold || 5)) ? (
+                                                                <span className={styles.stockBadge} data-status="available">
+                                                                    Available today
                                                                 </span>
                                                             ) : null}
                                                             {typeof item.maxPerOrder === 'number' && item.maxPerOrder > 0 && (
@@ -2304,14 +2311,24 @@ export default function CustomOrdersPage({
                                                             </button>
                                                         );
                                                     })()}
-                                                    {item.salePrice ? (
-                                                        <div className={styles.itemPriceWrap}>
-                                                            <span className={styles.itemPriceOld}>{formatDisplayPrice(item.price)}</span>
-                                                            <span className={styles.itemPriceSale}>{formatDisplayPrice(item.salePrice)}</span>
-                                                        </div>
-                                                    ) : (
-                                                        <span className={styles.itemPrice}>{formatDisplayPrice(item.price)}</span>
-                                                    )}
+                                                    {(() => {
+                                                        // Per-lb items show what a typical piece costs next to the $/lb price.
+                                                        const estEach = formatEstimateEach(item.salePrice || item.price, item.name, item.desc);
+                                                        return item.salePrice ? (
+                                                            <div className={styles.itemPriceWrap}>
+                                                                <span className={styles.itemPriceOld}>{formatDisplayPrice(item.price)}</span>
+                                                                <span className={styles.itemPriceSale}>{formatDisplayPrice(item.salePrice)}</span>
+                                                                {estEach && <span className={styles.itemPriceEst}>{estEach}</span>}
+                                                            </div>
+                                                        ) : estEach ? (
+                                                            <div className={styles.itemPriceWrap}>
+                                                                <span className={styles.itemPrice}>{formatDisplayPrice(item.price)}</span>
+                                                                <span className={styles.itemPriceEst}>{estEach}</span>
+                                                            </div>
+                                                        ) : (
+                                                            <span className={styles.itemPrice}>{formatDisplayPrice(item.price)}</span>
+                                                        );
+                                                    })()}
                                                     {item.inStock === false ? (
                                                         <div className={styles.restockWrap}>
                                                             {restockSubmitted.has(item.name) ? (
@@ -2430,6 +2447,17 @@ export default function CustomOrdersPage({
                                                             )}
                                                         </div>
                                                     ) : (() => {
+                                                        if (isCallToOrderItem(item.name, item.callToOrder)) {
+                                                            return (
+                                                                <a
+                                                                    href={SITE_CONTACT.phoneHref}
+                                                                    className={styles.restockBtn}
+                                                                    aria-label={`Call ${SITE_CONTACT.phoneDisplay} to order ${item.name}`}
+                                                                >
+                                                                    📞 Call to order
+                                                                </a>
+                                                            );
+                                                        }
                                                         const effectivePrice = item.salePrice || item.price;
                                                         const isQuoteOnly =
                                                             !effectivePrice ||

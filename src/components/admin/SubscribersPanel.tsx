@@ -850,7 +850,7 @@ export default function SubscribersPanel({
                                         {theme === 'depot'
                                             ? 'THE DEPOT · WINNETKA METRA STATION'
                                             : theme === 'gold'
-                                              ? 'HOFHERR MEAT CO. · EST. 1903'
+                                              ? 'HOFHERR MEAT CO. · SINCE THE LATE 1800s'
                                               : 'HOFHERR MEAT CO. · NORTHFIELD, IL'}
                                     </span>
                                     <h4 className={styles.previewHeadline}>{headline || 'Your Headline'}</h4>

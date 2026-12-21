@@ -45,7 +45,7 @@ function buildBrandedHtml(params: {
         params.theme === 'depot'
             ? { headerBg: '#1e3a5f', accent: '#2563eb', badge: 'THE DEPOT · WINNETKA METRA STATION' }
             : params.theme === 'gold'
-              ? { headerBg: '#3b2f1c', accent: '#A8905F', badge: 'HOFHERR MEAT CO. · EST. 1903' }
+              ? { headerBg: '#3b2f1c', accent: '#A8905F', badge: 'HOFHERR MEAT CO. · SINCE THE LATE 1800s' }
               : { headerBg: '#8B0A10', accent: '#CC0E1D', badge: 'HOFHERR MEAT CO. · NORTHFIELD, IL' };
 
     const safeHeadline = escapeHtml(params.headline);

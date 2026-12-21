@@ -204,7 +204,24 @@ export const productType = defineType({
             title: 'Per-Item Low-Stock Threshold',
             type: 'number',
             group: 'inventory',
-            description: 'Overrides the global threshold for low-stock alerts and storefront "Only X left" badges.',
+            description: 'Overrides the global threshold for low-stock alerts in admin. The storefront shows "Available today" or "Sold out" only, never a count, until stock comes from the POS.',
+        }),
+        defineField({
+            name: 'dailyCap',
+            title: 'Daily Cap (units per pickup day)',
+            type: 'number',
+            group: 'inventory',
+            description:
+                'Most units the shop can cut for one pickup day, e.g. 30 standing rib roasts on Dec 24. Checkout refuses orders past it. Leave empty for no cap.',
+            validation: (rule) => rule.min(1).integer(),
+        }),
+        defineField({
+            name: 'callToOrder',
+            title: 'Call to Order (Phone Only)',
+            type: 'boolean',
+            group: 'inventory',
+            initialValue: false,
+            description: 'Shows the price with a "Call to order" button instead of Add to Cart. Online checkout refuses it.',
         }),
         defineField({
             name: 'autoHideWhenOut',

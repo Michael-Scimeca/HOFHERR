@@ -51,7 +51,7 @@ export const DEFAULT_SETTINGS: SiteSettings = {
     ],
     instagram: 'https://www.instagram.com/hofherrmeatco',
     facebook: 'https://www.facebook.com/HofherrMeatCo',
-    yelp: 'https://www.yelp.com/biz/hofherr-meat-co-northfield',
+    yelp: 'https://www.yelp.com/biz/hofherr-meat-northfield',
     googleMaps: 'https://g.page/hofherrmeatco',
     announcement: '',
     announcementActive: false,

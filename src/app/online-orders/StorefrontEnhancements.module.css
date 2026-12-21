@@ -242,6 +242,8 @@
 
 .reorderBtn {
     margin-top: auto;
+    text-align: center;
+    text-decoration: none;
     padding: 7px 12px;
     border-radius: var(--radius-sm);
     border: 1px solid var(--red);
@@ -379,4 +381,12 @@
     background: rgba(204, 14, 29, 0.12);
     color: var(--red-soft);
     font-size: 12.5px;
+}
+/* "about $36" estimate under a per-lb price */
+.reorderPriceEst {
+    display: block;
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--fg-2);
+    text-align: right;
 }

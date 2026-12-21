@@ -92,6 +92,18 @@ export async function OnlineOrdersView({ testRunMode = false }: { testRunMode?: 
                     '@type': 'Offer',
                     priceCurrency: 'USD',
                     ...(priceMatch ? { price: priceMatch[1] } : {}),
+                    // Per-lb items: say the price is per pound, so search engines don't read "$42.99" as the item price.
+                    ...(priceMatch && typeof item.price === 'string' && /\/\s*lb\b/i.test(item.price)
+                        ? {
+                              priceSpecification: {
+                                  '@type': 'UnitPriceSpecification',
+                                  price: priceMatch[1],
+                                  priceCurrency: 'USD',
+                                  unitCode: 'LBR',
+                                  referenceQuantity: { '@type': 'QuantitativeValue', value: 1, unitCode: 'LBR' },
+                              },
+                          }
+                        : {}),
                     availability:
                         item.stockStatus === 'out-of-stock' || item.stockStatus === 'out_of_stock'
                             ? 'https://schema.org/OutOfStock'

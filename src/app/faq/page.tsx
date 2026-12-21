@@ -12,7 +12,7 @@ import { DEPOSIT_TIERS, MAX_OVERAGE_CAP, WEIGHT_TOLERANCE } from '@/app/online-o
 function buildPolicyFaqs(): { q: string; a: string }[] {
     const grocery = formatTaxRate(getTaxRate('butcher', 'grocery'));
     const prepared = formatTaxRate(getTaxRate('butcher', 'general'));
-    const tiers = DEPOSIT_TIERS.map((t) => `${t.label}: ${t.deposit > 0 ? `$${t.deposit}` : 'no deposit (card saved only)'}`).join('; ');
+    const tiers = DEPOSIT_TIERS.map((t) => `${t.label}: ${t.deposit > 0 ? `$${t.deposit}` : 'no deposit'}`).join('; ');
     const pct = Math.round(WEIGHT_TOLERANCE * 100);
     return [
         {

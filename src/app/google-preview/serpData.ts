@@ -1,4 +1,5 @@
 import type { SiteSettings, StoreHourEntry } from '@/context/SiteSettingsContext';
+import { BUTCHER_GEO, DEPOT_GEO } from '@/data/locations';
 
 export type LocationId = 'butcher' | 'depot';
 export type RightRailMode = 'organization' | LocationId;
@@ -238,14 +239,14 @@ export const SCHEMA_ENTITIES: SchemaEntitySummary[] = [
         title: 'The Butcher Shop (Pin A)',
         schemaType: 'ButcherShop + LocalBusiness',
         description:
-            'Primary Northfield flagship at 300 Happ Rd (42.1042, -87.7715) with Tue–Sun hours, holiday specialOpeningHoursSpecification, Order/Reserve/Buy actions, and Product OfferCatalog.',
+            'Primary Northfield flagship at 300 Happ Rd (42.098935, -87.768542) with Tue–Sun hours, holiday specialOpeningHoursSpecification, Order/Reserve/Buy actions, and Product OfferCatalog.',
     },
     {
         id: 'https://hofherrmeatco.com/#depot',
         title: 'The Depot Winnetka (Pin B)',
         schemaType: 'FastFoodRestaurant + LocalBusiness',
         description:
-            'Second physical location at 754 Elm St inside the Winnetka UP-N Metra station (42.1081, -87.7359) with Mon–Fri 10:30 AM–6:00 PM commuter lunch hours and holiday schedule.',
+            'Second physical location at 754 Elm St inside the Winnetka UP-N Metra station (42.1051464, -87.7328733) with Mon–Fri 10:30 AM–6:00 PM commuter lunch hours and holiday schedule.',
     },
     {
         id: 'https://hofherrmeatco.com/#catering',
@@ -545,7 +546,7 @@ export function buildPreviewJsonLdSnippet(settings: SiteSettings): string {
                     {
                         '@type': 'PodcastEpisode',
                         name: "America's Test Kitchen Proof Podcast — Chicago Italian Beef Feature",
-                        url: 'https://hofherrmeatco.com/press',
+                        url: 'https://hofherrmeatco.com/our-story#press',
                     },
                 ],
                 subOrganization: [
@@ -554,7 +555,7 @@ export function buildPreviewJsonLdSnippet(settings: SiteSettings): string {
                 ],
             },
             {
-                '@type': ['ButcherShop', 'FoodEstablishment', 'LocalBusiness'],
+                '@type': ['Store', 'GroceryStore'],
                 '@id': 'https://hofherrmeatco.com/#business',
                 name: 'Hofherr Meat Co. — The Butcher Shop',
                 branchCode: 'NORTHFIELD-BUTCHER',
@@ -570,7 +571,7 @@ export function buildPreviewJsonLdSnippet(settings: SiteSettings): string {
                     postalCode: '60093',
                     addressCountry: 'US',
                 },
-                geo: { '@type': 'GeoCoordinates', latitude: 42.1042, longitude: -87.7715 },
+                geo: { '@type': 'GeoCoordinates', latitude: BUTCHER_GEO.latitude, longitude: BUTCHER_GEO.longitude },
                 openingHoursSpecification: mapSchemaHours(settings.butcherHours),
                 specialOpeningHoursSpecification: [
                     { validFrom: '2026-11-25', validThrough: '2026-11-25', opens: '09:00', closes: '17:00' },
@@ -600,7 +601,7 @@ export function buildPreviewJsonLdSnippet(settings: SiteSettings): string {
                     postalCode: '60093',
                     addressCountry: 'US',
                 },
-                geo: { '@type': 'GeoCoordinates', latitude: 42.1081, longitude: -87.7359 },
+                geo: { '@type': 'GeoCoordinates', latitude: DEPOT_GEO.latitude, longitude: DEPOT_GEO.longitude },
                 openingHoursSpecification: mapSchemaHours(settings.depotHours),
                 containedInPlace: {
                     '@type': 'TrainStation',

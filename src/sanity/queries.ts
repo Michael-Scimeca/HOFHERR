@@ -20,6 +20,7 @@ export const CATEGORIES_QUERY = defineQuery(`
       stockQuantity,
       lowStockThreshold,
       maxPerOrder,
+      callToOrder,
       origin,
       grade,
       preparation,

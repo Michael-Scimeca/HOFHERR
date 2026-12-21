@@ -263,7 +263,9 @@ export interface DepositTier {
 }
 
 export const DEPOSIT_TIERS: DepositTier[] = [
-    { under: 50, deposit: 0, label: 'Under $50 subtotal' },
+    // Every card order takes a real, captured deposit (capped at the order estimate) and saves the
+    // card for the weighed balance. No authorization holds: they expire before most pickups.
+    { under: 50, deposit: 10, label: 'Under $50 subtotal' },
     { under: 100, deposit: 20, label: '$50–$100 subtotal' },
     { under: 200, deposit: 40, label: '$100–$200 subtotal' },
     { under: 400, deposit: 75, label: '$200–$400 subtotal' },
@@ -277,21 +279,39 @@ export const DEPOSIT_TIERS: DepositTier[] = [
  * Keep the checkbox, the stored record and the server fallback on this one wording.
  */
 export function buildCardConsentText(deposit: number, maxTotalFormatted: string): string {
-    if (deposit > 0) {
-        return (
-            `I authorize Hofherr Meat Co. to charge a $${deposit} Order Deposit today (applied 100% to my order), ` +
-            `save my payment method with Stripe, and make a one-time merchant-initiated charge at pickup for my remaining ` +
-            `scale-weighed total plus tax — never more than ${maxTotalFormatted} total. ` +
-            `Cancel free up to 48 hours before pickup (or before cutting begins) in your dashboard or at (847) 441-MEAT; ` +
-            `no-show orders forfeit the deposit.`
-        );
-    }
+    const depositText = `$${deposit.toFixed(2).replace(/\.00$/, '')}`;
     return (
-        `I authorize Hofherr Meat Co. to save my payment method with Stripe, place a temporary hold up to ${maxTotalFormatted} ` +
-        `(reduces available credit until released; $0 held for pickups 5+ days out), and make a one-time merchant-initiated charge ` +
-        `at pickup for my exact scale-weighed total plus tax — never more than ${maxTotalFormatted}. ` +
-        `Cancel free before cutting begins in your dashboard or at (847) 441-MEAT.`
+        `I authorize Hofherr Meat Co. to charge a ${depositText} deposit today (100% applied to my order) and to save my card ` +
+        `with Stripe so the shop can charge the remaining balance after weighing: actual net weight × posted price per lb, ` +
+        `plus tax, minus my deposit, on or after my pickup date — never more than ${maxTotalFormatted} in total. ` +
+        `If I pay the balance at the counter instead, my saved card is not charged again. The deposit is refundable until ` +
+        `cutting begins (cancel in my dashboard or at (847) 441-MEAT).`
     );
+}
+
+/** Stored with every order's consent record. Bump it whenever buildCardConsentText changes. */
+export const CARD_CONSENT_POLICY_VERSION = 'cof-2026-12-18';
+
+/**
+ * Items that take the holiday pre-order deposit when the shop turns holiday pre-orders on in settings.
+ * Shared by the checkout page and the checkout server so both charge the same deposit.
+ */
+export const HOLIDAY_ITEM_PATTERN =
+    /turkey|prime\s*rib|standing\s*rib|crown\s*roast|holiday\s*ham|spiral\s*ham|tenderloin\s*roast|goose|capon/i;
+
+export function cartHasHolidayItem(names: string[]): boolean {
+    return names.some((n) => HOLIDAY_ITEM_PATTERN.test(n));
+}
+
+/**
+ * The deposit actually charged today. Holiday pre-orders use the shop's holiday deposit; everything else
+ * uses the subtotal tier. Never more than the estimate itself, so a very small order is simply paid in full.
+ */
+export function getUpfrontDeposit(estimate: number, holidayDeposit: number | null): number {
+    if (!(estimate > 0)) return 0;
+    const base =
+        holidayDeposit !== null && holidayDeposit > 0 ? holidayDeposit : getDepositSummary(estimate).deposit;
+    return round2(Math.min(base, estimate));
 }
 
 export function round2(n: number): number {
@@ -307,6 +327,11 @@ export function isWeightedPrice(price: string): boolean {
  * (e.g. "8oz" -> 0.5, "approx. 2 lbs" -> 2, "1.5 lb" -> 1.5), defaulting to 1 lb.
  */
 export function estimateStandardLb(name: string, desc?: string): number {
+    return knownStandardLb(name, desc) ?? 1;
+}
+
+/** The standard weight when the name or description says it ("1.5 lb", "8oz", whole brisket), else null. */
+export function knownStandardLb(name: string, desc?: string): number | null {
     const haystack = `${name} ${desc ?? ''}`;
     const lbMatch = haystack.match(/(\d+(?:\.\d+)?)\s*(?:[-–—]\s*\d+(?:\.\d+)?)?\s*lbs?\b/i);
     if (lbMatch) {
@@ -325,7 +350,7 @@ export function estimateStandardLb(name: string, desc?: string): number {
     if (/whole\s+brisket/i.test(haystack)) return 12;
     if (/pork\s+(?:butt|shoulder)|boston\s+butt/i.test(haystack)) return 4;
     if (/whole\s+(?:chicken|roaster|fryer)/i.test(haystack)) return 4;
-    return 1;
+    return null;
 }
 
 export function formatPounds(lb: number): string {
@@ -342,7 +367,7 @@ export function getDepositSummary(estimate: number): {
     isTopTier: boolean;
 } {
     const tier = DEPOSIT_TIERS.find((t) => estimate < t.under) ?? DEPOSIT_TIERS[DEPOSIT_TIERS.length - 1];
-    const deposit = estimate > 0 ? tier.deposit : 0;
+    const deposit = estimate > 0 ? round2(Math.min(tier.deposit, estimate)) : 0;
     const hasDeposit = deposit > 0;
     const isTopTier = hasDeposit && !Number.isFinite(tier.under);
     const tierHeadroom =
@@ -371,6 +396,46 @@ export interface StorefrontQuickItem {
     qty: number;
     note: string;
     subtitle: string;
+    /** Lead-time tag shown on the card, e.g. "48hr notice". */
+    leadTime?: string;
+    /** Taken by phone only (the live site says "Do not place order online"); shows "Call to order". */
+    callToOrder?: boolean;
+    /** Most units the shop can cut per pickup day (holiday capacity). Checked at checkout. */
+    dailyCap?: number;
+}
+
+/**
+ * Items the shop takes by phone only. The storefront shows "Call to order" in place of the add button and the
+ * checkout server refuses them. Products in the database can also be marked with the `callToOrder` field.
+ */
+export const CALL_TO_ORDER_ITEMS: readonly string[] = ['Prime Standing Rib Roast'];
+
+export function isCallToOrderItem(name: string, flag?: boolean | null): boolean {
+    if (flag) return true;
+    const key = name.trim().toLowerCase();
+    return CALL_TO_ORDER_ITEMS.some((n) => n.toLowerCase() === key);
+}
+
+/**
+ * Estimated price of one typical piece of a per-lb item, when its typical weight is known ("$24/lb" + ~1.5 lb → 36). null for fixed-price items.
+ * Uses the same standard weight the cart and checkout use, so the number matches the cart estimate.
+ */
+export function estimateEachPrice(price: string, name: string, desc?: string): number | null {
+    if (!isWeightedPrice(price)) return null;
+    const match = price.match(/\$\s*(\d+(?:\.\d{1,2})?)/);
+    if (!match) return null;
+    const unit = Number.parseFloat(match[1]);
+    if (!(unit > 0)) return null;
+    // Only when the typical weight is actually known; a guessed 1 lb would mislead on roasts.
+    const lb = knownStandardLb(name, desc);
+    return lb === null ? null : round2(unit * lb);
+}
+
+/** "about $36" next to a per-lb price, or null for fixed-price items. */
+export function formatEstimateEach(price: string, name: string, desc?: string): string | null {
+    const each = estimateEachPrice(price, name, desc);
+    if (each === null) return null;
+    return `about $${each >= 100 ? Math.round(each) : each.toFixed(2).replace(/\.00$/, '')}`;
 }
 
 export const HOLIDAY_CHRISTMAS_ITEMS: StorefrontQuickItem[] = [
@@ -379,14 +444,16 @@ export const HOLIDAY_CHRISTMAS_ITEMS: StorefrontQuickItem[] = [
         price: '$90.00/lb',
         qty: 1,
         note: 'Holiday order · Medium-rare (48hr notice)',
-        subtitle: 'Medium-rare, serve room temp or reheated · Order by the lb (48hr notice)',
+        subtitle: 'Medium-rare, serve room temp or reheated · Order by the lb',
+        leadTime: '48hr notice',
     },
     {
         name: 'Prime Standing Rib Roast',
         price: '$39.99/lb',
         qty: 1,
         note: 'Christmas roast · Trimmed & tied',
-        subtitle: 'Bone-in Christmas centerpiece, trimmed & tied · Specify rib count in notes',
+        subtitle: 'Bone-in Christmas centerpiece, trimmed & tied · Tell us the rib count when you call',
+        callToOrder: true,
     },
     {
         name: 'Prime Beef Tenderloin',
@@ -400,7 +467,8 @@ export const HOLIDAY_CHRISTMAS_ITEMS: StorefrontQuickItem[] = [
         price: '$250.00',
         qty: 1,
         note: 'Heritage Berkshire crown roast (48hr notice)',
-        subtitle: 'Heritage Berkshire center-cut crown roast · Pre-order (48hr notice)',
+        subtitle: 'Heritage Berkshire center-cut crown roast · Pre-order',
+        leadTime: '48hr notice',
     },
     {
         name: 'Frenched Rack of Lamb',
@@ -421,7 +489,8 @@ export const HOLIDAY_CHRISTMAS_ITEMS: StorefrontQuickItem[] = [
         price: '$150.00',
         qty: 1,
         note: 'Holiday entertaining (24hr notice)',
-        subtitle: 'Serves 15–20 · artisanal meats, cheeses, olives & crackers (24hr notice)',
+        subtitle: 'Serves 15–20 · artisanal meats, cheeses, olives & crackers',
+        leadTime: '24hr notice',
     },
     {
         name: 'Duck Breast (Holiday Roast)',

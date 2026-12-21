@@ -10,6 +10,7 @@ import {
     type MapPinOverlayHandle,
 } from '@/lib/googleMapsLoader';
 import { HOFHERR_MAP_STYLE } from '@/lib/mapTheme';
+import { BUTCHER_GEO, DEPOT_GEO } from '@/data/locations';
 
 const GOOGLE_MAPS_SANDBOX = 'allow-scripts allow-same-origin allow-popups';
 
@@ -23,8 +24,8 @@ const LOCATIONS = [
         label: 'The Butcher Shop',
         short: 'Butcher Shop',
         address: '300 Happ Rd, Northfield, IL 60093',
-        lat: 42.1042,
-        lng: -87.7715,
+        lat: BUTCHER_GEO.latitude,
+        lng: BUTCHER_GEO.longitude,
         pin: '/icons/butcher-pin.png',
         pinSize: 56,
         directionsUrl: 'https://www.google.com/maps/dir/?api=1&destination=300+Happ+Rd+Northfield+IL+60093&travelmode=driving',
@@ -34,8 +35,8 @@ const LOCATIONS = [
         label: 'The Depot',
         short: 'The Depot',
         address: '754 Elm St, Winnetka, IL 60093',
-        lat: 42.1081,
-        lng: -87.7359,
+        lat: DEPOT_GEO.latitude,
+        lng: DEPOT_GEO.longitude,
         pin: '/icons/depot-pin.png',
         pinSize: 72,
         directionsUrl: 'https://www.google.com/maps/dir/?api=1&destination=754+Elm+St+Winnetka+IL+60093&travelmode=driving',

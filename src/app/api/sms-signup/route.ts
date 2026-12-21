@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import twilio from 'twilio';
 import { isRateLimited, getClientIp } from '@/lib/security';
-import { SMS_MARKETING_CONSENT_TEXT, SMS_PROGRAM_NAME, SMS_WELCOME_MESSAGE } from '@/lib/smsConsent';
+import { SMS_MARKETING_CONSENT_TEXT, SMS_PROGRAM_NAME, SMS_WELCOME_MESSAGE, parseAlertTopics } from '@/lib/smsConsent';
 
 // ─── Twilio client (lazy — only created when route is hit) ───────────────────
 function getClient() {
@@ -76,7 +76,11 @@ export async function POST(req: NextRequest) {
                 consentText: SMS_MARKETING_CONSENT_TEXT,
                 consentedAt: new Date().toISOString(),
                 ip,
-                source: 'website-sms-signup',
+                topics: parseAlertTopics(body?.topics),
+                source:
+                    typeof body?.source === 'string' && body.source.trim()
+                        ? body.source.trim().slice(0, 64)
+                        : 'website-sms-signup',
             });
         } catch (logErr) {
             console.error('[SMS Signup] Could not store consent record:', logErr);

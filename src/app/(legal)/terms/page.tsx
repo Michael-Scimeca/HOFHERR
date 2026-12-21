@@ -203,20 +203,19 @@ export default function TermsPage() {
                                     <h3 className={styles.clauseHeading}>3. Deposits, Saved Cards &amp; Payment</h3>
                                     <ul className={styles.clauseItems}>
                                         <li className={styles.clauseItem}>
-                                            <strong>Flat Order Deposit (All Online Card Orders $50+):</strong> For online
-                                            card, Apple Pay, or Google Pay orders of $50 or more, a flat{' '}
+                                            <strong>Order Deposit (All Online Card Orders):</strong> For online card,
+                                            Apple Pay, or Google Pay orders, an{' '}
                                             <strong>Order Deposit (applied 100% to your order)</strong> is collected at
-                                            checkout: <strong>$50–$100: $20</strong>; <strong>$100–$200: $40</strong>;{' '}
+                                            checkout: <strong>Under $50: $10</strong> (or the full estimate if smaller);{' '}
+                                            <strong>$50–$100: $20</strong>; <strong>$100–$200: $40</strong>;{' '}
                                             <strong>$200–$400: $75</strong>; <strong>Over $400: $100</strong>. Your card
                                             is saved with Stripe to settle the exact remaining weighed balance at pickup.
                                         </li>
                                         <li className={styles.clauseItem}>
-                                            <strong>Orders Under $50 ($0 Deposit):</strong> For pickups within 4 days, we
-                                            place a temporary Stripe manual-capture authorization hold up to your
-                                            &ldquo;Most You Could Pay&rdquo; cap (reduces available credit until pickup;
-                                            only the exact weighed total is captured and banks may take 3–7 business days
-                                            to release any unused hold). For pickups 5+ days out, your card is saved via
-                                            Stripe SetupIntent with <strong>$0.00 reserved today</strong>.
+                                            <strong>No Card Holds:</strong> We do not place authorization holds. Holiday
+                                            pre-orders use the posted holiday deposit instead of the tiers above. The
+                                            weighed balance is a new charge on or after your pickup date, never more than
+                                            your &ldquo;Most You Could Pay&rdquo; cap, unless you pay it at the counter.
                                         </li>
                                         <li className={styles.clauseItem}>
                                             <strong>MIT Saved-Card Authorization, Standing Orders &amp; Wholesale:</strong>{' '}

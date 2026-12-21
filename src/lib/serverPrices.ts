@@ -15,6 +15,7 @@ import {
     DEPOT_GRAB_AND_GO_ITEMS,
     HOLIDAY_CHRISTMAS_ITEMS,
     MINI_CART_UPSELLS,
+    isCallToOrderItem,
 } from '@/app/online-orders/storefrontData';
 import { BUNDLES, RECIPES } from '@/app/recipes/recipes';
 
@@ -22,6 +23,8 @@ export interface ServerPrice {
     /** Canonical display price, e.g. "$42.99/lb" or "$12.99". */
     price: string;
     source: 'database' | 'built-in';
+    /** Taken by phone only, so checkout refuses it. */
+    callToOrder?: boolean;
 }
 
 export function priceKey(name: string): string {
@@ -97,15 +100,21 @@ export async function resolveServerPrices(names: string[]): Promise<Map<string, 
     if (keys.length === 0) return resolved;
 
     try {
-        const rows = await adminClient.fetch<{ name?: string; price?: string; salePrice?: string }[]>(
-            `*[_type == "product" && lower(name) in $names && hiddenFromShop != true]{ name, price, salePrice }`,
+        const rows = await adminClient.fetch<{ name?: string; price?: string; salePrice?: string; callToOrder?: boolean }[]>(
+            `*[_type == "product" && lower(name) in $names && hiddenFromShop != true]{ name, price, salePrice, callToOrder }`,
             { names: keys }
         );
         for (const row of rows ?? []) {
             const key = priceKey(row.name ?? '');
             if (!key || resolved.has(key)) continue;
             const price = parsePrice(row.salePrice) ? row.salePrice : row.price;
-            if (typeof price === 'string' && price.trim()) resolved.set(key, { price: price.trim(), source: 'database' });
+            if (typeof price === 'string' && price.trim()) {
+                resolved.set(key, {
+                    price: price.trim(),
+                    source: 'database',
+                    callToOrder: isCallToOrderItem(row.name ?? '', row.callToOrder),
+                });
+            }
         }
     } catch (err) {
         console.error('[serverPrices] Product database lookup failed — using built-in prices only:', err);
@@ -115,7 +124,7 @@ export async function resolveServerPrices(names: string[]): Promise<Map<string, 
     for (const key of keys) {
         if (resolved.has(key)) continue;
         const price = builtIn.get(key);
-        if (price) resolved.set(key, { price, source: 'built-in' });
+        if (price) resolved.set(key, { price, source: 'built-in', callToOrder: isCallToOrderItem(key) });
     }
     return resolved;
 }

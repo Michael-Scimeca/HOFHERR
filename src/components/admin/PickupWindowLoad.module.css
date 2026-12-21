@@ -1,0 +1,165 @@
+.card {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    padding: 16px 18px;
+    background: #121215;
+    border: 1px solid rgba(201, 169, 110, 0.3);
+    border-radius: var(--radius);
+    margin-bottom: 18px;
+}
+
+.head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+.title {
+    margin: 0;
+    font-size: 15px;
+    font-weight: 800;
+    color: var(--fg);
+}
+
+.sub {
+    font-size: 12px;
+    color: var(--fg-3);
+}
+
+.empty {
+    margin: 0;
+    font-size: 13px;
+    color: var(--fg-3);
+}
+
+.days {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+}
+
+.day {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.dayHead {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px;
+    padding-bottom: 6px;
+    border-bottom: 1px solid #ffffff1a;
+}
+
+.dayLabel {
+    font-size: 13px;
+    font-weight: 800;
+    color: var(--fg);
+    letter-spacing: 0.02em;
+}
+
+.dayTotals {
+    font-size: 12px;
+    color: var(--fg-3);
+}
+
+.rows {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.time {
+    flex: 0 0 auto;
+    width: 76px;
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--fg-2);
+    font-variant-numeric: tabular-nums;
+}
+
+.track {
+    flex: 1 1 auto;
+    min-width: 0;
+    height: 8px;
+    background: #ffffff1a;
+    border-radius: 999px;
+    overflow: hidden;
+}
+
+.bar {
+    display: block;
+    height: 100%;
+    width: var(--load, 0%);
+    background: var(--gold);
+    border-radius: 999px;
+}
+
+.barPeak {
+    background: #e0a33c;
+}
+
+.barFull {
+    background: var(--red);
+}
+
+.count {
+    flex: 0 0 auto;
+    width: 42px;
+    text-align: right;
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--fg-2);
+    font-variant-numeric: tabular-nums;
+}
+
+.items {
+    flex: 0 0 auto;
+    width: 64px;
+    text-align: right;
+    font-size: 11px;
+    color: var(--fg-3);
+    font-variant-numeric: tabular-nums;
+}
+
+.flagFull,
+.flagPeak {
+    flex: 0 0 auto;
+    padding: 2px 8px;
+    border-radius: 999px;
+    font-size: 10px;
+    font-weight: 800;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+}
+
+.flagFull {
+    background: rgba(158, 42, 43, 0.18);
+    color: #e8a0a0;
+}
+
+.flagPeak {
+    background: rgba(201, 169, 110, 0.18);
+    color: var(--gold);
+}
+
+@media (max-width: 640px) {
+    .items {
+        display: none;
+    }
+}

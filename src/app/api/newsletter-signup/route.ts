@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 import { adminClient } from '@/sanity/adminClient';
 import { normalizeEmail, subscriberDocId, suppressionDocId } from '@/lib/unsubscribe';
 import { isRateLimited, getClientIp } from '@/lib/security';
-import { EMAIL_MARKETING_CONSENT_TEXT, EMAIL_PROGRAM_NAME } from '@/lib/smsConsent';
+import { EMAIL_MARKETING_CONSENT_TEXT, EMAIL_PROGRAM_NAME, parseAlertTopics } from '@/lib/smsConsent';
 
 /**
  * POST /api/newsletter-signup
@@ -21,6 +21,7 @@ export async function POST(request: Request) {
 
         const body = await request.json();
         const { email, name, consent, source } = body ?? {};
+        const topics = parseAlertTopics(body?.topics);
 
         if (consent !== true) {
             return NextResponse.json(
@@ -54,6 +55,7 @@ export async function POST(request: Request) {
                 subscribedAt: nowIso,
                 consentedAt: nowIso,
                 consentText: EMAIL_MARKETING_CONSENT_TEXT,
+                ...(topics.length > 0 ? { topics } : {}),
                 source: cleanSource,
                 ip,
             });

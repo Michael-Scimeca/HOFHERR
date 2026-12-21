@@ -190,7 +190,7 @@ const VERIFIED_GROUPS: { title: string; routes: { label: string; href: string; n
             { label: 'Holiday & Event Catering', href: '/catering/holidays', note: 'Seasonal holiday catering planner & menus' },
             { label: 'Recipes & Parcel Sheets', href: '/recipes', note: 'Cooking guides & printable 12×16" Butcher Parcel Sheets (/recipes/sheets)' },
             { label: 'Visit & Parking Guide', href: '/visit', note: 'Northfield vs. Winnetka Depot hours, parking, rush & quiet windows' },
-            { label: 'Our Story & Press', href: '/our-story', note: 'Heritage since 1903, team bento & ATK/PBS press' },
+            { label: 'Our Story & Press', href: '/our-story', note: 'Heritage since the late 1800s, team bento & ATK/PBS press' },
             { label: 'FAQ, Jobs & Newsletter', href: '/faq', note: 'FAQ accordion, hiring form (/jobs), newsletter signup (/newsletter)' },
         ],
     },

@@ -1,4 +1,5 @@
 import { DEFAULT_SETTINGS, type SiteSettings, type StoreHourEntry } from '@/context/SiteSettingsContext';
+import { BUTCHER_GEO, DEPOT_GEO } from '@/data/locations';
 
 const KEYPAD_MAP: Record<string, string> = {
     A: '2', B: '2', C: '2',
@@ -200,7 +201,7 @@ export default function JsonLd({ settings = DEFAULT_SETTINGS }: JsonLdProps) {
                 slogan: 'Whole-Animal Craft Butchery & Competition BBQ on Chicago’s North Shore',
                 url: 'https://hofherrmeatco.com',
                 description:
-                    "North Shore Chicago's premier craft butcher shop and BBQ catering company, carrying forward a family butchering tradition rooted in early-1900s Chicago's South Side.",
+                    "North Shore Chicago's premier craft butcher shop and BBQ catering company, carrying forward a Chicago family butchering tradition that dates to the late 1800s.",
                 foundingDate: '2014-03',
                 foundingLocation: {
                     '@type': 'Place',
@@ -241,12 +242,12 @@ export default function JsonLd({ settings = DEFAULT_SETTINGS }: JsonLdProps) {
                     {
                         '@type': 'PodcastEpisode',
                         name: "America's Test Kitchen Proof Podcast — Chicago Italian Beef Feature",
-                        url: 'https://hofherrmeatco.com/press',
+                        url: 'https://hofherrmeatco.com/our-story#press',
                     },
                     {
                         '@type': 'CreativeWork',
                         name: 'Hofherr Meat Co. Press & Culinary Media Coverage',
-                        url: 'https://hofherrmeatco.com/press',
+                        url: 'https://hofherrmeatco.com/our-story#press',
                     },
                 ],
                 logo: {
@@ -307,7 +308,7 @@ export default function JsonLd({ settings = DEFAULT_SETTINGS }: JsonLdProps) {
 
             // ── Location A: The Butcher Shop (Northfield, IL) ──────────────────
             {
-                '@type': ['LocalBusiness', 'ButcherShop', 'FoodEstablishment', 'GroceryStore'],
+                '@type': ['Store', 'GroceryStore'],
                 '@id': 'https://hofherrmeatco.com/#business',
                 name: shopName,
                 alternateName: 'Hofherr Meat Co. — The Butcher Shop',
@@ -341,8 +342,8 @@ export default function JsonLd({ settings = DEFAULT_SETTINGS }: JsonLdProps) {
                 },
                 geo: {
                     '@type': 'GeoCoordinates',
-                    latitude: 42.1042,
-                    longitude: -87.7715,
+                    latitude: BUTCHER_GEO.latitude,
+                    longitude: BUTCHER_GEO.longitude,
                 },
                 openingHoursSpecification: butcherOpeningHours,
                 specialOpeningHoursSpecification: butcherSpecialHours,
@@ -447,7 +448,7 @@ export default function JsonLd({ settings = DEFAULT_SETTINGS }: JsonLdProps) {
 
             // ── Location B: The Depot (Winnetka Elm St. Metra Station) ─────────
             {
-                '@type': ['LocalBusiness', 'FoodEstablishment'],
+                '@type': ['Store', 'FoodEstablishment'],
                 '@id': 'https://hofherrmeatco.com/#depot',
                 name: 'Hofherr Meat Co. — The Depot',
                 alternateName: 'Hofherr The Depot Winnetka',
@@ -478,8 +479,8 @@ export default function JsonLd({ settings = DEFAULT_SETTINGS }: JsonLdProps) {
                 },
                 geo: {
                     '@type': 'GeoCoordinates',
-                    latitude: 42.1081,
-                    longitude: -87.7359,
+                    latitude: DEPOT_GEO.latitude,
+                    longitude: DEPOT_GEO.longitude,
                 },
                 containedInPlace: {
                     '@type': 'TrainStation',
@@ -522,7 +523,7 @@ export default function JsonLd({ settings = DEFAULT_SETTINGS }: JsonLdProps) {
                 provider: { '@id': 'https://hofherrmeatco.com/#organization' },
                 areaServed: {
                     '@type': 'GeoCircle',
-                    geoMidpoint: { '@type': 'GeoCoordinates', latitude: 42.1042, longitude: -87.7715 },
+                    geoMidpoint: { '@type': 'GeoCoordinates', latitude: BUTCHER_GEO.latitude, longitude: BUTCHER_GEO.longitude },
                     geoRadius: '80000',
                 },
                 serviceType: ['BBQ Catering', 'Whole Pig Roast', 'Rotisserie Catering', 'Corporate & Private Event Catering'],

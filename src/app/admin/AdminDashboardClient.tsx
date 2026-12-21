@@ -15,6 +15,7 @@ import CounterPickupTab from './CounterPickupTab';
 import InStorePosDrawer from '@/components/admin/InStorePosDrawer';
 import StaffPinLockScreen from '@/components/admin/StaffPinLockScreen';
 import SystemHealthBadge from '@/components/admin/SystemHealthBadge';
+import PickupWindowLoad from '@/components/admin/PickupWindowLoad';
 import {
     clearStaffPinSession,
     getClientStaffPinSnapshot,
@@ -134,6 +135,15 @@ interface Order {
         feeAction?: 'credit_retained' | 'waived';
         reminderSentAt?: string;
         note?: string;
+    };
+    /** First-touch campaign the customer arrived through. See docs/attribution-links.md. */
+    attribution?: {
+        source?: string;
+        medium?: string;
+        campaign?: string;
+        content?: string;
+        firstSeen?: string;
+        landingPath?: string;
     };
 }
 
@@ -1672,6 +1682,17 @@ export default function AdminDashboard({
                     </div>
                 </div>
 
+                {order.attribution?.source && (
+                    <p className={styles.trackerAttribution}>
+                        <span className={styles.trackerAttributionLabel}>Came from</span>
+                        {[order.attribution.source, order.attribution.medium]
+                            .filter(Boolean)
+                            .join(' · ')}
+                        {order.attribution.content ? ` — ${order.attribution.content}` : ''}
+                        {order.attribution.campaign ? ` (${order.attribution.campaign})` : ''}
+                    </p>
+                )}
+
                 {/* 4-Stage Interactive Pill Progress Bar (matches /dashboard tracker) */}
                 <ol
                     className={`${styles.trackerBar} ${effectiveStatus === 'completed' ? styles.trackerBarPickedUp : ''
@@ -2313,6 +2334,13 @@ export default function AdminDashboard({
 
             {activeTab === 'orders' && (
                 <>
+                    {/* ── ⏱ THE DAY BY PICKUP WINDOW ── */}
+                    <PickupWindowLoad
+                        orders={orders}
+                        storeId={storeFilter}
+                        storeName={ADMIN_STORE_INFO[storeFilter]?.name || 'The Butcher Shop'}
+                    />
+
                     {/* ── 🔪 ALL ORDERS SORTED BY PROGRESS STAGE ── */}
                     <section className={styles.inProgressSection} aria-labelledby="in-progress-heading">
                         <div className={styles.sectionHeaderRow}>

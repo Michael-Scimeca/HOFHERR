@@ -11,10 +11,13 @@ import StripePaymentElementBox from './StripePaymentElementBox';
 import {
     buildCardConsentText,
     DEPOSIT_TIERS,
+    MAX_OVERAGE_CAP,
     WEIGHT_TOLERANCE,
     capOrderMaxTotal,
     estimateStandardLb,
     getDepositSummary,
+    getUpfrontDeposit,
+    cartHasHolidayItem,
     isWeightedPrice,
     round2,
 } from '@/app/online-orders/storefrontData';
@@ -935,7 +938,7 @@ export default function CheckoutClient() {
                     setPaymentSession({
                         clientSecret: data.clientSecret,
                         intentType: data.intentType === 'setup' ? 'setup' : 'payment',
-                        depositAmount: typeof data.depositAmount === 'number' ? data.depositAmount : depositInfo.deposit,
+                        depositAmount: typeof data.depositAmount === 'number' ? data.depositAmount : effectiveUpfrontDeposit,
                     });
                     window.scrollTo({ top: 0, behavior: 'smooth' });
                     return;
@@ -1053,15 +1056,7 @@ export default function CheckoutClient() {
                 cart.filter((i) => isWeightedPrice(String(i.price ?? '')))
             )
     );
-    const hasHolidayItem = useMemo(
-        () =>
-            cart.some(i =>
-                /turkey|prime\s*rib|standing\s*rib|crown\s*roast|holiday\s*ham|spiral\s*ham|tenderloin\s*roast|goose|capon/i.test(
-                    i.name
-                )
-            ),
-        [cart]
-    );
+    const hasHolidayItem = useMemo(() => cartHasHolidayItem(cart.map(i => i.name)), [cart]);
     const holidayActive = Boolean(kitchenStatus.holidayPreOrder?.enabled && hasHolidayItem);
     const holidayCutoffPassed = Boolean(
         holidayActive &&
@@ -1070,20 +1065,13 @@ export default function CheckoutClient() {
     );
 
     const depositInfo = getDepositSummary(subtotal);
-    const isPreAuthHold = (() => {
-        if (holidayActive || depositInfo.hasDeposit) return false;
-        if (paymentMethod !== 'stripe' || maxTotalCapped < 0.5) return false;
-        if (!activeDate) return true;
-        const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
-        const startOfPickup = new Date(activeDate.getFullYear(), activeDate.getMonth(), activeDate.getDate()).getTime();
-        const diffDays = (startOfPickup - startOfToday) / (1000 * 60 * 60 * 24);
-        return diffDays <= 4;
-    })();
-    const effectiveUpfrontDeposit = holidayActive
-        ? kitchenStatus.holidayPreOrder?.depositDollars ?? depositInfo.deposit
-        : isPreAuthHold
-          ? 0
-          : depositInfo.deposit;
+    // Same rule as the checkout server: a real deposit on every card order (holiday deposit when holiday
+    // pre-orders are on), never more than the estimate, with the card saved for the weighed balance.
+    const effectiveUpfrontDeposit =
+        paymentMethod === 'instore'
+            ? 0
+            : getUpfrontDeposit(subtotal, holidayActive ? kitchenStatus.holidayPreOrder?.depositDollars ?? 50 : null);
+    const hasUpfrontDeposit = effectiveUpfrontDeposit >= 0.5;
     const estBalanceWithTax = round2(Math.max(0, total - effectiveUpfrontDeposit));
 
     const thumbVars = {
@@ -1719,6 +1707,40 @@ export default function CheckoutClient() {
                                 </p>
                             )}
 
+                            {paymentMethod === 'stripe' && (
+                                <dl className={styles.payDisclosure} aria-label="What you pay today and at pickup">
+                                    <div className={styles.payDisclosureRow}>
+                                        <dt>Estimated order total</dt>
+                                        <dd>
+                                            {hasWeightedItems
+                                                ? `About ${fmtTotal(total)} (never more than ${fmtTotal(maxTotalCapped)})`
+                                                : fmtTotal(total)}
+                                        </dd>
+                                    </div>
+                                    <div className={styles.payDisclosureRow}>
+                                        <dt>Deposit due today</dt>
+                                        <dd>{fmtTotal(effectiveUpfrontDeposit)}</dd>
+                                    </div>
+                                    <div className={styles.payDisclosureRow}>
+                                        <dt>Estimated balance at pickup</dt>
+                                        <dd>About {fmtTotal(estBalanceWithTax)}, paid at the counter or charged to your saved card</dd>
+                                    </div>
+                                    {hasWeightedItems && (
+                                        <div className={styles.payDisclosureRow}>
+                                            <dt>How the balance is set</dt>
+                                            <dd>
+                                                Actual net weight × posted price per lb, plus tax, minus your deposit. You&apos;re never charged for
+                                                more than {Math.round(WEIGHT_TOLERANCE * 100)}% over the weight you ordered (and never more than ${MAX_OVERAGE_CAP} extra).
+                                            </dd>
+                                        </div>
+                                    )}
+                                    <div className={styles.payDisclosureRow}>
+                                        <dt>Deposit terms</dt>
+                                        <dd>100% applied to your order · refundable until cutting begins</dd>
+                                    </div>
+                                </dl>
+                            )}
+
                             <div className={styles.formActions}>
                                 {!isAuthenticated && (
                                     <button type="button" className={styles.backBtn} onClick={() => setGuestProceeded(false)}>← Back</button>
@@ -1732,11 +1754,9 @@ export default function CheckoutClient() {
                                         ? 'Processing…'
                                         : paymentMethod === 'instore'
                                           ? 'Place Order — Pay at Store'
-                                          : isPreAuthHold
-                                            ? `Authorize Card (Max ${fmtTotal(maxTotalCapped)}) · Place Order`
-                                            : depositInfo.hasDeposit
-                                              ? `Load $${depositInfo.deposit} Counter Credit · Place Order`
-                                              : 'Save Card · Pay After Weighing'}
+                                          : hasUpfrontDeposit
+                                            ? `Pay ${fmtTotal(effectiveUpfrontDeposit)} Deposit · Place Order`
+                                            : 'Save Card · Pay After Weighing'}
                                 </button>
                             </div>
                             <p className={styles.secureNote}>
@@ -1791,7 +1811,7 @@ export default function CheckoutClient() {
                                 <span>{fmtTotal(maxTotalCapped)}</span>
                             </div>
                         )}
-                        {paymentMethod !== 'instore' && !isPreAuthHold && (
+                        {paymentMethod !== 'instore' && !holidayActive && (
                             <ul className={styles.summaryTierList} aria-label="Butcher Counter Credit schedule">
                                 {DEPOSIT_TIERS.map((t) => (
                                     <li
@@ -1799,7 +1819,7 @@ export default function CheckoutClient() {
                                         className={t.label === depositInfo.tier.label ? styles.summaryTierActive : ''}
                                     >
                                         <span>{t.label}</span>
-                                        <span>{t.deposit > 0 ? `$${t.deposit} credit` : 'None, card saved'}</span>
+                                        <span>{t.deposit > 0 ? `$${t.deposit} deposit` : 'None, card saved'}</span>
                                     </li>
                                 ))}
                             </ul>
@@ -1810,33 +1830,25 @@ export default function CheckoutClient() {
                                     <strong>
                                         {paymentMethod === 'instore'
                                             ? 'Pay at Store · $0 Due Online'
-                                            : isPreAuthHold
-                                              ? 'Temporary Card Hold'
-                                              : depositInfo.hasDeposit
-                                                ? 'Order Deposit (Applied to Order)'
-                                                : 'No upfront deposit needed'}
+                                            : holidayActive
+                                              ? 'Holiday Pre-Order Deposit (Applied to Order)'
+                                              : 'Order Deposit (Applied to Order)'}
                                     </strong>
                                     <span className={styles.summaryDepositRule}>
                                         {paymentMethod === 'instore'
                                             ? 'Pay exact scale weight at pickup · no online card fee'
-                                            : isPreAuthHold
-                                              ? `Temp. authorization hold up to ${fmtTotal(maxTotalCapped)} (reduces available credit) · exact weighed total captured at pickup`
-                                              : depositInfo.rule}
+                                            : '100% applied to your order · card saved for the weighed balance'}
                                     </span>
                                 </span>
                                 <span className={styles.summaryDepositVal}>
-                                    {paymentMethod === 'instore' || isPreAuthHold ? '$0.00' : fmtTotal(depositInfo.deposit)}
+                                    {fmtTotal(effectiveUpfrontDeposit)}
                                 </span>
                             </div>
                             <div className={styles.summaryDepositSub}>
                                 <span>
                                     {paymentMethod === 'instore'
                                         ? 'Est. total at counter'
-                                        : isPreAuthHold
-                                          ? 'Est. capture after we weigh it'
-                                          : depositInfo.hasDeposit
-                                            ? 'Est. balance after credit & weighing'
-                                            : 'Est. balance after we weigh it'}
+                                        : 'Est. balance after deposit & weighing'}
                                 </span>
                                 <span>
                                     {paymentMethod === 'instore' ? fmtTotal(total) : fmtTotal(estBalanceWithTax)}
@@ -1846,11 +1858,7 @@ export default function CheckoutClient() {
                         <p className={styles.summaryNote}>
                             {paymentMethod === 'instore'
                                 ? '*Final total based on exact scale weight at pickup.'
-                                : isPreAuthHold
-                                  ? '*Temporary authorization hold reduces available credit until pickup; only the exact weighed total is captured and your bank may take 3–7 business days to release any unused hold.'
-                                  : depositInfo.hasDeposit
-                                    ? '*Order deposit is 100% applied to your pickup ticket · refundable until 48 hours before pickup (or before cutting begins).'
-                                    : '*No funds are held today; exact scale-weighed total is charged at pickup.'}
+                                : '*Order deposit is 100% applied to your order · refundable until cutting begins. No card holds: the weighed balance is a new charge at pickup.'}
                         </p>
                         {pickupString && (
                             <div className={styles.pickupSummaryBar} role="status" aria-live="polite">

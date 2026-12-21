@@ -168,6 +168,22 @@ export default {
             ],
         },
         {
+            name: 'attribution',
+            title: 'Where this order came from',
+            description:
+                'First-touch campaign, captured from the UTM tags on the link the customer first arrived through (see docs/attribution-links.md). Empty for walk-ins and for anyone who arrived untagged.',
+            type: 'object',
+            readOnly: true,
+            fields: [
+                { name: 'source', title: 'Source (instagram, google, qr…)', type: 'string' },
+                { name: 'medium', title: 'Medium (reel, email, gbp…)', type: 'string' },
+                { name: 'campaign', title: 'Campaign', type: 'string' },
+                { name: 'content', title: 'Asset (which clip or card)', type: 'string' },
+                { name: 'firstSeen', title: 'First visit date', type: 'string' },
+                { name: 'landingPath', title: 'First page they landed on', type: 'string' },
+            ],
+        },
+        {
             name: 'createdAt',
             title: 'Created At',
             type: 'datetime',

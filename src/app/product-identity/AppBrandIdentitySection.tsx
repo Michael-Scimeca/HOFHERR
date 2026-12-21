@@ -195,7 +195,7 @@ const PLATFORM_SPECS = [
 const BIO_TAGLINE_OPTIONS = [
     { id: 'stockyards', label: 'Stockyards (Top Pick)', tagline: 'Born in the Stockyards. Cut for the North Shore.' },
     { id: 'no-compromise', label: 'No Compromise', tagline: 'Chicago Butchery. No Compromise.' },
-    { id: 'est-1903', label: 'Est. 1903', tagline: 'Chicago Butchery · Est. 1903' },
+    { id: 'est-1903', label: 'Since the 1800s', tagline: 'Chicago Butchery · Since the 1800s' },
     { id: 'midwest', label: 'Midwest Raised', tagline: 'Chicago Made · Midwest Raised' },
     { id: 'craft-heritage', label: 'Chicago Heritage', tagline: 'Craft Butchery. Chicago Heritage.' },
     { id: 'original', label: 'Chicago Original', tagline: 'A True Chicago Original.' },

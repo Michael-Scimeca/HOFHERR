@@ -2362,6 +2362,16 @@
     animation: stockPulse 2s ease-in-out infinite;
 }
 
+.stockBadge[data-status="available"] {
+    background: #e8f5e9;
+    color: var(--green-success);
+}
+
+.stockBadge[data-status="soldout"] {
+    background: #fdecea;
+    color: var(--red);
+}
+
 .stockBadge[data-status="preorder"] {
     background: #e3f2fd;
     color: #1565c0;
@@ -2592,6 +2602,16 @@
     font-size: 14px;
     font-weight: 800;
     color: #800020;
+}
+
+/* "about $36" estimate under a per-lb price */
+.itemPriceEst {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--fg-2);
+    white-space: nowrap;
+    /* stays under the price even where .itemRight .itemPrice is reordered on narrow screens */
+    order: 2;
 }
 
 /* Origin line */

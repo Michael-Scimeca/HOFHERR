@@ -1,12 +1,13 @@
 'use client';
 
-import { useEffect, useMemo, useState, Suspense } from 'react';
+import { useEffect, useMemo, useRef, useState, Suspense } from 'react';
 import { useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import Image from 'next/image';
 import FireBorder from '@/components/TestimonialWall/FireBorder';
 import OrderPickupQr from '@/components/shared/OrderPickupQr';
 import { useCartCount } from '@/context/CartContext';
+import { trackPurchase } from '@/lib/analytics';
 import styles from './page.module.css';
 
 const DEV_SAMPLE_ORDER = {
@@ -85,6 +86,7 @@ function mapBackendStatusToStageIdx(orderStatus: BackendOrderStatus): number {
 function SuccessContent() {
     const params = useSearchParams();
     const { clearCart } = useCartCount();
+    const purchaseTrackedFor = useRef<string | null>(null);
     const sessionId = params.get('session_id');
     const paymentIntentId = params.get('payment_intent');
     const setupIntentId = params.get('setup_intent');
@@ -214,6 +216,22 @@ function SuccessContent() {
 
         clearCart();
     }, [sessionId, paymentIntentId, setupIntentId, orderNumberParam, params, clearCart]);
+
+    /* Report the sale to GA4 once per order, with the campaign that first brought
+       them here. Without this GA4 can show sessions per campaign but no revenue,
+       so a reel's actual contribution stays invisible. */
+    useEffect(() => {
+        if (status !== 'ok' || !orderDetails) return;
+
+        const orderId = orderDetails.orderNumber ?? sessionId ?? paymentIntentId ?? setupIntentId;
+        if (!orderId || purchaseTrackedFor.current === orderId) return;
+
+        const value = Number.parseFloat(orderDetails.totalAmount ?? '');
+        if (!Number.isFinite(value)) return;
+
+        purchaseTrackedFor.current = orderId;
+        trackPurchase({ orderId, value, store: orderDetails.storeId });
+    }, [status, orderDetails, sessionId, paymentIntentId, setupIntentId]);
 
     // Live-sync order progress with Admin updates in Sanity every 10s
     useEffect(() => {

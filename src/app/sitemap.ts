@@ -1,4 +1,5 @@
 import type { MetadataRoute } from 'next';
+import { RECIPES } from './recipes/recipes';
 
 export default function sitemap(): MetadataRoute.Sitemap {
     const base = 'https://hofherrmeatco.com';
@@ -48,6 +49,36 @@ export default function sitemap(): MetadataRoute.Sitemap {
             priority: 0.75,
         },
         {
+            url: `${base}/recipes/sheets`,
+            lastModified: now,
+            changeFrequency: 'monthly',
+            priority: 0.5,
+        },
+        {
+            url: `${base}/cut-guide`,
+            lastModified: now,
+            changeFrequency: 'monthly',
+            priority: 0.8,
+        },
+        {
+            url: `${base}/custom-cuts`,
+            lastModified: now,
+            changeFrequency: 'monthly',
+            priority: 0.8,
+        },
+        {
+            url: `${base}/freezer-beef`,
+            lastModified: now,
+            changeFrequency: 'monthly',
+            priority: 0.7,
+        },
+        {
+            url: `${base}/catering/holidays`,
+            lastModified: now,
+            changeFrequency: 'monthly',
+            priority: 0.7,
+        },
+        {
             url: `${base}/our-story`,
             lastModified: now,
             changeFrequency: 'yearly',
@@ -90,6 +121,18 @@ export default function sitemap(): MetadataRoute.Sitemap {
             changeFrequency: 'yearly',
             priority: 0.2,
         },
+        {
+            url: `${base}/accessibility`,
+            lastModified: now,
+            changeFrequency: 'yearly',
+            priority: 0.2,
+        },
+        {
+            url: `${base}/card-on-file-policy`,
+            lastModified: now,
+            changeFrequency: 'yearly',
+            priority: 0.2,
+        },
         // HTML sitemap
         {
             url: `${base}/sitemap-page`,
@@ -97,5 +140,13 @@ export default function sitemap(): MetadataRoute.Sitemap {
             changeFrequency: 'monthly',
             priority: 0.1,
         },
+        /* One entry per recipe. These are the long-tail pages: people search the cut
+         * ("pot roast chuck", "prime rib") far more than they search the shop. */
+        ...RECIPES.map((r) => ({
+            url: `${base}/recipes/${r.slug}`,
+            lastModified: now,
+            changeFrequency: 'monthly' as const,
+            priority: 0.7,
+        })),
     ];
 }

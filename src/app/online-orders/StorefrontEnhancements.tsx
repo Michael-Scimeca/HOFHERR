@@ -1,12 +1,15 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import Link from 'next/link';
 import styles from './StorefrontEnhancements.module.css';
+import { SITE_CONTACT } from '@/lib/siteContact';
 import {
     CURATED_BUNDLES,
     DEPOT_GRAB_AND_GO_ITEMS,
     HOLIDAY_CHRISTMAS_ITEMS,
     estimateStandardLb,
+    formatEstimateEach,
     formatPounds,
     isWeightedPrice,
     type CuratedBundle,
@@ -212,12 +215,21 @@ export default function StorefrontEnhancements({
                                               <div className={styles.reorderHeadText}>
                                                   <div className={styles.reorderTop}>
                                                       <span className={styles.reorderName}>{item.name}</span>
-                                                      {displayPrice && <span className={styles.reorderPrice}>{displayPrice}</span>}
+                                                      {displayPrice && (
+                                                          <span className={styles.reorderPrice}>
+                                                              {displayPrice}
+                                                              {weighted && formatEstimateEach(displayPrice, item.name, meta?.desc) && (
+                                                                  <span className={styles.reorderPriceEst}>
+                                                                      {formatEstimateEach(displayPrice, item.name, meta?.desc)}
+                                                                  </span>
+                                                              )}
+                                                          </span>
+                                                      )}
                                                   </div>
                                                   {(meta?.isNew || meta?.stockStatus === 'low-stock' || meta?.stockStatus === 'pre-order' || meta?.stockStatus === 'seasonal') && (
                                                       <div className={styles.reorderBadgeRow}>
                                                           {meta?.isNew && <span className={styles.reorderBadge} data-status="new">✨ NEW</span>}
-                                                          {meta?.stockStatus === 'low-stock' && <span className={styles.reorderBadge} data-status="low">🔥 Almost Gone</span>}
+                                                          {meta?.stockStatus === 'low-stock' && <span className={styles.reorderBadge} data-status="seasonal">Available today</span>}
                                                           {meta?.stockStatus === 'pre-order' && <span className={styles.reorderBadge} data-status="preorder">📦 Pre-Order</span>}
                                                           {meta?.stockStatus === 'seasonal' && <span className={styles.reorderBadge} data-status="seasonal">🌿 Seasonal</span>}
                                                       </div>
@@ -328,13 +340,40 @@ export default function StorefrontEnhancements({
                     <div className={styles.reorderStrip}>
                         {visibleHoliday.map((item) => {
                             const displayPrice = resolveLivePrice(item.name, item.price);
+                            const estEach = formatEstimateEach(displayPrice, item.name, item.subtitle);
                             return (
                             <div key={item.name} className={styles.reorderCard}>
                                 <div className={styles.reorderTop}>
                                     <span className={styles.reorderName}>{item.name}</span>
-                                    <span className={styles.reorderPrice}>{displayPrice}</span>
+                                    <span className={styles.reorderPrice}>
+                                        {displayPrice}
+                                        {estEach && <span className={styles.reorderPriceEst}>{estEach}</span>}
+                                    </span>
                                 </div>
+                                {(item.leadTime || item.callToOrder) && (
+                                    <div className={styles.reorderBadgeRow}>
+                                        {item.leadTime && (
+                                            <span className={styles.reorderBadge} data-status="preorder">
+                                                {item.leadTime}
+                                            </span>
+                                        )}
+                                        {item.callToOrder && (
+                                            <span className={styles.reorderBadge} data-status="preorder">
+                                                Phone orders only
+                                            </span>
+                                        )}
+                                    </div>
+                                )}
                                 <p className={styles.reorderNote}>{item.subtitle}</p>
+                                {item.callToOrder ? (
+                                    <a
+                                        href={SITE_CONTACT.phoneHref}
+                                        className={styles.reorderBtn}
+                                        aria-label={`Call ${SITE_CONTACT.phoneDisplay} to order ${item.name}`}
+                                    >
+                                        📞 Call to order
+                                    </a>
+                                ) : (
                                 <button
                                     type="button"
                                     data-keep-cart-open
@@ -355,9 +394,22 @@ export default function StorefrontEnhancements({
                                         ? '✓ Added to Order'
                                         : '+ Add to Order'}
                                 </button>
+                                )}
                             </div>
                             );
                         })}
+                        <div className={styles.reorderCard}>
+                            <div className={styles.reorderTop}>
+                                <span className={styles.reorderName}>Hofherr Gift Cards</span>
+                                <span className={styles.reorderPrice}>$25 to $1,000</span>
+                            </div>
+                            <p className={styles.reorderNote}>
+                                Instant eGift cards by email, or physical cards mailed free. They never expire.
+                            </p>
+                            <Link href="/gift-cards" className={styles.reorderBtn}>
+                                Give a gift card
+                            </Link>
+                        </div>
                     </div>
                 </section>
             )}

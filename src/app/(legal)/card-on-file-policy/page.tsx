@@ -6,14 +6,14 @@ import styles from '../legal.module.css';
 export const metadata = {
     title: 'Card-on-File, Weight-Adjustment & Refund Policy — Hofherr Meat Co.',
     description:
-        'Standalone Card-on-File (CoF) authorization terms, scale-weight pricing adjustments, pre-authorization holds, and refund/cancellation policy for Hofherr Meat Co.',
+        'Standalone Card-on-File (CoF) authorization terms, scale-weight pricing adjustments, order deposits, and refund/cancellation policy for Hofherr Meat Co.',
     alternates: { canonical: 'https://hofherrmeatco.com/card-on-file-policy' },
 };
 
 const TOC_ITEMS = [
     { id: 'cof-consent', index: '1.', label: 'Card-on-File Authorization' },
     { id: 'scale-weight', index: '2.', label: 'Scale-Weight Adjustments & Cap' },
-    { id: 'preauth-vs-deposit', index: '3.', label: 'Pre-Auth Holds vs. Order Deposits' },
+    { id: 'preauth-vs-deposit', index: '3.', label: 'Order Deposits' },
     { id: 'cancellations-refunds', index: '4.', label: 'Cancellations, No-Shows & Refunds' },
     { id: 'revoking-card', index: '5.', label: 'Updating or Removing Your Card' },
 ];
@@ -157,22 +157,22 @@ export default function CardOnFilePolicyPage() {
                                 </div>
 
                                 <div id="preauth-vs-deposit" className={styles.clause}>
-                                    <h3 className={styles.clauseHeading}>3. Pre-Authorization Holds vs. Order Deposits</h3>
+                                    <h3 className={styles.clauseHeading}>3. Order Deposits</h3>
                                     <ul className={styles.clauseItems}>
                                         <li className={styles.clauseItem}>
-                                            <strong>Online Card Orders $50+ (Flat Order Deposit):</strong> All online
-                                            card, Apple Pay, and Google Pay orders of $50+ collect a clearly disclosed
-                                            flat <strong>Order Deposit (applied 100% to your order)</strong> at checkout
-                                            ($20 / $40 / $75 / $100) and securely save your card with Stripe to settle the
-                                            exact remaining weighed balance at pickup.
+                                            <strong>Every Online Card Order (Order Deposit):</strong> All online card,
+                                            Apple Pay, and Google Pay orders pay a clearly disclosed{' '}
+                                            <strong>Order Deposit (applied 100% to your order)</strong> at checkout ($10
+                                            under $50, then $20 / $40 / $75 / $100 by subtotal, or the posted holiday
+                                            deposit on holiday pre-orders, and never more than your estimate) and securely
+                                            save your card with Stripe to settle the exact remaining weighed balance at
+                                            pickup.
                                         </li>
                                         <li className={styles.clauseItem}>
-                                            <strong>Orders Under $50 ($0 Deposit):</strong> For pickups within 4 days, we
-                                            place a temporary authorization hold (Stripe manual-capture) up to your capped
-                                            maximum estimate, which reduces your available credit until pickup; only the
-                                            exact weighed total is captured and banks may take 3–7 business days to
-                                            release any unused hold. For pickups 5+ days out, we save your card via Stripe
-                                            SetupIntent with <strong>$0.00 reserved today</strong>.
+                                            <strong>No Card Holds:</strong> We do not place authorization holds on your
+                                            card. The balance after weighing (actual net weight × posted price per lb, plus
+                                            tax, minus your deposit) is a new, one-time charge on or after your pickup
+                                            date, unless you pay it at the counter.
                                         </li>
                                         <li className={styles.clauseItem}>
                                             <strong>Pay at Store Option:</strong> You may also choose Pay at Store at
@@ -191,7 +191,7 @@ export default function CardOnFilePolicyPage() {
                                                 Account Dashboard
                                             </Link>{' '}
                                             anytime up to 48 hours before pickup (or before our butchers begin cutting).
-                                            Any uncaptured pre-authorization hold is released immediately.
+                                            Your deposit is refunded in full.
                                         </li>
                                         <li className={styles.clauseItem}>
                                             <strong>After Cutting Begins:</strong> Once your cuts are on the block or

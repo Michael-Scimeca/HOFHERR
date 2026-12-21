@@ -7,7 +7,7 @@ import HomeTeaserBento from '@/components/home/HomeTeaserBento';
 export const metadata: Metadata = {
   title: 'Hofherr Meat Co. | Premium Butcher Shop — Northfield, IL',
   description:
-    'Craft butchery since 1903. Order custom cuts, dry-aged USDA Prime beef, rotisserie chicken & BBQ catering in Northfield & Winnetka, IL.',
+    'Chicago butchers since the late 1800s. Order custom cuts, dry-aged USDA Prime beef, rotisserie chicken & BBQ catering in Northfield & Winnetka, IL.',
   keywords: [
     'Hofherr Meat Co',
     'butcher shop Northfield IL',
@@ -27,14 +27,14 @@ export const metadata: Metadata = {
     locale: 'en_US',
     title: 'Hofherr Meat Co. | Premium Butcher Shop — Northfield, IL',
     description:
-      'Craft butchery since 1903. Custom cuts, dry-aged USDA prime beef, rotisserie chicken, pig roasts & full catering. Order online for curbside pickup.',
+      'Chicago butchers since the late 1800s. Custom cuts, dry-aged USDA prime beef, rotisserie chicken, pig roasts & full catering. Order online for curbside pickup.',
     url: 'https://hofherrmeatco.com',
     images: [{ url: '/OG/og-home.jpg', width: 1200, height: 630, alt: 'Hofherr Meat Co. — Premium Butcher Shop, Northfield IL' }],
   },
   twitter: {
     card: 'summary_large_image',
     title: 'Hofherr Meat Co. | Premium Butcher Shop — Northfield, IL',
-    description: 'Craft butchery since 1903. Order online for custom cuts, dry-aged beef & catering. Northfield, IL.',
+    description: 'Chicago butchers since the late 1800s. Order online for custom cuts, dry-aged beef & catering. Northfield, IL.',
     images: ['/OG/og-home.jpg'],
   },
 };

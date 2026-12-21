@@ -5,7 +5,7 @@ import Apple from "next-auth/providers/apple"
 import Facebook from "next-auth/providers/facebook"
 import { adminClient } from '@/sanity/adminClient'
 import { getRandomButcherAvatar } from '@/lib/avatars'
-import { isGodModeAllowedForHost } from '@/lib/godMode'
+import { isGodModeActive, isGodModeAllowedForHost } from '@/lib/godMode'
 import { staffPinHashCandidates, logAdminAudit, STAFF_ACTOR_COOKIE, type StaffRole } from '@/lib/adminAudit'
 import { cookies } from 'next/headers'
 import bcrypt from 'bcryptjs'
@@ -89,6 +89,38 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
         const enteredEmail = (credentials.email as string).toLowerCase().trim();
         const enteredPassword = (credentials.password as string);
 
+        // Development & Netlify staging God Mode instant admin session (strictly disabled on hofherrmeatco.com).
+        // When God Mode is ON for this host, any email/password on the admin login signs in as the owner.
+        const requestHost = req?.headers?.get?.('x-forwarded-host') || req?.headers?.get?.('host');
+        const allowStagingDefaults = isGodModeAllowedForHost(requestHost);
+        let godModeCookie: string | undefined;
+        try {
+          godModeCookie = (await cookies()).get('hofherr_god_mode')?.value;
+        } catch {
+          godModeCookie = req?.headers?.get?.('cookie')?.match(/(?:^|;\s*)hofherr_god_mode=([^;]*)/)?.[1];
+        }
+        const usedGodModeKey =
+          enteredEmail === 'godmode@hofherrmeats.com' && enteredPassword === 'hofherr-dev-god-mode';
+        if (allowStagingDefaults && (usedGodModeKey || isGodModeActive(requestHost, godModeCookie))) {
+          await logAdminAudit({
+            actor: { name: 'Owner (God Mode)', role: 'owner' },
+            action: 'god_mode_login',
+            target: requestHost || 'staging',
+            details: usedGodModeKey
+              ? 'Signed in via Owner/Staging God Mode'
+              : `Signed in via God Mode bypass (entered ${enteredEmail})`,
+          });
+          return {
+            id: 'master-admin',
+            email: process.env.ADMIN_EMAIL?.toLowerCase().trim() || 'admin@hofherrmeats.com',
+            name: 'Hofherr God Mode',
+            phone: '847-441-6328',
+            avatar: '/assets/avatars/avatar-angus-bull.jpg',
+            role: 'owner',
+            isAdmin: true,
+          };
+        }
+
         // Staff Username + 4–6 digit PIN login (e.g. username "butcher" or "sean" + PIN)
         const cleanPin = enteredPassword.replace(/\D/g, '');
         if (!enteredEmail.includes('@') && cleanPin.length >= 4 && cleanPin.length <= 6 && cleanPin === enteredPassword.trim()) {
@@ -160,31 +192,6 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
             });
           }
           return null;
-        }
-
-        // Development & Netlify staging God Mode instant admin session (strictly disabled on hofherrmeatco.com)
-        const requestHost = req?.headers?.get?.('x-forwarded-host') || req?.headers?.get?.('host');
-        const allowStagingDefaults = isGodModeAllowedForHost(requestHost);
-        if (
-          allowStagingDefaults &&
-          enteredEmail === 'godmode@hofherrmeats.com' &&
-          enteredPassword === 'hofherr-dev-god-mode'
-        ) {
-          await logAdminAudit({
-            actor: { name: 'Owner (God Mode)', role: 'owner' },
-            action: 'god_mode_login',
-            target: requestHost || 'staging',
-            details: 'Signed in via Owner/Staging God Mode',
-          });
-          return {
-            id: 'master-admin',
-            email: process.env.ADMIN_EMAIL?.toLowerCase().trim() || 'admin@hofherrmeats.com',
-            name: 'Hofherr God Mode',
-            phone: '847-441-6328',
-            avatar: '/assets/avatars/avatar-angus-bull.jpg',
-            role: 'owner',
-            isAdmin: true,
-          };
         }
 
         // Shop-Specific Admin Logins (production uses env vars only; fallback dev passwords disabled on live domain)
@@ -335,7 +342,7 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
                   createdAt: new Date().toISOString(),
                 });
 
-                // Send Welcome email on first-time Google/Apple OAuth signup (awaited for serverless)
+                // Send Welcome email on first-time Google/Apple/Facebook OAuth signup (awaited for serverless)
                 try {
                   const [
                     { sendEmail },

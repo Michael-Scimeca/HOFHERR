@@ -1,0 +1,72 @@
+.inner {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-6);
+    max-width: 760px;
+}
+
+.head {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+}
+
+.title {
+    font-size: var(--text-2xl);
+    color: var(--fg);
+}
+
+.sub {
+    font-size: var(--text-base);
+    line-height: 1.6;
+    color: var(--fg-2);
+}
+
+.check {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+}
+
+.label {
+    font-size: var(--text-sm);
+    font-weight: 700;
+    color: var(--fg);
+}
+
+.row {
+    display: flex;
+    gap: var(--space-2);
+}
+
+.input {
+    width: 160px;
+    padding: var(--space-2) var(--space-4);
+    background: var(--bg-2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    color: var(--fg);
+    font-size: var(--text-base);
+    font-family: inherit;
+}
+
+.input:focus {
+    outline: none;
+    border-color: var(--gold);
+}
+
+.btn {
+    padding: var(--space-2) var(--space-6);
+    background: var(--red);
+    border: 1px solid var(--red);
+    border-radius: var(--radius);
+    color: var(--fg);
+    font-size: var(--text-sm);
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.result {
+    font-size: var(--text-sm);
+    color: var(--fg-2);
+}
